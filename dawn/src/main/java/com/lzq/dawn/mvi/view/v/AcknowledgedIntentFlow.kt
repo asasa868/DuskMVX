@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.SharedFlow
  *
  * 在活动观察者完成消费后才允许发送者继续修改可变意图；无观察者时不保留事件。
  */
+@OptIn(InternalCoroutinesApi::class)
 internal class AcknowledgedIntentFlow<T> : SharedFlow<T> {
     /** 保存一次意图投递的载荷与消费完成信号。 */
     private class Emission<T>(val value: T) {
@@ -39,7 +40,6 @@ internal class AcknowledgedIntentFlow<T> : SharedFlow<T> {
 
     override val replayCache: List<T> get() = emptyList()
 
-    @OptIn(InternalCoroutinesApi::class)
     override suspend fun collect(collector: FlowCollector<T>): Nothing {
         val subscription = Subscription<T>()
         subscriptions.add(subscription)

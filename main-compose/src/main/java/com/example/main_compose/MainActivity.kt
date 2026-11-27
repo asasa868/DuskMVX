@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -24,10 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -68,7 +66,8 @@ fun Greeting(
 
 @Composable
 fun SearchBar() {
-    var text by remember { mutableStateOf("") }
+    val textFieldState = rememberTextFieldState()
+    val text = textFieldState.text.toString()
     Box(
         modifier =
             Modifier
@@ -77,15 +76,14 @@ fun SearchBar() {
         contentAlignment = Alignment.Center,
     ) {
         BasicTextField(
-            value = text,
-            onValueChange = { text = it },
+            state = textFieldState,
             modifier =
                 Modifier
                     .padding(10.dp)
                     .background(Color.White, CircleShape)
                     .height(30.dp)
                     .fillMaxWidth(),
-            decorationBox = { innerTextField ->
+            decorator = TextFieldDecorator { innerTextField ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(vertical = 2.dp, horizontal = 8.dp),
@@ -107,7 +105,7 @@ fun SearchBar() {
                         innerTextField()
                     }
                     if (text.isNotEmpty()) {
-                        IconButton(onClick = { text = "" }, modifier = Modifier.size(16.dp)) {
+                        IconButton(onClick = { textFieldState.clearText() }, modifier = Modifier.size(16.dp)) {
                             Icon(imageVector = Icons.Filled.Close, contentDescription = stringResource(id = R.string.title_activity_main))
                         }
                     }

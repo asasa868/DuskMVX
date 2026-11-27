@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Bitmap.CompressFormat
-import android.graphics.Point
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
@@ -16,6 +15,7 @@ import android.os.Parcelable
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.Log
+import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.annotation.RequiresPermission
 import androidx.annotation.StringRes
@@ -446,9 +446,15 @@ object DawnBridge {
     val appScreenWidth: Int
         get() {
             val wm = app.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-            val point = Point()
-            wm.defaultDisplay.getSize(point)
-            return point.x
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val metrics = wm.currentWindowMetrics
+                val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
+                    WindowInsets.Type.navigationBars() or WindowInsets.Type.displayCutout()
+                )
+                metrics.bounds.width() - insets.left - insets.right
+            } else {
+                app.resources.displayMetrics.widthPixels
+            }
         }
     val isSDCardEnableByEnvironment: Boolean
         get() = SDCardUtils.isSDCardEnableByEnvironment

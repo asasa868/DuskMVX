@@ -127,7 +127,16 @@ object LanguageUtils {
             null
         } else try {
             val splitIndex = str.indexOf("$")
-            Locale(str.substring(0, splitIndex), str.substring(splitIndex + 1))
+            val language = str.substring(0, splitIndex)
+            val country = str.substring(splitIndex + 1)
+            Locale.Builder().apply {
+                if (language.isNotEmpty()) {
+                    setLanguage(language)
+                }
+                if (country.isNotEmpty()) {
+                    setRegion(country)
+                }
+            }.build()
         } catch (ignore: Exception) {
             null
         }
