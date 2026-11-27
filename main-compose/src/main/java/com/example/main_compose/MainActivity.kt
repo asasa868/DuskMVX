@@ -105,7 +105,7 @@ fun SearchBar() {
                         innerTextField()
                     }
                     if (text.isNotEmpty()) {
-                        IconButton(onClick = { textFieldState.clearText() }, modifier = Modifier.size(16.dp)) {
+                        IconButton(onClick = { textFieldState.setTextAndPlaceCursorAtEnd("") }, modifier = Modifier.size(16.dp)) {
                             Icon(imageVector = Icons.Filled.Close, contentDescription = stringResource(id = R.string.title_activity_main))
                         }
                     }
