@@ -12,7 +12,6 @@ import com.lzq.dawn.util.log.LogClass.OnFileOutputListener
 import com.lzq.dawn.util.log.LogFormatter.object2String
 import java.io.File
 import java.io.IOException
-import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.ParameterizedType
 import java.lang.reflect.Type
 import java.text.ParseException
@@ -64,7 +63,6 @@ object LogUtils {
     private var simpleDateFormat: SimpleDateFormat? = null
     private val EXECUTOR = Executors.newSingleThreadExecutor()
     private val I_FORMATTER_MAP = SimpleArrayMap<Class<*>?, IFormatter<*>>()
-    private val FORMATTER_METHOD = IFormatter::class.java.getMethod("format", Any::class.java)
 
     @JvmOverloads
     internal fun init(config: Config = Config()){
@@ -324,11 +322,8 @@ object LogUtils {
         if (!I_FORMATTER_MAP.isEmpty()) {
             val iFormatter = I_FORMATTER_MAP[getClassFromObject(`object`)]
             if (iFormatter != null) {
-                return try {
-                    FORMATTER_METHOD.invoke(iFormatter, `object`) as String?
-                } catch (target: InvocationTargetException) {
-                    throw target.targetException
-                }
+                // The lookup uses the runtime value class; SimpleArrayMap cannot retain the formatter type.
+                return (iFormatter as IFormatter<Any?>).format(`object`)
             }
         }
         return object2String(`object`)

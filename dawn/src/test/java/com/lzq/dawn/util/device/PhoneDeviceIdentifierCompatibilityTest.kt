@@ -17,11 +17,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 28], application = Application::class, manifest = Config.NONE)
 class PhoneDeviceIdentifierCompatibilityTest {
-    private companion object {
-        // TelephonyManager.PHONE_TYPE_CDMA is deprecated because CDMA is obsolete;
-        // its stable public value is retained here to exercise legacy behavior.
-        const val PHONE_TYPE_CDMA = 2
-    }
     private val application get() = RuntimeEnvironment.getApplication()
     private val telephony get() = requireNotNull(application.getSystemService(TelephonyManager::class.java))
 
@@ -47,7 +42,7 @@ class PhoneDeviceIdentifierCompatibilityTest {
 
     @Test
     fun cdmaDeviceRetainsItsLegacyDeviceIdentifierPriority() {
-        shadowOf(telephony).setPhoneType(PHONE_TYPE_CDMA)
+        shadowOf(telephony).setPhoneType(TelephonyManager.PHONE_TYPE_CDMA)
         shadowOf(telephony).setDeviceId("meid-primary")
 
         assertEquals("meid-primary", PhoneUtils.deviceId)
@@ -63,7 +58,7 @@ class PhoneDeviceIdentifierCompatibilityTest {
 
     @Test
     fun emptyLegacyIdentifierStillPrefersInternationalIdentityOnCdma() {
-        shadowOf(telephony).setPhoneType(PHONE_TYPE_CDMA)
+        shadowOf(telephony).setPhoneType(TelephonyManager.PHONE_TYPE_CDMA)
         shadowOf(telephony).setDeviceId("")
 
         assertEquals("imei-primary", PhoneUtils.deviceId)
