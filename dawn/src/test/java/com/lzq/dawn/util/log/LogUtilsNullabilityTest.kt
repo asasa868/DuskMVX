@@ -65,4 +65,24 @@ class LogUtilsNullabilityTest {
         assertEquals(1, messages.size)
         assertTrue(messages.single().contains("│ first${LogUtils.LINE_SEP}│ second"))
     }
+
+    @Test fun registeredFormatterFormatsItsMatchingValue() {
+        val messages = mutableListOf<String>()
+        LogUtils.init(
+            LogUtils.Config().setGlobalTag("formatter-check").setLogHeadSwitch(false)
+                .setOnConsoleOutputListener(object : LogClass.OnConsoleOutputListener {
+                    override fun onConsoleOutput(type: Int, tag: String?, content: String?) {
+                        content?.let(messages::add)
+                    }
+                }).addFormatter(object : LogClass.IFormatter<FormattedValue>() {
+                    override fun format(t: FormattedValue): String = "formatted:${t.value}"
+                }),
+        )
+
+        LogUtils.d(FormattedValue("value"))
+
+        assertTrue(messages.any { it.contains("formatted:value") })
+    }
+
+    private data class FormattedValue(val value: String)
 }

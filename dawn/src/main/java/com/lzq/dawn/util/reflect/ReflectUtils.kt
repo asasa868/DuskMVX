@@ -4,6 +4,7 @@ import java.lang.reflect.AccessibleObject
 import java.lang.reflect.Constructor
 import java.lang.reflect.Field
 import java.lang.reflect.InvocationHandler
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Member
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -368,22 +369,25 @@ class ReflectUtils private constructor(private val type: Class<*>, private val o
      * @return 包装对象的代理
      */
     fun <P> proxy(proxyType: Class<P>): P {
-        val isMap = objects is Map<*, *>
         val handler =
             InvocationHandler { _, method, args ->
                 val name = method.name
                 try {
                     return@InvocationHandler reflect(objects).method(name, *(args ?: emptyArray())).get<Any>()!!
                 } catch (e: ReflectException) {
-                    if (isMap) {
-                        val map = objects as MutableMap<String, Any>?
+                    val map = objects as? Map<*, *>
+                    if (map != null) {
                         val length = args?.size ?: 0
                         if (length == 0 && name.startsWith("get")) {
-                            return@InvocationHandler map!![property(name.substring(3))]!!
+                            return@InvocationHandler map[property(name.substring(3))]!!
                         } else if (length == 0 && name.startsWith("is")) {
-                            return@InvocationHandler map!![property(name.substring(2))]!!
+                            return@InvocationHandler map[property(name.substring(2))]!!
                         } else if (length == 1 && name.startsWith("set")) {
-                            map!![property(name.substring(3))] = args[0]
+                            try {
+                                MAP_PUT_METHOD.invoke(map, property(name.substring(3)), args[0])
+                            } catch (target: InvocationTargetException) {
+                                throw target.targetException
+                            }
                             return@InvocationHandler null
                         }
                     }
@@ -452,6 +456,9 @@ class ReflectUtils private constructor(private val type: Class<*>, private val o
     private class NULL
 
     companion object {
+        private val MAP_PUT_METHOD: Method =
+            Map::class.java.getMethod("put", Any::class.java, Any::class.java)
+
         // reflect
 
         /**
