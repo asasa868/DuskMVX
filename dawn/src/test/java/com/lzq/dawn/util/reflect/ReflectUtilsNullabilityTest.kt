@@ -11,26 +11,26 @@ import org.junit.Test
 class ReflectUtilsNullabilityTest {
     @Test fun constructorSelectsTheMostSpecificAssignableParameter() {
         val result = ReflectUtils.reflect(ConstructorTarget::class.java)
-            .newInstance(StringBuffer("value")).get<ConstructorTarget>()
+            .newInstance(StringBuffer("value")).get(ConstructorTarget::class.java)
 
         assertEquals("sequence:value", result?.selected)
     }
 
     @Test fun constructorRetainsNullableArgumentSupport() {
-        val result = ReflectUtils.reflect(NullableTarget::class.java).newInstance(null).get<NullableTarget>()
+        val result = ReflectUtils.reflect(NullableTarget::class.java).newInstance(null).get(NullableTarget::class.java)
 
         assertNotNull(result)
         assertNull(result?.value)
     }
 
     @Test fun methodSelectsTheMostSpecificAssignableParameter() {
-        val result = ReflectUtils.reflect(MethodTarget()).method("choose", StringBuffer("value")).get<String>()
+        val result = ReflectUtils.reflect(MethodTarget()).method("choose", StringBuffer("value")).get(String::class.java)
 
         assertEquals("sequence:value", result)
     }
 
     @Test fun methodRetainsNullableArgumentSupport() {
-        val result = ReflectUtils.reflect(NullableTarget("seed")).method("echo", null).get<String>()
+        val result = ReflectUtils.reflect(NullableTarget("seed")).method("echo", null).get(String::class.java)
 
         assertNull(result)
     }
@@ -42,8 +42,8 @@ class ReflectUtilsNullabilityTest {
     }
 
     @Test fun mapProxyRetainsGetterAndSetterBehavior() {
-        val values = mutableMapOf<String, Any>("title" to "before")
-        val proxy = ReflectUtils.reflect(values).proxy(MapBacked::class.java)
+        val values = mutableMapOf<String, Any?>("title" to "before")
+        val proxy = ReflectUtils.reflectMap(values).proxy(MapBacked::class.java)
 
         assertEquals("before", proxy.getTitle())
         proxy.setTitle("after")
@@ -54,8 +54,14 @@ class ReflectUtilsNullabilityTest {
     @Test fun objectAndNullResultsRetainTheirOriginalIdentity() {
         val target = MethodTarget()
 
-        assertSame(target, ReflectUtils.reflect(target).get<MethodTarget>())
-        assertNull(ReflectUtils.reflect(null).get<Any>())
+        assertSame(target, ReflectUtils.reflect(target).get(MethodTarget::class.java))
+        assertNull(ReflectUtils.reflect(null).get(Any::class.java))
+    }
+
+    @Test fun requestingAnIncompatibleWrappedTypeFailsImmediately() {
+        assertThrows(ClassCastException::class.java) {
+            ReflectUtils.reflect(MethodTarget()).get(String::class.java)
+        }
     }
 
     @Test fun unknownMethodRetainsTheReflectionFailure() {
@@ -65,14 +71,14 @@ class ReflectUtilsNullabilityTest {
     @Test fun finalFieldsCanBeReadWithoutPreparingThemForMutation() {
         val target = FieldTarget()
 
-        assertEquals("final", ReflectUtils.reflect(target).field("finalValue").get<String>())
-        assertEquals("static", ReflectUtils.reflect(FieldTarget::class.java).field("STATIC_FINAL").get<String>())
+        assertEquals("final", ReflectUtils.reflect(target).field("finalValue").get(String::class.java))
+        assertEquals("static", ReflectUtils.reflect(FieldTarget::class.java).field("STATIC_FINAL").get(String::class.java))
     }
 
     @Test fun mutableFieldsRetainTheirExistingWriteBehavior() {
         val target = FieldTarget()
 
-        assertSame(target, ReflectUtils.reflect(target).field("mutableValue", "after").get<FieldTarget>())
+        assertSame(target, ReflectUtils.reflect(target).field("mutableValue", "after").get(FieldTarget::class.java))
         assertEquals("after", target.mutableValue)
     }
 

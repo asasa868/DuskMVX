@@ -17,7 +17,11 @@ import java.util.Locale
  * @Author :  Lzq
  * @Desc : 反射
  */
-class ReflectUtils private constructor(private val type: Class<*>, private val objects: Any? = type) {
+class ReflectUtils private constructor(
+    private val type: Class<*>,
+    private val objects: Any? = type,
+    private val mapValues: MutableMap<String, Any?>? = null,
+) {
     // newInstance
 
     /**
@@ -168,7 +172,7 @@ class ReflectUtils private constructor(private val type: Class<*>, private val o
 
     private fun unwrap(`object`: Any): Any {
         return if (`object` is ReflectUtils) {
-            `object`.get<Any>()!!
+            `object`.get(Any::class.java)!!
         } else {
             `object`
         }
@@ -368,27 +372,26 @@ class ReflectUtils private constructor(private val type: Class<*>, private val o
      * @return 包装对象的代理
      */
     fun <P> proxy(proxyType: Class<P>): P {
-        val isMap = objects is Map<*, *>
         val handler =
             InvocationHandler { _, method, args ->
                 val name = method.name
-                try {
-                    return@InvocationHandler reflect(objects).method(name, *(args ?: emptyArray())).get<Any>()!!
-                } catch (e: ReflectException) {
-                    if (isMap) {
-                        val map = objects as MutableMap<String, Any>?
-                        val length = args?.size ?: 0
-                        if (length == 0 && name.startsWith("get")) {
-                            return@InvocationHandler map!![property(name.substring(3))]!!
-                        } else if (length == 0 && name.startsWith("is")) {
-                            return@InvocationHandler map!![property(name.substring(2))]!!
-                        } else if (length == 1 && name.startsWith("set")) {
-                            map!![property(name.substring(3))] = args[0]
-                            return@InvocationHandler null
-                        }
-                    }
-                    throw e
+                val values = mapValues
+                val length = args?.size ?: 0
+                if (values != null && length == 0 && name.startsWith("get")) {
+                    val key = property(name.substring(3))
+                    if (!values.containsKey(key)) throw NoSuchElementException("缺少映射键：$key")
+                    return@InvocationHandler values[key]
                 }
+                if (values != null && length == 0 && name.startsWith("is")) {
+                    val key = property(name.substring(2))
+                    if (!values.containsKey(key)) throw NoSuchElementException("缺少映射键：$key")
+                    return@InvocationHandler values[key]
+                }
+                if (values != null && length == 1 && name.startsWith("set")) {
+                    values[property(name.substring(3))] = args!![0]
+                    return@InvocationHandler null
+                }
+                return@InvocationHandler reflect(objects).method(name, *(args ?: emptyArray())).get(Any::class.java)
             }
         return proxyType.cast(
             Proxy.newProxyInstance(
@@ -429,12 +432,14 @@ class ReflectUtils private constructor(private val type: Class<*>, private val o
     }
 
     /**
-     * 获取包装对象，调用方需确保请求类型与实际对象相符。
+     * 按明确的类型读取包装对象。
      *
-     * @return 包装对象，原对象为空时返回空引用。
+     * @param valueType 预期的对象类型。
+     * @return 包装对象；原对象为空时返回空引用。
+     * @throws ClassCastException 原对象不是指定类型时抛出。
      */
-    fun <T> get(): T? {
-        return objects as T?
+    fun <T> get(valueType: Class<T>): T? {
+        return objects?.let(valueType::cast)
     }
 
     override fun hashCode(): Int {
@@ -442,7 +447,7 @@ class ReflectUtils private constructor(private val type: Class<*>, private val o
     }
 
     override fun equals(other: Any?): Boolean {
-        return other is ReflectUtils && objects == other.get<Any>()
+        return other is ReflectUtils && objects == other.objects
     }
 
     override fun toString(): String {
@@ -504,6 +509,16 @@ class ReflectUtils private constructor(private val type: Class<*>, private val o
         @Throws(ReflectException::class)
         fun reflect(objects: Any?): ReflectUtils {
             return ReflectUtils(objects?.javaClass ?: Any::class.java, objects)
+        }
+
+        /**
+         * 创建一个可供接口代理读取和修改的键值映射包装。
+         *
+         * @param values 使用字符串属性名的映射。
+         * @return [ReflectUtils] 实例。
+         */
+        fun reflectMap(values: MutableMap<String, Any?>): ReflectUtils {
+            return ReflectUtils(values.javaClass, values, values)
         }
 
         private fun forName(className: String): Class<*> {
