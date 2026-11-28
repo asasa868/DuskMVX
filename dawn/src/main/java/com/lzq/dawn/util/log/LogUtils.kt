@@ -781,7 +781,10 @@ object LogUtils {
          */
         fun <T : Any> addFormatter(type: Class<T>, iFormatter: IFormatter<T>?): Config {
             if (iFormatter != null) {
-                I_FORMATTER_MAP.put(type) { value -> iFormatter.format(type.cast(value)) }
+                I_FORMATTER_MAP.put(type) { value ->
+                    val typedValue = value?.let(type::cast)
+                    if (typedValue == null) null else iFormatter.format(typedValue)
+                }
             } else {
                 I_FORMATTER_MAP.remove(type)
             }
