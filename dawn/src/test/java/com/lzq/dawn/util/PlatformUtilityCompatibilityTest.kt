@@ -14,6 +14,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.telephony.TelephonyManager
 import androidx.core.app.NotificationCompat
+import androidx.core.os.BundleCompat
 import com.lzq.dawn.DawnBridge
 import com.lzq.dawn.util.app.AndroidVersion
 import com.lzq.dawn.util.components.intent.IntentUtils
@@ -154,6 +155,38 @@ class PlatformUtilityCompatibilityTest {
         assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
         assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
         assertNull(IntentUtils.getInstallAppIntent(null as Uri?))
+    }
+
+    @Test fun shareImageIntentGrantsReadPermissionForSingleUri() {
+        val uri = Uri.parse("content://example.provider/shared.png")
+
+        val chooser = IntentUtils.getShareTextImageIntent("图片", uri)
+        val shareIntent = requireNotNull(
+            BundleCompat.getParcelable(requireNotNull(chooser.extras), Intent.EXTRA_INTENT, Intent::class.java)
+        )
+        val sharedUri = BundleCompat.getParcelable(
+            requireNotNull(shareIntent.extras), Intent.EXTRA_STREAM, Uri::class.java
+        )
+
+        assertEquals(Intent.ACTION_SEND, shareIntent.action)
+        assertEquals(uri, sharedUri)
+        assertTrue(shareIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+    }
+
+    @Test fun shareImageIntentGrantsReadPermissionForMultipleUris() {
+        val uris = arrayListOf<Uri?>(Uri.parse("content://example.provider/shared.png"))
+
+        val chooser = IntentUtils.getShareTextImageIntent("图片", uris)
+        val shareIntent = requireNotNull(
+            BundleCompat.getParcelable(requireNotNull(chooser.extras), Intent.EXTRA_INTENT, Intent::class.java)
+        )
+        val sharedUris = BundleCompat.getParcelableArrayList(
+            requireNotNull(shareIntent.extras), Intent.EXTRA_STREAM, Uri::class.java
+        )
+
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, shareIntent.action)
+        assertEquals(uris, sharedUris)
+        assertTrue(shareIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
     }
 
     @Test fun shutdownIntentRetainsTheSupportedActionAndFlags() {

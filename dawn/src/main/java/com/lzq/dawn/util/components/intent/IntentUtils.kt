@@ -225,6 +225,7 @@ object IntentUtils {
         intent.putExtra(Intent.EXTRA_TEXT, content)
         intent.putExtra(Intent.EXTRA_STREAM, imageUri)
         intent.type = "image/*"
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         intent = Intent.createChooser(intent, "")
         return getIntent(intent, true)
     }
@@ -313,6 +314,7 @@ object IntentUtils {
         intent.putExtra(Intent.EXTRA_TEXT, content)
         intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
         intent.type = "image/*"
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         intent = Intent.createChooser(intent, "")
         return getIntent(intent, true)
     }
