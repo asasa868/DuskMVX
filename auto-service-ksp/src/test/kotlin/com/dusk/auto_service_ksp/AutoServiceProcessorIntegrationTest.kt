@@ -159,6 +159,8 @@ class AutoServiceProcessorIntegrationTest {
         return GradleRunner.create()
             .withProjectDir(fixture)
             .withGradleInstallation(File(System.getProperty("fixture.gradle.home")))
+            // 把 TestKit 的 Gradle 缓存放到项目树之外，避免依赖 POM 被 JitPack 当作项目产物扫描。
+            .withTestKitDir(File(System.getProperty("fixture.testkit.dir")))
             .withArguments(arguments)
             .forwardOutput()
     }

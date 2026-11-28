@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     kotlin("jvm")
     id("com.google.devtools.ksp")
@@ -31,7 +33,11 @@ tasks.test {
     systemProperty("processor.jar", tasks.jar.get().archiveFile.get().asFile.absolutePath)
     systemProperty("fixture.processor.jar", fixtureProcessorJar.get().archiveFile.get().asFile.absolutePath)
     systemProperty("fixture.gradle.home", gradle.gradleHomeDir!!.absolutePath)
-    systemProperty("fixture.output", layout.buildDirectory.dir("ksp-fixtures").get().asFile.absolutePath)
+    // JitPack 会扫描项目目录内的 *.pom，并把精确命中的依赖重写为项目坐标；
+    // TestKit 的 Gradle 缓存与夹具构建都必须落在项目树之外。
+    val testKitRoot = File(gradle.gradleUserHomeDir, "duskmvx-testkit")
+    systemProperty("fixture.testkit.dir", testKitRoot.absolutePath)
+    systemProperty("fixture.output", File(testKitRoot, "fixtures").absolutePath)
     doFirst {
         val runtimeJars = configurations.runtimeClasspath.get().files
         systemProperty("annotations.jar", runtimeJars.single { it.name.startsWith("auto-service-annotations-") }.absolutePath)
