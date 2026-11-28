@@ -74,7 +74,7 @@ class LogUtilsNullabilityTest {
                     override fun onConsoleOutput(type: Int, tag: String?, content: String?) {
                         content?.let(messages::add)
                     }
-                }).addFormatter(object : LogClass.IFormatter<FormattedValue>() {
+                }).addFormatter(FormattedValue::class.java, object : LogClass.IFormatter<FormattedValue>() {
                     override fun format(t: FormattedValue): String = "formatted:${t.value}"
                 }),
         )

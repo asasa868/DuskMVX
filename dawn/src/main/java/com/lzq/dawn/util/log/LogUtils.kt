@@ -12,8 +12,6 @@ import com.lzq.dawn.util.log.LogClass.OnFileOutputListener
 import com.lzq.dawn.util.log.LogFormatter.object2String
 import java.io.File
 import java.io.IOException
-import java.lang.reflect.ParameterizedType
-import java.lang.reflect.Type
 import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Collections
@@ -62,7 +60,7 @@ object LogUtils {
     private var config: Config = Config()
     private var simpleDateFormat: SimpleDateFormat? = null
     private val EXECUTOR = Executors.newSingleThreadExecutor()
-    private val I_FORMATTER_MAP = SimpleArrayMap<Class<*>?, IFormatter<*>>()
+    private val I_FORMATTER_MAP = SimpleArrayMap<Class<*>, (Any?) -> String?>()
 
     @JvmOverloads
     internal fun init(config: Config = Config()){
@@ -320,11 +318,8 @@ object LogUtils {
             return NULL
         }
         if (!I_FORMATTER_MAP.isEmpty()) {
-            val iFormatter = I_FORMATTER_MAP[getClassFromObject(`object`)]
-            if (iFormatter != null) {
-                // The lookup uses the runtime value class; SimpleArrayMap cannot retain the formatter type.
-                return (iFormatter as IFormatter<Any?>).format(`object`)
-            }
+            val formatter = I_FORMATTER_MAP[`object`.javaClass]
+            if (formatter != null) return formatter(`object`)
         }
         return object2String(`object`)
     }
@@ -577,64 +572,6 @@ object LogUtils {
         }
     }
 
-    private fun <T> getTypeClassFromParadigm(formatter: IFormatter<T>): Class<*>? {
-        val genericInterfaces = formatter.javaClass.genericInterfaces
-        var type: Type
-        type = if (genericInterfaces.size == 1) {
-            genericInterfaces[0]
-        } else {
-            formatter.javaClass.genericSuperclass
-        }
-        type = (type as ParameterizedType).actualTypeArguments[0]
-        while (type is ParameterizedType) {
-            type = type.rawType
-        }
-        var className = type.toString()
-        if (className.startsWith("class ")) {
-            className = className.substring(6)
-        } else if (className.startsWith("interface ")) {
-            className = className.substring(10)
-        }
-        try {
-            return Class.forName(className)
-        } catch (e: ClassNotFoundException) {
-            e.printStackTrace()
-        }
-        return null
-    }
-
-    private fun getClassFromObject(obj: Any): Class<*> {
-        val objClass: Class<*> = obj.javaClass
-        if (objClass.isAnonymousClass || objClass.isSynthetic) {
-            val genericInterfaces = objClass.genericInterfaces
-            var className: String
-            if (genericInterfaces.size == 1) { // interface
-                var type = genericInterfaces[0]
-                while (type is ParameterizedType) {
-                    type = type.rawType
-                }
-                className = type.toString()
-            } else { // abstract class or lambda
-                var type = objClass.genericSuperclass ?: return objClass
-                while (type is ParameterizedType) {
-                    type = type.rawType
-                }
-                className = type.toString()
-            }
-            if (className.startsWith("class ")) {
-                className = className.substring(6)
-            } else if (className.startsWith("interface ")) {
-                className = className.substring(10)
-            }
-            try {
-                return Class.forName(className)
-            } catch (e: ClassNotFoundException) {
-                e.printStackTrace()
-            }
-        }
-        return objClass
-    }
-
     @IntDef(V, D, I, W, E, A)
     @Retention(AnnotationRetention.SOURCE)
     annotation class TYPE
@@ -835,9 +772,18 @@ object LogUtils {
             return this
         }
 
-        fun <T> addFormatter(iFormatter: IFormatter<T>?): Config {
+        /**
+         * 为指定运行时类型注册日志格式化器。
+         *
+         * @param type 格式化器支持的运行时类型。
+         * @param iFormatter 格式化器；传入空值时移除该类型的配置。
+         * @return 当前配置实例。
+         */
+        fun <T : Any> addFormatter(type: Class<T>, iFormatter: IFormatter<T>?): Config {
             if (iFormatter != null) {
-                I_FORMATTER_MAP.put(getTypeClassFromParadigm(iFormatter), iFormatter)
+                I_FORMATTER_MAP.put(type) { value -> iFormatter.format(type.cast(value)) }
+            } else {
+                I_FORMATTER_MAP.remove(type)
             }
             return this
         }
