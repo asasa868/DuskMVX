@@ -7,27 +7,30 @@ import androidx.lifecycle.Lifecycle
  * className :ActivityLifecycleCallbacks
  * createTime :2022/7/8 15:48
  *
+ * 可继承并按需覆写回调，通过 ActivityUtils 或 DawnBridge 注册以观察生命周期。
+ * 默认回调为空实现；移除注册后停止接收对应作用域的事件。
+ *
  * @Author :  Lzq
  */
-class ActivityLifecycleCallbacks {
-    fun onActivityCreated(activity: Activity) { /**/
+open class ActivityLifecycleCallbacks {
+    open fun onActivityCreated(activity: Activity) { /**/
     }
 
-    fun onActivityStarted(activity: Activity) { /**/
+    open fun onActivityStarted(activity: Activity) { /**/
     }
 
-    fun onActivityResumed(activity: Activity) { /**/
+    open fun onActivityResumed(activity: Activity) { /**/
     }
 
-    fun onActivityPaused(activity: Activity) { /**/
+    open fun onActivityPaused(activity: Activity) { /**/
     }
 
-    fun onActivityStopped(activity: Activity) { /**/
+    open fun onActivityStopped(activity: Activity) { /**/
     }
 
-    fun onActivityDestroyed(activity: Activity) { /**/
+    open fun onActivityDestroyed(activity: Activity) { /**/
     }
 
-    fun onLifecycleChanged(activity: Activity, event: Lifecycle.Event?) { /**/
+    open fun onLifecycleChanged(activity: Activity, event: Lifecycle.Event?) { /**/
     }
 }
