@@ -151,7 +151,8 @@ def main(arguments):
                     output.addfile(member, io.BytesIO(contents))
                     source_hashes[relative] = hashlib.sha256(contents).hexdigest()
         archive_hash = hashlib.sha256(archive.read_bytes()).hexdigest()
-        (artifact / "source-manifest.json").write_text(json.dumps({"files": source_hashes, "archiveSha256": archive_hash}, indent=2) + "\n", encoding="utf-8")
+        (artifact / "source-manifest.json").write_text(json.dumps({"files": source_hashes, "archiveSha256": archive_hash,
+                                                                  "buildArguments": arguments}, indent=2) + "\n", encoding="utf-8")
         remote_archive = snapshot + '/source.tgz'
         code = run(['scp', '-q', str(archive), host + ':' + remote_archive], log, environment)
         if code:
@@ -169,7 +170,10 @@ def main(arguments):
                     if (not target.is_relative_to(artifact.resolve())
                             or not (member.isfile() or member.isdir())
                             or not member.name.startswith(('dawn/build/', 'app/build/', 'auto-service-ksp/build/',
-                                                           'login/build/', 'main-compose/build/', 'buildSrc/build/'))):
+                                                           'login/build/', 'main-compose/build/', 'buildSrc/build/',
+                                                           'examples/quick-start/app/build/',
+                                                           'examples/gradual-integration/app/build/',
+                                                           'scripts/api-metadata/build/'))):
                         code = code or 1
                         raise ValueError('报告包含不安全路径或文件类型')
                 source.extractall(artifact)

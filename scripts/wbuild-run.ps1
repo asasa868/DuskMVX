@@ -20,6 +20,23 @@ if (-not $env:ANDROID_HOME) { throw '构建机必须配置安卓开发工具目�
 # 仅配置远端必需的开发工具路径，不同步开发机私密属性；盘符冒号按属性文件规则转义。
 'sdk.dir=' + $env:ANDROID_HOME.Replace([char]92,[char]47).Replace(':', '\:') | Set-Content -LiteralPath local.properties -Encoding Ascii
 $env:CI = 'true'
+# 消费者的真实 POSIX shell 场景使用构建机既有 Git for Windows，记录实际路径。
+if (-not (Get-Command sh -ErrorAction SilentlyContinue)) {
+    $gitCommand = Get-Command git -ErrorAction SilentlyContinue
+    if ($gitCommand) {
+        $gitRoot = Split-Path (Split-Path $gitCommand.Source -Parent) -Parent
+        $shellDirectory = Join-Path $gitRoot 'bin'
+        if (Test-Path -LiteralPath (Join-Path $shellDirectory 'sh.exe')) {
+            $env:Path = $shellDirectory + [IO.Path]::PathSeparator + $env:Path
+        }
+    }
+}
+$shellCommand = Get-Command sh -ErrorAction SilentlyContinue
+if ($shellCommand) {
+    Write-Output ('实际 POSIX shell：' + $shellCommand.Source)
+    & $shellCommand.Source --version
+    if ($LASTEXITCODE -ne 0) { throw 'POSIX shell 预检失败' }
+}
 
 function ConvertTo-JavaCommandArgument([string]$Value) {
     # 成对引号保证命令处理器始终包裹元字符，反斜杠按启动器规则转义。
@@ -58,7 +75,7 @@ try {
 }
 Write-Output ('结束时间：' + [DateTime]::UtcNow.ToString('o') + ' 退出码=' + $code)
 # 单目录同样保留数组类型，避免原生命令展开字符串时逐字符传参。
-$paths = @(@('dawn/build/reports','dawn/build/test-results','dawn/build/outputs','dawn/build/publications','dawn/build/candidate-repository','app/build/reports','app/build/test-results','app/build/outputs','auto-service-ksp/build/reports','auto-service-ksp/build/test-results','auto-service-ksp/build/ksp-fixtures','login/build/reports','login/build/test-results','main-compose/build/reports','main-compose/build/test-results','buildSrc/build/reports','buildSrc/build/test-results') | Where-Object { Test-Path -LiteralPath $_ })
+$paths = @(@('dawn/build/reports','dawn/build/test-results','dawn/build/outputs','dawn/build/publications','dawn/build/candidate-repository','app/build/reports','app/build/test-results','app/build/outputs','auto-service-ksp/build/reports','auto-service-ksp/build/test-results','auto-service-ksp/build/ksp-fixtures','login/build/reports','login/build/test-results','main-compose/build/reports','main-compose/build/test-results','buildSrc/build/reports','buildSrc/build/test-results','examples/quick-start/app/build/reports','examples/quick-start/app/build/test-results','examples/quick-start/app/build/outputs','examples/gradual-integration/app/build/reports','examples/gradual-integration/app/build/test-results','examples/gradual-integration/app/build/outputs','scripts/api-metadata/build/reports','scripts/api-metadata/build/test-results','scripts/api-metadata/build/outputs') | Where-Object { Test-Path -LiteralPath $_ })
 if ($paths.Count -gt 0) {
     & tar -czf reports.tgz @paths
     if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }

@@ -256,7 +256,9 @@ class ForwardingTest(unittest.TestCase):
         self.assertFalse(list((self.root / "build/wbuild").glob("*/reports.tgz")))
 
     def test_additional_module_reports_are_returned_as_verification_evidence(self):
-        for module in ("login", "main-compose", "buildSrc"):
+        for module in ("login", "main-compose", "buildSrc",
+                       "examples/quick-start/app", "examples/gradual-integration/app",
+                       "scripts/api-metadata"):
             with self.subTest(module=module):
                 self.archive_member = module + "/build/reports/result.txt"
                 self.assertEqual(0, self.invoke(["help"]))
