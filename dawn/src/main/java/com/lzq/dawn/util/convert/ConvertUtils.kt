@@ -599,7 +599,7 @@ object ConvertUtils {
     fun inputStream2Bytes(`is`: InputStream?): ByteArray? {
         return if (`is` == null) {
             null
-        } else input2OutputStream(`is`)!!.toByteArray()
+        } else input2OutputStream(`is`)?.toByteArray()
     }
 
     /**
@@ -702,12 +702,13 @@ object ConvertUtils {
     fun inputStream2Lines(
         `is`: InputStream?, charsetName: String = ""
     ): List<String>? {
+        if (`is` == null) return null
         var reader: BufferedReader? = null
         return try {
             val list: MutableList<String> = ArrayList()
             reader = BufferedReader(InputStreamReader(`is`, getSafeCharset(charsetName)))
-            var line: String
-            while (reader.readLine().also { line = it } != null) {
+            while (true) {
+                val line = reader.readLine() ?: break
                 list.add(line)
             }
             list

@@ -1967,6 +1967,7 @@ object ActivityUtils {
     private fun startActivities(
         intents: Array<Intent>, context: Context, options: Bundle?
     ) {
+        if (intents.isEmpty()) return
         if (context !is Activity) {
             for (intent in intents) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

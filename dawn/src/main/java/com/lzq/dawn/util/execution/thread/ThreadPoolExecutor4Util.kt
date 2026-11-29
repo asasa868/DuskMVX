@@ -42,7 +42,7 @@ class ThreadPoolExecutor4Util internal constructor(
 
     override fun afterExecute(
         r: Runnable,
-        t: Throwable,
+        t: Throwable?,
     ) {
         mSubmittedCount.decrementAndGet()
         super.afterExecute(r, t)
@@ -50,16 +50,23 @@ class ThreadPoolExecutor4Util internal constructor(
 
     override fun execute(command: Runnable) {
         if (this.isShutdown) {
-            return
+            throw RejectedExecutionException("线程池已关闭")
         }
         mSubmittedCount.incrementAndGet()
         try {
             super.execute(command)
-        } catch (ignore: RejectedExecutionException) {
-            Log.e("ThreadUtils", "This will not happen!")
-            mWorkQueue.offer(command)
+        } catch (error: RejectedExecutionException) {
+            if (isShutdown || !mWorkQueue.offer(command)) {
+                mSubmittedCount.decrementAndGet()
+                throw error
+            }
+            if (isShutdown && mWorkQueue.remove(command)) {
+                mSubmittedCount.decrementAndGet()
+                throw error
+            }
         } catch (t: Throwable) {
             mSubmittedCount.decrementAndGet()
+            throw t
         }
     }
 

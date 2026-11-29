@@ -434,15 +434,14 @@ object FileIOUtils {
         }
         var fc: FileChannel? = null
         return try {
-            fc = FileOutputStream(file, append).channel
-            if (fc == null) {
-                Log.e("FileIOUtils", "fc is null.")
-                return false
-            }
-            val mbb = fc.map(FileChannel.MapMode.READ_WRITE, fc.size(), bytes.size.toLong())
-            mbb.put(bytes)
-            if (isForce) {
-                mbb.force()
+            fc = RandomAccessFile(file, "rw").channel
+            if (!append) fc.truncate(0)
+            if (bytes.isNotEmpty()) {
+                val mbb = fc.map(FileChannel.MapMode.READ_WRITE, fc.size(), bytes.size.toLong())
+                mbb.put(bytes)
+                if (isForce) mbb.force()
+            } else if (isForce) {
+                fc.force(true)
             }
             true
         } catch (e: IOException) {
@@ -618,7 +617,6 @@ object FileIOUtils {
         }
         var reader: BufferedReader? = null
         return try {
-            var line: String
             var curLine = 1
             val list: MutableList<String> = ArrayList()
             reader = if (DawnBridge.isSpace(charsetName)) {
@@ -628,10 +626,8 @@ object FileIOUtils {
                     InputStreamReader(FileInputStream(file), charsetName)
                 )
             }
-            while (reader.readLine().also { line = it } != null) {
-                if (curLine > end) {
-                    break
-                }
+            while (curLine <= end) {
+                val line = reader.readLine() ?: break
                 if (st <= curLine && curLine <= end) {
                     list.add(line)
                 }

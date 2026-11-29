@@ -83,7 +83,10 @@ public object DawnRoom {
             transactionExecutor = b.transactionExecutor ?: a.transactionExecutor,
             enableMultiInstanceInvalidation = a.enableMultiInstanceInvalidation || b.enableMultiInstanceInvalidation,
             autoCloseTimeoutMs = b.autoCloseTimeoutMs ?: a.autoCloseTimeoutMs,
-            autoCloseTimeUnit = b.autoCloseTimeUnit ?: a.autoCloseTimeUnit
+            autoCloseTimeUnit = b.autoCloseTimeUnit ?: a.autoCloseTimeUnit,
+            enforceReleaseSafety = b.enforceReleaseSafety,
+            queryCallback = b.queryCallback ?: a.queryCallback,
+            queryCallbackExecutor = b.queryCallbackExecutor ?: a.queryCallbackExecutor
         )
     }
     /** 数据库状态信息。 */

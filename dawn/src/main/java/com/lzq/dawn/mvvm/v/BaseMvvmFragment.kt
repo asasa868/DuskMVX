@@ -52,6 +52,7 @@ abstract class BaseMvvmFragment<out VB : ViewBinding, out VM : IBaseMvvmViewMode
 
     private fun observerViewState() {
         mViewModel.getViewState().observe(viewLifecycleOwner) { viewState ->
+            if (viewState === com.lzq.dawn.base.state.BaseViewState.Default) hideLoading()
             viewState.doOnLoading {
                 showLoading()
             }.doOnSuccess {

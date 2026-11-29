@@ -98,6 +98,20 @@ class PageLifecycleTest {
     }
 
     @Test
+    fun neutralStateHidesLoadingWhileTheFragmentRemainsActive() {
+        val host = host()
+        val fragment = MvvmPage()
+        host.supportFragmentManager.beginTransaction().add(CONTAINER, fragment).commitNow()
+        fragment.vm.getViewState().value = BaseViewState.Loading
+        assertEquals(1, fragment.loads)
+
+        fragment.vm.getViewState().value = BaseViewState.Default
+
+        assertEquals(1, fragment.hides)
+        assertTrue(fragment.vm.getViewState().hasActiveObservers())
+    }
+
+    @Test
     fun backStackRecreatesViewAndReleasesOldOwner() {
         val host = host()
         val fragment = MvvmPage()
@@ -277,6 +291,7 @@ class PageLifecycleTest {
     class MvvmPage : BaseMvvmFragment<TestBinding, TestMvvmModel>() {
         val vm = TestMvvmModel()
         var loads = 0
+        var hides = 0
         var observerInstalledBeforeInitialization = false
         override fun createBinding() = TestBinding(FrameLayout(requireContext()))
         override fun createViewModel() = vm
@@ -289,7 +304,7 @@ class PageLifecycleTest {
         override fun onConnected(networkType: NetworkType?) = Unit
         override fun onDisconnected() = Unit
         override fun showLoading(content: String?) { loads++ }
-        override fun hideLoading() = Unit
+        override fun hideLoading() { hides++ }
     }
 
     /**

@@ -1,11 +1,11 @@
 package com.lzq.dawn.util.execution.thread
 
-import android.util.Log
 import androidx.annotation.CallSuper
 import java.util.Timer
 import java.util.TimerTask
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * @Name :Task
@@ -18,6 +18,7 @@ abstract class Task<T>() : Runnable {
      * 当前线程状态
      */
     private val state = AtomicInteger(NEW)
+    private val cleaned = AtomicBoolean()
 
     @Volatile
     private var isSchedule = false
@@ -58,62 +59,68 @@ abstract class Task<T>() : Runnable {
     abstract fun onFail(t: Throwable)
 
     override fun run() {
-        if (isSchedule) {
-            if (runner == null) {
-                // 如果当前值 {@code ==} 是预期值，则自动将值设置为给定的更新值。
-                if (!state.compareAndSet(NEW, RUNNING)) {
+        val scheduled = isSchedule
+        val result = try {
+            synchronized(state) {
+                if (scheduled) {
+                    if (state.get() == NEW) state.set(RUNNING)
+                    // 同一周期任务的前次计算未结束时不重入。
+                    if (state.get() != RUNNING || runner != null) return
+                } else if (!state.compareAndSet(NEW, RUNNING)) {
                     return
                 }
                 runner = Thread.currentThread()
-                if (mTimeoutListener != null) {
-                    Log.w("ThreadUtils", "Scheduled task doesn't support timeout.")
-                }
-            } else {
-                if (state.get() != RUNNING) {
-                    return
-                }
-            }
-        } else {
-            // 如果当前值 {@code ==} 是预期值，则自动将值设置为给定的更新值。
-            if (!state.compareAndSet(NEW, RUNNING)) {
-                return
-            }
-            runner = Thread.currentThread()
-            if (mTimeoutListener != null) {
-                mTimer = Timer()
-                mTimer!!.schedule(
-                    object : TimerTask() {
-                        override fun run() {
-                            if (!isDone && mTimeoutListener != null) {
+                if (!scheduled && mTimeoutListener != null) {
+                    mTimer = Timer("DuskMVX-task-timeout", true)
+                    mTimer!!.schedule(
+                        object : TimerTask() {
+                            override fun run() {
                                 timeout()
-                                mTimeoutListener!!.onTimeout()
-                                onDone()
                             }
-                        }
-                    },
-                    mTimeoutMillis,
-                )
+                        },
+                        mTimeoutMillis,
+                    )
+                }
             }
+            doInBackground()
+        } catch (error: Throwable) {
+            try {
+                if (state.compareAndSet(RUNNING, EXCEPTIONAL)) deliverCompletion { onFail(error) }
+            } finally {
+                synchronized(state) { runner = null }
+            }
+            return
+        }
+        try {
+            if (scheduled) {
+                if (state.get() == RUNNING) {
+                    val started = AtomicBoolean()
+                    try {
+                        getDeliver().execute {
+                            started.set(true)
+                            if (state.get() == RUNNING) onSuccess(result)
+                        }
+                    } catch (error: RuntimeException) {
+                        if (!started.get() && state.compareAndSet(RUNNING, EXCEPTIONAL)) onDone()
+                        throw error
+                    }
+                }
+            } else if (state.compareAndSet(RUNNING, COMPLETING)) {
+                deliverCompletion { onSuccess(result) }
+            }
+        } finally {
+            synchronized(state) { runner = null }
         }
     }
 
     @JvmOverloads
     fun cancel(mayInterruptIfRunning: Boolean = true) {
         synchronized(state) {
-            if (state.get() > RUNNING) {
-                return
-            }
-            state.set(CANCELLED)
+            val previous = state.get()
+            if (previous > RUNNING || !state.compareAndSet(previous, CANCELLED)) return
+            if (mayInterruptIfRunning) runner?.interrupt()
         }
-        if (mayInterruptIfRunning) {
-            if (runner != null) {
-                runner!!.interrupt()
-            }
-        }
-        getDeliver().execute {
-            onCancel()
-            onDone()
-        }
+        deliverCompletion { onCancel() }
     }
 
     val isCanceled: Boolean
@@ -133,6 +140,9 @@ abstract class Task<T>() : Runnable {
         timeoutMillis: Long,
         listener: OnTimeoutListener?,
     ): Task<T> {
+        require(timeoutMillis >= 0 && timeoutMillis <= Long.MAX_VALUE - System.currentTimeMillis()) {
+            "超时时间必须在计时器可表示范围内"
+        }
         mTimeoutMillis = timeoutMillis
         mTimeoutListener = listener
         return this
@@ -143,14 +153,30 @@ abstract class Task<T>() : Runnable {
     }
 
     private fun timeout() {
+        val listener: OnTimeoutListener?
         synchronized(state) {
-            if (state.get() > RUNNING) {
-                return
-            }
-            state.set(TIMEOUT)
+            if (!state.compareAndSet(RUNNING, TIMEOUT)) return
+            listener = mTimeoutListener
+            runner?.interrupt()
         }
-        if (runner != null) {
-            runner!!.interrupt()
+        try {
+            deliverCompletion { listener?.onTimeout() }
+        } catch (error: RuntimeException) {
+            android.util.Log.e("ThreadUtils", "超时回调投递失败", error)
+        }
+    }
+
+    /** 投递被拒绝时也释放终态资源，不重复调用用户回调。 */
+    private fun deliverCompletion(callback: () -> Unit) {
+        val started = AtomicBoolean()
+        try {
+            getDeliver().execute {
+                started.set(true)
+                try { callback() } finally { onDone() }
+            }
+        } catch (error: RuntimeException) {
+            if (!started.get()) onDone()
+            throw error
         }
     }
 
@@ -160,9 +186,10 @@ abstract class Task<T>() : Runnable {
 
     @CallSuper
     protected fun onDone() {
+        if (!cleaned.compareAndSet(false, true)) return
         ThreadUtils.TASK_POOL_MAP.remove(this)
-        if (mTimer != null) {
-            mTimer!!.cancel()
+        synchronized(state) {
+            mTimer?.cancel()
             mTimer = null
             mTimeoutListener = null
         }

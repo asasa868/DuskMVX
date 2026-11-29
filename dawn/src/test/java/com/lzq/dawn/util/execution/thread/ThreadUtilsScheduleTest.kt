@@ -3,6 +3,7 @@ package com.lzq.dawn.util.execution.thread
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -137,6 +138,85 @@ class ThreadUtilsScheduleTest {
         awaitIndependentTimerDispatch()
         assertEquals(1, executor.dispatches.get())
         assertFalse(ThreadUtils.TASK_POOL_MAP.containsKey(task))
+    }
+
+    @Test fun synchronousTerminalCallbackFailuresDoNotBreakLaterTimerDispatches() {
+        for (backgroundFailure in listOf(false, true)) {
+            val callbacks = AtomicInteger()
+            val delivered = CountDownLatch(1)
+            val task = object : Task<Unit>() {
+                init { setDeliver(Executor { it.run() }) }
+                override fun doInBackground() {
+                    if (backgroundFailure) throw IllegalStateException("后台失败")
+                }
+                private fun failCallback(): Unit {
+                    callbacks.incrementAndGet()
+                    delivered.countDown()
+                    throw IllegalArgumentException("同步回调失败")
+                }
+                override fun onSuccess(result: Unit) = failCallback()
+                override fun onFail(t: Throwable) = failCallback()
+                override fun onCancel() = Unit
+            }
+            try {
+                ThreadUtils.executeByCustomWithDelay(executor(), task, 20L, TimeUnit.MILLISECONDS)
+                assertTrue(delivered.await(5L, TimeUnit.SECONDS))
+                awaitIndependentTimerDispatch()
+
+                assertEquals(1, callbacks.get())
+                assertTrue(task.isDone)
+                assertFalse(ThreadUtils.TASK_POOL_MAP.containsKey(task))
+            } finally { task.cancel(false) }
+        }
+    }
+
+    @Test fun synchronousPeriodicCallbackFailureStopsTheTaskAndPreservesOtherTimers() {
+        val computations = AtomicInteger()
+        val callbacks = AtomicInteger()
+        val canceled = CountDownLatch(1)
+        val task = object : Task<Int>() {
+            init { setDeliver(Executor { it.run() }) }
+            override fun doInBackground(): Int = computations.incrementAndGet()
+            override fun onSuccess(result: Int) {
+                callbacks.incrementAndGet()
+                throw IllegalArgumentException("同步周期回调失败")
+            }
+            override fun onFail(t: Throwable) = throw AssertionError("后台计算不得失败", t)
+            override fun onCancel() { canceled.countDown() }
+        }
+        val executor = executor()
+        try {
+            ThreadUtils.executeByCustomAtFixRate(executor, task, 20L, TimeUnit.MILLISECONDS)
+            assertTrue(canceled.await(5L, TimeUnit.SECONDS))
+            awaitIndependentTimerDispatch()
+            task.run()
+
+            assertEquals(1, computations.get())
+            assertEquals(1, callbacks.get())
+            assertEquals(1, executor.dispatches.get())
+            assertTrue(task.isCanceled)
+            assertFalse(ThreadUtils.TASK_POOL_MAP.containsKey(task))
+        } finally { task.cancel(false) }
+    }
+
+    @Test fun immediateSynchronousCallbackFailureStillThrowsTheOriginalException() {
+        val expected = IllegalArgumentException("即时回调失败")
+        val task = object : Task<Unit>() {
+            init { setDeliver(Executor { it.run() }) }
+            override fun doInBackground() = Unit
+            override fun onSuccess(result: Unit) = throw expected
+            override fun onFail(t: Throwable) = throw AssertionError("后台计算不得失败", t)
+            override fun onCancel() = Unit
+        }
+        try {
+            val actual = assertThrows(IllegalArgumentException::class.java) {
+                ThreadUtils.executeByCustom(executor(), task)
+            }
+
+            assertSame(expected, actual)
+            assertTrue(task.isDone)
+            assertFalse(ThreadUtils.TASK_POOL_MAP.containsKey(task))
+        } finally { task.cancel(false) }
     }
 
     private fun awaitIndependentTimerDispatch() {

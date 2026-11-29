@@ -1,6 +1,6 @@
 package com.lzq.dawn.mvvm.vm
 
-import androidx.compose.ui.platform.AndroidUiDispatcher
+import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.lzq.dawn.base.controller.BaseRootViewModel
@@ -44,9 +44,15 @@ abstract class BaseMvvmViewModel<M : IBaseRootRepository> : BaseRootViewModel<M>
                 flow
                     .onStart { _baseViewState.value = BaseViewState.Loading }
                     .onCompletion { cause -> if (cause == null) _baseViewState.value = BaseViewState.Success }
-                    .catch { _baseViewState.value = BaseViewState.Error(msg = it.localizedMessage) }
-                    .flowOn(AndroidUiDispatcher.Main)
+                    .catch {
+                        if (it is java.util.concurrent.CancellationException) throw it
+                        _baseViewState.value = BaseViewState.Error(msg = it.localizedMessage)
+                    }
+                    .flowOn(Dispatchers.Main)
                     .collect { success.onSuccess(it) }
+            } catch (e: java.util.concurrent.CancellationException) {
+                _baseViewState.value = BaseViewState.Default
+                throw e
             } catch (e: Exception) {
                 _baseViewState.value = BaseViewState.Error(msg = e.localizedMessage)
             }
@@ -64,11 +70,15 @@ abstract class BaseMvvmViewModel<M : IBaseRootRepository> : BaseRootViewModel<M>
                     .onStart { _baseViewState.value = BaseViewState.Loading }
                     .onCompletion { cause -> if (cause == null) _baseViewState.value = BaseViewState.Success }
                     .catch {
+                        if (it is java.util.concurrent.CancellationException) throw it
                         _baseViewState.value = BaseViewState.Error(msg = it.localizedMessage)
                         failure.onFailure(it)
                     }
-                    .flowOn(AndroidUiDispatcher.Main)
+                    .flowOn(Dispatchers.Main)
                     .collect { success.onSuccess(it) }
+            } catch (e: java.util.concurrent.CancellationException) {
+                _baseViewState.value = BaseViewState.Default
+                throw e
             } catch (e: Exception) {
                 _baseViewState.value = BaseViewState.Error(msg = e.localizedMessage)
                 failure.onFailure(e)

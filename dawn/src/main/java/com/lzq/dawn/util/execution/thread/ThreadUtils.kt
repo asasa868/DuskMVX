@@ -1049,21 +1049,35 @@ object ThreadUtils {
         period: Long,
         unit: TimeUnit?,
     ) {
+        require(delay >= 0)
+        if (delay != 0L) {
+            require(unit != null && unit.toMillis(delay) <= Long.MAX_VALUE - System.currentTimeMillis())
+        }
         synchronized(TASK_POOL_MAP) {
+            if (task.isDone) return
             if (TASK_POOL_MAP[task] != null) {
                 Log.e("ThreadUtils", "Task can only be executed once.")
                 return
             }
             TASK_POOL_MAP.put(task, pool)
+            if (task.isDone) {
+                TASK_POOL_MAP.remove(task)
+                return
+            }
         }
         if (period == 0L) {
             if (delay == 0L) {
-                pool.execute(task)
+                try {
+                    pool.execute(task)
+                } catch (error: RuntimeException) {
+                    TASK_POOL_MAP.remove(task)
+                    throw error
+                }
             } else {
                 val timerTask: TimerTask =
                     object : TimerTask() {
                         override fun run() {
-                            pool.execute(task)
+                            dispatchScheduledTask(pool, task)
                         }
                     }
                 TIMER.schedule(timerTask, unit!!.toMillis(delay))
@@ -1090,9 +1104,7 @@ object ThreadUtils {
         TIMER.schedule(
             object : TimerTask() {
                 override fun run() {
-                    if (task.isDone || pool.isShutdown) return
-                    pool.execute(task)
-                    if (task.isDone || pool.isShutdown) return
+                    if (!dispatchScheduledTask(pool, task)) return
                     val nowMillis = SystemClock.elapsedRealtime()
                     val nextTimeMillis = nextFixedRateExecution(scheduledTimeMillis, nowMillis, periodMillis)
                     scheduleFixedRateDispatch(pool, task, nextTimeMillis, periodMillis)
@@ -1100,6 +1112,35 @@ object ThreadUtils {
             },
             maxOf(0L, scheduledTimeMillis - SystemClock.elapsedRealtime()),
         )
+    }
+
+    /** 线程池关闭、提交竞态或同步回调异常只结束对应任务，不能终止共用计时线程。 */
+    private fun <T> dispatchScheduledTask(pool: ExecutorService, task: Task<T>): Boolean {
+        if (task.isDone) return false
+        if (pool.isShutdown) {
+            cancelScheduledTask(task)
+            return false
+        }
+        try {
+            pool.execute(task)
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            cancelScheduledTask(task)
+            return false
+        } catch (error: RuntimeException) {
+            Log.e("ThreadUtils", "定时任务同步执行失败", error)
+            cancelScheduledTask(task)
+            return false
+        }
+        if (pool.isShutdown) cancelScheduledTask(task)
+        return !task.isDone
+    }
+
+    private fun cancelScheduledTask(task: Task<*>) {
+        try {
+            task.cancel(false)
+        } catch (error: RuntimeException) {
+            Log.e("ThreadUtils", "定时任务取消回调失败", error)
+        }
     }
 
     internal fun nextFixedRateExecution(scheduledTimeMillis: Long, nowMillis: Long, periodMillis: Long): Long {

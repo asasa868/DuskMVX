@@ -1125,6 +1125,7 @@ object EncryptUtils {
             iS[i] = tmp
         }
         val ret = ByteArray(data.size)
+        j = 0
         var i = 0
         var k: Int
         var t: Int

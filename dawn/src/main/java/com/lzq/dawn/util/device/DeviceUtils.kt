@@ -111,11 +111,11 @@ object DeviceUtils {
          * @return 返回 MAC 地址。
          */
         get() {
-            val macAddress = getMacAddress(*(null as Array<String?>?)!!)
+            val macAddress = getMacAddress()
             if (!TextUtils.isEmpty(macAddress)) {
                 return macAddress
             }
-            return getMacAddress(*(null as Array<String?>?)!!)
+            return getMacAddress()
         }
 
     /**

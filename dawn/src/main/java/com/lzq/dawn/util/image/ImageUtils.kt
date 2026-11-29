@@ -268,12 +268,14 @@ object ImageUtils {
         if (`is` == null) {
             return null
         }
-        val options = BitmapFactory.Options()
-        options.inJustDecodeBounds = true
-        BitmapFactory.decodeStream(`is`, null, options)
-        options.inSampleSize = calculateInSampleSize(options, maxWidth, maxHeight)
-        options.inJustDecodeBounds = false
-        return BitmapFactory.decodeStream(`is`, null, options)
+        // 输入流可能不能复位，保留编码字节供边界及像素两次解码，仍由调用方关闭流。
+        val data = try {
+            `is`.readBytes()
+        } catch (error: IOException) {
+            error.printStackTrace()
+            return null
+        }
+        return getBitmap(data, 0, maxWidth, maxHeight)
     }
 
     /**
