@@ -2037,9 +2037,8 @@ object ActivityUtils {
         if (len <= 0) {
             return null
         }
-        val pairs: Array<Pair<View, String>> = mutableListOf<Pair<View, String>>().toTypedArray()
-        for (i in 0 until len) {
-            pairs[i] = Pair.create(sharedElements[i], sharedElements[i].transitionName)
+        val pairs = Array(len) { index ->
+            Pair.create(sharedElements[index], sharedElements[index].transitionName)
         }
         return ActivityOptionsCompat.makeSceneTransitionAnimation(activity, *pairs).toBundle()
     }
