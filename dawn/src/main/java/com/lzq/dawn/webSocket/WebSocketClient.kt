@@ -6,6 +6,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,8 +29,10 @@ import kotlin.math.pow
  * @property url WebSocket 服务器 URL
  * @property config WebSocket 配置选项
  * @property strategy WebSocket 事件处理策略
+ *
+ * 构造后立即连接；持有者应在不再使用时调用 [close] 释放连接和协程。
  */
-class WebSocketClient private constructor(
+class WebSocketClient(
     private val url: String,
     private val config: WebSocketConfig = WebSocketConfig(),
     private val strategy: WebSocketStrategy = DefaultWebSocketStrategy(),
@@ -37,10 +40,12 @@ class WebSocketClient private constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
+    private val connectionLock = Any()
+    @Volatile private var closed = false
 
     private val messageQueue = Channel<String>(config.messageQueueCapacity)
 
-    //OkhttpClient 实例
+    // 每个客户端独立持有连接配置。
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder().connectTimeout(config.connectionConfig.connectTimeout, TimeUnit.SECONDS)
             .readTimeout(config.connectionConfig.readTimeout, TimeUnit.SECONDS)
@@ -48,7 +53,7 @@ class WebSocketClient private constructor(
     }
 
     private var webSocket: WebSocket? = null
-    private var isConnected = false
+    @Volatile private var isConnected = false
     private var retryCount = 0
 
     init {
@@ -69,29 +74,46 @@ class WebSocketClient private constructor(
     }
 
     private fun connect() {
-        val request = Request.Builder().url(url).build()
-        webSocket = client.newWebSocket(request, ClientWebSocketListener())
+        synchronized(connectionLock) {
+            if (closed) return
+            val request = Request.Builder().url(url).build()
+            webSocket = client.newWebSocket(request, ClientWebSocketListener())
+        }
     }
 
+    /**
+     * 异步发送文本消息；应在打开连接回调后调用，关闭后的调用直接忽略。
+     *
+     * @param message 发送到当前已连接服务端的文本。
+     */
     fun sendMessage(message: String) {
+        if (closed) return
         scope.launch {
             messageQueue.send(message)
         }
     }
 
+    /** 永久关闭客户端并取消协程；可重复调用，关闭后不会再次重连。 */
     fun close() {
-        scope.cancel()
-        webSocket?.close(1000, "正常关闭。。。")
+        synchronized(connectionLock) {
+            if (closed) return
+            closed = true
+            isConnected = false
+            scope.cancel()
+            messageQueue.close()
+            webSocket?.close(1000, "正常关闭。。。")
+        }
     }
 
     inner class ClientWebSocketListener : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             scope.launch {
                 mutex.withLock {
+                    if (closed) return@launch
                     isConnected = true
                     retryCount = 0
-                    strategy.handleOpen(webSocket, response)
                 }
+                strategy.handleOpen(webSocket, response)
             }
         }
 
@@ -107,12 +129,17 @@ class WebSocketClient private constructor(
             }
         }
 
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            // 应答对端关闭帧，让握手完成后进入 onClosed。
+            webSocket.close(code, reason)
+        }
+
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
             scope.launch {
                 mutex.withLock {
                     isConnected = false
-                    strategy.handleClosing(webSocket, code, reason)
                 }
+                strategy.handleClosing(webSocket, code, reason)
             }
         }
 
@@ -120,16 +147,16 @@ class WebSocketClient private constructor(
             scope.launch {
                 mutex.withLock {
                     isConnected = false
-                    strategy.handleFailure(webSocket, t, response)
-                    attemptReconnect()
                 }
+                strategy.handleFailure(webSocket, t, response)
+                attemptReconnect()
             }
         }
     }
 
     // 尝试重连的协程函数
     private suspend fun attemptReconnect() {
-        if (retryCount >= config.retryConfig.maxRetries) {
+        if (closed || retryCount >= config.retryConfig.maxRetries) {
             return
         }
 
@@ -139,6 +166,7 @@ class WebSocketClient private constructor(
         retryCount++
 
         delay(delayMillis)
+        scope.coroutineContext.ensureActive()
         connect()
     }
 
