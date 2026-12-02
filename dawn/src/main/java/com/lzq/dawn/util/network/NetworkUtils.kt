@@ -715,7 +715,7 @@ object NetworkUtils {
         NetworkChangedReceiver.instance.unregisterListener(listener)
     }
 
-    @get:RequiresPermission(allOf = [permission.ACCESS_WIFI_STATE, permission.ACCESS_COARSE_LOCATION])
+    @get:RequiresPermission(allOf = [permission.ACCESS_WIFI_STATE, permission.ACCESS_COARSE_LOCATION, permission.ACCESS_FINE_LOCATION])
     val wifiScanResult: WifiScanResults?
         get() {
             val result = WifiScanResults()

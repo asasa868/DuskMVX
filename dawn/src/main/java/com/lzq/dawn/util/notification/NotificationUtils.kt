@@ -45,9 +45,12 @@ object NotificationUtils {
     /**
      * 发布要在状态栏中显示的通知
      *
+     * 需要 `POST_NOTIFICATIONS` 权限；Android 13 起该权限为运行时权限，未授予时静默返回。
+     *
      * @param id       此通知的标识符
      * @param consumer 创建通知构建器的消费者
      */
+    @RequiresPermission(permission.POST_NOTIFICATIONS)
     fun notify(id: Int, consumer: DawnBridge.Consumer<NotificationCompat.Builder?>?) {
         notify(null, id, ChannelConfig.DEFAULT_CHANNEL_CONFIG, consumer)
     }
@@ -55,10 +58,13 @@ object NotificationUtils {
     /**
      * 发布要在状态栏中显示的通知。
      *
+     * 需要 `POST_NOTIFICATIONS` 权限；Android 13 起该权限为运行时权限，未授予时静默返回。
+     *
      * @param tag      此通知的字符串标识符。可能是 `null`。
      * @param id       此通知的标识符。
      * @param consumer 创建通知构建器的消费者
      */
+    @RequiresPermission(permission.POST_NOTIFICATIONS)
     fun notify(tag: String?, id: Int, consumer: DawnBridge.Consumer<NotificationCompat.Builder?>?) {
         notify(tag, id, ChannelConfig.DEFAULT_CHANNEL_CONFIG, consumer)
     }
@@ -66,10 +72,13 @@ object NotificationUtils {
     /**
      * 发布要在状态栏中显示的通知。
      *
+     * 需要 `POST_NOTIFICATIONS` 权限；Android 13 起该权限为运行时权限，未授予时静默返回。
+     *
      * @param id            此通知的标识符。
      * @param channelConfig config的通知通道。
      * @param consumer      创建通知构建器的消费者
      */
+    @RequiresPermission(permission.POST_NOTIFICATIONS)
     fun notify(
         id: Int,
         channelConfig: ChannelConfig,
@@ -81,11 +90,14 @@ object NotificationUtils {
     /**
      * 发布要在状态栏中显示的通知。
      *
+     * 需要 `POST_NOTIFICATIONS` 权限；Android 13 起该权限为运行时权限，未授予时静默返回。
+     *
      * @param tag           此通知的字符串标识符。可能是 `null`。
      * @param id            此通知的标识符。
      * @param channelConfig config的通知通道。
      * @param consumer      创建通知构建器的消费者
      */
+    @RequiresPermission(permission.POST_NOTIFICATIONS)
     fun notify(
         tag: String?,
         id: Int,
