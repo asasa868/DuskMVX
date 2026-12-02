@@ -1,5 +1,6 @@
 *.iml
 .gradle
+.kotlin/
 /local.properties
 /.idea/caches
 /.idea/libraries
@@ -19,3 +20,10 @@ local.properties
 /app/schemas
 .codegraph/
 CLAUDE.md
+.claude/
+**/__pycache__/
+*.py[cod]
+**/build/
+/examples/gradual-integration/catalog/io/evidence/terminal-close-first.json
+/examples/gradual-integration/catalog/io/evidence/terminal-close.json
+/examples/gradual-integration/catalog/io/evidence/windows-diagnostic.log
