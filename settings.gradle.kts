@@ -1,11 +1,11 @@
 import org.gradle.api.initialization.resolve.RepositoriesMode
 
 rootProject.name = "Dusk"
-include(":app")
 include(":dawn")
-include(":login")
-include(":main-compose")
 include(":auto-service-ksp")
+include(":examples:modules:app")
+include(":examples:modules:login")
+include(":examples:modules:main-compose")
 
 pluginManagement {
     repositories {

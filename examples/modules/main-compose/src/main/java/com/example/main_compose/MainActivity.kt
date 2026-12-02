@@ -101,7 +101,7 @@ fun SearchBar() {
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (text.isEmpty()) {
-                            Text(text = "输入点东西看看吧～", style = TextStyle(color = Color(0, 0, 0, 128)))
+                            Text(text = "Type something...", style = TextStyle(color = Color(0, 0, 0, 128)))
                         }
                         innerTextField()
                     }

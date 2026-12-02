@@ -158,7 +158,7 @@ def main(arguments):
         if code:
             return code
         encoded_args = base64.b64encode(json.dumps(arguments, ensure_ascii=True).encode()).decode()
-        command = '& ' + ps_string(snapshot + '/scripts/wbuild-run.ps1') + ' -Snapshot ' + ps_string(snapshot) + ' -ArgumentsBase64 ' + ps_string(encoded_args)
+        command = '& ' + ps_string(snapshot + '/scripts/Invoke-Wbuild.ps1') + ' -Snapshot ' + ps_string(snapshot) + ' -ArgumentsBase64 ' + ps_string(encoded_args)
         execute = '$ErrorActionPreference="Stop"; $p=' + ps_string(snapshot) + '; Write-Output ([IO.Path]::GetFullPath($p)); Set-Location -LiteralPath $p; if((Get-FileHash -LiteralPath source.tgz -Algorithm SHA256).Hash -ne ' + ps_string(archive_hash) + '){throw "源码归档校验失败"}; tar -xzf source.tgz; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}; ' + command
         code = run([str(win), execute], log, environment)
         part = artifact / 'reports.tgz.part'
@@ -169,8 +169,8 @@ def main(arguments):
                     target = (artifact / member.name).resolve()
                     if (not target.is_relative_to(artifact.resolve())
                             or not (member.isfile() or member.isdir())
-                            or not member.name.startswith(('dawn/build/', 'app/build/', 'auto-service-ksp/build/',
-                                                           'login/build/', 'main-compose/build/', 'buildSrc/build/',
+                            or not member.name.startswith(('dawn/build/', 'examples/modules/app/build/', 'auto-service-ksp/build/',
+                                                           'examples/modules/login/build/', 'examples/modules/main-compose/build/', 'buildSrc/build/',
                                                            'examples/quick-start/app/build/',
                                                            'examples/gradual-integration/app/build/',
                                                            'scripts/api-metadata/build/'))):

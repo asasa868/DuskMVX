@@ -71,8 +71,8 @@ room {
 dependencies {
 
     implementation project(path: ':dawn')
-    implementation project(path: ':login')
-    implementation project(path: ':main-compose')
+    implementation project(path: ':examples:modules:login')
+    implementation project(path: ':examples:modules:main-compose')
     // implementation 'com.github.asasa868:DuskMVX:0.0.21'
 
     implementation libs.androidx.room.runtime

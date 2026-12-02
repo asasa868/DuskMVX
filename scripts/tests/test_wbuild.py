@@ -36,7 +36,7 @@ class EvidenceDirectory:
 
 class SourceBoundaryTest(unittest.TestCase):
     def test_source_and_wrapper_files_are_included(self):
-        for name in ("app/src/main/App.kt", "gradle/wrapper/gradle-wrapper.jar", "gradlew.local", "scripts/wbuild-run.ps1"):
+        for name in ("app/src/main/App.kt", "gradle/wrapper/gradle-wrapper.jar", "gradlew.local", "scripts/Invoke-Wbuild.ps1"):
             with self.subTest(name=name):
                 self.assertTrue(wbuild.include_source(name))
 
@@ -256,7 +256,7 @@ class ForwardingTest(unittest.TestCase):
         self.assertFalse(list((self.root / "build/wbuild").glob("*/reports.tgz")))
 
     def test_additional_module_reports_are_returned_as_verification_evidence(self):
-        for module in ("login", "main-compose", "buildSrc",
+        for module in ("examples/modules/app", "examples/modules/login", "examples/modules/main-compose", "buildSrc",
                        "examples/quick-start/app", "examples/gradual-integration/app",
                        "scripts/api-metadata"):
             with self.subTest(module=module):
@@ -314,7 +314,7 @@ class EntryPointTest(unittest.TestCase):
         self.assertIn("MINGW*|MSYS*|CYGWIN*", script)
 
     def test_powershell_restricts_execution_to_valid_snapshot(self):
-        script = (ROOT / "scripts/wbuild-run.ps1").read_text(encoding="utf-8-sig")
+        script = (ROOT / "scripts/Invoke-Wbuild.ps1").read_text(encoding="utf-8-sig")
         pattern = re.search(r"-notmatch '([^']+)'", script).group(1)
         self.assertIn(".Replace([char]92,[char]47) -notmatch", script)
         self.assertRegex("C:/dev/Dusk workspace/snapshots/20261125-123456-abcdef01", pattern)

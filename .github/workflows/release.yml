@@ -40,9 +40,9 @@ jobs:
       - name: 编译与回归
         run: |
           set -euo pipefail
-          bash gradlew :auto-service-ksp:test :dawn:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :dawn:assembleRelease --stacktrace
+          bash gradlew :auto-service-ksp:test :dawn:testDebugUnitTest :examples:modules:app:testDebugUnitTest :examples:modules:app:assembleDebug :dawn:assembleRelease --stacktrace
       - name: 静态检查
-        run: bash gradlew :dawn:lintDebug :app:lintDebug :login:lintDebug :main-compose:lintDebug --stacktrace
+        run: bash gradlew :dawn:lintDebug :examples:modules:app:lintDebug :examples:modules:login:lintDebug :examples:modules:main-compose:lintDebug --stacktrace
       - name: 开启模拟器硬件加速
         run: |
           set -euo pipefail
@@ -64,12 +64,12 @@ jobs:
           set -euo pipefail
           consumer="$RUNNER_TEMP/duskmvx-consumer-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           test ! -e "$consumer"
-          cp -R scripts/consumer-fixture "$consumer"
+          cp -R scripts/fixtures/consumer "$consumer"
           repository="$GITHUB_WORKSPACE/dawn/build/candidate-repository"
           version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
           aar="$repository/io/github/asasa868/Dusk/$version/Dusk-$version.aar"
           test -f "$aar"
-          CI=true bash gradlew.local --project-dir "$consumer" -PcandidateVersion="$version" -PcandidateRepository="$repository" -PcandidateAar="$aar" testDebugUnitTest assembleDebug lintDebug verifyConsumerDependencies --stacktrace
+          CI=true bash gradlew.local --project-dir "$consumer" -PcandidateVersion="$version" -PcandidateRepository="$repository" -PcandidateAar="$aar" testDebugUnitTest assembleDebug lintDebug verifyConsumerDependencies verifyKspRegistration --stacktrace
           mkdir -p candidate-evidence/reports/consumer
           cp -R "$consumer/build/test-results" candidate-evidence/reports/consumer/
           cp "$consumer/build/reports/consumer-dependencies.txt" candidate-evidence/reports/consumer/
@@ -78,17 +78,15 @@ jobs:
           set -euo pipefail
           mkdir -p candidate-evidence/repository candidate-evidence/reports
           cp -R dawn/build/candidate-repository/. candidate-evidence/repository/
-          for module in dawn app auto-service-ksp; do
+          for module in dawn auto-service-ksp; do
             mkdir -p "candidate-evidence/reports/$module"
-            if test "$module" = app; then
-              if test -d "$module/build/test-results"; then
-                cp -R "$module/build/test-results" "candidate-evidence/reports/$module/"
-              fi
-            else
-              test -d "$module/build/test-results"
-              cp -R "$module/build/test-results" "candidate-evidence/reports/$module/"
-            fi
+            test -d "$module/build/test-results"
+            cp -R "$module/build/test-results" "candidate-evidence/reports/$module/"
           done
+          mkdir -p candidate-evidence/reports/app
+          if test -d examples/modules/app/build/test-results; then
+            cp -R examples/modules/app/build/test-results candidate-evidence/reports/app/
+          fi
           test -d dawn/build/outputs/androidTest-results/connected
           mkdir -p candidate-evidence/reports/dawn-device/test-results
           cp -R dawn/build/outputs/androidTest-results/connected/. candidate-evidence/reports/dawn-device/test-results/

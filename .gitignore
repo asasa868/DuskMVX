@@ -17,7 +17,7 @@ local.properties
 /maven
 /.idea/sonarlint
 /buildSrc/build
-/app/schemas
+/examples/modules/app/schemas
 .codegraph/
 CLAUDE.md
 .claude/
