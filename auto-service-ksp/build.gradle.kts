@@ -20,7 +20,7 @@ java {
 dependencies {
     implementation(libs.ksp.api)
     implementation(libs.auto.service.annotations)
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit4)
     testImplementation(gradleTestKit())
 }
 

@@ -1,6 +1,7 @@
 import java.security.MessageDigest
 
 plugins { id("com.android.application") }
+val kotlinVersion = libs.versions.kotlin.get()
 android {
     namespace = "com.example.duskmvx.quickstart"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -43,13 +44,13 @@ val runtimeAarSha256 = if (candidateVersion == null) {
 dependencies {
     if (candidateVersion == null && publishedVersion == null) implementation("com.github.asasa868:DuskMVX:0.0.32")
     else implementation(runtimeCoordinate)
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.18.1")
-    testImplementation("androidx.test:core:1.7.0")
-    testImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.test:core:1.7.0")
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.test:runner:1.7.0")
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
     add("publishedAar", "$runtimeCoordinate@aar")
 }
 
@@ -69,12 +70,12 @@ tasks.register("verifyPublishedCoordinate") {
         val pluginVersions = rootProject.buildscript.configurations.getByName("classpath")
             .resolvedConfiguration.resolvedArtifacts.map { it.moduleVersion.id }
             .filter { it.group == "org.jetbrains.kotlin" && it.name == "kotlin-gradle-plugin" }
-        check(pluginVersions.any { it.version == "2.4.21" }) { "实际解析的 Kotlin 插件不符合消费者工具链要求" }
+        check(pluginVersions.any { it.version == kotlinVersion }) { "实际解析的 Kotlin 插件不符合消费者工具链要求" }
         val compiler = configurations.findByName("kotlinCompilerClasspath")
             ?: error("找不到消费者实际编译器类路径")
         val compilerVersions = compiler.incoming.resolutionResult.allComponents.mapNotNull { it.moduleVersion }
             .filter { it.group == "org.jetbrains.kotlin" && it.name == "kotlin-compiler-embeddable" }
-        check(compilerVersions.any { it.version == "2.4.21" }) { "消费者实际编译器未解析到兼容公开产物的版本" }
+        check(compilerVersions.any { it.version == kotlinVersion }) { "消费者实际编译器未解析到兼容公开产物的版本" }
         println("消费者实际 Kotlin 插件：" + pluginVersions.joinToString())
         println("消费者实际 Kotlin 编译器：" + compilerVersions.joinToString())
         if (candidateVersion != null) {

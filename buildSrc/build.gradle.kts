@@ -1,5 +1,5 @@
 plugins {
-    kotlin("jvm") version "2.4.21"
+    alias(libs.plugins.kotlin.jvm)
 }
 
 // 这里只编译配置常量与发布工具，不声明或发布构建插件。
@@ -20,6 +20,6 @@ repositories {
 
 dependencies {
     // 发布入口逻辑只在本机 mock 服务上验证，不连接 Central。
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit4)
 }
 

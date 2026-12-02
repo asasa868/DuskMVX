@@ -4,6 +4,12 @@ plugins {
     id("com.android.application")
     id("com.google.devtools.ksp")
 }
+// 版本断言与 gradle/libs.versions.toml 保持一致，仅用于核对实际解析结果。
+val kotlinVersion = "2.4.21"
+val kspVersion = "2.3.14"
+val roomVersion = "2.8.5"
+val candidateVersion = providers.gradleProperty("candidateVersion").orNull
+val publishedVersion = providers.gradleProperty("publishedVersion").orNull
 android {
     namespace = "com.example.duskmvx.gradual"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -21,7 +27,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.systemProperty("candidateMode", (candidateVersion != null).toString()) }
+    }
 }
 val publishedAar by configurations.creating {
     isCanBeConsumed = false
@@ -29,8 +38,6 @@ val publishedAar by configurations.creating {
     isTransitive = false
 }
 
-val candidateVersion = providers.gradleProperty("candidateVersion").orNull
-val publishedVersion = providers.gradleProperty("publishedVersion").orNull
 check(candidateVersion == null || publishedVersion == null) { "公开依赖与本地候选不可同时配置" }
 check(publishedVersion == null || providers.gradleProperty("candidateRepository").orNull == null) {
     "公开消费者不可使用本地候选仓库"
@@ -47,16 +54,16 @@ val runtimeAarSha256 = if (candidateVersion == null) {
 dependencies {
     if (candidateVersion == null && publishedVersion == null) implementation("com.github.asasa868:DuskMVX:0.0.32")
     else implementation(runtimeCoordinate)
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.18.1")
-    testImplementation("androidx.test:core:1.7.0")
-    testImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.test:core:1.7.0")
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.test:runner:1.7.0")
-    testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
-    ksp("androidx.room:room-compiler:2.8.5")
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.kotlinx.coroutines.test)
+    ksp(libs.androidx.room.compiler)
     add("publishedAar", "$runtimeCoordinate@aar")
 }
 
@@ -76,23 +83,23 @@ tasks.register("verifyPublishedCoordinate") {
         val pluginVersions = rootProject.buildscript.configurations.getByName("classpath")
             .resolvedConfiguration.resolvedArtifacts.map { it.moduleVersion.id }
             .filter { it.group == "org.jetbrains.kotlin" && it.name == "kotlin-gradle-plugin" }
-        check(pluginVersions.any { it.version == "2.4.21" }) { "实际解析的 Kotlin 插件不符合消费者工具链要求" }
+        check(pluginVersions.any { it.version == kotlinVersion }) { "实际解析的 Kotlin 插件不符合消费者工具链要求" }
         val compiler = configurations.findByName("kotlinCompilerClasspath")
             ?: error("找不到消费者实际编译器类路径")
         val compilerVersions = compiler.incoming.resolutionResult.allComponents.mapNotNull { it.moduleVersion }
             .filter { it.group == "org.jetbrains.kotlin" && it.name == "kotlin-compiler-embeddable" }
-        check(compilerVersions.any { it.version == "2.4.21" }) { "消费者实际编译器未解析到兼容公开产物的版本" }
+        check(compilerVersions.any { it.version == kotlinVersion }) { "消费者实际编译器未解析到兼容公开产物的版本" }
         println("消费者实际 Kotlin 插件：" + pluginVersions.joinToString())
         println("消费者实际 Kotlin 编译器：" + compilerVersions.joinToString())
         val kspVersions = rootProject.buildscript.configurations.getByName("classpath")
             .incoming.resolutionResult.allComponents.mapNotNull { it.moduleVersion }
             .filter { it.group == "com.google.devtools.ksp" && it.name == "symbol-processing-gradle-plugin" }
-        check(kspVersions.any { it.version == "2.3.14" }) { "数据库消费者未解析固定符号处理插件" }
+        check(kspVersions.any { it.version == kspVersion }) { "数据库消费者未解析固定符号处理插件" }
         val processors = configurations.filter { it.isCanBeResolved && it.name.contains("ksp", ignoreCase = true) }
             .flatMap { it.incoming.resolutionResult.allComponents.mapNotNull { component -> component.moduleVersion } }
             .filter { it.group == "androidx.room" && it.name == "room-compiler" }.distinct()
-        check(processors.any { it.version == "2.8.5" }) { "数据库消费者未解析固定数据库处理器" }
-        check("androidx.room:room-runtime:2.8.5" in components) { "数据库运行时版本漂移" }
+        check(processors.any { it.version == roomVersion }) { "数据库消费者未解析固定数据库处理器" }
+        check("androidx.room:room-runtime:$roomVersion" in components) { "数据库运行时版本漂移" }
         println("消费者实际 Gradle：" + gradle.gradleVersion)
         println("消费者实际 Java：" + System.getProperty("java.version") + " / " + System.getProperty("java.vendor"))
         println("消费者实际符号处理插件：" + kspVersions.joinToString())
