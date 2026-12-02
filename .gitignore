@@ -24,6 +24,3 @@ CLAUDE.md
 **/__pycache__/
 *.py[cod]
 **/build/
-/examples/gradual-integration/catalog/io/evidence/terminal-close-first.json
-/examples/gradual-integration/catalog/io/evidence/terminal-close.json
-/examples/gradual-integration/catalog/io/evidence/windows-diagnostic.log
