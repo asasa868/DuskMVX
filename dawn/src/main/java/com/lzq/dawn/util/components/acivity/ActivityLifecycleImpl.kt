@@ -63,6 +63,10 @@ class ActivityLifecycleImpl : Application.ActivityLifecycleCallbacks {
     fun unInit(app: Application) {
         mActivityList.clear()
         app.unregisterActivityLifecycleCallbacks(this)
+        // 新应用会话从构造初值开始，避免继承旧应用的前后台计数。
+        mForegroundCount = 0
+        mConfigCount = 0
+        mIsBackground = false
     }
 
     val topActivity: Activity?

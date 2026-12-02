@@ -1406,13 +1406,13 @@ object ActivityUtils {
         return ret
     }
 
-    private val topActivity: Activity
+    private val topActivity: Activity?
         /**
          * Return  栈定的activity
          *
          * @return the top activity in activity's stack
          */
-        get() = DawnBridge.topActivity!!
+        get() = DawnBridge.topActivity
 
     /**
      * 指定activity是否在活动状态
@@ -1869,21 +1869,22 @@ object ActivityUtils {
     }
 
     private fun getActivityByContextInner(context: Context?): Activity? {
-
+        var currentContext = context
         val list: MutableList<Context> = ArrayList()
-        while (context is ContextWrapper) {
-            if (context is Activity) {
-                return context
+        while (currentContext is ContextWrapper) {
+            if (currentContext is Activity) {
+                return currentContext
             }
-            val activity = getActivityFromDecorContext(context)
+            val activity = getActivityFromDecorContext(currentContext)
             if (activity != null) {
                 return activity
             }
-            list.add(context)
-            val baseContext: Context = context.baseContext ?: return null
+            list.add(currentContext)
+            val baseContext: Context = currentContext.baseContext ?: return null
             if (list.contains(baseContext)) {
                 return null
             }
+            currentContext = baseContext
         }
         return null
     }
@@ -2045,8 +2046,7 @@ object ActivityUtils {
 
     private val topActivityOrApp: Context
         get() = if (DawnBridge.isAppForeground) {
-            val topActivity = topActivity
-            topActivity
+            topActivity ?: DawnBridge.app
         } else {
             DawnBridge.app
         }

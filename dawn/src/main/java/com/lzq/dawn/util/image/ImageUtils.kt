@@ -1505,6 +1505,9 @@ object ImageUtils {
             try {
                 os = DawnBridge.app.contentResolver.openOutputStream(uri)
                 src.compress(format, quality, os!!)
+                if (recycle && !src.isRecycled) {
+                    src.recycle()
+                }
                 contentValues.clear()
                 contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 DawnBridge.app.contentResolver.update(uri, contentValues, null, null)

@@ -64,7 +64,7 @@ object IntentUtils {
         if (!DawnBridge.isFileExists(file)) {
             return null
         }
-        val authority = DawnBridge.app.packageName + ".fileprovider"
+        val authority = DawnBridge.app.packageName + ".init.fileprovider"
         val uri = FileProvider.getUriForFile(DawnBridge.app, authority, file!!)
         return getInstallAppIntent(uri)
     }

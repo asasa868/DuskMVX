@@ -392,7 +392,81 @@ object FileUtils {
     fun moveDir(
         srcDir: File?, destDir: File?, listener: OnReplaceListener?
     ): Boolean {
-        return copyOrMoveDir(srcDir, destDir, listener, true)
+        if (srcDir == null || destDir == null) {
+            return false
+        }
+        val srcPath = srcDir.path + File.separator
+        val destPath = destDir.path + File.separator
+        if (destPath.contains(srcPath) || !srcDir.exists() || !srcDir.isDirectory) {
+            return false
+        }
+        // 先检查整个目标树的确定性路径冲突，再询问文件替换许可，避免
+        // 后续遇到目录/文件类型不匹配或普通文件父路径时已移动部分源内容。
+        val replacementDecisions = mutableMapOf<Pair<File, File>, Boolean>()
+        val replacementConflicts = mutableListOf<Pair<File, File>>()
+        fun hasDirectoryParents(target: File): Boolean {
+            var parent = target.parentFile
+            while (parent != null) {
+                if (parent.exists() && !parent.isDirectory) {
+                    return false
+                }
+                parent = parent.parentFile
+            }
+            return true
+        }
+        fun inspectDestinationTree(sourceDir: File, targetDir: File): Boolean {
+            if (!hasDirectoryParents(targetDir) ||
+                (targetDir.exists() && !targetDir.isDirectory)
+            ) {
+                return false
+            }
+            val files = sourceDir.listFiles() ?: return false
+            for (source in files) {
+                val target = File(targetDir.path + File.separator + source.name)
+                if (source.isDirectory) {
+                    if (!inspectDestinationTree(source, target)) {
+                        return false
+                    }
+                } else if (source.isFile) {
+                    if (!hasDirectoryParents(target)) {
+                        return false
+                    }
+                    if (target.exists()) {
+                        if (!target.isFile) {
+                            return false
+                        }
+                        replacementConflicts.add(source to target)
+                    }
+                } else {
+                    return false
+                }
+            }
+            return true
+        }
+        if (!inspectDestinationTree(srcDir, destDir)) {
+            return false
+        }
+        for (pair in replacementConflicts) {
+            val approved = listener == null || listener.onReplace(pair.first, pair.second)
+            replacementDecisions[pair] = approved
+            if (!approved) {
+                return false
+            }
+        }
+        val cachedListener = object : OnReplaceListener {
+            override fun onReplace(srcFile: File?, destFile: File?): Boolean {
+                if (srcFile == null || destFile == null) {
+                    return false
+                }
+                if (!srcFile.isFile || !destFile.isFile) {
+                    return false
+                }
+                return replacementDecisions[srcFile to destFile]
+                    ?: listener?.onReplace(srcFile, destFile)
+                    ?: true
+            }
+        }
+        return copyOrMoveDir(srcDir, destDir, cachedListener, true)
     }
 
     /**

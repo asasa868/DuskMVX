@@ -21,6 +21,7 @@ object ThrowableUtils {
      */
     @JvmStatic
     fun getFullStackTrace(throwableError: Throwable?): String {
+        if (throwableError == null) return ""
         var throwable = throwableError
         val throwableList: MutableList<Throwable> = ArrayList()
         while (throwable != null && !throwableList.contains(throwable)) {
