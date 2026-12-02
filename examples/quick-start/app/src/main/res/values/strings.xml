@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_start_app_label">DuskMVX 快速开始</string>
+    <string name="quick_start_welcome">DuskMVX 已初始化：%1$s</string>
+    <string-array name="quick_start_steps">
+        <item>Application</item>
+        <item>Activity</item>
+    </string-array>
+</resources>
