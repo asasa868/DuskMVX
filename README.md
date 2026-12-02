@@ -17,7 +17,8 @@
 
 - **新建 Android 项目：** 使用 [完整可编译的快速开始消费者](examples/quick-start/)，其独立构建文件默认依赖公开坐标 com.github.asasa868:DuskMVX:0.0.32，以 BaseApplication 启动并在页面显示初始化结果。
 - **既有项目：** 使用 [保留 Application 与原生页面的渐进接入消费者](examples/gradual-integration/)，仅在既有 Application 的初始化序列里调用 DawnBridge.init，再按需查询网络状态；既有页面基类和请求实现不需迁移。
-- **查询完整公开面与中文用法：** 查看 [接入路径与能力目录](docs/onboarding.md)、[文件工具中文用法](docs/api/usage/file-remaining.zh-CN.md) 与 [加密/时间中文用法](docs/api/usage/public-encrypt-time.zh-CN.md) 与 [DawnBridge 余量 API 中文用法](docs/api/usage/bridge-extras.zh-CN.md) 与 [中文用法指南索引](docs/api/usage/README.md)；机器清单与历史审计资料仅保留在本地维护环境，不随仓库交付。
+- **查询完整公开面与中文用法：** 查看 [接入路径与能力目录](docs/integration.md)、[文件工具中文用法](docs/api/usage/file-remaining.zh-CN.md) 与 [加密/时间中文用法](docs/api/usage/public-encrypt-time.zh-CN.md) 与 [DawnBridge 余量 API 中文用法](docs/api/usage/bridge-extras.zh-CN.md) 与 [中文用法指南索引](docs/api/usage/README.md)；机器清单与历史审计资料仅保留在本地维护环境，不随仓库交付。
+- **查看仓库示例：** Gradle 示例模块位于 `examples/modules`（`app`、`login`、`main-compose`）；两个独立消费者工程是 `examples/quick-start` 与 `examples/gradual-integration`。
 
 在复制出的消费者目录中使用标准 Wrapper：
 
@@ -45,7 +46,16 @@ dependencyResolutionManagement {
 implementation 'io.github.asasa868:Dusk:1.0.0'
 ```
 
-确认 Maven Central 发布完成后只需 `google()` 与 `mavenCentral()`，删除临时候选仓库；版本必须以维护者核验的公开产物为准。处理器是框架内部编译依赖，不会通过 Dawn 运行时依赖传递到应用，消费注解使用独立的注解包。
+需要让模块通过 `@AutoService` 自动注册 `BaseApplicationLifecycle` 时，再为同一坐标添加 `ksp` classifier：
+
+```groovy
+implementation 'io.github.asasa868:Dusk:1.0.0'
+ksp 'io.github.asasa868:Dusk:1.0.0:ksp'
+```
+
+使用方模块还需应用 KSP 插件（`com.google.devtools.ksp`，与本仓库一致的 `2.3.14`）。`@AutoService(BaseApplicationLifecycle::class)` 的实现在编译期生成 `META-INF/services/com.lzq.dawn.base.app.BaseApplicationLifecycle`，注解本身由 Dawn 的 `auto-service-annotations` 传递依赖提供。处理器实现与 KSP 接口只经 `ksp` 配置解析，不会进入应用的编译或运行时类路径；`scripts/fixtures/consumer` 的 `verifyKspRegistration` 以真实消费者构建核验该行为。公开稳定版 0.0.32 不包含该 classifier，仍需手工维护服务描述文件。
+
+确认 Maven Central 发布完成后只需 `google()` 与 `mavenCentral()`，删除临时候选仓库；版本必须以维护者核验的公开产物为准。
 
 JitPack 是另一条构建渠道：仓库 `https://jitpack.io`，当前只发布 `dawn` 一个公开模块，按 JitPack 的单产物规则使用仓库坐标 `com.github.asasa868:DuskMVX:已验证标签`。JitPack 仅在存在多个已发布模块时才提供 `com.github.User.Repo:Module:Tag` 形式，本仓库不发布 `dawn` 的模块坐标。这里的“已验证标签”需替换为渠道返回成功且提交一致的真实标签；使用前请以实际公开产物为准。规则见 [JitPack 官方说明](https://docs.jitpack.io/building/#multi-module-projects)。
 
@@ -166,7 +176,7 @@ val retrofit = Retrofit.Builder()
 相关回归与静态检查：
 
 ```bash
-bash gradlew :dawn:testDebugUnitTest :dawn:lintDebug :app:compileDebugKotlin --stacktrace
+bash gradlew :dawn:testDebugUnitTest :dawn:lintDebug :examples:modules:app:compileDebugKotlin --stacktrace
 ```
 
 ## Android 17 接入与升级边界

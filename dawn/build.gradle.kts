@@ -166,6 +166,21 @@ require(listOf(publishVersion, mavenGroupId, mavenArtifactId).all { it.isNotBlan
     "发布坐标不得为空"
 }
 
+// 处理器以 dawn 坐标下的 ksp classifier 一并发布；仍只有 dawn 一个公开坐标。
+val dawnKspProcessorJar by tasks.registering(Jar::class) {
+    archiveClassifier.set("ksp")
+    dependsOn(":auto-service-ksp:jar")
+    from(zipTree(project(":auto-service-ksp").tasks.named<Jar>("jar").flatMap { it.archiveFile })) {
+        exclude("META-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
+    }
+    manifest {
+        attributes(
+            "Implementation-Title" to "Dusk AutoService KSP Processor",
+            "Implementation-Version" to publishVersion,
+        )
+    }
+}
+
 afterEvaluate {
     publishing {
         repositories {
@@ -189,6 +204,7 @@ afterEvaluate {
                 groupId = mavenGroupId
                 artifactId = mavenArtifactId
                 version = publishVersion
+                artifact(dawnKspProcessorJar)
                 pom {
                     name.set(mavenArtifactId)
                     description.set("An Android application development framework")
@@ -241,9 +257,19 @@ val verifyCandidate = tasks.register("verifyCandidate") {
         val pom = files.single { it.extension == "pom" }.readText()
         check(pom.contains("<groupId>$mavenGroupId</groupId>") && pom.contains("<artifactId>$mavenArtifactId</artifactId>") && pom.contains("<version>$publishVersion</version>")) { "候选坐标不一致" }
         check(!pom.contains("auto-service-ksp") && !pom.contains("symbol-processing-api") && !pom.contains("<artifactId>auto-service</artifactId>")) { "处理器实现泄漏到运行依赖" }
+        val kspJar = files.singleOrNull { it.name.endsWith("-ksp.jar") }
+            ?: throw GradleException("候选缺少 ksp classifier 处理器产物")
+        ZipFile(kspJar).use { zip ->
+            check(zip.getEntry("META-INF/services/com.google.devtools.ksp.processing.SymbolProcessorProvider") != null) {
+                "ksp classifier 缺少处理器注册"
+            }
+            check(zip.getEntry("com/dusk/auto_service_ksp/AutoServiceProcessor.class") != null) {
+                "ksp classifier 缺少处理器实现"
+            }
+        }
         val report = layout.buildDirectory.file("reports/candidate-validation.txt").get().asFile
         report.parentFile.mkdirs()
-        report.writeText("坐标=$mavenGroupId:$mavenArtifactId:$publishVersion\n文件数=" + files.size + "\n哨兵与依赖边界通过\n")
+        report.writeText("坐标=$mavenGroupId:$mavenArtifactId:$publishVersion\n文件数=" + files.size + "\n哨兵、依赖边界与处理器 classifier 通过\n")
     }
 }
 

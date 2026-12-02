@@ -6,7 +6,7 @@
 
 - [<p align="center"> DuskMVX</p>](../../../README.md) — `README.md`
 - [DuskMVX 0.0.32 公开加密与时间 API 用法指南](public-encrypt-time.zh-CN.md) — `docs/api/usage/public-encrypt-time.zh-CN.md`
-- [接入路径与能力目录](../../onboarding.md) — `docs/onboarding.md`
+- [接入路径与能力目录](../../integration.md) — `docs/integration.md`
 - [文件工具余量中文用法（候选 1.0.0）](file-remaining.zh-CN.md) — `docs/api/usage/file-remaining.zh-CN.md`
 
 ## examples 示例指南
