@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: [dev, main, feature/27-onboarding-examples]
+    branches: [dev, main, master, feature/27-onboarding-examples]
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
       - name: 构建与测试两个发布库
         run: |
-          bash gradlew :dawn:testDebugUnitTest :dawn:assembleRelease :dawn:dawnApiCheck :auto-service-ksp:build :auto-service-ksp:checkKotlinAbi --no-daemon --stacktrace
+          bash gradlew :dawn:testDebugUnitTest :dawn:lintDebug :dawn:assembleRelease :dawn:dawnApiCheck :auto-service-ksp:build :auto-service-ksp:checkKotlinAbi --no-daemon --stacktrace
 
   examples:
     runs-on: ubuntu-latest

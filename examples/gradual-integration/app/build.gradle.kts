@@ -10,6 +10,7 @@ val kspVersion = "2.3.14"
 val roomVersion = "2.8.5"
 val candidateVersion = providers.gradleProperty("candidateVersion").orNull
 val publishedVersion = providers.gradleProperty("publishedVersion").orNull
+val publishedCoordinate = providers.gradleProperty("publishedCoordinate").orNull ?: "com.github.asasa868:DuskMVX"
 android {
     namespace = "com.example.duskmvx.gradual"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -43,7 +44,7 @@ check(publishedVersion == null || providers.gradleProperty("candidateRepository"
     "公开消费者不可使用本地候选仓库"
 }
 val runtimeCoordinate = candidateVersion?.let { "io.github.asasa868:Dusk:$it" }
-    ?: publishedVersion?.let { "com.github.asasa868:DuskMVX:$it" }
+    ?: publishedVersion?.let { "$publishedCoordinate:$it" }
     ?: "com.github.asasa868:DuskMVX:0.0.32"
 
 val runtimeAarSha256 = if (candidateVersion == null) {
@@ -62,7 +63,11 @@ dependencies {
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.logging.interceptor)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.exifinterface)
+    testImplementation(libs.reactivex.rxjava3.rxandroid)
+    implementation(libs.eventbus)
     ksp(libs.androidx.room.compiler)
     add("publishedAar", "$runtimeCoordinate@aar")
 }
@@ -115,7 +120,9 @@ tasks.register("verifyPublishedCoordinate") {
         identity.parentFile.mkdirs()
         identity.writeText("coordinate=$runtimeCoordinate\nsha256=$digest\n")
         println("实际 AAR SHA-256：$digest")
-        println("消费者坐标：" + components.filter { it.startsWith("com.github.asasa868:") }.joinToString())
+        println("消费者坐标：" + components.filter {
+            it.startsWith("com.github.asasa868:") || it.startsWith("io.github.asasa868:")
+        }.joinToString())
     }
 }
 

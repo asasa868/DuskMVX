@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import sys
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -188,7 +189,7 @@ def authorize_tag_creation(root, manifest, commit, policy, tag, version):
     return validate_release_tag(tag, version)
 
 
-def validate_jitpack(status_code, response_body, commit, tag, module):
+def validate_jitpack(status_code, response_body, commit, tag, module=None):
     check_commit(commit)
     if not 200 <= status_code < 300:
         raise GateError("发布渠道请求失败，状态码：" + str(status_code))
@@ -201,20 +202,92 @@ def validate_jitpack(status_code, response_body, commit, tag, module):
     if result.get("commit") != commit or result.get("version") != tag:
         raise GateError("发布渠道提交或版本与候选不一致")
     modules = result.get("modules")
-    if not isinstance(modules, list) or module not in modules:
+    if not isinstance(modules, list):
+        raise GateError("发布渠道未声明模块列表")
+    # 单产物仓库的 JitPack 响应 modules 为空，只有多模块响应才校验模块名。
+    if module and modules and module not in modules:
         raise GateError("发布渠道未声明预期模块")
     return result
 
 
-def fetch_jitpack(url, commit, tag, module):
+def probe_url(url, timeout=30):
+    """用 HEAD 探测发布渠道文件；部分渠道不支持 HEAD 时回退 GET。"""
+    for method in ("HEAD", "GET"):
+        try:
+            request = Request(url, method=method, headers={
+                "Accept": "*/*",
+                "User-Agent": "DuskMVX-release-gate",
+            })
+            with urlopen(request, timeout=timeout) as response:
+                return 200 <= response.status < 300
+        except HTTPError as error:
+            if method == "HEAD" and error.code in (405, 501):
+                continue
+            return False
+        except (URLError, TimeoutError, OSError):
+            return False
+    return False
+
+
+def fetch_jitpack(url, commit, tag, module=None, artifacts=(), timeout=0, interval=0):
     if not url.startswith("https://jitpack.io/api/builds/"):
         raise GateError("只允许查询指定发布渠道")
-    try:
-        request = Request(url, headers={"Accept": "application/json", "User-Agent": "DuskMVX-release-gate"})
-        with urlopen(request, timeout=60) as response:
-            return validate_jitpack(response.status, response.read(), commit, tag, module)
-    except (HTTPError, URLError, TimeoutError, OSError) as error:
-        raise GateError("发布渠道网络请求失败") from error
+    deadline = time.monotonic() + timeout
+    last_error = "尚未返回可下载产物"
+    while True:
+        try:
+            request = Request(url, headers={"Accept": "application/json", "User-Agent": "DuskMVX-release-gate"})
+            with urlopen(request, timeout=60) as response:
+                body = response.read()
+            try:
+                payload = json.loads(body)
+            except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as error:
+                raise GateError("发布渠道未返回合法数据") from error
+            if isinstance(payload, dict) and str(payload.get("status", "")).lower() == "error":
+                raise GateError("发布渠道构建未成功")
+            result = validate_jitpack(200, body, commit, tag, module)
+            version = str(result.get("version", tag))
+            resolved = [artifact.replace("{version}", version).replace("{tag}", tag)
+                        for artifact in artifacts]
+            if all(probe_url(artifact) for artifact in resolved):
+                return result
+            last_error = "构建产物尚不可下载"
+        except GateError as error:
+            last_error = str(error)
+        except (HTTPError, URLError, TimeoutError, OSError) as error:
+            last_error = "发布渠道网络请求失败"
+        if time.monotonic() >= deadline:
+            raise GateError("发布渠道未在限定时间内就绪：" + last_error)
+        time.sleep(max(interval, 0))
+
+
+def central_artifact_urls(base_url, group, artifact, version):
+    path = group.replace(".", "/")
+    prefix = base_url.rstrip("/") + "/" + path + "/" + artifact + "/" + version + "/" + artifact + "-" + version
+    return [prefix + suffix for suffix in (".pom", ".aar", "-ksp.jar", "-sources.jar", ".module")]
+
+
+def verify_central(base_url, group, artifact, version, timeout=0, interval=0):
+    """确认 Maven Central 已可下载完整产物，并校验 POM 坐标。"""
+    urls = central_artifact_urls(base_url, group, artifact, version)
+    deadline = time.monotonic() + timeout
+    while True:
+        missing = [url for url in urls if not probe_url(url)]
+        if not missing:
+            try:
+                request = Request(urls[0], headers={"Accept": "application/xml", "User-Agent": "DuskMVX-release-gate"})
+                with urlopen(request, timeout=60) as response:
+                    pom = response.read().decode("utf-8", "replace")
+            except (HTTPError, URLError, TimeoutError, OSError) as error:
+                raise GateError("Central POM 不可读取") from error
+            if (f"<groupId>{group}</groupId>" not in pom
+                    or f"<artifactId>{artifact}</artifactId>" not in pom
+                    or f"<version>{version}</version>" not in pom):
+                raise GateError("Central POM 坐标不一致")
+            return urls
+        if time.monotonic() >= deadline:
+            raise GateError("Central 产物未在限定时间内就绪：" + ", ".join(missing))
+        time.sleep(max(interval, 0))
 
 
 def main(argv=None):
@@ -233,7 +306,17 @@ def main(argv=None):
     channel.add_argument("--url", required=True)
     channel.add_argument("--commit", required=True)
     channel.add_argument("--tag", required=True)
-    channel.add_argument("--module", required=True)
+    channel.add_argument("--module")
+    channel.add_argument("--artifact-url", action="append", default=[])
+    channel.add_argument("--timeout", type=int, default=1800)
+    channel.add_argument("--interval", type=int, default=30)
+    central = commands.add_parser("central")
+    central.add_argument("--base-url", default="https://repo1.maven.org/maven2")
+    central.add_argument("--group", required=True)
+    central.add_argument("--artifact", required=True)
+    central.add_argument("--version", required=True)
+    central.add_argument("--timeout", type=int, default=1800)
+    central.add_argument("--interval", type=int, default=30)
     tag = commands.add_parser("tag")
     tag.add_argument("--tag", required=True)
     tag.add_argument("--version", required=True)
@@ -265,8 +348,12 @@ def main(argv=None):
         elif args.command == "authorize-tag":
             authorize_tag_creation(args.root, args.manifest, args.commit,
                                    read_release_policy(args.policy), args.tag, args.version)
+        elif args.command == "central":
+            verify_central(args.base_url, args.group, args.artifact, args.version,
+                           args.timeout, args.interval)
         else:
-            fetch_jitpack(args.url, args.commit, args.tag, args.module)
+            fetch_jitpack(args.url, args.commit, args.tag, args.module,
+                          args.artifact_url, args.timeout, args.interval)
         print("发布门禁通过")
     except GateError as error:
         print(str(error), file=sys.stderr)

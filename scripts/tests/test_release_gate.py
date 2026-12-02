@@ -311,9 +311,32 @@ class ReleaseGateTest(unittest.TestCase):
 
     def test_wrong_build_status_or_identity_is_rejected(self):
         for changes in ({"status": "error"}, {"status": "building"}, {"commit": "b" * 40},
-                        {"version": "other"}, {"modules": []}, {"modules": "dawn"}):
+                        {"version": "other"}, {"modules": "dawn"}):
             with self.subTest(changes=changes), self.assertRaises(gate.GateError):
                 gate.validate_jitpack(200, self.response(**changes), COMMIT, "v0.0.30", "dawn")
+
+    def test_single_artifact_build_accepts_empty_module_list(self):
+        result = gate.validate_jitpack(200, self.response(modules=[]), COMMIT, "v0.0.30", "dawn")
+
+        self.assertEqual([], result["modules"])
+
+    def test_non_empty_module_list_must_contain_expected_module(self):
+        with self.assertRaises(gate.GateError):
+            gate.validate_jitpack(200, self.response(modules=["other"]), COMMIT, "v0.0.30", "dawn")
+
+    @patch.object(gate, "probe_url", return_value=True)
+    @patch.object(gate, "urlopen")
+    def test_central_verification_requires_all_artifacts_and_matching_pom(self, request, probe):
+        response = request.return_value.__enter__.return_value
+        response.read.return_value = (
+            b"<project><groupId>io.github.asasa868</groupId>"
+            b"<artifactId>Dusk</artifactId><version>1.0.0</version></project>"
+        )
+
+        urls = gate.verify_central("https://repo1.maven.org/maven2", "io.github.asasa868", "Dusk", "1.0.0")
+
+        self.assertEqual(5, len(urls))
+        self.assertEqual(5, probe.call_count)
 
     @patch.object(gate, "urlopen", side_effect=URLError("offline"))
     def test_network_failure_is_visible(self, request):

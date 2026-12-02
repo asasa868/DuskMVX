@@ -2,7 +2,7 @@ import java.util.zip.ZipFile
 import java.security.MessageDigest
 
 plugins {
-    id("com.android.library") version "9.5.3"
+    id("com.android.application") version "9.5.3"
     id("com.google.devtools.ksp") version "2.3.14"
 }
 
@@ -18,7 +18,17 @@ android {
     namespace = "com.example.dusk.consumer"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     buildToolsVersion = "37.0.0"
-    defaultConfig { minSdk = 26 }
+    defaultConfig {
+        applicationId = "com.example.dusk.consumer"
+        minSdk = 26
+        targetSdk = 37
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -89,5 +99,19 @@ tasks.register("verifyKspRegistration") {
             "处理器实现不应进入运行时类路径"
         }
         println("KSP 服务注册：" + registration.absolutePath)
+    }
+}
+
+tasks.register("verifyR8Retention") {
+    group = "verification"
+    description = "验证 release 混淆后 ServiceLoader 实现仍被 Dawn consumer rules 保留"
+    dependsOn("assembleRelease")
+    doLast {
+        val mapping = layout.buildDirectory.file("outputs/mapping/release/mapping.txt").get().asFile
+        check(mapping.isFile) { "R8 未生成 mapping.txt" }
+        check(mapping.readText().contains("com.example.dusk.consumer.FixtureLifecycle ->")) {
+            "R8 移除了 ServiceLoader 实现"
+        }
+        println("R8 映射：" + mapping.absolutePath)
     }
 }

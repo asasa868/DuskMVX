@@ -29,12 +29,13 @@ val publishedAar by configurations.creating {
 
 val candidateVersion = providers.gradleProperty("candidateVersion").orNull
 val publishedVersion = providers.gradleProperty("publishedVersion").orNull
+val publishedCoordinate = providers.gradleProperty("publishedCoordinate").orNull ?: "com.github.asasa868:DuskMVX"
 check(candidateVersion == null || publishedVersion == null) { "公开依赖与本地候选不可同时配置" }
 check(publishedVersion == null || providers.gradleProperty("candidateRepository").orNull == null) {
     "公开消费者不可使用本地候选仓库"
 }
 val runtimeCoordinate = candidateVersion?.let { "io.github.asasa868:Dusk:$it" }
-    ?: publishedVersion?.let { "com.github.asasa868:DuskMVX:$it" }
+    ?: publishedVersion?.let { "$publishedCoordinate:$it" }
     ?: "com.github.asasa868:DuskMVX:0.0.32"
 val runtimeAarSha256 = if (candidateVersion == null) {
     if (publishedVersion == null) "8fda04b965ef46033f7803f112f7a6830fef3f6a74a56dcae271d12aca21affe"
@@ -88,7 +89,9 @@ tasks.register("verifyPublishedCoordinate") {
         identity.parentFile.mkdirs()
         identity.writeText("coordinate=$runtimeCoordinate\nsha256=$digest\n")
         println("实际 AAR SHA-256：$digest")
-        println("消费者坐标：" + components.filter { it.startsWith("com.github.asasa868:") }.joinToString())
+        println("消费者坐标：" + components.filter {
+            it.startsWith("com.github.asasa868:") || it.startsWith("io.github.asasa868:")
+        }.joinToString())
     }
 }
 

@@ -35,7 +35,7 @@ android {
         minSdk = ProjectConfigs.minSdk
 
         testInstrumentationRunner = ProjectConfigs.testRunner
-        consumerProguardFiles(ProjectConfigs.consumerRules, ProjectConfigs.proguardRules)
+        consumerProguardFiles(ProjectConfigs.consumerRules)
 
 
     }
@@ -143,6 +143,9 @@ val mavenArtifactId = providers.gradleProperty("PUBLISH_ARTIFACT_ID").get()
 require(listOf(publishVersion, mavenGroupId, mavenArtifactId).all { it.isNotBlank() }) {
     "发布坐标不得为空"
 }
+require(publishVersion == ProjectConfigs.versionName) {
+    "PUBLISH_VERSION 与 ProjectConfigs.versionName 必须保持一致"
+}
 
 // 处理器以 dawn 坐标下的 ksp classifier 一并发布；仍只有 dawn 一个公开坐标。
 val dawnKspProcessorJar by tasks.registering(Jar::class) {
@@ -193,7 +196,7 @@ afterEvaluate {
                             url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
                         }
                     }
-                    developers { developer { id.set("asasa868"); name.set("asasa868") } }
+                    developers { developer { id.set("asasa868"); name.set("asasa868"); email.set("asasa868@users.noreply.github.com") } }
                     scm {
                         connection.set("scm:git:https://github.com/asasa868/DuskMVX.git")
                         developerConnection.set("scm:git:ssh://git@github.com/asasa868/DuskMVX.git")
@@ -205,7 +208,16 @@ afterEvaluate {
     }
     // 本地候选产物不需要真实签名；远端发布仍由维护者显式启用。
     if (providers.gradleProperty("signRelease").orNull == "true") {
-        signing { sign(publishing.publications["release"]) }
+        val signingKey = providers.gradleProperty("signingKey")
+            .orElse(providers.environmentVariable("SIGNING_KEY")).orNull
+        val signingPassword = providers.gradleProperty("signingPassword")
+            .orElse(providers.environmentVariable("SIGNING_PASSWORD")).orNull
+        signing {
+            if (!signingKey.isNullOrBlank() && !signingPassword.isNullOrBlank()) {
+                useInMemoryPgpKeys(signingKey, signingPassword)
+            }
+            sign(publishing.publications["release"])
+        }
     }
 }
 
@@ -234,7 +246,17 @@ val verifyCandidate = tasks.register("verifyCandidate") {
         }
         val pom = files.single { it.extension == "pom" }.readText()
         check(pom.contains("<groupId>$mavenGroupId</groupId>") && pom.contains("<artifactId>$mavenArtifactId</artifactId>") && pom.contains("<version>$publishVersion</version>")) { "候选坐标不一致" }
+        check(pom.contains("<licenses>") && pom.contains("<developers>") && pom.contains("<email>") && pom.contains("<scm>")) { "POM 缺少发布元数据" }
         check(!pom.contains("auto-service-ksp") && !pom.contains("symbol-processing-api") && !pom.contains("<artifactId>auto-service</artifactId>")) { "处理器实现泄漏到运行依赖" }
+        check(!pom.contains("hilt-android") && !pom.contains("ui-tooling") && !pom.contains("material-icons-extended") && !pom.contains("compose-bom")) { "POM 仍暴露已移除的 Compose/Hilt 依赖" }
+        val aar = files.single { it.extension == "aar" }
+        ZipFile(aar).use { zip ->
+            val rules = zip.getEntry("proguard.txt")?.let { entry ->
+                zip.getInputStream(entry).readBytes().toString(Charsets.UTF_8)
+            }.orEmpty()
+            check(!rules.contains("-optimizationpasses")) { "consumer rules 不应包含 app 级优化参数" }
+            check(rules.contains("com.lzq.dawn.base.app.BaseApplicationLifecycle")) { "consumer rules 缺少 ServiceLoader keep" }
+        }
         val kspJar = files.singleOrNull { it.name.endsWith("-ksp.jar") }
             ?: throw GradleException("候选缺少 ksp classifier 处理器产物")
         ZipFile(kspJar).use { zip ->
@@ -245,9 +267,16 @@ val verifyCandidate = tasks.register("verifyCandidate") {
                 "ksp classifier 缺少处理器实现"
             }
         }
+        if (providers.gradleProperty("signRelease").orNull == "true") {
+            listOf(".aar", ".pom", ".module", "-sources.jar", "-ksp.jar").forEach { suffix ->
+                val artifact = files.singleOrNull { it.name.endsWith(suffix) }
+                    ?: throw GradleException("缺少签名目标：$suffix")
+                check(files.any { it.name == artifact.name + ".asc" }) { "候选缺少签名：${artifact.name}.asc" }
+            }
+        }
         val report = layout.buildDirectory.file("reports/candidate-validation.txt").get().asFile
         report.parentFile.mkdirs()
-        report.writeText("坐标=$mavenGroupId:$mavenArtifactId:$publishVersion\n文件数=" + files.size + "\n哨兵、依赖边界与处理器 classifier 通过\n")
+        report.writeText("坐标=$mavenGroupId:$mavenArtifactId:$publishVersion\n文件数=" + files.size + "\n哨兵、元数据、consumer rules、依赖边界与处理器 classifier 通过\n")
     }
 }
 

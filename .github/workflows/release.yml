@@ -40,7 +40,7 @@ jobs:
       - name: 编译与回归
         run: |
           set -euo pipefail
-          bash gradlew :auto-service-ksp:test :dawn:testDebugUnitTest :examples:modules:app:testDebugUnitTest :examples:modules:app:assembleDebug :dawn:assembleRelease --stacktrace
+          bash gradlew :auto-service-ksp:test :dawn:testDebugUnitTest :examples:modules:app:testDebugUnitTest :examples:modules:app:assembleDebug :dawn:assembleRelease :dawn:dawnApiCheck :auto-service-ksp:checkKotlinAbi --stacktrace
       - name: 静态检查
         run: bash gradlew :dawn:lintDebug :examples:modules:app:lintDebug :examples:modules:login:lintDebug :examples:modules:main-compose:lintDebug --stacktrace
       - name: 开启模拟器硬件加速
@@ -69,10 +69,11 @@ jobs:
           version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
           aar="$repository/io/github/asasa868/Dusk/$version/Dusk-$version.aar"
           test -f "$aar"
-          CI=true bash gradlew.local --project-dir "$consumer" -PcandidateVersion="$version" -PcandidateRepository="$repository" -PcandidateAar="$aar" testDebugUnitTest assembleDebug lintDebug verifyConsumerDependencies verifyKspRegistration --stacktrace
+          CI=true bash gradlew.local --project-dir "$consumer" -PcandidateVersion="$version" -PcandidateRepository="$repository" -PcandidateAar="$aar" testDebugUnitTest assembleDebug assembleRelease lintDebug verifyConsumerDependencies verifyKspRegistration verifyR8Retention --stacktrace
           mkdir -p candidate-evidence/reports/consumer
           cp -R "$consumer/build/test-results" candidate-evidence/reports/consumer/
           cp "$consumer/build/reports/consumer-dependencies.txt" candidate-evidence/reports/consumer/
+          cp "$consumer/build/outputs/mapping/release/mapping.txt" candidate-evidence/reports/consumer/
       - name: 绑定候选提交与产物
         run: |
           set -euo pipefail
@@ -180,7 +181,14 @@ jobs:
           RELEASE_TAG: ${{ steps.candidate.outputs.tag }}
         run: |
           set -euo pipefail
-          python3 scripts/release_gate.py jitpack --url "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/$RELEASE_TAG" --commit "$GITHUB_SHA" --tag "$RELEASE_TAG" --module dawn
+          python3 scripts/release_gate.py jitpack \
+            --url "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/$RELEASE_TAG" \
+            --commit "$GITHUB_SHA" \
+            --tag "$RELEASE_TAG" \
+            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom' \
+            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.aar' \
+            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}-ksp.jar' \
+            --timeout 1800 --interval 30
       - name: 创建正式发布
         uses: ncipollo/release-action@v1
         with:
@@ -188,5 +196,10 @@ jobs:
           commit: ${{ github.sha }}
           generateReleaseNotes: true
           allowUpdates: false
-          artifacts: candidate-evidence/repository/**/*.aar
+          artifacts: |
+            candidate-evidence/repository/**/*.aar
+            candidate-evidence/repository/**/*-ksp.jar
+            candidate-evidence/repository/**/*-sources.jar
+            candidate-evidence/repository/**/*.pom
+            candidate-evidence/repository/**/*.module
           artifactErrorsFailBuild: true

@@ -1,4 +1,13 @@
 jdk:
   - openjdk21
+before_install:
+  - |
+    SDKMANAGER="$(command -v sdkmanager || true)"
+    if [ -z "$SDKMANAGER" ] && [ -n "${ANDROID_HOME:-}" ]; then
+      SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+    fi
+    if [ -x "$SDKMANAGER" ]; then
+      yes | "$SDKMANAGER" "platforms;android-37.2" "build-tools;37.0.0" >/dev/null
+    fi
 install:
-  - CI=true bash gradlew :auto-service-ksp:test :dawn:testDebugUnitTest :examples:modules:app:testDebugUnitTest :examples:modules:app:assembleDebug :dawn:lintDebug :examples:modules:app:lintDebug :dawn:verifyCandidate :dawn:publishReleasePublicationToMavenLocal -PPUBLISH_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_ARTIFACT_ID=dawn "-PPUBLISH_VERSION=$VERSION" --stacktrace
+  - CI=true bash gradlew :dawn:verifyCandidate :dawn:publishReleasePublicationToMavenLocal -PPUBLISH_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_ARTIFACT_ID=dawn "-PPUBLISH_VERSION=$VERSION" --stacktrace

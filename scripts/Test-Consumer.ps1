@@ -54,7 +54,7 @@ try {
         ('-PcandidateRepository=' + $candidate),
         ('-PcandidateAar=' + $aar),
         ('-PcandidateVersion=' + $CandidateVersion),
-        'assembleDebug', 'testDebugUnitTest', 'lintDebug', 'verifyConsumerDependencies', 'verifyKspRegistration',
+        'assembleDebug', 'assembleRelease', 'testDebugUnitTest', 'lintDebug', 'verifyConsumerDependencies', 'verifyKspRegistration', 'verifyR8Retention',
         '--stacktrace', '--info', '--no-daemon', '--refresh-dependencies'
     )
     Write-Host ('消费者任务参数：' + ($arguments | ConvertTo-Json -Compress))
