@@ -27,8 +27,8 @@ public final class MainRemaining49V2DraftTest {
             String actual = bytes.toString(StandardCharsets.UTF_8.name()).replace("\r\n", "\n");
             String expected =
                     "------(Server A list 1, Async data from Server A list 1)-------\n"
-                            + "------(从 Async data from Server A list 1, Async data from 从 Async data from Server A list 1)-------\n"
-                            + "------(从 Async data from 从 Async data from Server A list 1, Async data from 从 Async data from 从 Async data from Server A list 1)-------\n";
+                            + "------(from Async data from Server A list 1, Async data from from Async data from Server A list 1)-------\n"
+                            + "------(from Async data from from Async data from Server A list 1, Async data from from Async data from from Async data from Server A list 1)-------\n";
             assertEquals(expected, actual);
         } finally {
             System.setOut(originalOut);
