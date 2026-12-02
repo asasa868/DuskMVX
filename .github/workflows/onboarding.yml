@@ -1,0 +1,53 @@
+name: 库构建与示例接入
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [dev, main, feature/27-onboarding-examples]
+
+permissions:
+  contents: read
+
+jobs:
+  libraries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '12266719'
+          packages: platform-tools
+      - name: 安装项目固定 Android 工具
+        run: |
+          sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+      - name: 构建与测试两个发布库
+        run: |
+          bash gradlew :dawn:testDebugUnitTest :dawn:assembleRelease :dawn:dawnApiCheck :auto-service-ksp:build :auto-service-ksp:checkKotlinAbi --no-daemon --stacktrace
+
+  examples:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        consumer: [quick-start, gradual-integration]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '12266719'
+          packages: platform-tools
+      - name: 安装项目固定 Android 工具
+        run: |
+          sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+      - name: 组装消费者示例（默认公开坐标）
+        run: |
+          bash gradlew -p examples/${{ matrix.consumer }} :app:assembleDebug --no-daemon --stacktrace
