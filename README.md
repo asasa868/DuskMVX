@@ -13,9 +13,21 @@
 
 
 
+## 按项目阶段选择接入路径
+
+- **新建 Android 项目：** 使用 [完整可编译的快速开始消费者](examples/quick-start/)，其独立构建文件默认依赖公开坐标 com.github.asasa868:DuskMVX:0.0.32，以 BaseApplication 启动并在页面显示初始化结果。
+- **既有项目：** 使用 [保留 Application 与原生页面的渐进接入消费者](examples/gradual-integration/)，仅在既有 Application 的初始化序列里调用 DawnBridge.init，再按需查询网络状态；既有页面基类和请求实现不需迁移。
+- **查询完整公开面与中文用法：** 查看 [接入路径与能力目录](docs/onboarding.md)、[文件工具中文用法](docs/api/usage/file-remaining.zh-CN.md) 与 [加密/时间中文用法](docs/api/usage/public-encrypt-time.zh-CN.md) 与 [DawnBridge 余量 API 中文用法](docs/api/usage/bridge-extras.zh-CN.md) 与 [中文用法指南索引](docs/api/usage/README.md)；机器清单与历史审计资料仅保留在本地维护环境，不随仓库交付。
+
+在复制出的消费者目录中使用标准 Wrapper：
+
+    ./gradlew :app:verifyPublishedCoordinate :app:testDebugUnitTest :app:assembleDebug
+
+两条消费者默认校验公开 AAR SHA-256 与解析坐标，不使用 project(:dawn)。候选 `io.github.asasa868:Dusk:1.0.0` 需显式传入 candidateVersion/candidateSha256/candidateAar/candidateRepository 四个参数，未发布前不能与公开层混用。
+
 ## 引入与候选坐标
 
-本次发布的候选配置为 `io.github.asasa868:Dusk:0.0.32`，这只说明生成候选产物的坐标，不代表该版本已在 Maven Central 公开可用。先通过下述验证，再使用已实际发布的版本。
+本地候选配置为 `io.github.asasa868:Dusk:1.0.0`，尚未发布，不代表已在 Maven Central 或 JitPack 公开可用；公开稳定版仍为 `com.github.asasa868:DuskMVX:0.0.32`。先通过下述验证，再使用已实际发布的版本。
 
 开发机运行 `bash gradlew :dawn:verifyCandidate`，通过 Windows 构建机生成候选并回传到本次命令打印的报告目录，其中仓库相对路径为 `dawn/build/candidate-repository`；持续集成使用 `CI=true bash gradlew :dawn:verifyCandidate` 时直接生成在当前工程的同一路径。独立消费项目可把 `DUSKMVX_CANDIDATE_REPO` 指向实际候选仓库，仅使用候选坐标验证：
 
@@ -30,7 +42,7 @@ dependencyResolutionManagement {
 ```
 
 ```groovy
-implementation 'io.github.asasa868:Dusk:0.0.32'
+implementation 'io.github.asasa868:Dusk:1.0.0'
 ```
 
 确认 Maven Central 发布完成后只需 `google()` 与 `mavenCentral()`，删除临时候选仓库；版本必须以维护者核验的公开产物为准。处理器是框架内部编译依赖，不会通过 Dawn 运行时依赖传递到应用，消费注解使用独立的注解包。
