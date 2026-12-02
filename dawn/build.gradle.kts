@@ -1,3 +1,15 @@
+import java.util.jar.JarEntry
+import java.util.jar.JarFile
+buildscript {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath("org.jetbrains.kotlinx:binary-compatibility-validator:0.18.2")
+    }
+}
+
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.io.ByteArrayInputStream
@@ -277,4 +289,84 @@ tasks.register("centralManualUpload") {
                 "请到 central.sonatype.com/publishing 人工发布或丢弃；本任务不执行正式发布。",
         )
     }
+}
+
+
+// BCV 0.18.2 官方任务类型显式适配（AGP9 自动注册不可用）：
+// 显式提取并校验 release AAR 的唯一 classes.jar（ZIP 有效且含 .class），
+// 提取任务禁用 up-to-date 且先清理旧 jar；check 图含 validate+compare，不含 update。
+abstract class DawnAbiExtract : DefaultTask() {
+    @get:InputFile
+    abstract val aar: RegularFileProperty
+
+    @get:OutputFile
+    abstract val outputJar: RegularFileProperty
+
+    @TaskAction
+    fun extract() {
+        val aarFile = aar.get().asFile
+        if (!aarFile.isFile || aarFile.length() == 0L) throw GradleException("ABI AAR 缺失或为空：$aarFile")
+        val out = outputJar.get().asFile
+        out.parentFile.mkdirs()
+        if (out.exists() && !out.delete()) throw GradleException("无法清理旧提取 jar：$out")
+        val temp = File(out.parentFile, out.name + ".tmp")
+        try {
+            ZipFile(aarFile).use { zip ->
+                val entries = zip.entries().asSequence()
+                    .filter { it.name == "classes.jar" && !it.isDirectory }.toList()
+                if (entries.size != 1) throw GradleException("AAR 必须包含唯一 classes.jar，实际 ${entries.size}")
+                zip.getInputStream(entries[0]).use { input -> temp.outputStream().use { input.copyTo(it) } }
+            }
+            if (temp.length() == 0L) throw GradleException("classes.jar 为空")
+            JarFile(temp).use { jar ->
+                var classes = 0
+                val entries = jar.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (!entry.isDirectory) jar.getInputStream(entry).use { it.readBytes() }
+                    if (!entry.isDirectory && entry.name.endsWith(".class") && !entry.name.startsWith("META-INF/")) classes++
+                }
+                if (classes == 0) throw GradleException("classes.jar 不含 .class")
+            }
+            if (!temp.renameTo(out)) { temp.copyTo(out, overwrite = true); temp.delete() }
+        } finally {
+            if (temp.exists()) temp.delete()
+        }
+    }
+}
+
+val dawnAbiExtract by tasks.registering(DawnAbiExtract::class) {
+    dependsOn("assembleRelease")
+    aar.set(layout.buildDirectory.file("outputs/aar/dawn-release.aar"))
+    outputJar.set(layout.buildDirectory.file("abi/dawn-classes.jar"))
+    outputs.upToDateWhen { false }
+}
+
+val dawnApiDump by tasks.registering(kotlinx.validation.KotlinApiBuildTask::class) {
+    dependsOn(dawnAbiExtract)
+    inputJar.set(dawnAbiExtract.flatMap { it.outputJar })
+    outputApiFile.set(layout.buildDirectory.file("abi/generated/dawn.api"))
+}
+
+val dawnApiValidate by tasks.registering {
+    dependsOn(dawnApiDump)
+    doLast {
+        val generated = layout.buildDirectory.file("abi/generated/dawn.api").get().asFile
+        val golden = layout.projectDirectory.file("api/dawn.api").asFile
+        if (!generated.isFile || generated.length() == 0L) throw GradleException("生成的 ABI 为空或缺失")
+        if (!golden.isFile || golden.length() == 0L) throw GradleException("golden ABI 为空或缺失")
+    }
+}
+
+val dawnApiUpdate by tasks.registering(Copy::class) {
+    dependsOn(dawnApiDump)
+    from(dawnApiDump.flatMap { it.outputApiFile })
+    into(layout.projectDirectory.dir("api"))
+    rename { "dawn.api" }
+}
+
+val dawnApiCheck by tasks.registering(kotlinx.validation.KotlinApiCompareTask::class) {
+    dependsOn(dawnApiValidate)
+    projectApiFile.set(layout.projectDirectory.file("api/dawn.api"))
+    generatedApiFile.set(dawnApiDump.flatMap { it.outputApiFile })
 }
