@@ -125,6 +125,8 @@ jobs:
         env:
           RELEASE_POLICY_FILE: ${{ runner.temp }}/duskmvx-release-policy-${{ github.run_id }}-${{ github.run_attempt }}.json
         with:
+          # 规则集详情需要仓库管理权限才能读到 bypass_actors；GITHUB_TOKEN 会得到 null。
+          github-token: ${{ secrets.RELEASE_POLICY_TOKEN }}
           script: |
             const {data} = await github.rest.repos.getEnvironment({
               owner: context.repo.owner, repo: context.repo.repo, environment_name: 'release'
@@ -195,7 +197,7 @@ jobs:
           tag: ${{ steps.candidate.outputs.tag }}
           commit: ${{ github.sha }}
           generateReleaseNotes: true
-          allowUpdates: false
+          allowUpdates: true
           artifacts: |
             candidate-evidence/repository/**/*.aar
             candidate-evidence/repository/**/*-ksp.jar
