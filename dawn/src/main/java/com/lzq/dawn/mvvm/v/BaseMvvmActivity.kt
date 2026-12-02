@@ -2,7 +2,7 @@ package com.lzq.dawn.mvvm.v
 
 import android.os.Bundle
 import androidx.viewbinding.ViewBinding
-import com.hjq.toast.Toaster
+import com.lzq.dawn.util.toast.ToastUtils
 import com.lzq.dawn.base.state.doOnError
 import com.lzq.dawn.base.state.doOnLoading
 import com.lzq.dawn.base.state.doOnSuccess
@@ -44,7 +44,7 @@ abstract class BaseMvvmActivity<out VB : ViewBinding, out VM : IBaseMvvmViewMode
             }.doOnError { _, msg ->
                 hideLoading()
                 msg ?: return@doOnError
-                Toaster.show(msg)
+                ToastUtils.show(msg)
             }
         }
     }

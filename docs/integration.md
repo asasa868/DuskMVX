@@ -26,7 +26,7 @@
 
 现有页面、网络请求和仓库层可以继续使用。需要框架网络时另外创建 [NetworkExampleService](../examples/gradual-integration/app/src/main/java/com/example/duskmvx/gradual/NetworkExample.kt)，该实例不会替换宿主已有请求客户端。只接入数据库、状态管理或 UI 时同样可以单独引入相应公开类型。渐进目录本身也是带标准 Wrapper 的独立消费者，可用于隔离依赖兼容问题。
 
-首次 DawnBridge.init 保存应用并注册生命周期回调，随后提前返回；同一调用中的 Toaster、CrashUtils、LogUtils 后续分支不会在首次初始化执行。对同一应用重复初始化也不会重新应用调试标记。示例只读网络状态不需危险权限；Wi-Fi、存储、通知等工具各自的系统等级、运行时权限和调用线程限制仍由宿主负责。
+首次 DawnBridge.init 保存应用、初始化 ToastUtils 并注册生命周期回调，随后提前返回；CrashUtils、LogUtils 的初始化仍在后续分支，不会在首次初始化执行。对同一应用重复初始化也不会重新应用调试标记。示例只读网络状态不需危险权限；Dawn 清单不再合并注入定位和通知权限，Wi-Fi、存储、通知等工具各自的系统等级、运行时权限和调用线程限制由宿主按实际功能声明和请求。调用 `NotificationUtils.notify` 的宿主需自行声明 `POST_NOTIFICATIONS`；该方法的 `@RequiresPermission` 会让接入方 lint 给出提示，未授予时方法静默返回。
 
 ## API 范围与边界
 
@@ -100,7 +100,7 @@ MVVM/MVI 需要相应 Repository、ViewModel、ViewBinding、状态观察和宿�
 
 Kotlin 源码的 internal 与 JVM 公开边界分别记录。`RootApplication` 构造器和 `ModuleApplicationProxy` 在固定 AAR 中可由 Java 直接调用，见 [Java 根应用](../examples/quick-start/app/src/main/java/com/example/duskmvx/quickstart/RootOnlyApplication.java) 与 [标准服务模块](../examples/quick-start/app/src/main/java/com/example/duskmvx/quickstart/CacheModuleLifecycle.java)。`RootOnlyApplication` 是可选接入入口；选用时在宿主 Manifest 的 application.name 配置它，默认快启仍使用 `QuickStartApplication`。
 
-入库 CI 已配置两个发布库的构建/测试、两个独立消费者工程的 assemble，以及 `:dawn:dawnApiCheck` 与 `:auto-service-ksp:checkKotlinAbi`；ABI 本地定向验证已执行，远端 CI 尚未运行。本地 2294 行为验收与 ABI 检查分列，不互相替代。
+入库 CI 已配置两个发布库的构建/测试与 lint、两个独立消费者工程的 assemble，以及 `:dawn:dawnApiCheck` 与 `:auto-service-ksp:checkKotlinAbi`；ABI 本地定向验证已执行，远端 CI 尚未运行。本地 2294 行为验收与 ABI 检查分列，不互相替代。真实发布、Central 交接、标签和发布后文档切换顺序见[发布执行手册](release.md)。
 
 ## 二进制 API 防漂移（维护者）
 

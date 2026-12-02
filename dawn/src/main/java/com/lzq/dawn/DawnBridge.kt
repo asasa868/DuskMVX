@@ -21,11 +21,11 @@ import androidx.annotation.RequiresPermission
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import com.google.gson.Gson
-import com.hjq.toast.Toaster
 import com.lzq.dawn.util.components.acivity.ActivityLifecycleCallbacks
 import com.lzq.dawn.util.components.acivity.ActivityLifecycleImpl
 import com.lzq.dawn.util.components.acivity.ActivityUtils
 import com.lzq.dawn.util.components.acivity.OnAppStatusChangedListener
+import com.lzq.dawn.util.toast.ToastUtils
 import com.lzq.dawn.util.app.AppUtils
 import com.lzq.dawn.util.app.AppUtils.appVersionCode
 import com.lzq.dawn.util.app.AppUtils.appVersionName
@@ -88,12 +88,11 @@ object DawnBridge {
         }
         if (mApp == null) {
             mApp = app
+            ToastUtils.init(app)
             ActivityLifecycleImpl.INSTANCE.init(mApp!!)
             return
         }
-        if (!Toaster.isInit()) {
-            Toaster.init(mApp)
-        }
+        ToastUtils.init(app)
         if (mApp == app) {
             return
         }

@@ -52,6 +52,7 @@ dependencies {
 
     ksp(project(":auto-service-ksp"))
     implementation(project(":dawn"))
+    implementation(libs.androidx.constraintlayout)
 
 }
 

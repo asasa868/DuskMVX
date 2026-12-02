@@ -1,6 +1,6 @@
 package com.lzq.dusk.mainMvi
 
-import com.hjq.toast.Toaster
+import com.lzq.dawn.util.toast.ToastUtils
 import com.lzq.dawn.mvi.view.v.BaseMviViewModel
 import com.lzq.dawn.network.bean.DawnHttpResult
 
@@ -30,7 +30,7 @@ class MainMviViewModel : BaseMviViewModel<MainMviIntent, MainMviRepository>() {
                 }
 
                 is DawnHttpResult.Failure -> {
-                    Toaster.show(it.message)
+                    ToastUtils.show(it.message)
                 }
             }
             intent
@@ -45,7 +45,7 @@ class MainMviViewModel : BaseMviViewModel<MainMviIntent, MainMviRepository>() {
                 }
 
                 is DawnHttpResult.Failure ->{
-                    Toaster.show(it.message)
+                    ToastUtils.show(it.message)
                 }
             }
             intent

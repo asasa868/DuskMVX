@@ -44,7 +44,6 @@ photoview = "2.3.0"
 smartrefresh = "2.1.1"
 
 glide = "5.0.10"
-toaster = "12.6"
 activity-compose = "1.13.0"
 
 android-gradle-plugin = "9.5.3"
@@ -130,7 +129,6 @@ gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt-android-compiler" }
 hilt-android-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt-android-compiler" }
-toaster = { module = "com.github.getActivity:Toaster", version.ref = "toaster" }
 
 kotlin-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlin-coroutines-core" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlin-coroutines-core" }

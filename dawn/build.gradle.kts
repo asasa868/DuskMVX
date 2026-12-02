@@ -19,7 +19,6 @@ plugins {
     id("maven-publish")
     id("signing")
     id("com.google.devtools.ksp")
-    alias(libs.plugins.compose.compiler)
 }
 
 android {
@@ -93,14 +92,12 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
     ksp(project(":auto-service-ksp"))
     // ---------------------------依赖---------------------------
+    // 公开签名中出现的类型必须是 api；仅内部实现使用的依赖放到 implementation。
     api(libs.androidx.appcompat)
     api(libs.androidx.core.ktx)
-    api(libs.androidx.exifinterface)
+    api(libs.androidx.fragment)
     api(libs.androidx.multidex)
-
     api(libs.auto.service.annotations)
-
-    api(libs.androidx.material)
 
     api(libs.androidx.lifecycle.viewmodel.ktx)
     api(libs.androidx.lifecycle.livedata.ktx)
@@ -109,37 +106,18 @@ dependencies {
     api(libs.androidx.room.runtime)
     api(libs.androidx.room.ktx)
 
-    api(libs.hilt.android)
-
-    api(platform(libs.compose.bom))
-    api(libs.androidx.activity)
-    api(libs.androidx.material3)
-    api(libs.androidx.material)
-    api(libs.androidx.ui.tooling)
-    api(libs.androidx.ui.util)
-    api(libs.androidx.material.icons.extended)
-    api(libs.accompanist.themeadapter)
-    api(libs.accompanist.systemuicontroller)
-
-//    api(libs.kotlin.stdlib)
     api(libs.kotlin.coroutines.core)
     api(libs.kotlinx.coroutines.android)
 
     api(libs.gson)
-    api(libs.toaster)
-
-    api(libs.eventbus)
-    api(libs.reactivex.rxjava3)
-    api(libs.reactivex.rxjava3.rxandroid)
+    api(libs.okhttp)
     api(libs.retrofit)
-    api(libs.retrofit.converter.gson)
-    api(libs.okhttp.logging.interceptor)
+    api(libs.reactivex.rxjava3)
 
-    api(libs.androidx.core.ktx)
-    api(libs.androidx.appcompat)
-    api(libs.androidx.material)
-    api(libs.androidx.activity)
-    api(libs.androidx.constraintlayout)
+    implementation(libs.reactivex.rxjava3.rxandroid)
+    implementation(libs.okhttp.logging.interceptor)
+    implementation(libs.eventbus)
+    implementation(libs.androidx.exifinterface)
 
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.junit4)

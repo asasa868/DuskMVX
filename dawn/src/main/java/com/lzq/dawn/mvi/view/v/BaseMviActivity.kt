@@ -4,7 +4,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.viewbinding.ViewBinding
-import com.hjq.toast.Toaster
+import com.lzq.dawn.util.toast.ToastUtils
 import com.lzq.dawn.base.model.IBaseRootRepository
 import com.lzq.dawn.base.state.doOnError
 import com.lzq.dawn.base.state.doOnLoading
@@ -82,7 +82,7 @@ abstract class BaseMviActivity<M : IBaseRootRepository, out VM : IBaseMviViewMod
         }.doOnError { _, msg ->
             if (_viewModel !is BaseMviViewModel<*, *>) hideLoading()
             msg ?: return@doOnError
-            Toaster.show(msg)
+            ToastUtils.show(msg)
         }
     }
 

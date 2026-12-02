@@ -2,7 +2,6 @@ package com.lzq.dusk.mainMvvm
 
 
 import android.content.Intent
-import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.dusk.login.LoginActivity

@@ -1,7 +1,7 @@
 package com.lzq.dusk.mainMvvm
 
 import androidx.lifecycle.MutableLiveData
-import com.hjq.toast.Toaster
+import com.lzq.dawn.util.toast.ToastUtils
 import com.lzq.dawn.mvvm.vm.BaseMvvmViewModel
 import io.reactivex.rxjava3.core.Observable
 import kotlinx.coroutines.delay
@@ -52,7 +52,7 @@ class MainViewModel : BaseMvvmViewModel<MainRepository>() {
         launchCallBackFlow(timeFlow, {
             successOrFailureTime.value = it
         }, {
-            Toaster.show("successOrFailureTime-----${it.localizedMessage}")
+            ToastUtils.show("successOrFailureTime-----${it.localizedMessage}")
         })
 
         launchCallBackRxjava(timeRxjava) {
@@ -62,7 +62,7 @@ class MainViewModel : BaseMvvmViewModel<MainRepository>() {
         launchCallBackRxjava(timeRxjava, {
             successOrFailureRxjavaTime.value = it
         }) {
-            Toaster.show("successOrFailureRxjavaTime-----${it.localizedMessage}")
+            ToastUtils.show("successOrFailureRxjavaTime-----${it.localizedMessage}")
         }
     }
 }

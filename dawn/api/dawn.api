@@ -1,5 +1,4 @@
 public final class com/lzq/dawn/DawnApplication : com/lzq/dawn/base/app/BaseApplicationLifecycle {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun attachBaseContext (Landroid/content/Context;)V
 	public fun initBackground ()V
@@ -11,7 +10,6 @@ public final class com/lzq/dawn/DawnApplication : com/lzq/dawn/base/app/BaseAppl
 }
 
 public final class com/lzq/dawn/DawnBridge {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/DawnBridge;
 	public final fun addActivityLifecycleCallbacks (Landroid/app/Activity;Lcom/lzq/dawn/util/components/acivity/ActivityLifecycleCallbacks;)V
 	public final fun addActivityLifecycleCallbacks (Lcom/lzq/dawn/util/components/acivity/ActivityLifecycleCallbacks;)V
@@ -121,7 +119,6 @@ public abstract interface class com/lzq/dawn/DawnBridge$Consumer {
 }
 
 public final class com/lzq/dawn/DawnBridge$FileHead {
-	public static final field $stable I
 	public fun <init> (Ljava/lang/String;)V
 	public final fun addFirst (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun append (Ljava/lang/String;Ljava/lang/String;)V
@@ -139,18 +136,15 @@ public abstract interface class com/lzq/dawn/DawnBridge$Supplier {
 }
 
 public abstract class com/lzq/dawn/DawnBridge$Task : com/lzq/dawn/util/execution/thread/SimpleTask {
-	public static final field $stable I
 	public fun <init> (Lcom/lzq/dawn/DawnBridge$Consumer;)V
 	public fun onSuccess (Ljava/lang/Object;)V
 }
 
 public final class com/lzq/dawn/DawnConstants {
-	public static final field $stable I
 	public fun <init> ()V
 }
 
 public final class com/lzq/dawn/DawnConstants$MemoryConstants {
-	public static final field $stable I
 	public static final field BYTE I
 	public static final field GB I
 	public static final field INSTANCE Lcom/lzq/dawn/DawnConstants$MemoryConstants;
@@ -162,7 +156,6 @@ public abstract interface annotation class com/lzq/dawn/DawnConstants$MemoryCons
 }
 
 public final class com/lzq/dawn/DawnConstants$NetWorkConstants {
-	public static final field $stable I
 	public static final field CALL_TIMEOUT J
 	public static final field CONNECT_TIMEOUT J
 	public static final field GSON_NULL_CODE I
@@ -252,7 +245,6 @@ public abstract interface annotation class com/lzq/dawn/base/RegisterEventBus : 
 }
 
 public abstract class com/lzq/dawn/base/app/BaseApplication : com/lzq/dawn/base/app/RootApplication, com/lzq/dawn/util/network/OnNetworkStatusChangedListener {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun isNetWorkConnected (Z)V
 	public fun onConnected (Lcom/lzq/dawn/util/network/NetworkType;)V
@@ -271,7 +263,6 @@ public abstract interface class com/lzq/dawn/base/app/BaseApplicationLifecycle {
 }
 
 public class com/lzq/dawn/base/app/RootApplication : androidx/multidex/MultiDexApplication {
-	public static final field $stable I
 	protected fun attachBaseContext (Landroid/content/Context;)V
 	public fun onConfigurationChanged (Landroid/content/res/Configuration;)V
 	public fun onCreate ()V
@@ -280,7 +271,6 @@ public class com/lzq/dawn/base/app/RootApplication : androidx/multidex/MultiDexA
 }
 
 public abstract class com/lzq/dawn/base/controller/BaseRootViewModel : androidx/lifecycle/ViewModel, com/lzq/dawn/base/controller/IBaseRootViewModel {
-	public static final field $stable I
 	public fun <init> ()V
 }
 
@@ -289,7 +279,6 @@ public abstract interface class com/lzq/dawn/base/controller/IBaseRootViewModel 
 }
 
 public abstract class com/lzq/dawn/base/model/BaseRootRepository : com/lzq/dawn/base/model/IBaseRootRepository {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun requestToFlow (Lkotlin/jvm/functions/Function2;)Lkotlinx/coroutines/flow/Flow;
 	public fun requestToRxjava (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
@@ -306,13 +295,11 @@ public final class com/lzq/dawn/base/model/IBaseRootRepository$DefaultImpls {
 }
 
 public abstract class com/lzq/dawn/base/state/BaseViewState {
-	public static final field $stable I
 	public final fun getData ()Ljava/lang/Object;
 	public final fun setData (Ljava/lang/Object;)V
 }
 
 public final class com/lzq/dawn/base/state/BaseViewState$Default : com/lzq/dawn/base/state/BaseViewState {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/base/state/BaseViewState$Default;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
@@ -320,7 +307,6 @@ public final class com/lzq/dawn/base/state/BaseViewState$Default : com/lzq/dawn/
 }
 
 public final class com/lzq/dawn/base/state/BaseViewState$Empty : com/lzq/dawn/base/state/BaseViewState {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/base/state/BaseViewState$Empty;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
@@ -328,7 +314,6 @@ public final class com/lzq/dawn/base/state/BaseViewState$Empty : com/lzq/dawn/ba
 }
 
 public final class com/lzq/dawn/base/state/BaseViewState$Error : com/lzq/dawn/base/state/BaseViewState {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/base/state/BaseViewState$Error$Companion;
 	public static final field DEFAULT I
 	public static final field VIEW_STATE I
@@ -350,7 +335,6 @@ public final class com/lzq/dawn/base/state/BaseViewState$Error$Companion {
 }
 
 public final class com/lzq/dawn/base/state/BaseViewState$Loading : com/lzq/dawn/base/state/BaseViewState {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/base/state/BaseViewState$Loading;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
@@ -358,7 +342,6 @@ public final class com/lzq/dawn/base/state/BaseViewState$Loading : com/lzq/dawn/
 }
 
 public final class com/lzq/dawn/base/state/BaseViewState$Result : com/lzq/dawn/base/state/BaseViewState {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/base/state/BaseViewState$Result;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
@@ -366,7 +349,6 @@ public final class com/lzq/dawn/base/state/BaseViewState$Result : com/lzq/dawn/b
 }
 
 public final class com/lzq/dawn/base/state/BaseViewState$Success : com/lzq/dawn/base/state/BaseViewState {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/base/state/BaseViewState$Success;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
@@ -382,13 +364,11 @@ public final class com/lzq/dawn/base/state/BaseViewStateKt {
 }
 
 public final class com/lzq/dawn/base/state/ViewStateException : java/lang/Exception {
-	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
 public abstract class com/lzq/dawn/base/view/BaseRootActivity : androidx/appcompat/app/AppCompatActivity, com/lzq/dawn/base/view/IBaseRootView, com/lzq/dawn/util/network/OnNetworkStatusChangedListener {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun getNetConnected ()Ljava/lang/Boolean;
 	public fun hideLoading ()V
@@ -401,7 +381,6 @@ public abstract class com/lzq/dawn/base/view/BaseRootActivity : androidx/appcomp
 }
 
 public abstract class com/lzq/dawn/base/view/BaseRootFragment : androidx/fragment/app/Fragment, com/lzq/dawn/base/view/IBaseRootView, com/lzq/dawn/util/network/OnNetworkStatusChangedListener {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun hideLoading ()V
 	public fun onCreateView (Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;
@@ -447,7 +426,6 @@ public final class com/lzq/dawn/databinding/DawnLoadViewBinding : androidx/viewb
 }
 
 public class com/lzq/dawn/mvi/view/i/BaseMviIntent {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun <init> (Lcom/lzq/dawn/base/state/BaseViewState;)V
 	public synthetic fun <init> (Lcom/lzq/dawn/base/state/BaseViewState;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -464,12 +442,10 @@ public abstract interface class com/lzq/dawn/mvi/view/i/IMviViewStateFlowResult 
 }
 
 public abstract class com/lzq/dawn/mvi/view/m/BaseMviRepository : com/lzq/dawn/base/model/BaseRootRepository {
-	public static final field $stable I
 	public fun <init> ()V
 }
 
 public abstract class com/lzq/dawn/mvi/view/v/BaseMviActivity : com/lzq/dawn/base/view/BaseRootActivity, com/lzq/dawn/mvi/view/v/IBaseMviView {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun getLayoutId ()I
 	protected final fun getMViewBinding ()Landroidx/viewbinding/ViewBinding;
@@ -481,7 +457,6 @@ public abstract class com/lzq/dawn/mvi/view/v/BaseMviActivity : com/lzq/dawn/bas
 }
 
 public abstract class com/lzq/dawn/mvi/view/v/BaseMviFragment : com/lzq/dawn/base/view/BaseRootFragment, com/lzq/dawn/mvi/view/v/IBaseMviView {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun getLayoutId ()I
 	protected final fun getMViewBinding ()Landroidx/viewbinding/ViewBinding;
@@ -494,7 +469,6 @@ public abstract class com/lzq/dawn/mvi/view/v/BaseMviFragment : com/lzq/dawn/bas
 }
 
 public abstract class com/lzq/dawn/mvi/view/v/BaseMviViewModel : androidx/lifecycle/ViewModel, com/lzq/dawn/mvi/view/v/IBaseMviViewModel {
-	public static final field $stable I
 	public fun <init> ()V
 	public final fun flowResult (Lcom/lzq/dawn/mvi/view/i/BaseMviIntent;Lkotlinx/coroutines/flow/Flow;Lcom/lzq/dawn/mvi/view/i/IMviFlowResult;)V
 	protected final fun getMModel ()Lcom/lzq/dawn/base/model/IBaseRootRepository;
@@ -535,12 +509,10 @@ public abstract interface class com/lzq/dawn/mvvm/IViewModelResultCallBack$OnSuc
 }
 
 public abstract class com/lzq/dawn/mvvm/m/BaseMvvmRepository : com/lzq/dawn/base/model/BaseRootRepository {
-	public static final field $stable I
 	public fun <init> ()V
 }
 
 public abstract class com/lzq/dawn/mvvm/v/BaseMvvmActivity : com/lzq/dawn/base/view/BaseRootActivity, com/lzq/dawn/mvvm/v/BaseMvvmView {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun getLayoutId ()I
 	protected final fun getMViewBinding ()Landroidx/viewbinding/ViewBinding;
@@ -549,7 +521,6 @@ public abstract class com/lzq/dawn/mvvm/v/BaseMvvmActivity : com/lzq/dawn/base/v
 }
 
 public abstract class com/lzq/dawn/mvvm/v/BaseMvvmFragment : com/lzq/dawn/base/view/BaseRootFragment, com/lzq/dawn/mvvm/v/BaseMvvmView {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun getLayoutId ()I
 	protected final fun getMViewBinding ()Landroidx/viewbinding/ViewBinding;
@@ -570,7 +541,6 @@ public final class com/lzq/dawn/mvvm/v/BaseMvvmView$DefaultImpls {
 }
 
 public abstract class com/lzq/dawn/mvvm/vm/BaseMvvmViewModel : com/lzq/dawn/base/controller/BaseRootViewModel, com/lzq/dawn/mvvm/vm/IBaseMvvmViewModel {
-	public static final field $stable I
 	public fun <init> ()V
 	protected final fun getMModel ()Lcom/lzq/dawn/base/model/IBaseRootRepository;
 	public fun getViewState ()Landroidx/lifecycle/MutableLiveData;
@@ -589,7 +559,6 @@ public abstract interface class com/lzq/dawn/mvvm/vm/IBaseMvvmViewModel {
 }
 
 public abstract class com/lzq/dawn/network/DawnNetWork {
-	public static final field $stable I
 	public fun <init> (Ljava/lang/Class;)V
 	protected fun addInterceptor ()Ljava/util/List;
 	protected fun createOkhttpClient ()Lokhttp3/OkHttpClient;
@@ -603,12 +572,10 @@ public abstract class com/lzq/dawn/network/DawnNetWork {
 }
 
 public abstract class com/lzq/dawn/network/bean/DawnHttpResult {
-	public static final field $stable I
 	public final fun getHttpResponse ()Lretrofit2/Response;
 }
 
 public final class com/lzq/dawn/network/bean/DawnHttpResult$Failure : com/lzq/dawn/network/bean/DawnHttpResult {
-	public static final field $stable I
 	public fun <init> (ILjava/lang/String;)V
 	public final fun component1 ()I
 	public final fun component2 ()Ljava/lang/String;
@@ -622,7 +589,6 @@ public final class com/lzq/dawn/network/bean/DawnHttpResult$Failure : com/lzq/da
 }
 
 public final class com/lzq/dawn/network/bean/DawnHttpResult$Success : com/lzq/dawn/network/bean/DawnHttpResult {
-	public static final field $stable I
 	public fun <init> (Ljava/lang/Object;)V
 	public final fun component1 ()Ljava/lang/Object;
 	public final fun copy (Ljava/lang/Object;)Lcom/lzq/dawn/network/bean/DawnHttpResult$Success;
@@ -634,7 +600,6 @@ public final class com/lzq/dawn/network/bean/DawnHttpResult$Success : com/lzq/da
 }
 
 public final class com/lzq/dawn/network/core/DawnCallAdapterFactory : retrofit2/CallAdapter$Factory {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/network/core/DawnCallAdapterFactory$Companion;
 	public fun <init> ()V
 	public fun <init> (Lcom/lzq/dawn/network/error/IErrorHandler;)V
@@ -647,7 +612,6 @@ public final class com/lzq/dawn/network/core/DawnCallAdapterFactory$Companion {
 }
 
 public final class com/lzq/dawn/network/core/DawnConverterFactory : retrofit2/Converter$Factory {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/network/core/DawnConverterFactory$Companion;
 	public fun <init> (Lcom/google/gson/Gson;Lcom/lzq/dawn/network/core/IResponseCode;Lcom/lzq/dawn/network/error/IErrorHandler;)V
 	public fun <init> (Lcom/google/gson/Gson;Lcom/lzq/dawn/network/core/IResponseCode;Lcom/lzq/dawn/network/error/IErrorHandler;Lcom/lzq/dawn/network/core/IResponseEnvelopeParser;)V
@@ -664,14 +628,12 @@ public final class com/lzq/dawn/network/core/DawnConverterFactory$Companion {
 }
 
 public final class com/lzq/dawn/network/core/DawnRequestBodyConverter : retrofit2/Converter {
-	public static final field $stable I
 	public fun <init> (Lcom/google/gson/Gson;Lcom/google/gson/TypeAdapter;)V
 	public synthetic fun convert (Ljava/lang/Object;)Ljava/lang/Object;
 	public fun convert (Ljava/lang/Object;)Lokhttp3/RequestBody;
 }
 
 public final class com/lzq/dawn/network/core/DawnResponseBodyConverter : retrofit2/Converter {
-	public static final field $stable I
 	public fun <init> (Lcom/google/gson/Gson;Lcom/google/gson/TypeAdapter;Lcom/lzq/dawn/network/core/IResponseCode;Lcom/lzq/dawn/network/error/IErrorHandler;)V
 	public fun <init> (Lcom/google/gson/Gson;Lcom/google/gson/TypeAdapter;Lcom/lzq/dawn/network/core/IResponseCode;Lcom/lzq/dawn/network/error/IErrorHandler;Lcom/lzq/dawn/network/core/IResponseEnvelopeParser;)V
 	public synthetic fun <init> (Lcom/google/gson/Gson;Lcom/google/gson/TypeAdapter;Lcom/lzq/dawn/network/core/IResponseCode;Lcom/lzq/dawn/network/error/IErrorHandler;Lcom/lzq/dawn/network/core/IResponseEnvelopeParser;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -680,7 +642,6 @@ public final class com/lzq/dawn/network/core/DawnResponseBodyConverter : retrofi
 }
 
 public final class com/lzq/dawn/network/core/DawnResponseJsonDeserializer : com/google/gson/JsonDeserializer {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun deserialize (Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;Lcom/google/gson/JsonDeserializationContext;)Ljava/lang/Object;
 }
@@ -697,13 +658,11 @@ public abstract interface class com/lzq/dawn/network/core/IResponseEnvelopeParse
 }
 
 public final class com/lzq/dawn/network/error/DawnErrorHandler : com/lzq/dawn/network/error/IErrorHandler {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun handleError (Lcom/lzq/dawn/network/error/DawnException;)V
 }
 
 public final class com/lzq/dawn/network/error/DawnException : java/lang/RuntimeException {
-	public static final field $stable I
 	public fun <init> (ILjava/lang/String;)V
 	public final fun getCode ()I
 }
@@ -713,7 +672,6 @@ public abstract interface class com/lzq/dawn/network/error/IErrorHandler {
 }
 
 public final class com/lzq/dawn/network/interceptor/DawnRequestInterceptor : okhttp3/Interceptor {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun intercept (Lokhttp3/Interceptor$Chain;)Lokhttp3/Response;
 }
@@ -726,7 +684,6 @@ public abstract interface class com/lzq/dawn/room/BaseDao {
 }
 
 public final class com/lzq/dawn/room/DatabaseConfig {
-	public static final field $stable I
 	public fun <init> (Ljava/lang/String;ZZZLjava/util/List;Landroidx/room/RoomDatabase$Callback;Landroidx/room/RoomDatabase$JournalMode;Ljava/util/concurrent/Executor;Ljava/util/concurrent/Executor;ZLjava/lang/Long;Ljava/util/concurrent/TimeUnit;ZLandroidx/room/RoomDatabase$QueryCallback;Ljava/util/concurrent/Executor;)V
 	public synthetic fun <init> (Ljava/lang/String;ZZZLjava/util/List;Landroidx/room/RoomDatabase$Callback;Landroidx/room/RoomDatabase$JournalMode;Ljava/util/concurrent/Executor;Ljava/util/concurrent/Executor;ZLjava/lang/Long;Ljava/util/concurrent/TimeUnit;ZLandroidx/room/RoomDatabase$QueryCallback;Ljava/util/concurrent/Executor;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -767,7 +724,6 @@ public final class com/lzq/dawn/room/DatabaseConfig {
 }
 
 public final class com/lzq/dawn/room/DawnDatabaseManager {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/room/DawnDatabaseManager;
 	public final fun clear (Ljava/lang/Class;)V
 	public final fun clear (Ljava/lang/Class;Ljava/lang/String;)V
@@ -777,7 +733,6 @@ public final class com/lzq/dawn/room/DawnDatabaseManager {
 }
 
 public final class com/lzq/dawn/room/DawnRoom {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/room/DawnRoom;
 	public final fun clear (Ljava/lang/Class;)V
 	public final fun clear (Ljava/lang/Class;Ljava/lang/String;)V
@@ -789,7 +744,6 @@ public final class com/lzq/dawn/room/DawnRoom {
 }
 
 public final class com/lzq/dawn/room/DawnRoom$DawnRoomStatus {
-	public static final field $stable I
 	public fun <init> (Ljava/lang/String;ZILandroidx/room/RoomDatabase$JournalMode;I)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Z
@@ -809,7 +763,6 @@ public final class com/lzq/dawn/room/DawnRoom$DawnRoomStatus {
 }
 
 public final class com/lzq/dawn/room/DawnRoomBuilder {
-	public static final field $stable I
 	public fun <init> ()V
 	public final fun getAllowMainThreadQueries ()Z
 	public final fun getAutoCloseTimeUnit ()Ljava/util/concurrent/TimeUnit;
@@ -845,7 +798,6 @@ public final class com/lzq/dawn/room/DawnRoomBuilder {
 }
 
 public abstract class com/lzq/dawn/room/DawnRoomDatabase : androidx/room/RoomDatabase {
-	public static final field $stable I
 	public fun <init> ()V
 	public final fun clear ()V
 	public final fun version ()I
@@ -856,14 +808,12 @@ public abstract interface class com/lzq/dawn/sseClient/SseCallback {
 }
 
 public final class com/lzq/dawn/sseClient/SseClient {
-	public static final field $stable I
 	public fun <init> (Lcom/lzq/dawn/sseClient/SseConfig;Lcom/lzq/dawn/sseClient/SseCallback;)V
 	public synthetic fun <init> (Lcom/lzq/dawn/sseClient/SseConfig;Lcom/lzq/dawn/sseClient/SseCallback;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun connect ()Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class com/lzq/dawn/sseClient/SseConfig {
-	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/util/Map;IJ)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Map;IJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -882,7 +832,6 @@ public final class com/lzq/dawn/sseClient/SseConfig {
 }
 
 public final class com/lzq/dawn/sseClient/SseEvent {
-	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -899,11 +848,9 @@ public final class com/lzq/dawn/sseClient/SseEvent {
 }
 
 public abstract class com/lzq/dawn/sseClient/SseState {
-	public static final field $stable I
 }
 
 public final class com/lzq/dawn/sseClient/SseState$Connected : com/lzq/dawn/sseClient/SseState {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/sseClient/SseState$Connected;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
@@ -911,7 +858,6 @@ public final class com/lzq/dawn/sseClient/SseState$Connected : com/lzq/dawn/sseC
 }
 
 public final class com/lzq/dawn/sseClient/SseState$Connecting : com/lzq/dawn/sseClient/SseState {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/sseClient/SseState$Connecting;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
@@ -919,7 +865,6 @@ public final class com/lzq/dawn/sseClient/SseState$Connecting : com/lzq/dawn/sse
 }
 
 public final class com/lzq/dawn/sseClient/SseState$Disconnected : com/lzq/dawn/sseClient/SseState {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/sseClient/SseState$Disconnected;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
@@ -927,7 +872,6 @@ public final class com/lzq/dawn/sseClient/SseState$Disconnected : com/lzq/dawn/s
 }
 
 public final class com/lzq/dawn/sseClient/SseState$Reconnecting : com/lzq/dawn/sseClient/SseState {
-	public static final field $stable I
 	public fun <init> (I)V
 	public final fun component1 ()I
 	public final fun copy (I)Lcom/lzq/dawn/sseClient/SseState$Reconnecting;
@@ -939,7 +883,6 @@ public final class com/lzq/dawn/sseClient/SseState$Reconnecting : com/lzq/dawn/s
 }
 
 public final class com/lzq/dawn/tools/EventBusUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/tools/EventBusUtils;
 	public final fun getStickyEvent (Ljava/lang/Class;)Ljava/lang/Object;
 	public final fun isRegistered (Ljava/lang/Object;)Z
@@ -962,7 +905,6 @@ public abstract interface class com/lzq/dawn/tools/extensions/LifecycleStateCall
 }
 
 public final class com/lzq/dawn/util/app/AndroidVersion {
-	public static final field $stable I
 	public static final field ANDROID_10 I
 	public static final field ANDROID_11 I
 	public static final field ANDROID_12 I
@@ -993,7 +935,6 @@ public final class com/lzq/dawn/util/app/AndroidVersion {
 }
 
 public final class com/lzq/dawn/util/app/AppInfo {
-	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Landroid/graphics/drawable/Drawable;Ljava/lang/String;Ljava/lang/String;IZ)V
 	public final fun getIcon ()Landroid/graphics/drawable/Drawable;
 	public final fun getName ()Ljava/lang/String;
@@ -1013,7 +954,6 @@ public final class com/lzq/dawn/util/app/AppInfo {
 }
 
 public final class com/lzq/dawn/util/app/AppUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/app/AppUtils;
 	public static final fun exitApp ()V
 	public final fun getApkInfo (Ljava/io/File;)Lcom/lzq/dawn/util/app/AppInfo;
@@ -1071,7 +1011,6 @@ public final class com/lzq/dawn/util/app/AppUtils {
 }
 
 public final class com/lzq/dawn/util/app/CleanUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/app/CleanUtils;
 	public final fun cleanAppUserData ()V
 	public final fun cleanCustomDir (Ljava/lang/String;)Z
@@ -1084,7 +1023,6 @@ public final class com/lzq/dawn/util/app/CleanUtils {
 }
 
 public final class com/lzq/dawn/util/app/CrashInfo {
-	public static final field $stable I
 	public final fun addExtraHead (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun addExtraHead (Ljava/util/Map;)V
 	public final fun getThrowable ()Ljava/lang/Throwable;
@@ -1092,7 +1030,6 @@ public final class com/lzq/dawn/util/app/CrashInfo {
 }
 
 public final class com/lzq/dawn/util/app/CrashUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/app/CrashUtils;
 	public final fun init ()V
 	public final fun init (Lcom/lzq/dawn/util/app/OnCrashListener;)V
@@ -1108,7 +1045,6 @@ public abstract interface class com/lzq/dawn/util/app/OnCrashListener {
 }
 
 public final class com/lzq/dawn/util/clipboard/ClipboardUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/clipboard/ClipboardUtils;
 	public final fun addChangedListener (Landroid/content/ClipboardManager$OnPrimaryClipChangedListener;)V
 	public final fun clear ()V
@@ -1120,7 +1056,6 @@ public final class com/lzq/dawn/util/clipboard/ClipboardUtils {
 }
 
 public class com/lzq/dawn/util/components/acivity/ActivityLifecycleCallbacks {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun onActivityCreated (Landroid/app/Activity;)V
 	public fun onActivityDestroyed (Landroid/app/Activity;)V
@@ -1132,7 +1067,6 @@ public class com/lzq/dawn/util/components/acivity/ActivityLifecycleCallbacks {
 }
 
 public final class com/lzq/dawn/util/components/acivity/ActivityLifecycleImpl : android/app/Application$ActivityLifecycleCallbacks {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/util/components/acivity/ActivityLifecycleImpl$Companion;
 	public static final field INSTANCE Lcom/lzq/dawn/util/components/acivity/ActivityLifecycleImpl;
 	public fun <init> ()V
@@ -1176,7 +1110,6 @@ public final class com/lzq/dawn/util/components/acivity/ActivityLifecycleImpl$Co
 }
 
 public final class com/lzq/dawn/util/components/acivity/ActivityUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/components/acivity/ActivityUtils;
 	public final fun addActivityLifecycleCallbacks (Landroid/app/Activity;Lcom/lzq/dawn/util/components/acivity/ActivityLifecycleCallbacks;)V
 	public final fun addActivityLifecycleCallbacks (Lcom/lzq/dawn/util/components/acivity/ActivityLifecycleCallbacks;)V
@@ -1313,7 +1246,6 @@ public abstract interface class com/lzq/dawn/util/components/acivity/OnAppStatus
 }
 
 public final class com/lzq/dawn/util/components/intent/IntentUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/components/intent/IntentUtils;
 	public static final fun getCallIntent (Ljava/lang/String;)Landroid/content/Intent;
 	public final fun getCaptureIntent (Landroid/net/Uri;)Landroid/content/Intent;
@@ -1349,7 +1281,6 @@ public final class com/lzq/dawn/util/components/intent/IntentUtils {
 }
 
 public final class com/lzq/dawn/util/components/service/ServiceUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/components/service/ServiceUtils;
 	public final fun bindService (Landroid/content/Intent;Landroid/content/ServiceConnection;I)V
 	public final fun bindService (Ljava/lang/Class;Landroid/content/ServiceConnection;I)V
@@ -1366,7 +1297,6 @@ public final class com/lzq/dawn/util/components/service/ServiceUtils {
 }
 
 public final class com/lzq/dawn/util/components/uri/UriUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/components/uri/UriUtils;
 	public static final fun file2Uri (Ljava/io/File;)Landroid/net/Uri;
 	public final fun res2Uri (Ljava/lang/String;)Landroid/net/Uri;
@@ -1375,7 +1305,6 @@ public final class com/lzq/dawn/util/components/uri/UriUtils {
 }
 
 public final class com/lzq/dawn/util/convert/ConvertUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/convert/ConvertUtils;
 	public final fun bitmap2Bytes (Landroid/graphics/Bitmap;)[B
 	public final fun bitmap2Bytes (Landroid/graphics/Bitmap;Landroid/graphics/Bitmap$CompressFormat;I)[B
@@ -1435,7 +1364,6 @@ public final class com/lzq/dawn/util/convert/ConvertUtils {
 }
 
 public final class com/lzq/dawn/util/device/BrightnessUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/device/BrightnessUtils;
 	public final fun getBrightness ()I
 	public final fun getWindowBrightness (Landroid/view/Window;)I
@@ -1446,7 +1374,6 @@ public final class com/lzq/dawn/util/device/BrightnessUtils {
 }
 
 public final class com/lzq/dawn/util/device/DeviceUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/device/DeviceUtils;
 	public final fun getABIs ()[Ljava/lang/String;
 	public final fun getAndroidID ()Ljava/lang/String;
@@ -1464,7 +1391,6 @@ public final class com/lzq/dawn/util/device/DeviceUtils {
 }
 
 public final class com/lzq/dawn/util/device/LanguageUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/device/LanguageUtils;
 	public final fun applyLanguage (Ljava/util/Locale;)V
 	public final fun applyLanguage (Ljava/util/Locale;Z)V
@@ -1480,7 +1406,6 @@ public final class com/lzq/dawn/util/device/LanguageUtils {
 }
 
 public final class com/lzq/dawn/util/device/PhoneUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/device/PhoneUtils;
 	public final fun call (Ljava/lang/String;)V
 	public final fun dial (Ljava/lang/String;)V
@@ -1499,7 +1424,6 @@ public final class com/lzq/dawn/util/device/PhoneUtils {
 }
 
 public final class com/lzq/dawn/util/device/RomInfo {
-	public static final field $stable I
 	public fun <init> ()V
 	public final fun getName ()Ljava/lang/String;
 	public final fun getVersion ()Ljava/lang/String;
@@ -1509,7 +1433,6 @@ public final class com/lzq/dawn/util/device/RomInfo {
 }
 
 public final class com/lzq/dawn/util/device/RomUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/device/RomUtils;
 	public static final fun getRomInfo ()Lcom/lzq/dawn/util/device/RomInfo;
 	public final fun is360 ()Z
@@ -1535,7 +1458,6 @@ public final class com/lzq/dawn/util/device/RomUtils {
 }
 
 public final class com/lzq/dawn/util/device/VibrateUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/device/VibrateUtils;
 	public final fun cancel ()V
 	public final fun vibrate (J)V
@@ -1543,7 +1465,6 @@ public final class com/lzq/dawn/util/device/VibrateUtils {
 }
 
 public final class com/lzq/dawn/util/device/VolumeUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/device/VolumeUtils;
 	public final fun getMaxVolume (I)I
 	public final fun getMinVolume (I)I
@@ -1552,7 +1473,6 @@ public final class com/lzq/dawn/util/device/VolumeUtils {
 }
 
 public final class com/lzq/dawn/util/encode/EncodeUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/encode/EncodeUtils;
 	public final fun base64Decode (Ljava/lang/String;)[B
 	public static final fun base64Decode ([B)[B
@@ -1572,7 +1492,6 @@ public final class com/lzq/dawn/util/encode/EncodeUtils {
 }
 
 public final class com/lzq/dawn/util/encrypt/EncryptUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/encrypt/EncryptUtils;
 	public final fun decrypt3DES ([B[BLjava/lang/String;[B)[B
 	public final fun decryptAES ([B[BLjava/lang/String;[B)[B
@@ -1648,7 +1567,6 @@ public final class com/lzq/dawn/util/encrypt/EncryptUtils {
 }
 
 public final class com/lzq/dawn/util/execution/process/ProcessUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/execution/process/ProcessUtils;
 	public final fun getAllBackgroundProcesses ()Ljava/util/Set;
 	public static final fun getCurrentProcessName ()Ljava/lang/String;
@@ -1659,7 +1577,6 @@ public final class com/lzq/dawn/util/execution/process/ProcessUtils {
 }
 
 public final class com/lzq/dawn/util/execution/shell/CommandResult {
-	public static final field $stable I
 	public fun <init> (ILjava/lang/String;Ljava/lang/String;)V
 	public final fun getResult ()I
 	public final fun setResult (I)V
@@ -1667,7 +1584,6 @@ public final class com/lzq/dawn/util/execution/shell/CommandResult {
 }
 
 public final class com/lzq/dawn/util/execution/shell/ShellUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/execution/shell/ShellUtils;
 	public final fun execCmd (Ljava/lang/String;Z)Lcom/lzq/dawn/util/execution/shell/CommandResult;
 	public final fun execCmd (Ljava/lang/String;ZZ)Lcom/lzq/dawn/util/execution/shell/CommandResult;
@@ -1683,7 +1599,6 @@ public final class com/lzq/dawn/util/execution/shell/ShellUtils {
 }
 
 public final class com/lzq/dawn/util/execution/thread/LinkedBlockingQueue4Util : java/util/concurrent/LinkedBlockingQueue {
-	public static final field $stable I
 	public final fun contains (Ljava/lang/Object;)Z
 	public fun contains (Ljava/lang/Runnable;)Z
 	public fun getSize ()I
@@ -1697,14 +1612,12 @@ public final class com/lzq/dawn/util/execution/thread/LinkedBlockingQueue4Util :
 }
 
 public abstract class com/lzq/dawn/util/execution/thread/SimpleTask : com/lzq/dawn/util/execution/thread/Task {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun onCancel ()V
 	public fun onFail (Ljava/lang/Throwable;)V
 }
 
 public abstract class com/lzq/dawn/util/execution/thread/Task : java/lang/Runnable {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/util/execution/thread/Task$Companion;
 	public fun <init> ()V
 	public final fun cancel ()V
@@ -1731,7 +1644,6 @@ public abstract interface class com/lzq/dawn/util/execution/thread/Task$OnTimeou
 }
 
 public final class com/lzq/dawn/util/execution/thread/ThreadPoolExecutor4Util : java/util/concurrent/ThreadPoolExecutor {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/util/execution/thread/ThreadPoolExecutor4Util$Companion;
 	public static final fun createPool (II)Ljava/util/concurrent/ExecutorService;
 	public fun execute (Ljava/lang/Runnable;)V
@@ -1742,7 +1654,6 @@ public final class com/lzq/dawn/util/execution/thread/ThreadPoolExecutor4Util$Co
 }
 
 public final class com/lzq/dawn/util/execution/thread/ThreadUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/execution/thread/ThreadUtils;
 	public static final field TYPE_CACHED B
 	public static final field TYPE_CPU B
@@ -1816,7 +1727,6 @@ public final class com/lzq/dawn/util/execution/thread/ThreadUtils {
 }
 
 public final class com/lzq/dawn/util/execution/thread/UtilsThreadFactory : java/util/concurrent/atomic/AtomicLong, java/util/concurrent/ThreadFactory {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/util/execution/thread/UtilsThreadFactory$Companion;
 	public fun <init> (Ljava/lang/String;I)V
 	public final fun byteValue ()B
@@ -1838,7 +1748,6 @@ public final class com/lzq/dawn/util/execution/thread/UtilsThreadFactory$Compani
 }
 
 public final class com/lzq/dawn/util/file/FileIOUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/file/FileIOUtils;
 	public static final fun readFile2BytesByChannel (Ljava/io/File;)[B
 	public final fun readFile2BytesByChannel (Ljava/lang/String;)[B
@@ -1899,7 +1808,6 @@ public final class com/lzq/dawn/util/file/FileIOUtils {
 }
 
 public final class com/lzq/dawn/util/file/FileUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/file/FileUtils;
 	public final fun copy (Ljava/io/File;Ljava/io/File;)Z
 	public final fun copy (Ljava/io/File;Ljava/io/File;Lcom/lzq/dawn/util/file/OnReplaceListener;)Z
@@ -1997,7 +1905,6 @@ public abstract interface class com/lzq/dawn/util/file/OnReplaceListener {
 }
 
 public final class com/lzq/dawn/util/file/PathUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/file/PathUtils;
 	public final fun getAppDataPathExternalFirst ()Ljava/lang/String;
 	public final fun getCachePathExternalFirst ()Ljava/lang/String;
@@ -2042,14 +1949,12 @@ public final class com/lzq/dawn/util/file/PathUtils {
 }
 
 public final class com/lzq/dawn/util/file/SDCardInfo {
-	public static final field $stable I
 	public field path Ljava/lang/String;
 	public field state Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/lzq/dawn/util/file/SDCardUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/file/SDCardUtils;
 	public static final fun getExternalAvailableSize ()J
 	public static final fun getExternalTotalSize ()J
@@ -2062,7 +1967,6 @@ public final class com/lzq/dawn/util/file/SDCardUtils {
 }
 
 public final class com/lzq/dawn/util/gson/GsonUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/gson/GsonUtils;
 	public final fun fromJson (Lcom/google/gson/Gson;Ljava/io/Reader;Ljava/lang/Class;)Ljava/lang/Object;
 	public final fun fromJson (Lcom/google/gson/Gson;Ljava/io/Reader;Ljava/lang/reflect/Type;)Ljava/lang/Object;
@@ -2103,7 +2007,6 @@ public final class com/lzq/dawn/util/image/ImageType : java/lang/Enum {
 }
 
 public final class com/lzq/dawn/util/image/ImageUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/image/ImageUtils;
 	public final fun addCircleBorder (Landroid/graphics/Bitmap;FI)Landroid/graphics/Bitmap;
 	public final fun addCircleBorder (Landroid/graphics/Bitmap;FIZ)Landroid/graphics/Bitmap;
@@ -2230,13 +2133,11 @@ public final class com/lzq/dawn/util/image/ImageUtils {
 }
 
 public final class com/lzq/dawn/util/init/DawnFileProvider : androidx/core/content/FileProvider {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun onCreate ()Z
 }
 
 public final class com/lzq/dawn/util/log/LogClass {
-	public static final field $stable I
 	public fun <init> ()V
 }
 
@@ -2245,7 +2146,6 @@ public abstract interface class com/lzq/dawn/util/log/LogClass$IFileWriter {
 }
 
 public abstract class com/lzq/dawn/util/log/LogClass$IFormatter {
-	public static final field $stable I
 	public fun <init> ()V
 	public abstract fun format (Ljava/lang/Object;)Ljava/lang/String;
 }
@@ -2259,7 +2159,6 @@ public abstract interface class com/lzq/dawn/util/log/LogClass$OnFileOutputListe
 }
 
 public final class com/lzq/dawn/util/log/LogFormatter {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/log/LogFormatter;
 	public static final fun object2String (Ljava/lang/Object;)Ljava/lang/String;
 	public static final fun object2String (Ljava/lang/Object;I)Ljava/lang/String;
@@ -2267,7 +2166,6 @@ public final class com/lzq/dawn/util/log/LogFormatter {
 }
 
 public final class com/lzq/dawn/util/log/LogUtils {
-	public static final field $stable I
 	public static final field FILE I
 	public static final field INSTANCE Lcom/lzq/dawn/util/log/LogUtils;
 	public static final field JSON I
@@ -2305,7 +2203,6 @@ public final class com/lzq/dawn/util/log/LogUtils {
 }
 
 public final class com/lzq/dawn/util/log/LogUtils$Config {
-	public static final field $stable I
 	public fun <init> ()V
 	public final fun addFileExtraHead (Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dawn/util/log/LogUtils$Config;
 	public final fun addFileExtraHead (Ljava/util/Map;)Lcom/lzq/dawn/util/log/LogUtils$Config;
@@ -2368,7 +2265,6 @@ public final class com/lzq/dawn/util/log/TagHead {
 }
 
 public final class com/lzq/dawn/util/metaData/MetaDataUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/metaData/MetaDataUtils;
 	public final fun getMetaDataInActivity (Landroid/app/Activity;Ljava/lang/String;)Ljava/lang/String;
 	public final fun getMetaDataInActivity (Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/String;
@@ -2380,7 +2276,6 @@ public final class com/lzq/dawn/util/metaData/MetaDataUtils {
 }
 
 public final class com/lzq/dawn/util/network/LocalNetworkPermission {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/network/LocalNetworkPermission;
 	public static final field PERMISSION Ljava/lang/String;
 	public final fun isGranted (Landroid/content/Context;)Z
@@ -2388,7 +2283,6 @@ public final class com/lzq/dawn/util/network/LocalNetworkPermission {
 }
 
 public final class com/lzq/dawn/util/network/NetworkChangedReceiver : android/content/BroadcastReceiver {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/util/network/NetworkChangedReceiver$Companion;
 	public fun <init> ()V
 	public final fun isRegistered (Lcom/lzq/dawn/util/network/OnNetworkStatusChangedListener;)Z
@@ -2416,7 +2310,6 @@ public final class com/lzq/dawn/util/network/NetworkType : java/lang/Enum {
 }
 
 public final class com/lzq/dawn/util/network/NetworkUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/network/NetworkUtils;
 	public final fun addOnWifiChangedConsumer (Lcom/lzq/dawn/DawnBridge$Consumer;)V
 	public final fun getBroadcastIpAddress ()Ljava/lang/String;
@@ -2467,7 +2360,6 @@ public abstract interface class com/lzq/dawn/util/network/OnNetworkStatusChanged
 }
 
 public final class com/lzq/dawn/util/network/WifiScanResults {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/util/network/WifiScanResults$Companion;
 	public fun <init> ()V
 	public final fun getAllResults ()Ljava/util/List;
@@ -2478,7 +2370,6 @@ public final class com/lzq/dawn/util/network/WifiScanResults$Companion {
 }
 
 public final class com/lzq/dawn/util/notification/ChannelConfig {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/util/notification/ChannelConfig$Companion;
 	public static final field DEFAULT_CHANNEL_CONFIG Lcom/lzq/dawn/util/notification/ChannelConfig;
 	public fun <init> (Ljava/lang/String;Ljava/lang/CharSequence;I)V
@@ -2500,7 +2391,6 @@ public final class com/lzq/dawn/util/notification/ChannelConfig$Companion {
 }
 
 public final class com/lzq/dawn/util/notification/NotificationUtils {
-	public static final field $stable I
 	public static final field IMPORTANCE_DEFAULT I
 	public static final field IMPORTANCE_HIGH I
 	public static final field IMPORTANCE_LOW I
@@ -2524,7 +2414,6 @@ public abstract interface annotation class com/lzq/dawn/util/notification/Notifi
 }
 
 public final class com/lzq/dawn/util/reflect/ReflectException : java/lang/RuntimeException {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/util/reflect/ReflectException$Companion;
 	public fun <init> (Ljava/lang/String;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
@@ -2535,7 +2424,6 @@ public final class com/lzq/dawn/util/reflect/ReflectException$Companion {
 }
 
 public final class com/lzq/dawn/util/reflect/ReflectUtils {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/util/reflect/ReflectUtils$Companion;
 	public synthetic fun <init> (Ljava/lang/Class;Ljava/lang/Object;Ljava/util/Map;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
@@ -2560,7 +2448,6 @@ public final class com/lzq/dawn/util/reflect/ReflectUtils$Companion {
 }
 
 public final class com/lzq/dawn/util/regex/RegexConstants {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/regex/RegexConstants;
 	public static final field REGEX_BLANK_LINE Ljava/lang/String;
 	public static final field REGEX_CHINA_POSTAL_CODE Ljava/lang/String;
@@ -2590,7 +2477,6 @@ public final class com/lzq/dawn/util/regex/RegexConstants {
 }
 
 public final class com/lzq/dawn/util/regex/RegexUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/regex/RegexUtils;
 	public final fun extractEmailProvider (Ljava/lang/String;)Ljava/lang/String;
 	public final fun extractEmailUsername (Ljava/lang/String;)Ljava/lang/String;
@@ -2616,7 +2502,6 @@ public final class com/lzq/dawn/util/regex/RegexUtils {
 }
 
 public final class com/lzq/dawn/util/resource/ResourceUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/resource/ResourceUtils;
 	public final fun copyFileFromAssets (Ljava/lang/String;Ljava/lang/String;)Z
 	public final fun copyFileFromRaw (ILjava/lang/String;)Z
@@ -2646,7 +2531,6 @@ public final class com/lzq/dawn/util/resource/ResourceUtils {
 }
 
 public final class com/lzq/dawn/util/size/SizeUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/size/SizeUtils;
 	public final fun applyDimension (FI)F
 	public static final fun dp2px (F)I
@@ -2664,7 +2548,6 @@ public abstract interface class com/lzq/dawn/util/size/SizeUtils$OnGetSizeListen
 }
 
 public final class com/lzq/dawn/util/string/StringUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/string/StringUtils;
 	public static final fun equals (Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Z
 	public final fun equalsIgnoreCase (Ljava/lang/String;Ljava/lang/String;)Z
@@ -2685,13 +2568,11 @@ public final class com/lzq/dawn/util/string/StringUtils {
 }
 
 public final class com/lzq/dawn/util/throwable/ThrowableUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/throwable/ThrowableUtils;
 	public static final fun getFullStackTrace (Ljava/lang/Throwable;)Ljava/lang/String;
 }
 
 public final class com/lzq/dawn/util/time/TimeConstants {
-	public static final field $stable I
 	public static final field DAY I
 	public static final field HOUR I
 	public static final field INSTANCE Lcom/lzq/dawn/util/time/TimeConstants;
@@ -2704,7 +2585,6 @@ public abstract interface annotation class com/lzq/dawn/util/time/TimeConstants$
 }
 
 public final class com/lzq/dawn/util/time/TimeUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/time/TimeUtils;
 	public final fun date2String (Ljava/util/Date;)Ljava/lang/String;
 	public final fun date2String (Ljava/util/Date;Ljava/lang/String;)Ljava/lang/String;
@@ -2811,19 +2691,23 @@ public final class com/lzq/dawn/util/time/TimeUtils {
 }
 
 public final class com/lzq/dawn/util/time/TimeUtils$TimeThreadLocal : java/lang/ThreadLocal {
-	public static final field $stable I
 	public fun <init> ()V
 	public synthetic fun initialValue ()Ljava/lang/Object;
 }
 
+public final class com/lzq/dawn/util/toast/ToastUtils {
+	public static final field INSTANCE Lcom/lzq/dawn/util/toast/ToastUtils;
+	public static final fun init (Landroid/app/Application;)V
+	public static final fun show (I)V
+	public static final fun show (Ljava/lang/CharSequence;)V
+}
+
 public final class com/lzq/dawn/util/view/SystemBarInsets {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/view/SystemBarInsets;
 	public static final fun applyTo (Landroid/view/View;)Z
 }
 
 public final class com/lzq/dawn/util/zip/ZipUtils {
-	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dawn/util/zip/ZipUtils;
 	public final fun getComments (Ljava/io/File;)Ljava/util/List;
 	public final fun getComments (Ljava/lang/String;)Ljava/util/List;
@@ -2846,7 +2730,6 @@ public final class com/lzq/dawn/util/zip/ZipUtils {
 }
 
 public class com/lzq/dawn/view/DawnLoadingView : android/widget/LinearLayout {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/view/DawnLoadingView$Companion;
 	public fun <init> (Landroid/content/Context;)V
 	public fun <init> (Landroid/content/Context;Landroid/util/AttributeSet;)V
@@ -2867,7 +2750,6 @@ public final class com/lzq/dawn/view/DawnLoadingView$Companion {
 }
 
 public final class com/lzq/dawn/view/LoadingView : com/lzq/dawn/view/DawnLoadingView {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/view/LoadingView$Companion;
 	public fun <init> (Landroid/content/Context;)V
 	public fun <init> (Landroid/content/Context;Landroid/util/AttributeSet;)V
@@ -2879,14 +2761,12 @@ public final class com/lzq/dawn/view/LoadingView$Companion {
 }
 
 public final class com/lzq/dawn/view/ShapeLoadingDialog : android/app/Dialog {
-	public static final field $stable I
 	public synthetic fun <init> (Lcom/lzq/dawn/view/ShapeLoadingDialog$Builder;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBuilder ()Lcom/lzq/dawn/view/ShapeLoadingDialog$Builder;
 	public fun show ()V
 }
 
 public final class com/lzq/dawn/view/ShapeLoadingDialog$Builder {
-	public static final field $stable I
 	public fun <init> (Landroid/content/Context;)V
 	public final fun build ()Lcom/lzq/dawn/view/ShapeLoadingDialog;
 	public final fun cancelable (Z)Lcom/lzq/dawn/view/ShapeLoadingDialog$Builder;
@@ -2907,7 +2787,6 @@ public final class com/lzq/dawn/view/ShapeLoadingDialog$Builder {
 }
 
 public final class com/lzq/dawn/view/ShapeLoadingView : android/view/View {
-	public static final field $stable I
 	public static final field Companion Lcom/lzq/dawn/view/ShapeLoadingView$Companion;
 	public fun <init> (Landroid/content/Context;)V
 	public fun <init> (Landroid/content/Context;Landroid/util/AttributeSet;)V
@@ -2932,7 +2811,6 @@ public final class com/lzq/dawn/view/ShapeLoadingView$Shape : java/lang/Enum {
 }
 
 public final class com/lzq/dawn/webSocket/DefaultWebSocketStrategy : com/lzq/dawn/webSocket/WebSocketStrategy {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun handleClosing (Lokhttp3/WebSocket;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun handleFailure (Lokhttp3/WebSocket;Ljava/lang/Throwable;Lokhttp3/Response;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2943,7 +2821,6 @@ public final class com/lzq/dawn/webSocket/DefaultWebSocketStrategy : com/lzq/daw
 }
 
 public final class com/lzq/dawn/webSocket/WebSocketClient {
-	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Lcom/lzq/dawn/webSocket/WebSocketConfig;Lcom/lzq/dawn/webSocket/WebSocketStrategy;)V
 	public synthetic fun <init> (Ljava/lang/String;Lcom/lzq/dawn/webSocket/WebSocketConfig;Lcom/lzq/dawn/webSocket/WebSocketStrategy;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun close ()V
@@ -2961,7 +2838,6 @@ public final class com/lzq/dawn/webSocket/WebSocketClient$ClientWebSocketListene
 }
 
 public final class com/lzq/dawn/webSocket/WebSocketConfig {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun <init> (Lcom/lzq/dawn/webSocket/WebSocketConfig$ConnectionConfig;Lcom/lzq/dawn/webSocket/WebSocketConfig$RetryConfig;I)V
 	public synthetic fun <init> (Lcom/lzq/dawn/webSocket/WebSocketConfig$ConnectionConfig;Lcom/lzq/dawn/webSocket/WebSocketConfig$RetryConfig;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2979,7 +2855,6 @@ public final class com/lzq/dawn/webSocket/WebSocketConfig {
 }
 
 public final class com/lzq/dawn/webSocket/WebSocketConfig$ConnectionConfig {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun <init> (JJJ)V
 	public synthetic fun <init> (JJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2997,7 +2872,6 @@ public final class com/lzq/dawn/webSocket/WebSocketConfig$ConnectionConfig {
 }
 
 public final class com/lzq/dawn/webSocket/WebSocketConfig$RetryConfig {
-	public static final field $stable I
 	public fun <init> ()V
 	public fun <init> (JID)V
 	public synthetic fun <init> (JIDILkotlin/jvm/internal/DefaultConstructorMarker;)V
