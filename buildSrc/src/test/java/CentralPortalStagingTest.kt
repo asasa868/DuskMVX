@@ -124,13 +124,13 @@ class CentralPortalStagingTest {
                 CentralPortalStaging.manualUpload(baseUrl, "io.github.asasa868", "", "tokenpass")
                 fail("空用户名应被拒绝")
             } catch (error: IllegalArgumentException) {
-                assertTrue(error.message.orEmpty().contains("不完整"))
+                assertTrue(error.message.orEmpty().contains("incomplete"))
             }
             try {
                 CentralPortalStaging.manualUpload(baseUrl, "io.github.asasa868", "tokenuser", "   ")
                 fail("空密码应被拒绝")
             } catch (error: IllegalArgumentException) {
-                assertTrue(error.message.orEmpty().contains("不完整"))
+                assertTrue(error.message.orEmpty().contains("incomplete"))
             }
             assertEquals("空凭据不得产生任何请求", 0, requests.get())
         } finally {
@@ -144,7 +144,7 @@ class CentralPortalStagingTest {
             CentralPortalStaging.manualUploadEndpoint(CentralPortalStaging.BASE_URL, "   ")
             fail("空命名空间应被拒绝")
         } catch (error: IllegalArgumentException) {
-            assertTrue(error.message.orEmpty().contains("不得为空"))
+            assertTrue(error.message.orEmpty().contains("must not be blank"))
         }
     }
 

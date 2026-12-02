@@ -200,7 +200,7 @@ object AppUtils {
     fun relaunchApp(isKillProcess: Boolean = false) {
         val intent = DawnBridge.getLaunchAppIntent(DawnBridge.app.packageName)
             ?: throw ActivityNotFoundException(
-                "应用没有可启动的入口：${DawnBridge.app.packageName}"
+                "The application has no launchable entry: ${DawnBridge.app.packageName}"
             )
         intent.addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_CLEAR_TASK

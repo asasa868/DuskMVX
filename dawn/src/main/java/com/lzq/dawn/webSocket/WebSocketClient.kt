@@ -101,7 +101,7 @@ class WebSocketClient(
             isConnected = false
             scope.cancel()
             messageQueue.close()
-            webSocket?.close(1000, "正常关闭。。。")
+            webSocket?.close(1000, "Normal closure")
         }
     }
 

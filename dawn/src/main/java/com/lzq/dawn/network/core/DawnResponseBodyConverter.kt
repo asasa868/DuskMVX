@@ -45,9 +45,9 @@ class DawnResponseBodyConverter<T> @JvmOverloads constructor(
         val contract = responseCode
         if (envelopeParser != null) {
             val response = gson.fromJson<JsonElement>(jsonReader, JsonElement::class.java)
-                ?: throw JsonParseException("响应体不包含有效的响应节点")
+                ?: throw JsonParseException("Response body does not contain a valid response node")
             if (jsonReader.peek() != JsonToken.END_DOCUMENT) {
-                throw JsonParseException("响应体包含多余的响应节点")
+                throw JsonParseException("Response body contains unexpected extra response nodes")
             }
             val data = try {
                 envelopeParser.parse(response)

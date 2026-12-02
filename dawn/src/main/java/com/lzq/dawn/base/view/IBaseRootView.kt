@@ -37,7 +37,7 @@ interface IBaseRootView {
     /**
      * 显示占位弹框
      */
-    fun showLoading(content: String? ="加载中...")
+    fun showLoading(content: String? ="Loading...")
 
     /**
      * 隐藏占位弹框

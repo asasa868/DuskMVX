@@ -50,7 +50,7 @@ class ThreadPoolExecutor4Util internal constructor(
 
     override fun execute(command: Runnable) {
         if (this.isShutdown) {
-            throw RejectedExecutionException("线程池已关闭")
+            throw RejectedExecutionException("Thread pool is shut down")
         }
         mSubmittedCount.incrementAndGet()
         try {

@@ -20,11 +20,11 @@ fun main(){
         }
         println("------${async1.await().toString()}-------")
         val async2 = async {
-            asyncFun("从 ${async1.await().second}")
+            asyncFun("from ${async1.await().second}")
         }
         println("------${async2.await().toString()}-------")
         val async3 = async {
-            asyncFun("从 ${async2.await().second}")
+            asyncFun("from ${async2.await().second}")
         }
         println("------${async3.await().toString()}-------")
 

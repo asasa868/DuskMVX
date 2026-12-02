@@ -29,7 +29,7 @@ object CentralPortalStaging {
 
     /** 构造 manual upload 端点，显式声明 publishing_type=user_managed。 */
     fun manualUploadEndpoint(baseUrl: String, namespace: String): String {
-        require(namespace.isNotBlank()) { "Central Portal 命名空间不得为空" }
+        require(namespace.isNotBlank()) { "Central Portal namespace must not be blank" }
         val encoded = URLEncoder.encode(namespace, StandardCharsets.UTF_8.name()).replace("+", "%20")
         return baseUrl.trimEnd('/') + "/manual/upload/defaultRepository/" + encoded +
             "?publishing_type=" + PUBLISHING_TYPE
@@ -37,7 +37,7 @@ object CentralPortalStaging {
 
     /** manual endpoint 使用 Bearer + base64(username:password)；返回值只能进请求头，不得进日志。 */
     fun authorizationHeader(username: String, password: String): String {
-        require(username.isNotBlank() && password.isNotBlank()) { "Central Portal user token 不完整" }
+        require(username.isNotBlank() && password.isNotBlank()) { "Central Portal user token is incomplete" }
         val token = Base64.getEncoder().encodeToString("$username:$password".toByteArray(StandardCharsets.UTF_8))
         return "Bearer " + token
     }
@@ -62,7 +62,7 @@ object CentralPortalStaging {
             connection.outputStream.close()
             val status = connection.responseCode
             if (status !in 200..299) {
-                throw IllegalStateException("Central Portal USER_MANAGED 部署交接失败：HTTP $status @ $endpoint")
+                throw IllegalStateException("Central Portal USER_MANAGED deployment handoff failed: HTTP $status @ $endpoint")
             }
             status
         } finally {

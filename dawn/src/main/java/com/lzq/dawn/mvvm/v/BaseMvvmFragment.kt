@@ -30,7 +30,7 @@ abstract class BaseMvvmFragment<out VB : ViewBinding, out VM : IBaseMvvmViewMode
 
     /** 仅在当前视图创建后到销毁前访问绑定。 */
     protected val mViewBinding: VB
-        get() = checkNotNull(_viewBinding) { "当前视图尚未创建或已经销毁" }
+        get() = checkNotNull(_viewBinding) { "The view has not been created or has already been destroyed" }
 
     protected val mViewModel get() = _viewModel
 

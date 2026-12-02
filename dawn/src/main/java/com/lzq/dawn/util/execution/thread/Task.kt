@@ -141,7 +141,7 @@ abstract class Task<T>() : Runnable {
         listener: OnTimeoutListener?,
     ): Task<T> {
         require(timeoutMillis >= 0 && timeoutMillis <= Long.MAX_VALUE - System.currentTimeMillis()) {
-            "超时时间必须在计时器可表示范围内"
+            "Timeout must be within the timer's representable range"
         }
         mTimeoutMillis = timeoutMillis
         mTimeoutListener = listener
@@ -162,7 +162,7 @@ abstract class Task<T>() : Runnable {
         try {
             deliverCompletion { listener?.onTimeout() }
         } catch (error: RuntimeException) {
-            android.util.Log.e("ThreadUtils", "超时回调投递失败", error)
+            android.util.Log.e("ThreadUtils", "Failed to deliver timeout callback", error)
         }
     }
 

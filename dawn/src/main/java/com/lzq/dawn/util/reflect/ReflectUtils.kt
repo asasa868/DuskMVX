@@ -379,12 +379,12 @@ class ReflectUtils private constructor(
                 val length = args?.size ?: 0
                 if (values != null && length == 0 && name.startsWith("get")) {
                     val key = property(name.substring(3))
-                    if (!values.containsKey(key)) throw NoSuchElementException("缺少映射键：$key")
+                    if (!values.containsKey(key)) throw NoSuchElementException("Missing mapping key: $key")
                     return@InvocationHandler values[key]
                 }
                 if (values != null && length == 0 && name.startsWith("is")) {
                     val key = property(name.substring(2))
-                    if (!values.containsKey(key)) throw NoSuchElementException("缺少映射键：$key")
+                    if (!values.containsKey(key)) throw NoSuchElementException("Missing mapping key: $key")
                     return@InvocationHandler values[key]
                 }
                 if (values != null && length == 1 && name.startsWith("set")) {

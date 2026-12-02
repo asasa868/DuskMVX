@@ -40,7 +40,7 @@ class AutoServiceProcessor(
                 return@forEach
             }
             if (symbol !is KSClassDeclaration) {
-                environment.logger.error("服务注解只能用于类", symbol)
+                environment.logger.error("The @AutoService annotation can only be applied to classes", symbol)
                 return@forEach
             }
             val annotation = symbol.annotations.firstOrNull {

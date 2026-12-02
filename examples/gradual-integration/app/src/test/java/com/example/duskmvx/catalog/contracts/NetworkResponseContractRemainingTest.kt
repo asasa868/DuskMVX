@@ -281,7 +281,13 @@ class NetworkResponseContractRemainingTest {
         val body = ClosingBody("""{"status":"ok","payload":{"id":6,"label":"a"}}{"status":"ok"}""")
         val failure = assertThrows(JsonParseException::class.java) { converter.convert(body) }
 
-        assertEquals("响应体包含多余的响应节点", failure.message)
+        // 公开 0.0.32 保留中文消息，候选 1.0.0 已统一为英文。
+        val expectedMessage = if (System.getProperty("candidateMode") == "true") {
+            "Response body contains unexpected extra response nodes"
+        } else {
+            "响应体包含多余的响应节点"
+        }
+        assertEquals(expectedMessage, failure.message)
         assertEquals(1, body.closeCount)
         assertTrue(handler.errors.isEmpty())
     }

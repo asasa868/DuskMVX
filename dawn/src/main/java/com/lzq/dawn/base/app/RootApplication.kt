@@ -71,7 +71,7 @@ open class RootApplication internal constructor(): MultiDexApplication() {
                 LogUtils.d("initDepends: $dependInfo : $dependTimeMillis ms")
             }
         }
-        LogUtils.d("初始化完成 $allTimeMillis ms")
+        LogUtils.d("Initialization completed in $allTimeMillis ms")
     }
 
 }

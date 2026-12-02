@@ -1127,7 +1127,7 @@ object ThreadUtils {
             cancelScheduledTask(task)
             return false
         } catch (error: RuntimeException) {
-            Log.e("ThreadUtils", "定时任务同步执行失败", error)
+            Log.e("ThreadUtils", "Scheduled task failed during synchronous execution", error)
             cancelScheduledTask(task)
             return false
         }
@@ -1139,7 +1139,7 @@ object ThreadUtils {
         try {
             task.cancel(false)
         } catch (error: RuntimeException) {
-            Log.e("ThreadUtils", "定时任务取消回调失败", error)
+            Log.e("ThreadUtils", "Scheduled task cancellation callback failed", error)
         }
     }
 
