@@ -1,6 +1,6 @@
 # 中文用法指南索引
 
-本页汇总以公开 1.0.1 为接入基线的中文用法与兼容性指南。用法示例与实际验证结果分开记录，具体场景的验证边界见对应指南。
+当前接入基线为公开 JitPack 1.1.0，插件初始化用法和支持范围已按该版本更新。标有 1.0.1 的专项指南保留原验证身份，不代表其中全部场景已在 1.1.0 重跑；具体场景的验证边界见对应指南与[接入支持表](../../integration.md#已验证组合与已知限制)。
 
 ## docs 通用指南
 
@@ -40,6 +40,6 @@
 - [设备工具剩余公开入口](../../../examples/gradual-integration/catalog/device-utility/使用说明.md) — `examples/gradual-integration/catalog/device-utility/使用说明.md`
 - [设备环境能力与平台边界](../../../examples/gradual-integration/catalog/device-environment/使用说明.md) — `examples/gradual-integration/catalog/device-environment/使用说明.md`
 
-## 未发布源码用法
+## 1.1.0 插件初始化
 
-- [Kotlin 插件式初始化（1.1 未发布）](plugin-initialization.zh-CN.md)：最小接入、可选日志、结果处理、只读快照及旧入口共存；使用当前本地候选，不适用于上述公开 1.0.1。
+- [Kotlin 插件式初始化（公开 1.1.0）](plugin-initialization.zh-CN.md)：最小接入、可选日志、结果处理、只读快照及旧入口共存；独立示例默认消费公开 1.1.0，三配置的 Debug/R8 六包已在 API 31 真机通过。

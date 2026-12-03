@@ -2,12 +2,26 @@ import java.security.MessageDigest
 
 plugins { id("com.android.application"); id("com.google.devtools.ksp") }
 
-val candidateVersion = providers.gradleProperty("candidateVersion").get()
-val candidateSha256 = providers.gradleProperty("candidateSha256").get()
-val candidateKspSha256 = providers.gradleProperty("candidateKspSha256").get()
-val candidateAar = file(providers.gradleProperty("candidateAar").get())
-val coordinate = "io.github.asasa868:Dusk:" + candidateVersion
-check(listOf(candidateSha256, candidateKspSha256).all { it.matches(Regex("[0-9a-f]{64}")) })
+val candidateVersion = providers.gradleProperty("candidateVersion").orNull
+val publishedVersion = providers.gradleProperty("publishedVersion").orNull
+check(candidateVersion == null || publishedVersion == null) { "公开依赖与本地候选不可同时配置" }
+check(candidateVersion != null || listOf("candidateRepository", "candidateSha256", "candidateKspSha256", "candidateAar").none { providers.gradleProperty(it).isPresent }) {
+    "候选参数必须与 candidateVersion 一起显式指定"
+}
+check(candidateVersion == null || listOf("publishedSha256", "publishedKspSha256", "publishedAarLocal").none { providers.gradleProperty(it).isPresent }) {
+    "公开依赖与本地候选参数不可混用"
+}
+val coordinate = candidateVersion?.let { "io.github.asasa868:Dusk:$it" }
+    ?: "com.github.asasa868:DuskMVX:${publishedVersion ?: "1.1.0"}"
+val runtimeSha256 = if (candidateVersion != null) providers.gradleProperty("candidateSha256").get()
+    else if (publishedVersion != null) providers.gradleProperty("publishedSha256").get()
+    else "4ded6e3984b1fd4b6d3337e8d5a6631bd34b4d65174940abf30daf97dd38ec2d"
+val processorSha256 = if (candidateVersion != null) providers.gradleProperty("candidateKspSha256").get()
+    else if (publishedVersion != null) providers.gradleProperty("publishedKspSha256").get()
+    else "ea00eac9bae5e75e60ccd892d3fa13933b812479864cfd3e93ebdb9d60313122"
+val originalAar = if (candidateVersion != null) file(providers.gradleProperty("candidateAar").get())
+    else providers.gradleProperty("publishedAarLocal").orNull?.let { file(it) }
+check(listOf(runtimeSha256, processorSha256).all { it.matches(Regex("[0-9a-f]{64}")) })
 
 android {
     namespace = "com.example.duskmvx.plugins"
@@ -18,8 +32,9 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 1
-        versionName = "unreleased-plugin-example"
-        buildConfigField("String", "CANDIDATE_AAR_SHA256", 34.toChar().toString() + candidateSha256 + 34.toChar())
+        versionName = "1.1.0"
+        // 保留原字段名供已验证的运行探针使用；值标识实际消费的 AAR。
+        buildConfigField("String", "CANDIDATE_AAR_SHA256", 34.toChar().toString() + runtimeSha256 + 34.toChar())
     }
     buildFeatures { buildConfig = true }
     flavorDimensions += "plugins"
@@ -65,24 +80,26 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
-val verifyCandidateIdentity by tasks.registering {
+val verifyPublishedIdentity by tasks.registering {
     group = "verification"
     doLast {
         fun digest(file: File) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-        check(candidateAar.isFile && digest(candidateAar) == candidateSha256) { "输入候选归档不匹配" }
-        check(digest(candidateRuntime.singleFile) == candidateSha256) { "实际解析的运行库不匹配" }
-        check(digest(candidateProcessor.singleFile) == candidateKspSha256) { "实际解析的处理器不匹配" }
+        originalAar?.let { check(it.isFile && digest(it) == runtimeSha256) { "输入归档不匹配" } }
+        check(digest(candidateRuntime.singleFile) == runtimeSha256) { "实际解析的运行库不匹配" }
+        check(digest(candidateProcessor.singleFile) == processorSha256) { "实际解析的处理器不匹配" }
         for (variant in listOf("coreOnlyRelease", "loggingOffRelease", "loggingOnRelease")) {
             val modules = configurations.getByName(variant + "RuntimeClasspath").incoming.resolutionResult.allComponents.mapNotNull { it.moduleVersion?.toString() }
-            check(coordinate in modules) { "未解析本次候选坐标" }
-            check(modules.none { it.startsWith("com.github.asasa868:DuskMVX:") || it.contains("symbol-processing-api") }) { "运行依赖身份混用" }
+            check(coordinate in modules) { "未解析本次固定坐标" }
+            val otherChannel = if (candidateVersion == null) "io.github.asasa868:Dusk:" else "com.github.asasa868:DuskMVX:"
+            check(modules.none { it.startsWith(otherChannel) || it.contains("symbol-processing-api") }) { "运行依赖身份混用" }
         }
         val report = layout.buildDirectory.file("reports/plugin-example/dependency-identity.txt").get().asFile
         report.parentFile.mkdirs()
-        report.writeText("coordinate=" + coordinate + "\naarSha256=" + candidateSha256 + "\nkspSha256=" + candidateKspSha256 + "\n")
+        report.writeText("coordinate=" + coordinate + "\naarSha256=" + runtimeSha256 + "\nkspSha256=" + processorSha256 + "\n")
     }
 }
-tasks.named("preBuild") { dependsOn(verifyCandidateIdentity) }
+tasks.named("preBuild") { dependsOn(verifyPublishedIdentity) }
+tasks.register("verifyCandidateIdentity") { dependsOn(verifyPublishedIdentity) }
 
 tasks.register("verifyPluginServiceRegistries") {
     group = "verification"

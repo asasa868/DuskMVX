@@ -36,9 +36,9 @@ check(publishedVersion == null || providers.gradleProperty("candidateRepository"
 }
 val runtimeCoordinate = candidateVersion?.let { "io.github.asasa868:Dusk:$it" }
     ?: publishedVersion?.let { "$publishedCoordinate:$it" }
-    ?: "com.github.asasa868:DuskMVX:1.0.1"
+    ?: "com.github.asasa868:DuskMVX:1.1.0"
 val runtimeAarSha256 = if (candidateVersion == null) {
-    if (publishedVersion == null) "2d868bd54842ce8ec6982bdfdac25dccd822bbde99110fa26e48216f6bd3f7e3"
+    if (publishedVersion == null) "4ded6e3984b1fd4b6d3337e8d5a6631bd34b4d65174940abf30daf97dd38ec2d"
     else providers.gradleProperty("publishedSha256").get()
 } else providers.gradleProperty("candidateSha256").get()
 
