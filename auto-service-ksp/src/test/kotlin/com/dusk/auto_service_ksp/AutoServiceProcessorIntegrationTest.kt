@@ -107,6 +107,47 @@ class AutoServiceProcessorIntegrationTest {
     }
 
     @Test
+    fun registersJavaShorthandAlongsideKotlinImplementations() {
+        val source = File(fixture, "src/main/java/fixture/JavaImplementation.java")
+        source.parentFile.mkdirs()
+        source.writeText(
+            "package fixture;\n" +
+                "@com.google.auto.service.AutoService(Service.class)\n" +
+                "public final class JavaImplementation implements Service {}\n",
+        )
+
+        assertEquals(
+            listOf("fixture.FirstImplementation", "fixture.JavaImplementation", "fixture.LateImplementation"),
+            runFixture(),
+        )
+    }
+
+    @Test
+    fun registersJavaExplicitArraysAndNestedBinaryNames() {
+        File(fixture, "src/main/kotlin/fixture/AnotherService.kt").writeText(
+            "package fixture\ninterface AnotherService\n",
+        )
+        val source = File(fixture, "src/main/java/fixture/JavaContainer.java")
+        source.parentFile.mkdirs()
+        source.writeText(
+            "package fixture;\n" +
+                "public final class JavaContainer {\n" +
+                " @com.google.auto.service.AutoService({Service.class, AnotherService.class})\n" +
+                " public static final class NestedImplementation implements Service, AnotherService {}\n" +
+                "}\n",
+        )
+
+        assertEquals(
+            listOf("fixture.FirstImplementation", "fixture.JavaContainer\$NestedImplementation", "fixture.LateImplementation"),
+            runFixture(),
+        )
+        assertEquals(
+            listOf("fixture.JavaContainer\$NestedImplementation"),
+            File(generatedFile.parentFile, "fixture.AnotherService").readLines(),
+        )
+    }
+
+    @Test
     fun unresolvedServiceSymbolsFailInsteadOfWritingAPartialRegistry() {
         File(fixture, "src/main/kotlin/fixture/InvalidImplementation.kt").writeText(
             "package fixture\n" +
@@ -141,6 +182,7 @@ class AutoServiceProcessorIntegrationTest {
         val entries = generatedFile.readLines().filter { it.isNotBlank() }
         val classpath = arrayOf(
             File(fixture, "build/classes/kotlin/main").toURI().toURL(),
+            File(fixture, "build/classes/java/main").toURI().toURL(),
             File(fixture, "build/resources/main").toURI().toURL(),
         )
         URLClassLoader(classpath, javaClass.classLoader).use { loader ->
@@ -155,6 +197,9 @@ class AutoServiceProcessorIntegrationTest {
         val arguments = listOf(
             "classes", "--stacktrace", "--max-workers=1",
             "-Dorg.gradle.jvmargs=-Xmx1g",
+            "-Dorg.gradle.internal.http.connectionTimeout=20000",
+            "-Dorg.gradle.internal.http.socketTimeout=20000",
+            "-Pkotlin.compiler.execution.strategy=in-process",
         )
         return GradleRunner.create()
             .withProjectDir(fixture)

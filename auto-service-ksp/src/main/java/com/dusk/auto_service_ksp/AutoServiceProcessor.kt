@@ -46,10 +46,13 @@ class AutoServiceProcessor(
             val annotation = symbol.annotations.firstOrNull {
                 it.annotationType.resolve().declaration.qualifiedName?.asString() == AutoService::class.java.name
             } ?: return@forEach
-            // 获取注解的值，即要生成服务文件的接口
-            // 先安全转换为 List<*> 避免 unchecked cast
-            val serviceTypes = annotation.arguments
-                .firstOrNull { it.name?.asString() == "value" }?.value as? List<*> ?: emptyList<Any>()
+            // 部分语言的单元素注解参数是单个类型，不能只接受数组表示。
+            val value = annotation.arguments.firstOrNull { it.name?.asString() == "value" }?.value
+            val serviceTypes = when (value) {
+                is List<*> -> value
+                is KSType -> listOf(value)
+                else -> emptyList<Any>()
+            }
             if (serviceTypes.any { it !is KSType || it.isError }) {
                 deferred += symbol
                 return@forEach
