@@ -13,8 +13,8 @@
 - `examples/modules/app`、`examples/modules/login`、`examples/modules/main-compose`、`examples/quick-start`、`examples/gradual-integration` 是示例/消费者验证工程，不是独立发行库。
 - 当前配置基线为：`minSdk=26`、`compileSdk=37`（minor API 2）、`targetSdk=37`、JVM target 17、Gradle Wrapper 9.9.2、Android Gradle Plugin 9.5.3、Kotlin 2.4.21、KSP 2.3.14；正式 CI 配置使用 Temurin JDK 21 及 Android SDK 37.2 / Build Tools 37.0.0。来源分别为 [`ProjectConfigs.kt`](../buildSrc/src/main/java/ProjectConfigs.kt)、[版本目录](../gradle/libs.versions.toml)、[Gradle Wrapper](../gradle/wrapper/gradle-wrapper.properties) 和 [CI 工作流](../.github/workflows/ci.yml)。这些数值说明仓库当前配置及 CI 基线，**不是**对所有历史版本组合或所有 API 26 以上设备的兼容承诺。仓库没有多版本工具链矩阵；API 26 是声明的最低系统版本，不等于已完成 API 26 真机/模拟器覆盖。
 - 现有成功候选与少量消费者测试不能代表完整 2,294 项专项验收。原完整专项验收及 JitPack 重新构建后的全新公开消费者复验仍未结清；应作为发布后待验证事项保留，不能写成已通过，也不能由本策略追认。
-- 当前源码补丁候选为 **1.0.1（未发布）**，包含 Java 单类型注解的 KSP 注册修复；运行库和处理器共用版本。公开接入示例继续固定已发布的 1.0.0，待新制品发布并核验后再切换。
-- docs/integration.md 与 docs/release.md 已统一以公开 JitPack 1.0.0 为接入基线；本地候选、Central 配置目标与公开渠道的验证证据分别记录，不互相替代。
+- 当前源码次版本候选为 **1.1.0（未发布）**，基于已发布的 1.0.1 兼容新增 Kotlin 核心与日志插件初始化、中文指南和独立示例；运行库和处理器共用版本。公开接入示例继续固定已发布的 1.0.1，待新制品发布并完成公开消费者验证后再切换；上文的 1.0.0 准入记录保留原基线时点，不由本次候选追认。
+- docs/integration.md 与 docs/release.md 当前以公开 JitPack 1.0.1 为接入基线；本地候选、Central 配置目标与公开渠道的验证证据分别记录，不互相替代。
 
 ## 稳定公开面与兼容承诺
 

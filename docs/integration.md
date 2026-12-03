@@ -129,8 +129,8 @@ CI 只执行检查，不自动更新基线：
 
 `dawn` 使用 BCV 0.18.2 官方任务类型显式绑定 release AAR 的 `classes.jar`（AGP9 自动注册不可用，属已验证适配），检查前会验证 AAR、唯一 `classes.jar`、ZIP 有效性与 `.class` 存在，并拒绝空基线与空生成结果。范围是 BCV 原生 Kotlin/JVM 公开契约：`SDCardInfo` 的 `internal` 构造器虽然 Java 可调用，仍会被官方元数据过滤；因此不能宣称全部 Java 可见 JVM 面都已保护。二进制 API 检查不替代 2294 项本地行为验收。
 
-## 1.1 源码候选：Kotlin 插件初始化（未发布）
+## 1.1.0 源码候选：Kotlin 插件初始化（未发布）
 
-当前源码新增 DuskMVX.initialize(application) 的显式 install 入口；核心负责宿主和状态，日志只在安装后应用实际总开关。完整代码、幂等与冲突处理、脱敏快照及旧入口共存见[插件初始化中文用法](api/usage/plugin-initialization.zh-CN.md)，实际可运行工程见[独立候选示例](../examples/plugin-initialization/)。该工程排他解析本次本地 Maven 候选，并校验运行库和处理器摘要；没有改变前述公开 1.0.1 坐标或另外两个消费者的默认值。
+当前 1.1.0 源码候选基于 1.0.1 兼容新增 DuskMVX.initialize(application) 的显式 install 入口；核心负责宿主和状态，日志只在安装后应用实际总开关。完整代码、幂等与冲突处理、脱敏快照及旧入口共存见[插件初始化中文用法](api/usage/plugin-initialization.zh-CN.md)，实际可运行工程见[独立候选示例](../examples/plugin-initialization/)。该工程排他解析本次本地 Maven 候选，并校验运行库和处理器摘要；前述公开 1.0.1 坐标与另外两个消费者的默认值待 1.1.0 发布并通过公开消费者验证后再切换。
 
 仅核心、不安装日志与安装日志后关闭是不同配置；首次显式成功后改变插件集合或值会明确冲突，不做热替换。普通 Application 不会因核心插件自动成为业务模块代理，示例的服务回调验证为显式发现和分发。新增 Java 专用入口不属于本轮范围。

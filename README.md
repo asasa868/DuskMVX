@@ -26,9 +26,9 @@
 
 两条消费者默认校验公开 AAR SHA-256 与解析坐标，不使用 project(:dawn)。本地候选 `io.github.asasa868:Dusk:<候选版本>` 需显式传入 candidateVersion/candidateSha256/candidateAar/candidateRepository 四个参数，未发布前不能与公开层混用。
 
-## 当前源码的插件初始化（1.1 未发布）
+## 当前源码的插件初始化（1.1.0 候选，未发布）
 
-新的 Kotlin 入口通过显式 install 配置核心和可选日志，先冻结配置再安装；未安装日志不会隐式准备日志。详见[中文用法](docs/api/usage/plugin-initialization.zh-CN.md)与[独立可运行示例](examples/plugin-initialization/)。该入口当前只在源码及显式本地候选中提供，下面的公开 1.0.1 接入坐标与示例默认值保持原样。
+基于 1.0.1 的兼容新增提供 Kotlin 入口，通过显式 install 配置核心和可选日志，先冻结配置再安装；未安装日志不会隐式准备日志。详见[中文用法](docs/api/usage/plugin-initialization.zh-CN.md)与[独立可运行示例](examples/plugin-initialization/)。该入口当前只在 1.1.0 源码候选中提供，下面的公开 1.0.1 接入坐标与示例默认值保持原样，待新版本发布并完成公开消费者验证后再切换。
 
 ## 引入与渠道身份
 
@@ -62,7 +62,7 @@ dependencies {
 
 ### 维护者验证本地候选
 
-本地 Maven 候选使用 `io.github.asasa868:Dusk:<候选版本>`，版本以根 `gradle.properties` 的 `PUBLISH_VERSION` 为准，当前源码版本为已发布的 1.0.1；后续制品变更须使用新的候选版本。候选只在显式指定的隔离仓库验证，不能标作公开修复，也不能覆盖旧标签或公开产物。
+本地 Maven 候选使用 `io.github.asasa868:Dusk:<候选版本>`，版本以根 `gradle.properties` 的 `PUBLISH_VERSION` 为准，当前为未发布的 1.1.0。候选只在显式指定的隔离仓库验证，不能标作公开修复，也不能覆盖旧标签或公开产物。
 
 开发机运行 `bash gradlew :dawn:verifyCandidate`，通过 Windows 构建机生成候选并回传到本次命令打印的报告目录，其中仓库相对路径为 `dawn/build/candidate-repository`；持续集成使用 `CI=true bash gradlew :dawn:verifyCandidate` 时直接生成在当前工程的同一路径。独立消费项目可把 `DUSKMVX_CANDIDATE_REPO` 指向实际候选仓库，仅使用候选坐标验证：
 
@@ -77,14 +77,14 @@ dependencyResolutionManagement {
 ```
 
 ```groovy
-implementation 'io.github.asasa868:Dusk:1.0.1'
+implementation 'io.github.asasa868:Dusk:1.1.0'
 ```
 
 需要让模块通过 `@AutoService` 自动注册 `BaseApplicationLifecycle` 时，再为同一坐标添加 `ksp` classifier：
 
 ```groovy
-implementation 'io.github.asasa868:Dusk:1.0.1'
-ksp 'io.github.asasa868:Dusk:1.0.1:ksp'
+implementation 'io.github.asasa868:Dusk:1.1.0'
+ksp 'io.github.asasa868:Dusk:1.1.0:ksp'
 ```
 
 `scripts/fixtures/consumer` 的 `verifyKspRegistration` 验证本地候选的服务生成和依赖边界。

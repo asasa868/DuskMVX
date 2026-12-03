@@ -1,8 +1,8 @@
 # Changelog
 
-当前 JitPack 公开接入版本为 1.0.1；Maven Central 渠道仍未核验。
+当前 JitPack 公开接入版本为 1.0.1；1.1.0 为未发布的次版本候选，基于 1.0.1 兼容新增；Maven Central 渠道仍未核验。
 
-## 未发布 — 1.1 源码
+## 1.1.0（未发布）
 
 ### Added
 
