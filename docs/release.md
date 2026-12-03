@@ -7,7 +7,8 @@
 ## 当前渠道状态
 
 - JitPack 公开版本为 `com.github.asasa868:DuskMVX:1.0.0`，处理器使用 `com.github.asasa868:DuskMVX:1.0.0:ksp`，不是独立模块坐标。
-- Maven Central 的 `io.github.asasa868:Dusk:1.0.0` 是配置目标，当前未核验上传、解析和字节。下面 Central 命令是维护者操作步骤，不表示已执行或已发布。
+- 当前源码补丁候选为 **1.0.1（未发布）**，包含 Java 单类型注解的 KSP 注册修复；运行库与处理器共用发布版本，公开 1.0.0 不随源码提交变化。
+- Maven Central 的 `io.github.asasa868:Dusk:<候选版本>` 是配置目标，版本读取 `PUBLISH_VERSION`；当前未核验该渠道上传、解析和字节。下面 Central 命令是维护者操作步骤，不表示已执行或已发布。
 - 各渠道独立验收；JitPack 已可用不等于 Central 已完成，也不需要等 Central 才能按 JitPack 真实坐标验证消费者。
 
 ## 0. 版本与前置检查
@@ -41,15 +42,16 @@
 
 ## 2. 校验 Central 可消费产物
 
+    release_version="$(sed -n 's/^PUBLISH_VERSION=//p' gradle.properties)"
     python3 scripts/release_gate.py central \
-      --group io.github.asasa868 --artifact Dusk --version 1.0.0 \
+      --group io.github.asasa868 --artifact Dusk --version "$release_version" \
       --timeout 1800 --interval 30
 
 该命令会确认 `.pom`、`.aar`、`-ksp.jar`、`-sources.jar`、`.module` 均可下载，并校验 POM 坐标。记录实际 AAR 的 SHA-256，供文档和消费者切换使用：
 
-    curl -fsSL -o /tmp/Dusk-1.0.0.aar \
-      https://repo1.maven.org/maven2/io/github/asasa868/Dusk/1.0.0/Dusk-1.0.0.aar
-    shasum -a 256 /tmp/Dusk-1.0.0.aar
+    curl -fsSL -o "/tmp/Dusk-${release_version}.aar" \
+      "https://repo1.maven.org/maven2/io/github/asasa868/Dusk/${release_version}/Dusk-${release_version}.aar"
+    shasum -a 256 "/tmp/Dusk-${release_version}.aar"
 
 ## 3. 标签与 JitPack
 
@@ -58,7 +60,7 @@
 - API 返回的提交和版本与标签一致；
 - `DuskMVX-<version>.pom`、`.aar`、`-ksp.jar` 均可下载。
 
-JitPack 镜像会归一化版本号，命令使用 `{version}` 占位符由 API 返回值填充；标签基线使用不带 `v` 的 `1.0.0`。
+JitPack 镜像会归一化版本号，命令使用 `{version}` 占位符由 API 返回值填充；标签必须匹配本次候选版本，例如 `1.0.1`，不能复用已发布的 `1.0.0`。
 
 ## 4. 切换文档和两个独立消费者
 
@@ -85,8 +87,9 @@ JitPack 镜像会归一化版本号，命令使用 `{version}` 占位符由 API 
     powershell -File scripts/Test-Consumer.ps1 \
       -SourceRoot <仓库根> \
       -CandidateRepository <仓库根>/dawn/build/candidate-repository \
-      -WorkRoot <新的隔离目录> \
-      -CandidateVersion 1.0.0
+      -WorkRoot <新的隔离目录>
+
+脚本默认从 `SourceRoot/gradle.properties` 读取 `PUBLISH_VERSION`，无需另行硬编码候选版本。
 
 `verifyR8Retention` 检查 release 的 `mapping.txt` 仍包含 `FixtureLifecycle`，属于静态保留检查；还须在启用压缩的实际发布包中执行服务发现和回调断言，才能证明该包的运行行为。夹具中的本地候选证据必须与公开坐标证据分列。
 

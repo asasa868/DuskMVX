@@ -1,6 +1,6 @@
 # 接入路径与能力目录
 
-当前公开接入坐标是 JitPack 的 `com.github.asasa868:DuskMVX:1.0.0`。Maven Central 的 `io.github.asasa868:Dusk:1.0.0` 仍为配置目标，未核验该渠道上传、解析和产物字节。本地 Maven 候选使用显式隔离仓库，不能冒充任一公开渠道。[文件工具中文用法](api/usage/file-remaining.zh-CN.md)、[加密/时间中文用法](api/usage/public-encrypt-time.zh-CN.md)、[DawnBridge 余量 API 中文用法](api/usage/bridge-extras.zh-CN.md)与[中文用法指南索引](api/usage/README.md)提供实际用法；过程日志与机器报告仅保存在本地维护环境。
+当前公开接入坐标是 JitPack 的 `com.github.asasa868:DuskMVX:1.0.0`。Maven Central 的 `io.github.asasa868:Dusk:<候选版本>` 仍为配置目标，未核验该渠道上传、解析和产物字节。本地 Maven 候选使用显式隔离仓库，不能冒充任一公开渠道。[文件工具中文用法](api/usage/file-remaining.zh-CN.md)、[加密/时间中文用法](api/usage/public-encrypt-time.zh-CN.md)、[DawnBridge 余量 API 中文用法](api/usage/bridge-extras.zh-CN.md)与[中文用法指南索引](api/usage/README.md)提供实际用法；过程日志与机器报告仅保存在本地维护环境。
 
 ## 新建 Android 项目
 

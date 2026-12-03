@@ -28,7 +28,9 @@
 
 ## 引入与渠道身份
 
-JitPack 已发布 `com.github.asasa868:DuskMVX:1.0.0`，运行库与处理器分别使用同一坐标的 AAR 和 `ksp` classifier。Maven Central 的 `io.github.asasa868:Dusk:1.0.0` 仍是发布配置目标；未核验该渠道上传、解析及产物字节，不能与 JitPack 或本地候选证据互换。
+JitPack 已发布 `com.github.asasa868:DuskMVX:1.0.0`，运行库与处理器分别使用同一坐标的 AAR 和 `ksp` classifier。Maven Central 的 `io.github.asasa868:Dusk:<候选版本>` 仍是发布配置目标；未核验该渠道上传、解析及产物字节，不能与 JitPack 或本地候选证据互换。
+
+当前源码版本为 **1.0.1（未发布）**，包含 Java 单类型服务注解的 KSP 注册修复；运行库与处理器共用该发布版本。公开 1.0.0 不包含这项新修复，两个独立消费者的默认坐标与摘要仍指向已发布的 1.0.0；新版本发布并完成渠道核验后再切换。变更见 [Changelog](CHANGELOG.md)。
 
 使用公开 1.0.0 时保留 JitPack 仓库：
 
@@ -56,7 +58,7 @@ dependencies {
 
 ### 维护者验证本地候选
 
-本地 Maven 候选仍使用 `io.github.asasa868:Dusk:<候选版本>`，只在显式指定的隔离仓库验证，不能标作公开修复。下例中的 1.0.0 是既有候选流程示意；已发布版本需要修复时应使用新的候选版本，不能覆盖旧标签或公开产物。
+本地 Maven 候选使用 `io.github.asasa868:Dusk:<候选版本>`，版本以根 `gradle.properties` 的 `PUBLISH_VERSION` 为准，当前为未发布的 1.0.1。候选只在显式指定的隔离仓库验证，不能标作公开修复，也不能覆盖旧标签或公开产物。
 
 开发机运行 `bash gradlew :dawn:verifyCandidate`，通过 Windows 构建机生成候选并回传到本次命令打印的报告目录，其中仓库相对路径为 `dawn/build/candidate-repository`；持续集成使用 `CI=true bash gradlew :dawn:verifyCandidate` 时直接生成在当前工程的同一路径。独立消费项目可把 `DUSKMVX_CANDIDATE_REPO` 指向实际候选仓库，仅使用候选坐标验证：
 
@@ -71,14 +73,14 @@ dependencyResolutionManagement {
 ```
 
 ```groovy
-implementation 'io.github.asasa868:Dusk:1.0.0'
+implementation 'io.github.asasa868:Dusk:1.0.1'
 ```
 
 需要让模块通过 `@AutoService` 自动注册 `BaseApplicationLifecycle` 时，再为同一坐标添加 `ksp` classifier：
 
 ```groovy
-implementation 'io.github.asasa868:Dusk:1.0.0'
-ksp 'io.github.asasa868:Dusk:1.0.0:ksp'
+implementation 'io.github.asasa868:Dusk:1.0.1'
+ksp 'io.github.asasa868:Dusk:1.0.1:ksp'
 ```
 
 `scripts/fixtures/consumer` 的 `verifyKspRegistration` 验证本地候选的服务生成和依赖边界。
