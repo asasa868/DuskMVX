@@ -15,7 +15,7 @@
 
 ## 按项目阶段选择接入路径
 
-- **新建 Android 项目：** 使用 [完整可编译的快速开始消费者](examples/quick-start/)，其独立构建文件默认依赖公开坐标 com.github.asasa868:DuskMVX:0.0.32，以 BaseApplication 启动并在页面显示初始化结果。
+- **新建 Android 项目：** 使用 [完整可编译的快速开始消费者](examples/quick-start/)，其独立构建文件默认依赖公开坐标 com.github.asasa868:DuskMVX:1.0.0，以 BaseApplication 启动并在页面显示初始化结果。
 - **既有项目：** 使用 [保留 Application 与原生页面的渐进接入消费者](examples/gradual-integration/)，仅在既有 Application 的初始化序列里调用 DawnBridge.init，再按需查询网络状态；既有页面基类和请求实现不需迁移。
 - **查询完整公开面与中文用法：** 查看 [接入路径与能力目录](docs/integration.md)、[文件工具中文用法](docs/api/usage/file-remaining.zh-CN.md) 与 [加密/时间中文用法](docs/api/usage/public-encrypt-time.zh-CN.md) 与 [DawnBridge 余量 API 中文用法](docs/api/usage/bridge-extras.zh-CN.md) 与 [中文用法指南索引](docs/api/usage/README.md)；机器清单与历史审计资料仅保留在本地维护环境，不随仓库交付。
 - **查看仓库示例：** Gradle 示例模块位于 `examples/modules`（`app`、`login`、`main-compose`）；两个独立消费者工程是 `examples/quick-start` 与 `examples/gradual-integration`。
@@ -24,11 +24,39 @@
 
     ./gradlew :app:verifyPublishedCoordinate :app:testDebugUnitTest :app:assembleDebug
 
-两条消费者默认校验公开 AAR SHA-256 与解析坐标，不使用 project(:dawn)。候选 `io.github.asasa868:Dusk:1.0.0` 需显式传入 candidateVersion/candidateSha256/candidateAar/candidateRepository 四个参数，未发布前不能与公开层混用。
+两条消费者默认校验公开 AAR SHA-256 与解析坐标，不使用 project(:dawn)。本地候选 `io.github.asasa868:Dusk:<候选版本>` 需显式传入 candidateVersion/candidateSha256/candidateAar/candidateRepository 四个参数，未发布前不能与公开层混用。
 
-## 引入与候选坐标
+## 引入与渠道身份
 
-本地候选配置为 `io.github.asasa868:Dusk:1.0.0`，尚未发布，不代表已在 Maven Central 或 JitPack 公开可用；公开稳定版仍为 `com.github.asasa868:DuskMVX:0.0.32`。先通过下述验证，再使用已实际发布的版本。
+JitPack 已发布 `com.github.asasa868:DuskMVX:1.0.0`，运行库与处理器分别使用同一坐标的 AAR 和 `ksp` classifier。Maven Central 的 `io.github.asasa868:Dusk:1.0.0` 仍是发布配置目标；未核验该渠道上传、解析及产物字节，不能与 JitPack 或本地候选证据互换。
+
+使用公开 1.0.0 时保留 JitPack 仓库：
+
+```kotlin
+repositories {
+    google()
+    mavenCentral()
+    maven("https://jitpack.io")
+}
+
+dependencies {
+    implementation("com.github.asasa868:DuskMVX:1.0.0")
+}
+```
+
+需要模块自动注册时，在声明模块实现的模块应用与宿主工具链相匹配的 KSP 插件，再添加：
+
+```kotlin
+dependencies {
+    ksp("com.github.asasa868:DuskMVX:1.0.0:ksp")
+}
+```
+
+不存在供使用者单独声明的 `auto-service-ksp` Maven 坐标。`@AutoService(BaseApplicationLifecycle::class)` 在编译期生成 `META-INF/services/com.lzq.dawn.base.app.BaseApplicationLifecycle`；注解由运行库传递依赖提供，处理器只放入 `ksp` 配置。只添加注解不会执行处理器。具体接入方式与已验证组合见[接入说明](docs/integration.md)。
+
+### 维护者验证本地候选
+
+本地 Maven 候选仍使用 `io.github.asasa868:Dusk:<候选版本>`，只在显式指定的隔离仓库验证，不能标作公开修复。下例中的 1.0.0 是既有候选流程示意；已发布版本需要修复时应使用新的候选版本，不能覆盖旧标签或公开产物。
 
 开发机运行 `bash gradlew :dawn:verifyCandidate`，通过 Windows 构建机生成候选并回传到本次命令打印的报告目录，其中仓库相对路径为 `dawn/build/candidate-repository`；持续集成使用 `CI=true bash gradlew :dawn:verifyCandidate` 时直接生成在当前工程的同一路径。独立消费项目可把 `DUSKMVX_CANDIDATE_REPO` 指向实际候选仓库，仅使用候选坐标验证：
 
@@ -53,7 +81,7 @@ implementation 'io.github.asasa868:Dusk:1.0.0'
 ksp 'io.github.asasa868:Dusk:1.0.0:ksp'
 ```
 
-使用方模块还需应用 KSP 插件（`com.google.devtools.ksp`，与本仓库一致的 `2.3.14`）。`@AutoService(BaseApplicationLifecycle::class)` 的实现在编译期生成 `META-INF/services/com.lzq.dawn.base.app.BaseApplicationLifecycle`，注解本身由 Dawn 的 `auto-service-annotations` 传递依赖提供。处理器实现与 KSP 接口只经 `ksp` 配置解析，不会进入应用的编译或运行时类路径；`scripts/fixtures/consumer` 的 `verifyKspRegistration` 以真实消费者构建核验该行为。公开稳定版 0.0.32 不包含该 classifier，仍需手工维护服务描述文件。
+`scripts/fixtures/consumer` 的 `verifyKspRegistration` 验证本地候选的服务生成和依赖边界。
 
 确认 Maven Central 发布完成后只需 `google()` 与 `mavenCentral()`，删除临时候选仓库；版本必须以维护者核验的公开产物为准。
 

@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T12:20:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 用真实片段事务验证绑定释放、订阅移除与同一片段的视图重建。
  */
 @RunWith(RobolectricTestRunner::class)

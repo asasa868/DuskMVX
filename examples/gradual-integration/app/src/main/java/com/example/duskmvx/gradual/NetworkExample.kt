@@ -15,7 +15,7 @@ import retrofit2.http.GET
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T00:40:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 保留宿主网络栈时按需新增框架 Retrofit 服务。
  */
 data class NetworkExampleItem(val id: Int, val title: String)
@@ -24,7 +24,7 @@ data class NetworkExampleItem(val id: Int, val title: String)
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T00:40:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 声明一个返回框架结果类型的 Retrofit 请求。
  */
 interface NetworkExampleApi {
@@ -37,7 +37,7 @@ interface NetworkExampleApi {
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T00:40:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 以既有服务地址创建单独的框架网络服务实例。
  */
 class NetworkExampleService(

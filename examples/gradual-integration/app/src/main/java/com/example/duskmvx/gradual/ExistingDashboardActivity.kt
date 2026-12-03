@@ -16,7 +16,7 @@ import com.lzq.dawn.util.network.NetworkUtils
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-28T23:30:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 保留既有 Activity，只在需要的页面查询框架能力。
  */
 class ExistingDashboardActivity : Activity() {

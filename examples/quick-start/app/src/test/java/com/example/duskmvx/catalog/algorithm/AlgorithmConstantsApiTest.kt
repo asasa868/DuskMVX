@@ -9,7 +9,7 @@ import org.junit.Test
 
 /**
  * @projectName DuskMVX 快速接入示例
- * @version 0.0.32
+ * @version 1.0.0
  * @description 核对发布 API 清单中的算法常量值及其可用模式。
  */
 class AlgorithmConstantsApiTest {

@@ -26,7 +26,7 @@ import java.util.zip.ZipFile
  * @projectName DuskMVX 快速接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T00:00:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 验证公开转换、编码、JSON、反射和 ZIP API 的 JVM 用法。
  */
 class JvmAlgorithmApiTest {
@@ -168,7 +168,7 @@ class JvmAlgorithmApiTest {
      * @projectName DuskMVX 快速接入示例
      * @author DuskMVX 示例
      * @date 2026-11-29T00:00:00+08:00
-     * @version 0.0.32
+     * @version 1.0.0
      * @description Gson 示例使用的本地用户值对象。
      */
     private data class User(val name: String, val age: Int)
@@ -177,7 +177,7 @@ class JvmAlgorithmApiTest {
      * @projectName DuskMVX 快速接入示例
      * @author DuskMVX 示例
      * @date 2026-11-29T00:00:00+08:00
-     * @version 0.0.32
+     * @version 1.0.0
      * @description 反射示例使用的本地可控对象。
      */
     private class ReflectTarget(var label: String = "default") {

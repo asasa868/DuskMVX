@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T02:58:53+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 验证保留宿主应用和页面基类后的工具初始化与页面生命周期。
  */
 @RunWith(RobolectricTestRunner::class)

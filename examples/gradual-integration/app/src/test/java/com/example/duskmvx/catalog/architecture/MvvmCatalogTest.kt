@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T11:40:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 验证双异步入口的成功失败、仓库变换与取消边界。
  */
 @RunWith(RobolectricTestRunner::class)
@@ -164,7 +164,7 @@ class MvvmCatalogTest {
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T11:40:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 直接复用仓库的流与响应式请求入口。
  */
 class CatalogMvvmRepository : BaseMvvmRepository()
@@ -173,7 +173,7 @@ class CatalogMvvmRepository : BaseMvvmRepository()
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T11:40:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 在既有应用中按需创建状态模型。
  */
 class CatalogMvvmModel : BaseMvvmViewModel<CatalogMvvmRepository>() {

@@ -1,17 +1,17 @@
-# DuskMVX 0.0.32 公开加密与时间 API 用法指南
+# DuskMVX 1.0.0 公开加密与时间 API 用法指南
 
-> 固定公开身份：`com.github.asasa868:DuskMVX:0.0.32`，AAR SHA-256 `8fda04b965ef46033f7803f112f7a6830fef3f6a74a56dcae271d12aca21affe`。本指南只描述公开 0.0.32 的调用方式、预期与已知边界；候选 1.0.0 只作差异背景，不用于覆盖公开版历史失败。
+> 固定公开身份：`com.github.asasa868:DuskMVX:1.0.0`，AAR SHA-256 `2d868bd54842ce8ec6982bdfdac25dccd822bbde99110fa26e48216f6bd3f7e3`。本指南以公开 1.0.0 为基线，描述调用方式、预期与适用边界。
 
 ## 0. 范围与边界
 
-本指南覆盖公开 0.0.32 中 `EncryptUtils`、`TimeUtils`、`TimeConstants` 与 `TimeUtils.TimeThreadLocal` 共 124 条 API 的用法。公开历史失败（渐进消费者 62 项、快启 RC4 与 UTF-8 输入流 2 项）保留为历史事实，不因本指南描述而被表述为已修复。RSA 在 SDK 28 以下走 BC provider、MD2/SHA-224 提供者缺失、Android Base64 运行期行为与 Locale 差异未在本轮单独验证；时间预期均写明时区。
+本指南覆盖公开 1.0.0 中 `EncryptUtils`、`TimeUtils`、`TimeConstants` 与 `TimeUtils.TimeThreadLocal` 共 124 条 API 的用法。RSA 在 SDK 28 以下走 BC provider、MD2/SHA-224 提供者缺失、Android Base64 运行期行为与 Locale 差异未在本轮单独验证；时间预期均写明时区。
 
 ## 1. 使用前准备
 
 - `EncryptUtils` 与 `TimeUtils` 都是 Kotlin `object`，直接调用；除 `isUsingNetworkProvidedTime` 外都不需要 `DawnBridge.init`。
 - 十六进制文本统一大写；十六进制解析遇空串得到空字节数组、遇奇数位左补 0、遇非法字符抛 `IllegalArgumentException`。
 - Base64 使用 `android.util.Base64.NO_WRAP`，依赖 Android 运行时；纯 JVM 测试应只调用非 Base64 重载。
-- 时间默认模式是 `yyyy-MM-dd HH:mm:ss`，每次经 `getSafeDateFormat` 新建 `SimpleDateFormat`；公开 0.0.32 的 ThreadLocal 缓存因复制未写回而不生效。需要跨时区固定结果时显式传 UTC formatter。
+- 时间默认模式是 `yyyy-MM-dd HH:mm:ss`，每次经 `getSafeDateFormat` 新建 `SimpleDateFormat`；公开 1.0.0 的 ThreadLocal 缓存因复制未写回而不生效。需要跨时区固定结果时显式传 UTC formatter。
 - 时间示例默认已导入 `java.text.SimpleDateFormat`、`java.util.Date`、`java.util.Locale`、`java.util.TimeZone`；文件摘要示例需 `java.nio.file.Files`。
 
 
@@ -623,7 +623,7 @@ val keyBytes = ByteArray(20) { 0x0b.toByte() }
 
 ## 3. 对称加密（DES/3DES/AES）
 
-本章使用固定明密文向量，密钥、IV 与 transformation 都显式给出；DES 密钥 8 字节，3DES 24 字节，AES 16 字节，IV 仅 CBC 需要。Base64 重载使用 `android.util.Base64.NO_WRAP`，因此测试类带 Robolectric；Hex 输出为大写。下文 `hexToBytes` 是测试类中的局部辅助函数：`private fun hexToBytes(hex: String): ByteArray = ByteArray(hex.length / 2) { index -> hex.substring(index * 2, index * 2 + 2).toInt(16).toByte() }`。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/SymmetricAndRsaAlgorithmApiTest.kt`。该类中 DES/3DES/AES/RSA 共 24 条历史通过，RC4 固定向量测试是公开 0.0.32 的已知红，不在这 24 条之内。
+本章使用固定明密文向量，密钥、IV 与 transformation 都显式给出；DES 密钥 8 字节，3DES 24 字节，AES 16 字节，IV 仅 CBC 需要。Base64 重载使用 `android.util.Base64.NO_WRAP`，因此测试类带 Robolectric；Hex 输出为大写。下文 `hexToBytes` 是测试类中的局部辅助函数：`private fun hexToBytes(hex: String): ByteArray = ByteArray(hex.length / 2) { index -> hex.substring(index * 2, index * 2 + 2).toInt(16).toByte() }`。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/SymmetricAndRsaAlgorithmApiTest.kt`。DES/3DES/AES/RSA 使用固定输入与往返断言，RC4 使用固定向量断言；具体执行结果以绑定实际依赖的测试报告为准。
 
 ### EncryptUtils.decrypt3DES(ByteArray?, ByteArray?, String?, ByteArray?)
 
@@ -1139,7 +1139,7 @@ TimeConstants 只有 5 个 `const val Int` 与一个 SOURCE 保留的 `@Unit` In
 
 ## 6. TimeUtils 格式化与解析
 
-本章的默认模式是 `yyyy-MM-dd HH:mm:ss`，每次通过 `getSafeDateFormat` 新建 `SimpleDateFormat`；公开 0.0.32 把 ThreadLocal 中的 Map 用 `toMutableMap()` 复制后写入副本、未写回，因此缓存不生效。`getSafeDateFormat` 返回的实例可被修改，但修改只影响该实例，不会改变后续调用新建的默认 formatter。`string2Millis` 解析失败返回 -1、null 返回 0；`string2Date` 失败返回 null。跨时区固定断言一律显式使用 UTC formatter。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/AlgorithmApiTest.kt`、`examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/TimeThrowableAlgorithmApiTest.kt`、`examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/TimeZipAlgorithmApiTest.kt`。
+本章的默认模式是 `yyyy-MM-dd HH:mm:ss`，每次通过 `getSafeDateFormat` 新建 `SimpleDateFormat`；公开 1.0.0 把 ThreadLocal 中的 Map 用 `toMutableMap()` 复制后写入副本、未写回，因此缓存不生效。`getSafeDateFormat` 返回的实例可被修改，但修改只影响该实例，不会改变后续调用新建的默认 formatter。`string2Millis` 解析失败返回 -1、null 返回 0；`string2Date` 失败返回 null。跨时区固定断言一律显式使用 UTC formatter。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/AlgorithmApiTest.kt`、`examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/TimeThrowableAlgorithmApiTest.kt`、`examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/TimeZipAlgorithmApiTest.kt`。
 
 ### TimeUtils.date2String(Date?, String)
 
@@ -1155,7 +1155,7 @@ import java.util.Date
 - 调用：`TimeUtils.date2String(Date(0), "yyyy-MM-dd")`。
 - 参数：date：待格式化日期，null 表示 now；pattern：SimpleDateFormat 模式（如 yyyy-MM-dd），不能为 null。
 - 预期：date2String(Date(0), "yyyy-MM-dd") 在默认时区 UTC+8（构建机）或 UTC 下返回 1970-01-01；默认时区为 UTC-5 时返回 1969-12-31。跨时区固定断言前显式创建并设置 UTC formatter，或先 TimeZone.setDefault(UTC)。
-- 边界：date=null 时格式化为 new Date()，不是空字符串；pattern 非法抛 IllegalArgumentException；公开 0.0.32 每次按 pattern 新建 formatter，修改返回实例的 timeZone/lenient 只影响该实例，不会污染后续调用；不同线程隔离。
+- 边界：date=null 时格式化为 new Date()，不是空字符串；pattern 非法抛 IllegalArgumentException；公开 1.0.0 每次按 pattern 新建 formatter，修改返回实例的 timeZone/lenient 只影响该实例，不会污染后续调用；不同线程隔离。
 
 ### TimeUtils.date2String(Date?, DateFormat)
 
@@ -1180,7 +1180,7 @@ val utc = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
 
 ### TimeUtils.getSafeDateFormat(String)
 
-- 用途：按 pattern 创建 SimpleDateFormat 并返回；公开 0.0.32 的 ThreadLocal 缓存实际不生效，每次调用都是新实例。
+- 用途：按 pattern 创建 SimpleDateFormat 并返回；公开 1.0.0 的 ThreadLocal 缓存实际不生效，每次调用都是新实例。
 - 依赖/初始化：依赖：java.text/java.util；无需 DawnBridge.init。
 - 输入准备：
 
@@ -1200,7 +1200,7 @@ format.format(Date(0))
 
 - 参数：pattern：日期模式字符串；null 抛 NPE，非法模式抛 IllegalArgumentException。
 - 预期：同线程连续两次 getSafeDateFormat("yyyy-MM-dd HH:mm:ss") 返回不同实例；把第一次实例 timeZone 设为 UTC 后，该实例 format(Date(0)) 返回 1970-01-01 00:00:00、parse 同一文本返回 Date(0)；第二次调用仍使用 JVM 默认时区。
-- 边界：返回实例可变，修改 timeZone/lenient 只影响该实例；由于公开 0.0.32 把 ThreadLocal 中的 Map 用 toMutableMap() 复制后写入副本、未写回，后续同 pattern 调用不会复用该实例，也不会继承修改；不同线程各自新建；pattern 非法抛 IllegalArgumentException；null 抛 NPE；无 DawnBridge 依赖。
+- 边界：返回实例可变，修改 timeZone/lenient 只影响该实例；由于公开 1.0.0 把 ThreadLocal 中的 Map 用 toMutableMap() 复制后写入副本、未写回，后续同 pattern 调用不会复用该实例，也不会继承修改；不同线程各自新建；pattern 非法抛 IllegalArgumentException；null 抛 NPE；无 DawnBridge 依赖。
 
 ### TimeUtils.millis2String(Long, String)
 
@@ -1209,7 +1209,7 @@ format.format(Date(0))
 - 调用：`TimeUtils.millis2String(0L, "yyyy-MM-dd")`。
 - 参数：millis：Unix 毫秒；pattern：SimpleDateFormat 模式，不能为 null。
 - 预期：millis2String(0L, "yyyy-MM-dd") 在默认时区 UTC+8/UTC 下返回 1970-01-01；默认时区 UTC-5 下返回 1969-12-31。
-- 边界：公开 0.0.32 每次按 pattern 新建 formatter，修改返回实例的 timeZone/lenient 只影响该实例，不会影响后续调用；不同线程隔离；pattern 非法抛 IllegalArgumentException；无 DawnBridge 依赖。
+- 边界：公开 1.0.0 每次按 pattern 新建 formatter，修改返回实例的 timeZone/lenient 只影响该实例，不会影响后续调用；不同线程隔离；pattern 非法抛 IllegalArgumentException；无 DawnBridge 依赖。
 
 ### TimeUtils.millis2String(Long, DateFormat)
 
@@ -2048,8 +2048,8 @@ threadLocal.remove()
 - 预期：new TimeUtils.TimeThreadLocal().get() 返回空 Map；set(formats) 后 get() 返回同一 Map；remove() 后再次 get() 返回新的空 Map（历史测试断言）。formatter 的时区由调用方设置，历史测试为 UTC。
 - 边界：每线程独立；remove 后由 initialValue 重建；与 TimeUtils 内部私有的 SDF_THREAD_LOCAL 不是同一实例；TimeUtils 的 getSafeDateFormat 虽使用同一实现，但复制后未写回，内部缓存不生效，本类自身的 set/get/remove 行为不受影响；不托管 formatter 生命周期，调用方负责清理；无 DawnBridge 依赖。
 
-## 12. 未验证范围
+## 12. 验证边界
 
-- 未在本轮执行项目构建、测试或真机验证；本文不声称运行通过。
-- 未对公开 AAR 字节做二次核对，行为依据为公开源码与既有历史证据。
-- 公开已知红保留：渐进消费者 62 项、快启 RC4 固定向量不匹配、UTF-8 两行输入 NPE；这些失败不因候选或本指南描述而消失。
+- 公开 1.0.0 的 AAR 身份以本文开头的固定坐标与 SHA-256 为准。
+- 用法示例描述固定输入与预期；具体测试结果须绑定实际解析的产物与测试源码。
+- RSA 低版本 provider、多块数据、厂商差异及真实设备行为需单独验证；JVM 或 Robolectric 结果不覆盖全部平台条件。

@@ -27,7 +27,7 @@ import org.greenrobot.eventbus.ThreadMode
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T12:18:30+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 为片段接入提供保留原生宿主的独立页面，重建时由片段管理器恢复页面。
  */
 class CatalogFragmentActivity : FragmentActivity() {
@@ -68,7 +68,7 @@ class CatalogFragmentActivity : FragmentActivity() {
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T12:18:30+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 只在视图存在时消费事件，模型由片段保存，视图绑定由框架释放。
  */
 @RegisterEventBus
@@ -104,7 +104,7 @@ class ArchitectureMvvmFragment : BaseMvvmFragment<CatalogTextBinding, CatalogPag
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T12:18:30+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 在视图创建态订阅意图，销毁和重建时由框架取消旧收集者。
  */
 class ArchitectureMviFragment : BaseMviFragment<CatalogPageRepository, CatalogPageMviModel, CatalogTextBinding, BaseMviIntent>() {
@@ -133,7 +133,7 @@ class ArchitectureMviFragment : BaseMviFragment<CatalogPageRepository, CatalogPa
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T12:18:30+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 使用自有事件类型隔离其他业务订阅，不向宿主事件类型写入测试值。
  */
 data class CatalogFragmentEvent(val value: Int)

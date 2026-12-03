@@ -30,7 +30,6 @@ android {
     kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.systemProperty("candidateMode", (candidateVersion != null).toString()) }
     }
 }
 val publishedAar by configurations.creating {
@@ -45,16 +44,15 @@ check(publishedVersion == null || providers.gradleProperty("candidateRepository"
 }
 val runtimeCoordinate = candidateVersion?.let { "io.github.asasa868:Dusk:$it" }
     ?: publishedVersion?.let { "$publishedCoordinate:$it" }
-    ?: "com.github.asasa868:DuskMVX:0.0.32"
+    ?: "com.github.asasa868:DuskMVX:1.0.0"
 
 val runtimeAarSha256 = if (candidateVersion == null) {
-    if (publishedVersion == null) "8fda04b965ef46033f7803f112f7a6830fef3f6a74a56dcae271d12aca21affe"
+    if (publishedVersion == null) "2d868bd54842ce8ec6982bdfdac25dccd822bbde99110fa26e48216f6bd3f7e3"
     else providers.gradleProperty("publishedSha256").get()
 } else providers.gradleProperty("candidateSha256").get()
 
 dependencies {
-    if (candidateVersion == null && publishedVersion == null) implementation("com.github.asasa868:DuskMVX:0.0.32")
-    else implementation(runtimeCoordinate)
+    implementation(runtimeCoordinate)
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
@@ -183,12 +181,9 @@ tasks.withType<org.gradle.api.tasks.testing.Test>()
     .configureEach {
         forkEvery = 25
     }
-// 公开 0.0.32 与 1.0.0 候选的测试分层：候选模式额外编译 src/testCandidate/java，并保留 src/test 全部用例；
-// 公开模式只编译 src/test 的稳定接入验收子集。这不是对公开缺陷的豁免，公开版已知红测仍按原样报告。
-if (candidateVersion != null) {
-    val candidateTests = android.sourceSets.getByName("test")
-    candidateTests.java.srcDir("src/testCandidate/java")
-    candidateTests.kotlin.srcDir("src/testCandidate/java")
-    // 候选专属 ServiceLoader 描述符只在候选构建可见，公开默认不加载未编译候选类。
-    candidateTests.resources.srcDir("src/testCandidate/resources")
-}
+// 以公开 1.0.0 为契约基线，公开依赖与本地候选均执行完整验收套件。
+// 目录名沿用现有组织方式，源码与服务描述文件一并加载。
+val contractTests = android.sourceSets.getByName("test")
+contractTests.java.srcDir("src/testCandidate/java")
+contractTests.kotlin.srcDir("src/testCandidate/java")
+contractTests.resources.srcDir("src/testCandidate/resources")

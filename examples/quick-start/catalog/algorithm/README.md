@@ -1,6 +1,6 @@
 # 算法、格式与常量公开 API
 
-这些示例针对 Maven 坐标 com.github.asasa868:DuskMVX:0.0.32，SHA-256 为 8fda04b965ef46033f7803f112f7a6830fef3f6a74a56dcae271d12aca21affe。JUnit 示例直接调用已发布依赖的公开类型；依赖和测试初始化由 examples/quick-start/app 的消费者配置负责。
+这些示例针对 Maven 坐标 com.github.asasa868:DuskMVX:1.0.0，SHA-256 为 2d868bd54842ce8ec6982bdfdac25dccd822bbde99110fa26e48216f6bd3f7e3。JUnit 示例直接调用已发布依赖的公开类型；依赖和测试初始化由 examples/quick-start/app 的消费者配置负责。
 
 ## 字符串、日期、正则与摘要
 
@@ -16,7 +16,7 @@ DawnConstants.MemoryConstants 提供 BYTE/KB/MB/GB；DawnConstants.NetWorkConsta
 
 ## 转换与编码
 
-ConvertUtils 的字节、十六进制、位串、字符集、流和单位转换可以在 JVM 单元测试中运行。空白或不支持的字符集名称会回退到 UTF-8；需要固定协议编码时仍应显式传 UTF-8。流所有权按方法区分：`input2OutputStream` 会关闭输入流，`inputStream2Bytes` 和 `inputStream2String` 经由该方法也会关闭输入流；`inputStream2Lines` 在 finally 中关闭 reader 和输入流。正常的两行 UTF-8 输入目前触发 NPE，测试保留期望列表的回归断言并将此行为记录为发布版缺陷，不把异常本身当作通过示例。Bitmap、Drawable、Parcelable 和 dp/sp 转换依赖 Android 运行时、资源或框架类型，使用 Robolectric 或设备环境验证；它们不属于纯 JVM 结论。
+ConvertUtils 的字节、十六进制、位串、字符集、流和单位转换可以在 JVM 单元测试中运行。空白或不支持的字符集名称会回退到 UTF-8；需要固定协议编码时仍应显式传 UTF-8。流所有权按方法区分：`input2OutputStream` 会关闭输入流，`inputStream2Bytes` 和 `inputStream2String` 经由该方法也会关闭输入流；`inputStream2Lines` 在 finally 中关闭 reader 和输入流。正常两行 UTF-8 输入应返回对应的两元素列表，文件尾读取结束后关闭输入流；测试保留固定列表断言。Bitmap、Drawable、Parcelable 和 dp/sp 转换依赖 Android 运行时、资源或框架类型，使用 Robolectric 或设备环境验证；它们不属于纯 JVM 结论。
 
 EncodeUtils 提供 URL、Base64、HTML 和二进制编码。URL 编码请为外部协议固定字符集；Base64 是编码不是加密，不能用来保护秘密。HTML 编码结果应按文本内容显示，切勿把不可信内容直接当作可信标记。
 

@@ -7,7 +7,7 @@ import com.lzq.dawn.DawnBridge
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-28T23:30:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 保留既有 Application，仅在原有初始化序列中注册工具门面。
  */
 class ExistingApplication : Application() {

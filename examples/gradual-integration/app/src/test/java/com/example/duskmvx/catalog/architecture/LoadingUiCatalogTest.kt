@@ -23,7 +23,7 @@ import java.time.Duration
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T12:21:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 核对加载组件的构造、配置、显示与释放，模拟绘制不冒充设备视觉判断。
  */
 @RunWith(RobolectricTestRunner::class)

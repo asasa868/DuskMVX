@@ -14,7 +14,7 @@ import org.junit.Test
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T11:32:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 验证状态分发、错误数据、合成方法和异常因果链。
  */
 class StateCatalogTest {

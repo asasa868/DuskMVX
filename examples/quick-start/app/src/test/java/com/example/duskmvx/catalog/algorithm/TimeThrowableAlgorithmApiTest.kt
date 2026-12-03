@@ -17,7 +17,7 @@ import java.util.TimeZone
  * @projectName DuskMVX 快速接入示例
  * @author DuskMVX 示例
  * @date 2026-11-28T00:00:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 验证公开时间日历和异常堆栈工具的确定性用法。
  */
 class TimeThrowableAlgorithmApiTest {

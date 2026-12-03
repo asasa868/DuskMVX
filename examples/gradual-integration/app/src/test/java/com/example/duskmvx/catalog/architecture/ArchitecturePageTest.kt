@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T11:28:03+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 验证真实页面绑定、模型持有与启停取消，不替代设备视觉验收。
  */
 @RunWith(RobolectricTestRunner::class)
@@ -95,7 +95,7 @@ class ArchitecturePageTest {
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T11:28:03+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 为扩展工厂提供具有公开无参构造的生命周期模型。
  */
 class PageCounterModel : ViewModel()

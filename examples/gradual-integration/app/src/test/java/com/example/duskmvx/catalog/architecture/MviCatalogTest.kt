@@ -28,7 +28,7 @@ import org.junit.Test
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T11:32:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 通过公开消费者验证意图输入、输出、错误、无重放与销毁取消。
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -120,7 +120,7 @@ class MviCatalogTest {
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T11:32:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 为意图模型提供按需创建的独立仓库。
  */
 class CatalogMviRepository : BaseMviRepository()
@@ -129,7 +129,7 @@ class CatalogMviRepository : BaseMviRepository()
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T11:32:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 将界面意图映射到两条可断言的数据结果。
  */
 class CatalogMviModel : BaseMviViewModel<BaseMviIntent, CatalogMviRepository>() {

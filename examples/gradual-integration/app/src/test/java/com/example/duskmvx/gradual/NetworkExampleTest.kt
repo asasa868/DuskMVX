@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T00:40:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 使用受控 HTTP 服务验证公开响应适配器的真实结果。
  */
 @RunWith(RobolectricTestRunner::class)

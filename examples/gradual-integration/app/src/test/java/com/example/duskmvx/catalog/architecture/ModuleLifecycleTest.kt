@@ -18,7 +18,7 @@ import java.util.ServiceLoader
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T11:28:03+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 用公开服务契约为既有宿主分发生命周期，不依赖私有代理创建路径。
  */
 @RunWith(RobolectricTestRunner::class)

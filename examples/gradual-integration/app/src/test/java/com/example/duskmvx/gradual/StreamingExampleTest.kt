@@ -33,7 +33,7 @@ import org.junit.Test
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T03:07:30+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 通过受控服务验证事件流、取消、错误和公开协议配置。
  */
 class StreamingExampleTest {

@@ -25,7 +25,7 @@ import java.util.TimeZone
  * @projectName DuskMVX 快速接入示例
  * @author DuskMVX 示例
  * @date 2026-11-28T00:00:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 补充验证公开时间格式和 ZIP 路径、多文件及筛选重载。
  */
 @RunWith(RobolectricTestRunner::class)

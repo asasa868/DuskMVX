@@ -1,6 +1,14 @@
 # 1.0 发布执行手册
 
+> 后续版本兼容与演进规则见[版本演进策略（已确认规划草案）](versioning-strategy.md)。
+
 本文只描述维护者发布 1.0 的操作顺序，不代替候选门禁。所有远端发布、标签和 Central 交接都需要单独授权。
+
+## 当前渠道状态
+
+- JitPack 公开版本为 `com.github.asasa868:DuskMVX:1.0.0`，处理器使用 `com.github.asasa868:DuskMVX:1.0.0:ksp`，不是独立模块坐标。
+- Maven Central 的 `io.github.asasa868:Dusk:1.0.0` 是配置目标，当前未核验上传、解析和字节。下面 Central 命令是维护者操作步骤，不表示已执行或已发布。
+- 各渠道独立验收；JitPack 已可用不等于 Central 已完成，也不需要等 Central 才能按 JitPack 真实坐标验证消费者。
 
 ## 0. 版本与前置检查
 
@@ -50,25 +58,25 @@
 - API 返回的提交和版本与标签一致；
 - `DuskMVX-<version>.pom`、`.aar`、`-ksp.jar` 均可下载。
 
-JitPack 镜像会归一化版本号，命令使用 `{version}` 占位符由 API 返回值填充；建议标签使用不带 `v` 的 `1.0.0`，与历史 `0.0.19` 至 `0.0.32` 一致。
+JitPack 镜像会归一化版本号，命令使用 `{version}` 占位符由 API 返回值填充；标签基线使用不带 `v` 的 `1.0.0`。
 
 ## 4. 切换文档和两个独立消费者
 
-Central 产物可下载后，再用显式参数验证 1.0.0，不提前修改仓库默认值：
+先选择实际可下载的渠道，并保存 POM、模块元数据、AAR、处理器与摘要。以 JitPack 1.0.0 为例，在仓库外分别复制两个独立消费者，使用独立 Gradle 缓存运行以下任务；仓库内维护者可通过标准构建桥转发同样的参数：
 
     bash gradlew -p examples/quick-start :app:verifyPublishedCoordinate \
       :app:testDebugUnitTest :app:assembleDebug \
       -PpublishedVersion=1.0.0 \
-      -PpublishedCoordinate=io.github.asasa868:Dusk \
-      -PpublishedSha256=<上一步记录的 SHA-256>
+      -PpublishedCoordinate=com.github.asasa868:DuskMVX \
+      -PpublishedSha256=2d868bd54842ce8ec6982bdfdac25dccd822bbde99110fa26e48216f6bd3f7e3
 
     bash gradlew -p examples/gradual-integration :app:verifyPublishedCoordinate \
       :app:testDebugUnitTest :app:assembleDebug \
       -PpublishedVersion=1.0.0 \
-      -PpublishedCoordinate=io.github.asasa868:Dusk \
-      -PpublishedSha256=<上一步记录的 SHA-256>
+      -PpublishedCoordinate=com.github.asasa868:DuskMVX \
+      -PpublishedSha256=2d868bd54842ce8ec6982bdfdac25dccd822bbde99110fa26e48216f6bd3f7e3
 
-通过后再把两个 `app/build.gradle.kts` 的默认坐标、版本和 SHA 改为 1.0.0，并同步更新 `README.md`、`docs/integration.md` 的公开版本描述。未完成这一步前，仓库默认仍验证 0.0.32，这是有意的分层，不是遗漏。
+两个独立消费者的 `app/build.gradle.kts` 默认使用 JitPack 1.0.0 与上述固定摘要。后续版本切换时，仍须先核验相应消费者的坐标、字节和非零行为测试，再更新默认版本、摘要与用户文档。发布包还须验证实际服务发现和回调；`assemble`、映射文件存在或相同摘要的 APK 均不能代替行为测试。若切换 Central，应重新使用 Central 坐标和该渠道独立核验的摘要，不能沿用 JitPack 摘要推断字节相同。
 
 ## 5. KSP 与 R8 复验
 
@@ -80,16 +88,17 @@ Central 产物可下载后，再用显式参数验证 1.0.0，不提前修改仓
       -WorkRoot <新的隔离目录> \
       -CandidateVersion 1.0.0
 
-`verifyR8Retention` 会检查 release 的 `mapping.txt` 仍包含 `FixtureLifecycle`，防止 `BaseApplicationLifecycle` 的 `ServiceLoader` 实现被裁掉。
+`verifyR8Retention` 检查 release 的 `mapping.txt` 仍包含 `FixtureLifecycle`，属于静态保留检查；还须在启用压缩的实际发布包中执行服务发现和回调断言，才能证明该包的运行行为。夹具中的本地候选证据必须与公开坐标证据分列。
 
 ## 6. 使用方仓库提醒
 
-1.0 的 Dawn 运行时依赖已全部来自 Google Maven 与 Maven Central，Toast 已改为框架内置的 `ToastUtils`，不再需要 JitPack 仓库。使用方只需：
+当前公开 1.0.0 本体托管在 JitPack，即使其传递依赖来自 Google Maven 和 Maven Central，使用方仍需：
 
     google()
     mavenCentral()
+    maven("https://jitpack.io")
 
-旧标签 `com.github.asasa868:DuskMVX:0.0.32` 仍托管在 JitPack，验证旧版本时才需要保留 JitPack。
+只有 Central 对应坐标独立验证通过并完成消费者切换后，才可删除 JitPack 仓库。
 
 ## 7. 回滚与失败处理
 

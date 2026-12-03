@@ -10,8 +10,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  * @projectName DuskMVX 渐进接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T11:28:03+08:00
- * @version 0.0.32
- * @description 用标准服务描述文件注册模块，避免依赖未发布的注解处理器。
+ * @version 1.0.0
+ * @description 用标准服务描述文件显式注册模块。
  */
 class CatalogModuleLifecycle : BaseApplicationLifecycle {
     val events = CopyOnWriteArrayList<String>()

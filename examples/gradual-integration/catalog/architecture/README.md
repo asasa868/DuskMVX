@@ -1,6 +1,6 @@
 # 渐进接入中的页面、状态与模块
 
-本目录对应的生产源码位于 [架构页面](../../app/src/main/java/com/example/duskmvx/catalog/architecture/ArchitecturePages.kt) 与 [模块生命周期](../../app/src/main/java/com/example/duskmvx/catalog/architecture/CatalogModuleLifecycle.kt)，测试均直接消费公开 `com.github.asasa868:DuskMVX:0.0.32`。宿主继续使用既有应用与仪表盘页面，仅点击示例按钮时进入选用框架基类的页面；已有网络实现无需替换。
+本目录对应的生产源码位于 [架构页面](../../app/src/main/java/com/example/duskmvx/catalog/architecture/ArchitecturePages.kt) 与 [模块生命周期](../../app/src/main/java/com/example/duskmvx/catalog/architecture/CatalogModuleLifecycle.kt)，测试均直接消费公开 `com.github.asasa868:DuskMVX:1.0.0`。宿主继续使用既有应用与仪表盘页面，仅点击示例按钮时进入选用框架基类的页面；已有网络实现无需替换。
 
 ## 准备与运行
 
@@ -21,15 +21,15 @@
 | 生命周期扩展及内联模型工厂 | 同文件的 `activityExtensionKeepsModelAndCancelsRepeatedWorkOnStopAndDestroy` | 已启动页面、公开无参模型类、启动状态回调 | 同一所有者重复取模型为同实例，停止取消、重启重建回调、销毁全部取消；内联签名另以编译器源映射校验 |
 | 手工服务注册 | [模块测试](../../app/src/test/java/com/example/duskmvx/catalog/architecture/ModuleLifecycleTest.kt) | [标准服务描述文件](../../app/src/main/resources/META-INF/services/com.lzq.dawn.base.app.BaseApplicationLifecycle)、公开无参模块类、有效应用上下文 | 实际服务发现后分发所有七种回调，前台任务返回“缓存就绪”，后台任务结束再断言，重复创建由模块自身幂等控制 |
 
-模块示例通过公开服务契约为既有宿主分发回调。RootApplication构造器与ModuleApplicationProxy类在Kotlin源码标为internal，但固定公开AAR的JVM边界允许Java直接创建；[Java根应用示例](../../../quick-start/app/src/main/java/com/example/duskmvx/quickstart/RootOnlyApplication.java)及[实际分发测试](../../../quick-start/app/src/test/java/com/example/duskmvx/quickstart/JavaRootApplicationTest.java)单独展示此路径。既有宿主无需为使用模块契约替换Application。不能把仓库内未单独发布的符号处理器写成公开依赖。终止回调不能当作生产进程退出必达保证，真实资源需要由其所有者在对应生命周期释放。
+模块示例通过公开服务契约为既有宿主分发回调。RootApplication构造器与ModuleApplicationProxy类在Kotlin源码标为internal，但固定公开AAR的JVM边界允许Java直接创建；[Java根应用示例](../../../quick-start/app/src/main/java/com/example/duskmvx/quickstart/RootOnlyApplication.java)及[实际分发测试](../../../quick-start/app/src/test/java/com/example/duskmvx/quickstart/JavaRootApplicationTest.java)单独展示此路径。既有宿主无需为使用模块契约替换Application。自动注册可使用同一公开坐标的 `ksp` classifier，配置见接入说明。终止回调不能当作生产进程退出必达保证，真实资源需要由其所有者在对应生命周期释放。
 
 ## 当前验证边界
 
-首轮架构十三项中十二项通过。`cancellationDoesNotConvertAnAbortedRequestIntoABusinessError` 保持正常取消期望并实际失败：公开版本把取消异常交给失败回调；测试、源码行和完整报告见项目级阶段验证记录，不能改成异常即成功。新增页面及模块测试仍需当前源码编译与运行，完整 API 候选、继承成员和配置覆盖尚未完成，目录存在不代表全组验收通过。
+以公开 1.0.0 的正常取消、页面状态和模块分发契约执行测试；实际结果须绑定依赖身份、测试源码与逐方法报告。设备视觉行为需要单独验证。
 
-## 正式版候选的公开边界补充
+## 1.0.0 的公开边界补充
 
-前文公开零点零点三二的结果继续作为历史记录。新增 [ArchitecturePublicEdgesTest.java](../../app/src/test/java/com/example/duskmvx/catalog/architecture/ArchitecturePublicEdgesTest.java) 面向实际内部候选 io.github.asasa868:Dusk:1.0.0，预期 AAR SHA-256 为 6a9ed1b2c6d64c8d1c3be8b4e957c2197e1e6f1fd8db9259da9f43a13f46bc22。该测试源码冻结摘要为 7ff515c6e97b8a78e9367e634c1c3d64056375396fb95c90dd08a2108d6323ef，尚未获得本类 Windows 编译及原始 JUnit 执行结果，不能据此声称正式版发布或覆盖通过。
+[ArchitecturePublicEdgesTest.java](../../app/src/test/java/com/example/duskmvx/catalog/architecture/ArchitecturePublicEdgesTest.java) 补充 Java 可调用的公开边界，以共享消费者实际解析的公开 1.0.0 或显式本地候选为准。
 
 | 直接外部调用 | 独立固定预期 |
 | --- | --- |

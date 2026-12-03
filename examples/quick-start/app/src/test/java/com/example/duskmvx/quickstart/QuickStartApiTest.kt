@@ -11,7 +11,7 @@ import org.junit.Test
  * @projectName DuskMVX 快速接入示例
  * @author DuskMVX 示例
  * @date 2026-11-28T23:30:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 通过独立断言验证公开字符串工具的常用行为。
  */
 class QuickStartApiTest {

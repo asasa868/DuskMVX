@@ -1,8 +1,8 @@
-# 文件工具余量中文用法（候选 1.0.0）
+# 文件工具余量中文用法（1.0.0）
 
-本文只补充 `com.lzq.dawn.util.file` 下 25 个文档缺口 ID 的中文用法，内容取自当前工作树源码与仓库内真实消费者测试。本文不修改测试、不改变覆盖或晋升状态，也不把候选说成已公开发版。
+本文只补充 `com.lzq.dawn.util.file` 下 25 个文档缺口 ID 的中文用法，内容取自当前工作树源码与仓库内真实消费者测试。本文以公开 1.0.0 为接入基线，列出调用预期与适用边界。
 
-候选坐标为 `io.github.asasa868:Dusk:1.0.0`（未发布）；公开稳定版 `com.github.asasa868:DuskMVX:0.0.32` 的历史结果分列。本指南只描述调用方式、预期与边界，候选验证状态以本地覆盖记录为准。
+公开坐标为 `com.github.asasa868:DuskMVX:1.0.0`，AAR SHA-256 为 `2d868bd54842ce8ec6982bdfdac25dccd822bbde99110fa26e48216f6bd3f7e3`。本指南描述调用方式、预期与边界；本地候选的验证记录独立标注。
 
 ## 初始化与共同边界
 
@@ -29,7 +29,7 @@
 - **调用与参数**：`FileIOUtils.readFile2List(file: File?)`。对应 `@JvmOverloads` 的 `(file, st = 0, end = Int.MAX_VALUE, charsetName = null)`（`FileIOUtils.kt:609`），因此本重载从第 1 行读到文件尾，字符集用 JVM 默认值。
 - **固定预期**：内容 `alpha\nbeta\ngamma\n` 读出 `["alpha", "beta", "gamma"]`；行号从 1 开始，末行换行不会产生额外空行。
 - **边界**：`file == null`、不存在、不是普通文件或 `IOException` 返回 `null`；`st > end` 返回 `null`；`charsetName` 为 `null`/空白时用平台默认字符集，非空时用 `InputStreamReader` 指定字符集。当前重载不触发 `st > end` 分支。
-- **测试与证据**：`JavaFileExtrasCatalogTest#fileIoJavaOverloadsReadAndWriteOwnedFiles`（`:62`）断言 `assertEquals(Arrays.asList("alpha", "beta", "gamma"), FileIOUtils.INSTANCE.readFile2List(source))`。公开 0.0.32 的同族正常文件尾读取曾抛空指针（`docs/api/audits/task27-historical-failures/TEST-com.example.duskmvx.catalog.io.FileIoCatalogTest.xml` 的 `readFile2ListOverload25/26/27`）；当前源码已在 `cb5b8bd` 改为 `reader.readLine() ?: break`，候选归档 `FileIoCatalogTest` 41/41 通过。历史红与候选归档分列，不互相替代。
+- **测试与证据**：`JavaFileExtrasCatalogTest#fileIoJavaOverloadsReadAndWriteOwnedFiles`（`:62`）断言 `assertEquals(Arrays.asList("alpha", "beta", "gamma"), FileIOUtils.INSTANCE.readFile2List(source))`。
 
 ### FileIOUtils.readFile2List(File, int)
 
@@ -213,7 +213,7 @@
 - **调用与参数**：属性 `SDCardUtils.mountedSDCardPath: List<String>`，JVM getter `getMountedSDCardPath()Ljava/util/List;`，无参数；内部先读取 `sDCardInfo`。
 - **固定预期**：返回类型是 `List<String>`；当 `sDCardInfo` 为空时返回空列表；测试断言其大小等于 `sDCardInfo` 中状态为 `MEDIA_MOUNTED` 的条目数。
 - **边界**：依赖 `sDCardInfo`，因此依赖 `DawnBridge.init`；反射 `StorageVolume.getPath` 失败时 `sDCardInfo` 为空或部分为空，本属性随之变空；只比较 `"mounted"`，不判断可读写；不覆盖真实插拔。
-- **测试与证据**：`SDCardRemainingFinal27Test#mountedPathsAndStorageInfosAreLists`（`examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/final27/SDCardRemainingFinal27Test.kt:57-60`）断言 `is List<String>` 与数量一致。覆盖表该条仍带 `reason: 移植自0.0.32但当前候选验证未通过，待重新绑定`；归档 XML `build/wbuild/20261201-232710-caafdcc1/.../TEST-com.example.duskmvx.catalog.final27.SDCardRemainingFinal27Test.xml` 显示 5 项通过，但该次运行的源码摘要未登记进该条覆盖记录，本指南不据此改变状态。
+- **测试与证据**：`SDCardRemainingFinal27Test#mountedPathsAndStorageInfosAreLists`（`examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/final27/SDCardRemainingFinal27Test.kt:57-60`）断言 `is List<String>` 与数量一致。实际卷状态、权限与物理设备行为须在目标环境单独验证。
 
 ### SDCardUtils.sDCardInfo
 

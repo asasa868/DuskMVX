@@ -10,7 +10,7 @@ import com.lzq.dawn.util.string.StringUtils
  * @projectName DuskMVX 快速接入示例
  * @author DuskMVX 示例
  * @date 2026-11-28T23:30:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 展示启动结果并校验公开的字符串资源读取 API。
  */
 class QuickStartActivity : Activity() {

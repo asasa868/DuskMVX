@@ -27,7 +27,7 @@ import java.nio.charset.StandardCharsets
  * @projectName DuskMVX 快速接入示例
  * @author DuskMVX 示例
  * @date 2026-11-29T00:00:00+08:00
- * @version 0.0.32
+ * @version 1.0.0
  * @description 通过 Robolectric 验证需要资源或 Android 框架类型的公开转换 API。
  */
 @RunWith(RobolectricTestRunner::class)

@@ -36,15 +36,14 @@ check(publishedVersion == null || providers.gradleProperty("candidateRepository"
 }
 val runtimeCoordinate = candidateVersion?.let { "io.github.asasa868:Dusk:$it" }
     ?: publishedVersion?.let { "$publishedCoordinate:$it" }
-    ?: "com.github.asasa868:DuskMVX:0.0.32"
+    ?: "com.github.asasa868:DuskMVX:1.0.0"
 val runtimeAarSha256 = if (candidateVersion == null) {
-    if (publishedVersion == null) "8fda04b965ef46033f7803f112f7a6830fef3f6a74a56dcae271d12aca21affe"
+    if (publishedVersion == null) "2d868bd54842ce8ec6982bdfdac25dccd822bbde99110fa26e48216f6bd3f7e3"
     else providers.gradleProperty("publishedSha256").get()
 } else providers.gradleProperty("candidateSha256").get()
 
 dependencies {
-    if (candidateVersion == null && publishedVersion == null) implementation("com.github.asasa868:DuskMVX:0.0.32")
-    else implementation(runtimeCoordinate)
+    implementation(runtimeCoordinate)
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
