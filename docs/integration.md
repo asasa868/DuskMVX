@@ -1,6 +1,6 @@
 # 接入路径与能力目录
 
-当前公开接入坐标是 JitPack 的 `com.github.asasa868:DuskMVX:1.0.0`。Maven Central 的 `io.github.asasa868:Dusk:<候选版本>` 仍为配置目标，未核验该渠道上传、解析和产物字节。本地 Maven 候选使用显式隔离仓库，不能冒充任一公开渠道。[文件工具中文用法](api/usage/file-remaining.zh-CN.md)、[加密/时间中文用法](api/usage/public-encrypt-time.zh-CN.md)、[DawnBridge 余量 API 中文用法](api/usage/bridge-extras.zh-CN.md)与[中文用法指南索引](api/usage/README.md)提供实际用法；过程日志与机器报告仅保存在本地维护环境。
+当前公开接入坐标是 JitPack 的 `com.github.asasa868:DuskMVX:1.0.1`。Maven Central 的 `io.github.asasa868:Dusk:<候选版本>` 仍为配置目标，未核验该渠道上传、解析和产物字节。本地 Maven 候选使用显式隔离仓库，不能冒充任一公开渠道。[文件工具中文用法](api/usage/file-remaining.zh-CN.md)、[加密/时间中文用法](api/usage/public-encrypt-time.zh-CN.md)、[DawnBridge 余量 API 中文用法](api/usage/bridge-extras.zh-CN.md)与[中文用法指南索引](api/usage/README.md)提供实际用法；过程日志与机器报告仅保存在本地维护环境。
 
 ## 新建 Android 项目
 
@@ -9,10 +9,10 @@
 设置文件保留 Google、Maven Central 和 JitPack 仓库，应用模块直接声明：
 
     dependencies {
-        implementation("com.github.asasa868:DuskMVX:1.0.0")
+        implementation("com.github.asasa868:DuskMVX:1.0.1")
     }
 
-需要自动注册模块时，在声明模块实现的模块应用 `com.google.devtools.ksp` 插件，并添加 `ksp("com.github.asasa868:DuskMVX:1.0.0:ksp")`。处理器与运行库是同一个坐标，不要声明独立的 `auto-service-ksp` Maven 模块，也不要把处理器放入 `implementation`。`@AutoService(BaseApplicationLifecycle::class)` 会生成 `META-INF/services/com.lzq.dawn.base.app.BaseApplicationLifecycle`；注解由运行库传递提供。也可使用 `src/main/resources/META-INF/services` 显式注册模块实现。
+需要自动注册模块时，在声明模块实现的模块应用 `com.google.devtools.ksp` 插件，并添加 `ksp("com.github.asasa868:DuskMVX:1.0.1:ksp")`。处理器与运行库是同一个坐标，不要声明独立的 `auto-service-ksp` Maven 模块，也不要把处理器放入 `implementation`。`@AutoService(BaseApplicationLifecycle::class)` 会生成 `META-INF/services/com.lzq.dawn.base.app.BaseApplicationLifecycle`；注解由运行库传递提供。也可使用 `src/main/resources/META-INF/services` 显式注册模块实现。
 
 [应用入口](../examples/quick-start/app/src/main/java/com/example/duskmvx/quickstart/QuickStartApplication.kt)继承 BaseApplication；[页面入口](../examples/quick-start/app/src/main/java/com/example/duskmvx/quickstart/QuickStartActivity.kt)读取框架应用并实际校验字符串资源重载。启动后的预期文本是“DuskMVX 已初始化：com.example.duskmvx.quickstart”。应用及启动页面已登记在示例清单，不需要在既有页面层之外安装其他容器。
 
@@ -30,13 +30,13 @@
 
 清单涵盖应用初始化与模块生命周期、公共页面及状态、MVVM、MVI、网络与自定义响应、Room、工具、加载 UI、WebSocket、SSE 和生成绑定类型。完整签名保留类型、构造器、函数重载、属性、接收者、空值、默认参数、弃用、可见性与 JVM 对应项，没有按显式 public 关键字筛选源码。
 
-1.0.0 的公开 API 范围固定为二千二百九十四项，包括套接字客户端公开构造器和关闭握手回调。默认参数桥接和私有字段合成访问器仅作为字节码表示单列。三个枚举的取值数组、名称查找及项集合方法仍可由消费者直接调用，不能免除示例。
+运行库的公开 API 范围固定为二千二百九十四项，包括套接字客户端公开构造器和关闭握手回调。默认参数桥接和私有字段合成访问器仅作为字节码表示单列。三个枚举的取值数组、名称查找及项集合方法仍可由消费者直接调用，不能免除示例。
 
 - 原始 JVM 声明保留描述符、继承、泛型、注解、常量和编译标记。
 - 语言元数据声明保留所有可见与不可见候选；完整消费者目录补齐枚举项、Java 额外重载和 Java 可见但不属于 Kotlin 公开契约的实现。
 - 逐 JVM 分类区分属性访问器、默认参数桥接、合成成员、文件门面与真正声明。数据类合成成员必须有元数据证据，普通声明不能冒充生成项。可调用的合成复制、解构和比较方法仍须真实示例，仅字节码表示层桥接不重复计算。
 - 继承表将本库父类声明和外部依赖边界分开列出。AndroidX、Room、OkHttp 等父类能力不重复算作本库自有 API；构造、线程、权限和生命周期契约仍适用。
-- 公开 1.0.0 使用同一坐标的 `ksp` classifier 生成服务描述文件；仍须在最终安装包中验证 `ServiceLoader` 真实发现模块。继承 `BaseApplication` 时会自动分发模块生命周期；保留既有 `Application` 且仅调用 `DawnBridge.init` 时不会自动改造成模块代理链。空的导航、网页和 Compose 目录不算已提供能力。
+- 公开 1.0.1 使用同一坐标的 `ksp` classifier 生成服务描述文件；仍须在最终安装包中验证 `ServiceLoader` 真实发现模块。继承 `BaseApplication` 时会自动分发模块生命周期；保留既有 `Application` 且仅调用 `DawnBridge.init` 时不会自动改造成模块代理链。空的导航、网页和 Compose 目录不算已提供能力。
 
 查询按模块、类或完整方法签名进行；属性标识包含接收者及完整返回类型：
 
@@ -82,7 +82,7 @@ SseClient.connect 返回冷流，每次收集独立建连。回调会在网络�
 
 ## 其他能力的准备条件与剩余范围
 
-Room 使用前注册 DawnRoom 配置并先初始化应用。数据库首次构建后相应迁移配置冻结，默认 enforceReleaseSafety 会禁用主线程查询及破坏性迁移。完整示例涵盖插入、查询、迁移、事务、清理和关闭，以及配置构建器与配置对象的独立非默认值及完整文本。1.0.0 重复注册会保留安全开关、查询观察器等配置。
+Room 使用前注册 DawnRoom 配置并先初始化应用。数据库首次构建后相应迁移配置冻结，默认 enforceReleaseSafety 会禁用主线程查询及破坏性迁移。完整示例涵盖插入、查询、迁移、事务、清理和关闭，以及配置构建器与配置对象的独立非默认值及完整文本。1.0.1 重复注册会保留安全开关、查询观察器等配置。
 
 MVVM/MVI 需要相应 Repository、ViewModel、ViewBinding、状态观察和宿主生命周期；视图销毁后不能保留旧 binding。正式版取消请求不会进入业务失败回调，取消等待中的加载状态以中性状态结束；片段销毁和重建、事件交付、加载后恢复分别由生命周期及设备例验证。
 
@@ -94,11 +94,27 @@ MVVM/MVI 需要相应 Repository、ViewModel、ViewBinding、状态观察和宿�
 
 公开层核验实际渠道坐标和固定 AAR 摘要；本地候选层使用 `-PcandidateRepository`、`-PcandidateVersion`、`-PcandidateSha256`、`-PcandidateAar` 四个显式参数。公开与候选参数不可混用。
 
-渐进消费者在公开 1.0.0 与本地候选模式下均编译 `src/test` 和 `src/testCandidate`，并加载对应测试资源；目录名称不改变实际依赖身份。设备测试需真实原始输出，不能伪造 JUnit；本轮未运行设备测试。
+渐进消费者在公开 1.0.1 与本地候选模式下均编译 `src/test` 和 `src/testCandidate`，并加载对应测试资源；目录名称不改变实际依赖身份。本轮公开坐标回归中，快速开始 79 项、渐进接入 1841 项测试全部通过，无失败、错误或跳过。实机服务回归使用独立探针，范围见下表；未运行两个示例的全量 `androidTest`，不将探针结果替代这些设备测试。
 
 Kotlin 源码的 internal 与 JVM 公开边界分别记录。`RootApplication` 构造器和 `ModuleApplicationProxy` 在固定 AAR 中可由 Java 直接调用，见 [Java 根应用](../examples/quick-start/app/src/main/java/com/example/duskmvx/quickstart/RootOnlyApplication.java) 与 [标准服务模块](../examples/quick-start/app/src/main/java/com/example/duskmvx/quickstart/CacheModuleLifecycle.java)。`RootOnlyApplication` 是可选接入入口；选用时在宿主 Manifest 的 application.name 配置它，默认快启仍使用 `QuickStartApplication`。
 
-入库 CI 已配置两个发布库的构建/测试与 lint、两个独立消费者工程的 assemble，以及 `:dawn:dawnApiCheck` 与 `:auto-service-ksp:checkKotlinAbi`；ABI 本地定向验证已执行，远端 CI 尚未运行。本地 2294 行为验收与 ABI 检查分列，不互相替代。真实发布、Central 交接、标签和发布后文档切换顺序见[发布执行手册](release.md)。
+入库 CI 已配置两个发布库的构建/测试与 lint、两个独立消费者工程的 assemble，以及 `:dawn:dawnApiCheck` 与 `:auto-service-ksp:checkKotlinAbi`；ABI 检查与公开坐标的行为回归分别记录。1.0.1 受控发布已完成，本轮未重新触发远端 CI。本地 2294 行为验收与 ABI 检查分列，不互相替代。真实发布、Central 交接、标签和发布后文档切换顺序见[发布执行手册](release.md)。
+
+## 已验证组合与已知限制
+
+2026-12-03 对公开 `com.github.asasa868:DuskMVX:1.0.1` 进行了仓库外验证。运行库 AAR 的 SHA-256 为 `2d868bd54842ce8ec6982bdfdac25dccd822bbde99110fa26e48216f6bd3f7e3`；处理器 `ksp` 分类器为 `f2d693510c936eacc8373b6930c771de41cf72b89a8bc5185cc7e0b7d931744f`。两个示例的 AAR 摘要原值与该公开产物相同，本次保留该值。
+
+| 验证对象 | 精确组合或结果 | 范围 |
+| --- | --- | --- |
+| 编译工具链 | JDK 21.0.13、Gradle 9.9.2、AGP 9.5.3、Kotlin 2.4.21、KSP 2.3.14、SDK 37.2、Build Tools 37.0.0 | 实际验证组合，不是最低版本升级要求或完整兼容矩阵 |
+| 两个独立示例 | 快速开始 79 项、渐进接入 1841 项行为测试通过，Debug 与 Release 构建通过 | 独立目录、独立缓存，公开 Maven 坐标，无源码工程替代 |
+| Kotlin 新建应用探针 | 继承 BaseApplication，Debug 与启用 R8 的 Release 均在 Android 12 / API 31 实机通过 | 自动分发初始化；Kotlin 服务、Java 单类型/数组注解及嵌套服务均生成并发现 |
+| Java 既有应用探针 | 保留 Application 并调用 DawnBridge.init，Debug 与启用 R8 的 Release 均在同一实机通过 | 不自动分发模块，由探针显式发现并调用；不把门面初始化误写成模块代理 |
+| 服务回调 | 每个变体发现四个探针服务及一个框架 DawnApplication；四个探针服务各完成七类回调断言 | 包括前台任务的实际执行和结果、后台初始化及生命周期回调 |
+| 源码附加 | Gradle 文档源码变体请求失败；显式 sources 分类器成功 | 仅源码元数据引用有误，正常 AAR 与 KSP 消费通过；未实测各版本 IDE 的源码下载界面 |
+| 其他环境 | API 26 真机、其他工具链组合、两个示例的完整设备测试未在本轮执行；Central 仍未核验 | 不由 API 31 或其他渠道的结果推断通过 |
+
+JitPack 1.0.1 的 `.module` 源码变体错误引用不存在的 `DuskMVX-1.0.1.jar`，但真实的 `DuskMVX-1.0.1-sources.jar` 可下载且摘要正确。需要手动附加源码时，可在独立的源码下载配置使用 `com.github.asasa868:DuskMVX:1.0.1:sources@jar`，不要将它加入运行库依赖。已发布的 1.0.1 保持不变；制品级修复需要新的补丁候选及渠道元数据回归。
 
 ## 二进制 API 防漂移（维护者）
 
@@ -112,3 +128,9 @@ CI 只执行检查，不自动更新基线：
     ./gradlew :auto-service-ksp:updateKotlinAbi
 
 `dawn` 使用 BCV 0.18.2 官方任务类型显式绑定 release AAR 的 `classes.jar`（AGP9 自动注册不可用，属已验证适配），检查前会验证 AAR、唯一 `classes.jar`、ZIP 有效性与 `.class` 存在，并拒绝空基线与空生成结果。范围是 BCV 原生 Kotlin/JVM 公开契约：`SDCardInfo` 的 `internal` 构造器虽然 Java 可调用，仍会被官方元数据过滤；因此不能宣称全部 Java 可见 JVM 面都已保护。二进制 API 检查不替代 2294 项本地行为验收。
+
+## 1.1 源码候选：Kotlin 插件初始化（未发布）
+
+当前源码新增 DuskMVX.initialize(application) 的显式 install 入口；核心负责宿主和状态，日志只在安装后应用实际总开关。完整代码、幂等与冲突处理、脱敏快照及旧入口共存见[插件初始化中文用法](api/usage/plugin-initialization.zh-CN.md)，实际可运行工程见[独立候选示例](../examples/plugin-initialization/)。该工程排他解析本次本地 Maven 候选，并校验运行库和处理器摘要；没有改变前述公开 1.0.1 坐标或另外两个消费者的默认值。
+
+仅核心、不安装日志与安装日志后关闭是不同配置；首次显式成功后改变插件集合或值会明确冲突，不做热替换。普通 Application 不会因核心插件自动成为业务模块代理，示例的服务回调验证为显式发现和分发。新增 Java 专用入口不属于本轮范围。

@@ -1,13 +1,13 @@
 # 中文用法指南索引
 
-本页汇总以公开 1.0.0 为接入基线的中文用法与兼容性指南。用法示例与实际验证结果分开记录，具体场景的验证边界见对应指南。
+本页汇总以公开 1.0.1 为接入基线的中文用法与兼容性指南。用法示例与实际验证结果分开记录，具体场景的验证边界见对应指南。
 
 ## docs 通用指南
 
 - [<p align="center"> DuskMVX</p>](../../../README.md) — `README.md`
-- [DuskMVX 1.0.0 公开加密与时间 API 用法指南](public-encrypt-time.zh-CN.md) — `docs/api/usage/public-encrypt-time.zh-CN.md`
+- [DuskMVX 1.0.1 公开加密与时间 API 用法指南](public-encrypt-time.zh-CN.md) — `docs/api/usage/public-encrypt-time.zh-CN.md`
 - [接入路径与能力目录](../../integration.md) — `docs/integration.md`
-- [文件工具余量中文用法（1.0.0）](file-remaining.zh-CN.md) — `docs/api/usage/file-remaining.zh-CN.md`
+- [文件工具余量中文用法（1.0.1）](file-remaining.zh-CN.md) — `docs/api/usage/file-remaining.zh-CN.md`
 
 ## examples 示例指南
 
@@ -39,3 +39,7 @@
 - [视图与安全区剩余公开入口](../../../examples/gradual-integration/catalog/view-insets-remaining/使用说明.md) — `examples/gradual-integration/catalog/view-insets-remaining/使用说明.md`
 - [设备工具剩余公开入口](../../../examples/gradual-integration/catalog/device-utility/使用说明.md) — `examples/gradual-integration/catalog/device-utility/使用说明.md`
 - [设备环境能力与平台边界](../../../examples/gradual-integration/catalog/device-environment/使用说明.md) — `examples/gradual-integration/catalog/device-environment/使用说明.md`
+
+## 未发布源码用法
+
+- [Kotlin 插件式初始化（1.1 未发布）](plugin-initialization.zh-CN.md)：最小接入、可选日志、结果处理、只读快照及旧入口共存；使用当前本地候选，不适用于上述公开 1.0.1。

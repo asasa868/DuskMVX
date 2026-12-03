@@ -6,8 +6,8 @@
 
 ## 当前渠道状态
 
-- JitPack 公开版本为 `com.github.asasa868:DuskMVX:1.0.0`，处理器使用 `com.github.asasa868:DuskMVX:1.0.0:ksp`，不是独立模块坐标。
-- 当前源码补丁候选为 **1.0.1（未发布）**，包含 Java 单类型注解的 KSP 注册修复；运行库与处理器共用发布版本，公开 1.0.0 不随源码提交变化。
+- JitPack 公开版本为 `com.github.asasa868:DuskMVX:1.0.1`，处理器使用 `com.github.asasa868:DuskMVX:1.0.1:ksp`，不是独立模块坐标。
+- **1.0.1 已于 2026-12-03 发布**，包含 Java 单类型注解的 KSP 注册修复；运行库与处理器共用发布版本。两个示例已通过该公开坐标的非零测试，Kotlin/Java 隔离探针已通过 Debug 与 R8 Release 实机回归；版本规划中的渠道状态保留原时点记录，当前状态以本节为准。
 - Maven Central 的 `io.github.asasa868:Dusk:<候选版本>` 是配置目标，版本读取 `PUBLISH_VERSION`；当前未核验该渠道上传、解析和字节。下面 Central 命令是维护者操作步骤，不表示已执行或已发布。
 - 各渠道独立验收；JitPack 已可用不等于 Central 已完成，也不需要等 Central 才能按 JitPack 真实坐标验证消费者。
 
@@ -64,21 +64,23 @@ JitPack 镜像会归一化版本号，命令使用 `{version}` 占位符由 API 
 
 ## 4. 切换文档和两个独立消费者
 
-先选择实际可下载的渠道，并保存 POM、模块元数据、AAR、处理器与摘要。以 JitPack 1.0.0 为例，在仓库外分别复制两个独立消费者，使用独立 Gradle 缓存运行以下任务；仓库内维护者可通过标准构建桥转发同样的参数：
+先选择实际可下载的渠道，并保存 POM、模块元数据、AAR、处理器与摘要。以 JitPack 1.0.1 为例，在仓库外分别复制两个独立消费者，使用独立 Gradle 缓存运行以下任务；仓库内维护者可通过标准构建桥转发同样的参数：
 
     bash gradlew -p examples/quick-start :app:verifyPublishedCoordinate \
       :app:testDebugUnitTest :app:assembleDebug \
-      -PpublishedVersion=1.0.0 \
+      -PpublishedVersion=1.0.1 \
       -PpublishedCoordinate=com.github.asasa868:DuskMVX \
       -PpublishedSha256=2d868bd54842ce8ec6982bdfdac25dccd822bbde99110fa26e48216f6bd3f7e3
 
     bash gradlew -p examples/gradual-integration :app:verifyPublishedCoordinate \
       :app:testDebugUnitTest :app:assembleDebug \
-      -PpublishedVersion=1.0.0 \
+      -PpublishedVersion=1.0.1 \
       -PpublishedCoordinate=com.github.asasa868:DuskMVX \
       -PpublishedSha256=2d868bd54842ce8ec6982bdfdac25dccd822bbde99110fa26e48216f6bd3f7e3
 
-两个独立消费者的 `app/build.gradle.kts` 默认使用 JitPack 1.0.0 与上述固定摘要。后续版本切换时，仍须先核验相应消费者的坐标、字节和非零行为测试，再更新默认版本、摘要与用户文档。发布包还须验证实际服务发现和回调；`assemble`、映射文件存在或相同摘要的 APK 均不能代替行为测试。若切换 Central，应重新使用 Central 坐标和该渠道独立核验的摘要，不能沿用 JitPack 摘要推断字节相同。
+两个独立消费者的 `app/build.gradle.kts` 默认使用 JitPack 1.0.1 与上述固定摘要。后续版本切换时，仍须先核验相应消费者的坐标、字节和非零行为测试，再更新默认版本、摘要与用户文档。发布包还须验证实际服务发现和回调；`assemble`、映射文件存在或相同摘要的 APK 均不能代替行为测试。若切换 Central，应重新使用 Central 坐标和该渠道独立核验的摘要，不能沿用 JitPack 摘要推断字节相同。
+
+1.0.1 的源码元数据存在已知引用问题：真实 `-sources.jar` 可下载，但 JitPack `.module` 的源码变体指向不存在的无分类器 `.jar`。普通 AAR/KSP 消费已通过，源码文档变体解析失败；手动附加源码和精确验证范围见[接入说明](integration.md#已验证组合与已知限制)。后续发布应遍历对外 `.module` 的每个变体文件并核验 URL、大小及摘要，不能只检查固定附件是否存在。
 
 ## 5. KSP 与 R8 复验
 
@@ -95,7 +97,7 @@ JitPack 镜像会归一化版本号，命令使用 `{version}` 占位符由 API 
 
 ## 6. 使用方仓库提醒
 
-当前公开 1.0.0 本体托管在 JitPack，即使其传递依赖来自 Google Maven 和 Maven Central，使用方仍需：
+当前公开 1.0.1 本体托管在 JitPack，即使其传递依赖来自 Google Maven 和 Maven Central，使用方仍需：
 
     google()
     mavenCentral()
