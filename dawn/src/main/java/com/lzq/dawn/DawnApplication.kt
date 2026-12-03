@@ -22,7 +22,7 @@ class DawnApplication : BaseApplicationLifecycle {
     }
 
     override fun onCreate(application: Application) {
-        DawnBridge.init(application)
+        DawnInitializationRuntime.bindAutomatically(application)
     }
 
     override fun onTerminate(application: Application) {

@@ -2,7 +2,7 @@ package com.lzq.dawn.util.init
 
 import android.app.Application
 import androidx.core.content.FileProvider
-import com.lzq.dawn.DawnBridge
+import com.lzq.dawn.DawnInitializationRuntime
 
 /**
  * className :DawnFileProvider
@@ -12,7 +12,7 @@ import com.lzq.dawn.DawnBridge
  */
 class DawnFileProvider : FileProvider() {
     override fun onCreate(): Boolean {
-        DawnBridge.init(context!!.applicationContext as Application)
+        DawnInitializationRuntime.bindAutomatically(context!!.applicationContext as Application)
         return true
     }
 }

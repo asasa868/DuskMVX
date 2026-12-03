@@ -57,7 +57,10 @@ object LogUtils {
     private const val NULL = "null"
     private const val ARGS = "args"
     private const val PLACEHOLDER = " "
-    private var config: Config = Config()
+    @Volatile
+    private var config: Config = Config().also { current ->
+        DawnLogSwitchRegistry.publish { current.isLogSwitch }
+    }
     private var simpleDateFormat: SimpleDateFormat? = null
     private val EXECUTOR = Executors.newSingleThreadExecutor()
     private val I_FORMATTER_MAP = SimpleArrayMap<Class<*>, (Any?) -> String?>()
@@ -65,6 +68,14 @@ object LogUtils {
     @JvmOverloads
     internal fun init(config: Config = Config()){
         this.config = config.setLogSwitch(DawnBridge.isDebug)
+        DawnLogSwitchRegistry.publish { config.isLogSwitch }
+    }
+
+    /** 只变更当前总开关，保留标签、过滤器、格式化器、监听器与文件策略。 */
+    internal fun applyInitializationSwitch(enabled: Boolean): () -> Unit {
+        val selected = config
+        val undo = selected.applyInitializationSwitch(enabled)
+        return { if (config === selected) undo() }
     }
 
     fun v(vararg contents: Any?) {
@@ -592,8 +603,11 @@ object LogUtils {
             private set
 
         // 日志的切换。
+        @Volatile
         var isLogSwitch = true
             private set
+        private val switchLock = Any()
+        private var switchRevision = 0L
 
         // logcat 的日志开关。
         var isLog2ConsoleSwitch = true
@@ -660,8 +674,30 @@ object LogUtils {
         }
 
         fun setLogSwitch(logSwitch: Boolean): Config {
-            isLogSwitch = logSwitch
+            synchronized(switchLock) {
+                isLogSwitch = logSwitch
+                switchRevision++
+            }
             return this
+        }
+
+        internal fun applyInitializationSwitch(enabled: Boolean): () -> Unit {
+            val previous: Boolean
+            val revision: Long
+            synchronized(switchLock) {
+                previous = isLogSwitch
+                isLogSwitch = enabled
+                revision = ++switchRevision
+            }
+            return {
+                synchronized(switchLock) {
+                    // 不覆盖本次变更之后由既有配置入口提交的新值。
+                    if (switchRevision == revision) {
+                        isLogSwitch = previous
+                        switchRevision++
+                    }
+                }
+            }
         }
 
         fun setConsoleSwitch(consoleSwitch: Boolean): Config {

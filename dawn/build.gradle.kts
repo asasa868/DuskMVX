@@ -403,3 +403,8 @@ val dawnApiCheck by tasks.registering(kotlinx.validation.KotlinApiCompareTask::c
     projectApiFile.set(layout.projectDirectory.file("api/dawn.api"))
     generatedApiFile.set(dawnApiDump.flatMap { it.outputApiFile })
 }
+
+// 扩展独立初始化沙箱用例后实测测试进程 OOM，仅调整测试堆上限。
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    maxHeapSize = "2g"
+}

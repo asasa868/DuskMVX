@@ -72,8 +72,10 @@ import java.lang.reflect.Type
  * @Desc : Dawn框架
  */
 object DawnBridge {
+    @Volatile
     private var mApp: Application? = null
 
+    @Volatile
     private var mIsDebug = true
 
     /**
@@ -86,6 +88,15 @@ object DawnBridge {
             Log.e("DawnUtil", "app is null.")
             return
         }
+        DawnInitializationRuntime.legacy(app, isDebug)
+    }
+
+    internal fun boundApplicationForInitialization(): Application? = mApp
+    internal fun setApplicationForInitialization(application: Application?) { mApp = application }
+    internal fun setDebugForInitialization(enabled: Boolean) { mIsDebug = enabled }
+
+    // 保留旧入口的首次、重复、换宿主和默认调试行为，由协调器在锁外调用。
+    internal fun initializeLegacy(app: Application, isDebug: Boolean) {
         if (mApp == null) {
             mApp = app
             ToastUtils.init(app)

@@ -26,6 +26,12 @@ object ToastUtils {
         this.application = application
     }
 
+    internal fun applicationForInitialization(): Application? = application
+
+    internal fun restoreApplicationForInitialization(application: Application?) {
+        this.application = application
+    }
+
     /**
      * 在主线程显示短 Toast；非主线程调用会自动切回主线程。
      */
