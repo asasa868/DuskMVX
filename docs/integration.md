@@ -24,6 +24,8 @@
 
 现有页面、网络请求和仓库层可以继续使用。需要框架网络时另外创建 [NetworkExampleService](../examples/gradual-integration/app/src/main/java/com/example/duskmvx/gradual/NetworkExample.kt)，该实例不会替换宿主已有请求客户端。只接入数据库、状态管理或 UI 时同样可以单独引入相应公开类型。渐进目录本身也是带标准 Wrapper 的独立消费者，可用于隔离依赖兼容问题。
 
+宿主已有客户端和认证配置时，参见[宿主网络复用配方](network-reuse-recipes.zh-CN.md)：普通请求通过现有覆写点复用客户端；1.2 开发源码已新增事件流和长连接显式借用工厂，公开 1.1.0 仍遵循旧构造器边界，新能力尚未发布。
+
 首次 DawnBridge.init 保存应用、初始化 ToastUtils 并注册生命周期回调，随后提前返回；CrashUtils、LogUtils 的初始化仍在后续分支，不会在首次初始化执行。对同一应用重复初始化也不会重新应用调试标记。示例只读网络状态不需危险权限；Dawn 清单不再合并注入定位和通知权限，Wi-Fi、存储、通知等工具各自的系统等级、运行时权限和调用线程限制由宿主按实际功能声明和请求。调用 `NotificationUtils.notify` 的宿主需自行声明 `POST_NOTIFICATIONS`；该方法的 `@RequiresPermission` 会让接入方 lint 给出提示，未授予时方法静默返回。
 
 ## API 范围与边界
