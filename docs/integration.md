@@ -124,6 +124,8 @@ Kotlin 源码的 internal 与 JVM 公开边界分别记录。`RootApplication` �
 
 本轮未执行全量 `androidTest`、API 26、完整工具链矩阵或 Maven Central 验收；不将冒烟与插件断言扩展为这些结论。历史 2,294 项专项验收也不由当前 1,942 项消费者结果替代。
 
+1.3.0 的 JitPack `.module` 源码变体仍引用 `DuskMVX-1.3.0.jar`，该地址实测返回 HTTP 404；实际 `DuskMVX-1.3.0-sources.jar` 可下载且与 Release 源码附件摘要一致。运行库 AAR 与 KSP 消费不受此源码附加问题影响；需要源码时，可在独立源码下载配置使用 `com.github.asasa868:DuskMVX:1.3.0:sources@jar` 后手动附加。未将 IDE 自动源码附加计为通过，已发布标签与产物保持不变。
+
 ### 1.1.0 历史记录（2026-12-03）
 
 2026-12-03 对公开 `com.github.asasa868:DuskMVX:1.1.0` 完成仓库外、独立 Gradle 缓存验证，框架产物直接由 JitPack 解析。运行库 AAR 的 SHA-256 为 `4ded6e3984b1fd4b6d3337e8d5a6631bd34b4d65174940abf30daf97dd38ec2d`；处理器 `ksp` 分类器为 `ea00eac9bae5e75e60ccd892d3fa13933b812479864cfd3e93ebdb9d60313122`。这是 1.1.0 的历史记录；三个独立示例当前默认依赖已切至 1.3.0。
