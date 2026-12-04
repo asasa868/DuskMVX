@@ -12,6 +12,18 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Dusk">
         <activity
+            android:name=".statetask.ManagedScenariosActivity"
+            android:exported="true"
+            android:label="页面状态与任务策略" />
+        <activity
+            android:name=".statetask.CachedBannersActivity"
+            android:exported="false"
+            android:label="数据库缓存与刷新" />
+        <activity
+            android:name=".statetask.StateTaskScenariosActivity"
+            android:exported="true"
+            android:label="状态与任务旧接口对照" />
+        <activity
             android:name=".mainMvi.MainMviActivity"
             android:exported="false" />
         <activity
