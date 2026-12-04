@@ -821,6 +821,68 @@ public final class com/lzq/dawn/network/interceptor/DawnRequestInterceptor : okh
 	public fun intercept (Lokhttp3/Interceptor$Chain;)Lokhttp3/Response;
 }
 
+public final class com/lzq/dawn/page/PageController : com/lzq/dawn/page/PageEffectSource, com/lzq/dawn/page/PageStateSource, java/lang/AutoCloseable {
+	public fun <init> (Ljava/lang/Object;Lkotlinx/coroutines/CoroutineScope;)V
+	public fun close ()V
+	public fun getEffects ()Lkotlinx/coroutines/flow/SharedFlow;
+	public fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getTasks ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun launchTask (Ljava/lang/String;Lcom/lzq/dawn/page/TaskPolicy;Lcom/lzq/dawn/page/TaskFailure;Lcom/lzq/dawn/page/PageTask;)Lcom/lzq/dawn/page/TaskHandle;
+	public final fun updateState (Lcom/lzq/dawn/page/StateReducer;)V
+}
+
+public abstract interface class com/lzq/dawn/page/PageEffectSource {
+	public abstract fun getEffects ()Lkotlinx/coroutines/flow/SharedFlow;
+}
+
+public abstract interface class com/lzq/dawn/page/PageStateSource {
+	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+}
+
+public abstract interface class com/lzq/dawn/page/PageTask {
+	public abstract fun run (Lcom/lzq/dawn/page/TaskContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/lzq/dawn/page/StateReducer {
+	public abstract fun reduce (Ljava/lang/Object;)Ljava/lang/Object;
+}
+
+public abstract interface class com/lzq/dawn/page/TaskContext {
+	public abstract fun emitEffect (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getJob ()Lkotlinx/coroutines/Job;
+	public abstract fun updateState (Lcom/lzq/dawn/page/StateReducer;)Z
+}
+
+public abstract interface class com/lzq/dawn/page/TaskFailure {
+	public abstract fun onFailure (Lcom/lzq/dawn/page/TaskContext;Ljava/lang/Exception;)V
+}
+
+public abstract interface class com/lzq/dawn/page/TaskHandle {
+	public abstract fun cancel ()V
+	public abstract fun getAccepted ()Z
+	public abstract fun getJob ()Lkotlinx/coroutines/Job;
+}
+
+public final class com/lzq/dawn/page/TaskPolicy : java/lang/Enum {
+	public static final field IGNORE_WHILE_RUNNING Lcom/lzq/dawn/page/TaskPolicy;
+	public static final field LATEST Lcom/lzq/dawn/page/TaskPolicy;
+	public static final field PARALLEL Lcom/lzq/dawn/page/TaskPolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dawn/page/TaskPolicy;
+	public static fun values ()[Lcom/lzq/dawn/page/TaskPolicy;
+}
+
+public final class com/lzq/dawn/page/TaskSnapshot {
+	public fun <init> (Ljava/util/Map;)V
+	public final fun component1 ()Ljava/util/Map;
+	public final fun copy (Ljava/util/Map;)Lcom/lzq/dawn/page/TaskSnapshot;
+	public static synthetic fun copy$default (Lcom/lzq/dawn/page/TaskSnapshot;Ljava/util/Map;ILjava/lang/Object;)Lcom/lzq/dawn/page/TaskSnapshot;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getActiveByKey ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/lzq/dawn/room/BaseDao {
 	public abstract fun delete ([Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun insert ([Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
