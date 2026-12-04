@@ -34,7 +34,7 @@ class QuickStartLifecycleTest {
 
         try {
             assertSame(application, DawnBridge.app)
-            assertEquals("DuskMVX 已初始化：com.example.duskmvx.quickstart",
+            assertEquals("DuskMVX 已初始化：${BuildConfig.APPLICATION_ID}",
                 first.findViewById<android.view.ViewGroup>(android.R.id.content)
                     .getChildAt(0).let { it as TextView }.text.toString())
             assertTrue(DawnBridge.activityList.contains(first))
