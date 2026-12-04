@@ -6,10 +6,10 @@
 
 ## 当前渠道状态
 
-- JitPack 公开版本为 `com.github.asasa868:DuskMVX:1.1.0`，处理器使用 `com.github.asasa868:DuskMVX:1.1.0:ksp`，不是独立模块坐标。
-- **1.1.0 已于 2026-12-03 发布**，基于 1.0.1 兼容新增 Kotlin 核心与日志插件初始化；运行库与处理器共用版本。公开产物隔离构建及 API 31 真机验收完成后，三个消费者默认值已切至 1.1.0。
-- **1.3.0 发布候选**合并了 1.2 开发周期的宿主 OkHttp 客户端复用（SSE / WebSocket 显式借用）与 1.3 页面状态、一次性效果和按键任务控制器。示例默认值在受控发布和公开消费者验收完成前保持已验证的 1.1.0。
-- 两个普通示例 Debug/R8 冷启动通过，插件三配置 Debug/R8 六包服务发现、回调、日志与快照断言通过，插件单测共 9 项通过；普通示例完整单测和设备测试本轮未重跑，历史 1.0.1 的数量不转记为本轮结论。精确范围见[支持表](integration.md#已验证组合与已知限制)。
+- JitPack 公开版本为 `com.github.asasa868:DuskMVX:1.3.0`，处理器使用 `com.github.asasa868:DuskMVX:1.3.0:ksp`，不是独立模块坐标。
+- **1.1.0 已于 2026-12-03 发布**，基于 1.0.1 兼容新增 Kotlin 核心与日志插件初始化；运行库与处理器共用版本。三个消费者当时经隔离构建与 API 31 真机验收切至 1.1.0，此项保留为历史记录。
+- **1.3.0 已于 2026-12-04 发布**，合并了 1.2 开发周期的宿主 OkHttp 客户端复用（SSE / WebSocket 显式借用）与 1.3 页面状态、一次性效果和按键任务控制器。三个独立示例默认值已切至公开 1.3.0。
+- 历史 1.1.0 的真机与插件验收保留原版本身份；1.3.0 的公开消费者与设备验证精确范围见[支持表](integration.md#已验证组合与已知限制)。
 - Maven Central 的 `io.github.asasa868:Dusk:<候选版本>` 是配置目标，版本读取 `PUBLISH_VERSION`；当前未核验该渠道上传、解析和字节。下面 Central 命令是维护者操作步骤，不表示已执行或已发布。
 - 各渠道独立验收；JitPack 已可用不等于 Central 已完成，也不需要等 Central 才能按 JitPack 真实坐标验证消费者。
 
@@ -66,21 +66,21 @@ JitPack 镜像会归一化版本号，命令使用 `{version}` 占位符由 API 
 
 ## 4. 切换文档和独立消费者
 
-先选择实际可下载的渠道，并保存 POM、模块元数据、AAR、处理器与摘要。以 JitPack 1.1.0 为例，在仓库外分别复制两个独立消费者，使用独立 Gradle 缓存运行以下任务；这是后续复验命令，不表示本轮已执行其中全部测试。仓库内维护者可通过标准构建桥转发同样的参数：
+先选择实际可下载的渠道，并保存 POM、模块元数据、AAR、处理器与摘要。以 JitPack 1.3.0 为例，在仓库外分别复制两个独立消费者，使用独立 Gradle 缓存运行以下最小复验命令。本轮另完成 R8 Release、插件三配置及构建机 API 34 模拟器验收，完整范围见[1.3.0 验证记录](integration.md#已验证组合与已知限制)。仓库内维护者可通过标准构建桥转发同样的参数：
 
     bash gradlew -p examples/quick-start :app:verifyPublishedCoordinate \
       :app:testDebugUnitTest :app:assembleDebug \
-      -PpublishedVersion=1.1.0 \
+      -PpublishedVersion=1.3.0 \
       -PpublishedCoordinate=com.github.asasa868:DuskMVX \
-      -PpublishedSha256=4ded6e3984b1fd4b6d3337e8d5a6631bd34b4d65174940abf30daf97dd38ec2d
+      -PpublishedSha256=b5bb8cda45e598d670a47d3d614a2df7eed6d53d934368099aea01cdb5309666
 
     bash gradlew -p examples/gradual-integration :app:verifyPublishedCoordinate \
       :app:testDebugUnitTest :app:assembleDebug \
-      -PpublishedVersion=1.1.0 \
+      -PpublishedVersion=1.3.0 \
       -PpublishedCoordinate=com.github.asasa868:DuskMVX \
-      -PpublishedSha256=4ded6e3984b1fd4b6d3337e8d5a6631bd34b4d65174940abf30daf97dd38ec2d
+      -PpublishedSha256=b5bb8cda45e598d670a47d3d614a2df7eed6d53d934368099aea01cdb5309666
 
-三个独立消费者默认使用 JitPack 1.1.0 与固定实际摘要，插件示例另校验 KSP 分类器摘要，其复验命令见[示例说明](../examples/plugin-initialization/)。后续版本切换时，仍须先核验相应消费者的坐标、字节和非零行为测试，再更新默认版本、摘要与用户文档。发布包还须验证实际服务发现和回调；`assemble`、映射文件存在或相同摘要的 APK 均不能代替行为测试。若切换 Central，应重新使用 Central 坐标和该渠道独立核验的摘要，不能沿用 JitPack 摘要推断字节相同。
+三个独立消费者默认使用 JitPack 1.3.0 与固定实际摘要，插件示例另校验 KSP 分类器摘要，其复验命令见[示例说明](../examples/plugin-initialization/)。后续版本切换时，仍须先核验相应消费者的坐标、字节和非零行为测试，再更新默认版本、摘要与用户文档。发布包还须验证实际服务发现和回调；`assemble`、映射文件存在或相同摘要的 APK 均不能代替行为测试。若切换 Central，应重新使用 Central 坐标和该渠道独立核验的摘要，不能沿用 JitPack 摘要推断字节相同。
 
 1.0.1 的源码元数据存在已知引用问题：真实 `-sources.jar` 可下载，但 JitPack `.module` 的源码变体指向不存在的无分类器 `.jar`。普通 AAR/KSP 消费已通过，源码文档变体解析失败；手动附加源码和精确验证范围见[接入说明](integration.md#已验证组合与已知限制)。后续发布应遍历对外 `.module` 的每个变体文件并核验 URL、大小及摘要，不能只检查固定附件是否存在。
 
@@ -99,7 +99,7 @@ JitPack 镜像会归一化版本号，命令使用 `{version}` 占位符由 API 
 
 ## 6. 使用方仓库提醒
 
-当前公开 1.1.0 本体托管在 JitPack，即使其传递依赖来自 Google Maven 和 Maven Central，使用方仍需：
+当前公开 1.3.0 本体托管在 JitPack，即使其传递依赖来自 Google Maven 和 Maven Central，使用方仍需：
 
     google()
     mavenCentral()

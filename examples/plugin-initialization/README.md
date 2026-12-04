@@ -1,6 +1,6 @@
 # Kotlin 插件式初始化独立示例
 
-本示例默认消费公开 JitPack `com.github.asasa868:DuskMVX:1.1.0`，演示 Kotlin 核心与日志插件；1.0.1 不含这些入口。运行库和 KSP 分类器使用同一版本，不使用框架源码工程或复合构建替代制品消费。
+本示例默认消费公开 JitPack `com.github.asasa868:DuskMVX:1.3.0`，演示 Kotlin 核心与日志插件；1.0.1 不含这些入口。运行库和 KSP 分类器使用同一版本，不使用框架源码工程或复合构建替代制品消费。
 
 [完整中文用法](../../docs/api/usage/plugin-initialization.zh-CN.md)涵盖最小接入、只装核心、独立开关、幂等与冲突、只读诊断及旧入口共存。[应用入口](app/src/main/java/com/example/duskmvx/plugins/PluginExampleApplication.kt)保留普通 Application；[服务实现](app/src/main/java/com/example/duskmvx/plugins/PluginLifecycle.kt)由 KSP 生成注册文件；[运行入口](app/src/main/java/com/example/duskmvx/plugins/PluginExampleActivity.kt)执行真实断言并展示结果。
 
@@ -10,7 +10,7 @@
 
     bash gradlew :app:verifyPublishedIdentity :app:verifyPluginServiceRegistries :app:testCoreOnlyDebugUnitTest :app:testLoggingOffDebugUnitTest :app:testLoggingOnDebugUnitTest :app:assembleCoreOnlyDebug :app:assembleLoggingOffDebug :app:assembleLoggingOnDebug :app:assembleCoreOnlyRelease :app:assembleLoggingOffRelease :app:assembleLoggingOnRelease
 
-默认固定实际 SHA-256：AAR 为 `4ded6e3984b1fd4b6d3337e8d5a6631bd34b4d65174940abf30daf97dd38ec2d`，KSP 分类器为 `ea00eac9bae5e75e60ccd892d3fa13933b812479864cfd3e93ebdb9d60313122`。其他公开版本须同时指定 publishedVersion、publishedSha256 和 publishedKspSha256，可另传 publishedAarLocal 与已下载的归档比对；不允许混入候选参数。
+默认固定实际 SHA-256：AAR 为 `b5bb8cda45e598d670a47d3d614a2df7eed6d53d934368099aea01cdb5309666`，KSP 分类器为 `1956a74947011a52e6172a2ebb34688c20aa5407d37cc5c41cd7666ef25fb099`。其他公开版本须同时指定 publishedVersion、publishedSha256 和 publishedKspSha256，可另传 publishedAarLocal 与已下载的归档比对；不允许混入候选参数。
 
 维护者验证本地候选时，先在框架根目录使用 `bash gradlew :dawn:verifyCandidate` 取得候选，再在独立示例目录显式传入全部参数：
 
@@ -22,7 +22,7 @@
 
 ## 三个运行场景
 
-2026-12-03，以下三配置的 Debug 与 R8 Release 六包均通过 PESM10、Android 12 / API 31 真机验收：安装包回读摘要一致、冷启动、真实服务与回调、日志开关和文件行为、50 次快照零副作用。仅核心每包 74 项断言，日志配置每包 78 项断言；三配置单测各 3 项，共 9 项。其他设备或 API 级别未由此推断通过。
+历史 1.1.0 的以下三配置于 2026-12-03 完成 Debug 与 R8 Release 六包验收，设备为 PESM10、Android 12 / API 31：安装包回读摘要一致、冷启动、真实服务与回调、日志开关和文件行为、50 次快照零副作用。仅核心每包 74 项断言，日志配置每包 78 项断言；三配置单测各 3 项，共 9 项。当前 1.3.0 的结果见[接入说明](../../docs/integration.md#已验证组合与已知限制)；其他设备或 API 级别未由此推断通过。
 
 | 变体 | 核心调试值 | 日志插件 | 初始化后的实际总开关 |
 |---|---|---|---|

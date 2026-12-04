@@ -15,7 +15,7 @@
 
 ## 按项目阶段选择接入路径
 
-- **新建 Android 项目：** 使用 [完整可编译的快速开始消费者](examples/quick-start/)，其独立构建文件默认依赖公开坐标 com.github.asasa868:DuskMVX:1.1.0，以 BaseApplication 启动并在页面显示初始化结果。
+- **新建 Android 项目：** 使用 [完整可编译的快速开始消费者](examples/quick-start/)，其独立构建文件默认依赖公开坐标 com.github.asasa868:DuskMVX:1.3.0，以 BaseApplication 启动并在页面显示初始化结果。
 - **既有项目：** 使用 [保留 Application 与原生页面的渐进接入消费者](examples/gradual-integration/)，仅在既有 Application 的初始化序列里调用 DawnBridge.init，再按需查询网络状态；既有页面基类和请求实现不需迁移。
 - **查询完整公开面与中文用法：** 查看 [接入路径与能力目录](docs/integration.md)、[文件工具中文用法](docs/api/usage/file-remaining.zh-CN.md) 与 [加密/时间中文用法](docs/api/usage/public-encrypt-time.zh-CN.md) 与 [DawnBridge 余量 API 中文用法](docs/api/usage/bridge-extras.zh-CN.md) 与 [中文用法指南索引](docs/api/usage/README.md)；机器清单与历史审计资料仅保留在本地维护环境，不随仓库交付。
 - **查看仓库示例：** Gradle 示例模块位于 `examples/modules`（`app`、`login`、`main-compose`）；两个独立消费者工程是 `examples/quick-start` 与 `examples/gradual-integration`。
@@ -26,21 +26,21 @@
 
 两条消费者默认校验公开 AAR SHA-256 与解析坐标，不使用 project(:dawn)。本地候选 `io.github.asasa868:Dusk:<候选版本>` 需显式传入 candidateVersion/candidateSha256/candidateAar/candidateRepository 四个参数，未发布前不能与公开层混用。
 
-## Kotlin 插件初始化（公开 1.1.0）
+## Kotlin 插件初始化（公开 1.3.0）
 
-1.1.0 基于 1.0.1 兼容新增 Kotlin 入口，通过显式 install 配置核心和可选日志，先冻结配置再安装；未安装日志不会隐式准备日志。详见[中文用法](docs/api/usage/plugin-initialization.zh-CN.md)与[独立可运行示例](examples/plugin-initialization/)。三个独立消费者现默认使用公开 JitPack 1.1.0，并固定校验实际产物摘要。
+1.1.0 基于 1.0.1 兼容新增 Kotlin 入口，通过显式 install 配置核心和可选日志，先冻结配置再安装；未安装日志不会隐式准备日志。详见[中文用法](docs/api/usage/plugin-initialization.zh-CN.md)与[独立可运行示例](examples/plugin-initialization/)。三个独立消费者现默认使用公开 JitPack 1.3.0，并固定校验实际产物摘要。
 
-## 1.3.0 发布候选
+## 1.3.0 已发布
 
-本次 1.3.0 候选合并发布 1.2 标签前完成的宿主 OkHttp 客户端复用能力，以及 1.3 页面状态、一次性效果与按键任务控制器；另附缓存刷新与旧状态模型对照示例。发布和公开消费者验证完成前，示例默认依赖仍固定在已验证的 JitPack 1.1.0。
+1.3.0 于 2026-12-04 发布，包含 1.2 开发周期完成的宿主 OkHttp 客户端复用能力，以及页面状态、一次性效果与按键任务控制器；另附缓存刷新与旧状态模型对照示例。三个独立示例默认依赖 JitPack 1.3.0，并固定校验公开产物摘要。
 
 ## 引入与渠道身份
 
-JitPack 已发布 `com.github.asasa868:DuskMVX:1.1.0`，运行库与处理器分别使用同一坐标的 AAR 和 `ksp` classifier。Maven Central 的 `io.github.asasa868:Dusk:<候选版本>` 仍是发布配置目标；未核验该渠道上传、解析及产物字节，不能与 JitPack 或本地候选证据互换。
+JitPack 已发布 `com.github.asasa868:DuskMVX:1.3.0`，运行库与处理器分别使用同一坐标的 AAR 和 `ksp` classifier。Maven Central 的 `io.github.asasa868:Dusk:<候选版本>` 仍是发布配置目标；未核验该渠道上传、解析及产物字节，不能与 JitPack 或本地候选证据互换。
 
-**1.1.0 已于 2026-12-03 发布**。两个普通消费者已完成公开产物的 Debug/R8 构建、安装包回读和真机冷启动；插件示例的仅核心、日志关闭、日志开启三配置均通过 Debug/R8 真机服务发现、回调、日志与快照断言。公开 AAR SHA-256 为 `4ded6e3984b1fd4b6d3337e8d5a6631bd34b4d65174940abf30daf97dd38ec2d`。普通示例完整单测和设备测试本轮未重跑，旧版测试数量不转记为 1.1.0 结论；完整范围见[接入说明](docs/integration.md#已验证组合与已知限制)，变更见 [Changelog](CHANGELOG.md)。
+**1.3.0 已于 2026-12-04 发布**。公开 AAR SHA-256 为 `b5bb8cda45e598d670a47d3d614a2df7eed6d53d934368099aea01cdb5309666`，KSP 分类器为 `1956a74947011a52e6172a2ebb34688c20aa5407d37cc5c41cd7666ef25fb099`；两者均与 GitHub Release 对应资产逐字节一致。当前版本的消费者与设备验证范围见[接入说明](docs/integration.md#已验证组合与已知限制)，变更见 [Changelog](CHANGELOG.md)。
 
-使用公开 1.1.0 时保留 JitPack 仓库：
+使用公开 1.3.0 时保留 JitPack 仓库：
 
 ```kotlin
 repositories {
@@ -50,7 +50,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.asasa868:DuskMVX:1.1.0")
+    implementation("com.github.asasa868:DuskMVX:1.3.0")
 }
 ```
 
@@ -58,7 +58,7 @@ dependencies {
 
 ```kotlin
 dependencies {
-    ksp("com.github.asasa868:DuskMVX:1.1.0:ksp")
+    ksp("com.github.asasa868:DuskMVX:1.3.0:ksp")
 }
 ```
 
@@ -66,7 +66,7 @@ dependencies {
 
 ### 维护者验证本地候选
 
-本地 Maven 候选使用 `io.github.asasa868:Dusk:<候选版本>`，版本以根 `gradle.properties` 的 `PUBLISH_VERSION` 为准，当前候选配置为 1.3.0；同版本源码构建仍不代表已核验的 JitPack 字节。候选只在显式指定的隔离仓库验证，不能标作公开产物，也不能覆盖旧标签或公开产物。
+本地 Maven 候选使用 `io.github.asasa868:Dusk:<候选版本>`，版本以根 `gradle.properties` 的 `PUBLISH_VERSION` 为准，当前源码配置为 1.3.0；同版本源码构建仍不代表已核验的 JitPack 字节。候选只在显式指定的隔离仓库验证，不能标作公开产物，也不能覆盖旧标签或公开产物。
 
 开发机运行 `bash gradlew :dawn:verifyCandidate`，通过 Windows 构建机生成候选并回传到本次命令打印的报告目录，其中仓库相对路径为 `dawn/build/candidate-repository`；持续集成使用 `CI=true bash gradlew :dawn:verifyCandidate` 时直接生成在当前工程的同一路径。独立消费项目可把 `DUSKMVX_CANDIDATE_REPO` 指向实际候选仓库，仅使用候选坐标验证：
 

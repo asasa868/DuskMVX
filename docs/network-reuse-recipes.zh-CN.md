@@ -1,6 +1,6 @@
 # 宿主网络复用配方
 
-withClient 已纳入 1.3.0 发布候选，包含 1.2 开发周期实现的 SSE 与 WebSocket 宿主客户端显式借用工厂。候选发布和消费者验证完成前，公开 1.1.0 仍使用下文旧构造器边界，不可对旧公开依赖直接调用新工厂。
+withClient 已随 1.3.0 公开发布，包含 1.2 开发周期实现的 SSE 与 WebSocket 宿主客户端显式借用工厂。独立消费者默认依赖公开 1.3.0，可直接使用下文新工厂；旧版本 1.1.0 只支持旧构造器。
 
 ## 普通请求
 
@@ -48,6 +48,6 @@ val streaming = hostClient.newBuilder()
 
 SseClient(config) 仍自建客户端，只能使用认证头快照，不运行宿主拦截器，令牌变化不自动更新。WebSocketClient(url, config, strategy) 仍自建客户端，没有宿主升级认证；认证消息不能替代升级认证，不应把令牌放进地址。
 
-旧长连接 close() 保持原握手行为，不新增五秒兜底。原构造器及默认参数桥均保留；公开 1.1.0 仍采用旧行为或继续使用宿主实现。
+旧长连接 close() 保持原握手行为，不新增五秒兜底。1.3.0 保留原构造器及默认参数桥；使用新工厂时才显式借用宿主客户端。
 
 [设计与未决问题](host-network-reuse-design.zh-CN.md)、[实际验证与未运行范围](host-network-reuse-verification.zh-CN.md)。
