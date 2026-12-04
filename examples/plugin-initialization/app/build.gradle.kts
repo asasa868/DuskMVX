@@ -12,13 +12,13 @@ check(candidateVersion == null || listOf("publishedSha256", "publishedKspSha256"
     "公开依赖与本地候选参数不可混用"
 }
 val coordinate = candidateVersion?.let { "io.github.asasa868:Dusk:$it" }
-    ?: "com.github.asasa868:DuskMVX:${publishedVersion ?: "1.1.0"}"
+    ?: "com.github.asasa868:DuskMVX:${publishedVersion ?: "1.3.0"}"
 val runtimeSha256 = if (candidateVersion != null) providers.gradleProperty("candidateSha256").get()
     else if (publishedVersion != null) providers.gradleProperty("publishedSha256").get()
-    else "4ded6e3984b1fd4b6d3337e8d5a6631bd34b4d65174940abf30daf97dd38ec2d"
+    else "b5bb8cda45e598d670a47d3d614a2df7eed6d53d934368099aea01cdb5309666"
 val processorSha256 = if (candidateVersion != null) providers.gradleProperty("candidateKspSha256").get()
     else if (publishedVersion != null) providers.gradleProperty("publishedKspSha256").get()
-    else "ea00eac9bae5e75e60ccd892d3fa13933b812479864cfd3e93ebdb9d60313122"
+    else "1956a74947011a52e6172a2ebb34688c20aa5407d37cc5c41cd7666ef25fb099"
 val originalAar = if (candidateVersion != null) file(providers.gradleProperty("candidateAar").get())
     else providers.gradleProperty("publishedAarLocal").orNull?.let { file(it) }
 check(listOf(runtimeSha256, processorSha256).all { it.matches(Regex("[0-9a-f]{64}")) })
