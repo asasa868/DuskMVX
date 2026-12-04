@@ -26,11 +26,23 @@ import java.util.concurrent.atomic.AtomicReference
  * 在现有网络客户端上读取事件流，每次收集独立拥有连接和重试计数。
  * 正常流结束不重连；仅传输失败按配置重试，取消立即释放连接。
  */
-class SseClient(
+class SseClient private constructor(
     private val config: SseConfig,
-    private val callback: SseCallback? = null
+    private val callback: SseCallback?,
+    private val client: OkHttpClient,
 ) {
-    private val client = OkHttpClient()
+    constructor(config: SseConfig, callback: SseCallback? = null) : this(config, callback, OkHttpClient())
+
+    companion object {
+        /**
+         * 借用宿主客户端，每次收集仅持有自己的调用与响应体。
+         * 传输配置和共享资源归宿主所有，配置请求头仍在每次请求中应用。
+         */
+        @JvmStatic
+        @JvmOverloads
+        fun withClient(config: SseConfig, client: OkHttpClient, callback: SseCallback? = null): SseClient =
+            SseClient(config, callback, client)
+    }
 
     /**
      * 返回冷事件流；仅接受成功的标准事件流响应。

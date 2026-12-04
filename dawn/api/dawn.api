@@ -953,9 +953,19 @@ public abstract interface class com/lzq/dawn/sseClient/SseCallback {
 }
 
 public final class com/lzq/dawn/sseClient/SseClient {
+	public static final field Companion Lcom/lzq/dawn/sseClient/SseClient$Companion;
 	public fun <init> (Lcom/lzq/dawn/sseClient/SseConfig;Lcom/lzq/dawn/sseClient/SseCallback;)V
 	public synthetic fun <init> (Lcom/lzq/dawn/sseClient/SseConfig;Lcom/lzq/dawn/sseClient/SseCallback;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/lzq/dawn/sseClient/SseConfig;Lcom/lzq/dawn/sseClient/SseCallback;Lokhttp3/OkHttpClient;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun connect ()Lkotlinx/coroutines/flow/Flow;
+	public static final fun withClient (Lcom/lzq/dawn/sseClient/SseConfig;Lokhttp3/OkHttpClient;)Lcom/lzq/dawn/sseClient/SseClient;
+	public static final fun withClient (Lcom/lzq/dawn/sseClient/SseConfig;Lokhttp3/OkHttpClient;Lcom/lzq/dawn/sseClient/SseCallback;)Lcom/lzq/dawn/sseClient/SseClient;
+}
+
+public final class com/lzq/dawn/sseClient/SseClient$Companion {
+	public final fun withClient (Lcom/lzq/dawn/sseClient/SseConfig;Lokhttp3/OkHttpClient;)Lcom/lzq/dawn/sseClient/SseClient;
+	public final fun withClient (Lcom/lzq/dawn/sseClient/SseConfig;Lokhttp3/OkHttpClient;Lcom/lzq/dawn/sseClient/SseCallback;)Lcom/lzq/dawn/sseClient/SseClient;
+	public static synthetic fun withClient$default (Lcom/lzq/dawn/sseClient/SseClient$Companion;Lcom/lzq/dawn/sseClient/SseConfig;Lokhttp3/OkHttpClient;Lcom/lzq/dawn/sseClient/SseCallback;ILjava/lang/Object;)Lcom/lzq/dawn/sseClient/SseClient;
 }
 
 public final class com/lzq/dawn/sseClient/SseConfig {
@@ -2966,10 +2976,15 @@ public final class com/lzq/dawn/webSocket/DefaultWebSocketStrategy : com/lzq/daw
 }
 
 public final class com/lzq/dawn/webSocket/WebSocketClient {
+	public static final field Companion Lcom/lzq/dawn/webSocket/WebSocketClient$Companion;
 	public fun <init> (Ljava/lang/String;Lcom/lzq/dawn/webSocket/WebSocketConfig;Lcom/lzq/dawn/webSocket/WebSocketStrategy;)V
 	public synthetic fun <init> (Ljava/lang/String;Lcom/lzq/dawn/webSocket/WebSocketConfig;Lcom/lzq/dawn/webSocket/WebSocketStrategy;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/lzq/dawn/webSocket/WebSocketConfig;Lcom/lzq/dawn/webSocket/WebSocketStrategy;Lokhttp3/OkHttpClient;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun close ()V
 	public final fun sendMessage (Ljava/lang/String;)V
+	public static final fun withClient (Ljava/lang/String;Lokhttp3/OkHttpClient;)Lcom/lzq/dawn/webSocket/WebSocketClient;
+	public static final fun withClient (Ljava/lang/String;Lokhttp3/OkHttpClient;Lcom/lzq/dawn/webSocket/WebSocketConfig;)Lcom/lzq/dawn/webSocket/WebSocketClient;
+	public static final fun withClient (Ljava/lang/String;Lokhttp3/OkHttpClient;Lcom/lzq/dawn/webSocket/WebSocketConfig;Lcom/lzq/dawn/webSocket/WebSocketStrategy;)Lcom/lzq/dawn/webSocket/WebSocketClient;
 }
 
 public final class com/lzq/dawn/webSocket/WebSocketClient$ClientWebSocketListener : okhttp3/WebSocketListener {
@@ -2980,6 +2995,13 @@ public final class com/lzq/dawn/webSocket/WebSocketClient$ClientWebSocketListene
 	public fun onMessage (Lokhttp3/WebSocket;Ljava/lang/String;)V
 	public fun onMessage (Lokhttp3/WebSocket;Lokio/ByteString;)V
 	public fun onOpen (Lokhttp3/WebSocket;Lokhttp3/Response;)V
+}
+
+public final class com/lzq/dawn/webSocket/WebSocketClient$Companion {
+	public final fun withClient (Ljava/lang/String;Lokhttp3/OkHttpClient;)Lcom/lzq/dawn/webSocket/WebSocketClient;
+	public final fun withClient (Ljava/lang/String;Lokhttp3/OkHttpClient;Lcom/lzq/dawn/webSocket/WebSocketConfig;)Lcom/lzq/dawn/webSocket/WebSocketClient;
+	public final fun withClient (Ljava/lang/String;Lokhttp3/OkHttpClient;Lcom/lzq/dawn/webSocket/WebSocketConfig;Lcom/lzq/dawn/webSocket/WebSocketStrategy;)Lcom/lzq/dawn/webSocket/WebSocketClient;
+	public static synthetic fun withClient$default (Lcom/lzq/dawn/webSocket/WebSocketClient$Companion;Ljava/lang/String;Lokhttp3/OkHttpClient;Lcom/lzq/dawn/webSocket/WebSocketConfig;Lcom/lzq/dawn/webSocket/WebSocketStrategy;ILjava/lang/Object;)Lcom/lzq/dawn/webSocket/WebSocketClient;
 }
 
 public final class com/lzq/dawn/webSocket/WebSocketConfig {

@@ -32,22 +32,47 @@ import kotlin.math.pow
  *
  * 构造后立即连接；持有者应在不再使用时调用 [close] 释放连接和协程。
  */
-class WebSocketClient(
+class WebSocketClient private constructor(
     private val url: String,
-    private val config: WebSocketConfig = WebSocketConfig(),
-    private val strategy: WebSocketStrategy = DefaultWebSocketStrategy(),
+    private val config: WebSocketConfig,
+    private val strategy: WebSocketStrategy,
+    private val borrowedClient: OkHttpClient?,
 ) {
+    constructor(
+        url: String,
+        config: WebSocketConfig = WebSocketConfig(),
+        strategy: WebSocketStrategy = DefaultWebSocketStrategy(),
+    ) : this(url, config, strategy, null)
+
+    companion object {
+        private const val CLOSE_GRACE_MILLIS = 5_000L
+
+        /**
+         * 借用宿主客户端并立即连接，传输超时沿用宿主设置。
+         * 重连预算与队列配置仍生效；关闭仅处理本实例，最多等待五秒握手。
+         */
+        @JvmStatic
+        @JvmOverloads
+        fun withClient(
+            url: String,
+            client: OkHttpClient,
+            config: WebSocketConfig = WebSocketConfig(),
+            strategy: WebSocketStrategy = DefaultWebSocketStrategy(),
+        ): WebSocketClient = WebSocketClient(url, config, strategy, client)
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
     private val connectionLock = Any()
     @Volatile private var closed = false
+    private var closeScope: CoroutineScope? = null
+    private var openedForClose = false
 
     private val messageQueue = Channel<String>(config.messageQueueCapacity)
 
     // 每个客户端独立持有连接配置。
     private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder().connectTimeout(config.connectionConfig.connectTimeout, TimeUnit.SECONDS)
+        borrowedClient ?: OkHttpClient.Builder().connectTimeout(config.connectionConfig.connectTimeout, TimeUnit.SECONDS)
             .readTimeout(config.connectionConfig.readTimeout, TimeUnit.SECONDS)
             .writeTimeout(config.connectionConfig.writeTimeout, TimeUnit.SECONDS).build()
     }
@@ -68,7 +93,13 @@ class WebSocketClient(
                 if (!isConnected) {
                     return@withLock
                 }
-                webSocket?.send(message)
+                if (borrowedClient == null) {
+                    webSocket?.send(message)
+                } else {
+                    synchronized(connectionLock) {
+                        if (!closed) webSocket?.send(message)
+                    }
+                }
             }
         }
     }
@@ -97,16 +128,72 @@ class WebSocketClient(
     fun close() {
         synchronized(connectionLock) {
             if (closed) return
+            val closeStarted = if (borrowedClient != null) System.nanoTime() else 0L
             closed = true
             isConnected = false
             scope.cancel()
             messageQueue.close()
-            webSocket?.close(1000, "Normal closure")
+            if (borrowedClient == null) {
+                webSocket?.close(1000, "Normal closure")
+            } else {
+                closeBorrowedSocket(closeStarted)
+            }
+        }
+    }
+
+    private fun closeBorrowedSocket(closeStarted: Long) {
+        val socket = webSocket ?: return
+        // 关闭前的连接状态已清零，底层队列大小不能判断升级是否完成。
+        if (!openedForClose) {
+            socket.cancel()
+            return
+        }
+        // 清理作用域不依赖已取消的消息与重连作用域，首次关闭固定截止时间。
+        val cleanup = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        closeScope = cleanup
+        if (!socket.close(1000, "Normal closure")) {
+            closeScope = null
+            cleanup.cancel()
+            socket.cancel()
+            return
+        }
+        // 兼容底层同步送达终态回调的情况，不再启动已经撤销的清理任务。
+        if (closeScope !== cleanup) return
+        cleanup.launch {
+            val elapsed = System.nanoTime() - closeStarted
+            val remaining = TimeUnit.MILLISECONDS.toNanos(CLOSE_GRACE_MILLIS) - elapsed
+            if (remaining > 0) delay((remaining + 999_999) / 1_000_000)
+            synchronized(connectionLock) {
+                if (closeScope === cleanup) {
+                    socket.cancel()
+                    closeScope = null
+                    cleanup.cancel()
+                }
+            }
+        }
+    }
+
+    private fun finishBorrowedClose(socket: WebSocket) {
+        if (borrowedClient == null) return
+        synchronized(connectionLock) {
+            if (webSocket !== socket) return
+            openedForClose = false
+            closeScope?.cancel()
+            closeScope = null
         }
     }
 
     inner class ClientWebSocketListener : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
+            if (borrowedClient != null) {
+                synchronized(connectionLock) {
+                    if (closed) {
+                        webSocket.cancel()
+                        return
+                    }
+                    openedForClose = true
+                }
+            }
             scope.launch {
                 mutex.withLock {
                     if (closed) return@launch
@@ -135,6 +222,7 @@ class WebSocketClient(
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            finishBorrowedClose(webSocket)
             scope.launch {
                 mutex.withLock {
                     isConnected = false
@@ -144,6 +232,7 @@ class WebSocketClient(
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            finishBorrowedClose(webSocket)
             scope.launch {
                 mutex.withLock {
                     isConnected = false
