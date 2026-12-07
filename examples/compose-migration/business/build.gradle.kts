@@ -16,11 +16,11 @@ android {
         kotlin.directories += "build/generated/shared-business"
     }
 }
-val coordinate = providers.gradleProperty("dawnCoordinate").getOrElse("com.github.asasa868:DuskMVX:1.3.0")
+val coordinate = providers.gradleProperty("dawnCoordinate").getOrElse("com.github.asasa868:DuskMVX:1.4.0")
 val resolvedAar by configurations.creating { isTransitive = false }
 dependencies {
     api(coordinate)
-    ksp("com.github.asasa868:DuskMVX:1.3.0:ksp")
+    ksp("com.github.asasa868:DuskMVX:1.4.0:ksp")
     add(resolvedAar.name, "$coordinate@aar")
 }
 tasks.register("verifyDawnIdentity") {

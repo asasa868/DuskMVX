@@ -18,7 +18,7 @@ tasks.register("verifyDependencyBoundary") {
                 val configuration = project(":$module").configurations.getByName(name)
                 val components = configuration.incoming.resolutionResult.allComponents
                     .mapNotNull { it.moduleVersion?.toString() }.sorted()
-                check(components.any { it == "com.github.asasa868:DuskMVX:1.3.0" || it.startsWith("io.github.asasa868:Dusk:") }) { "没有解析固定归档" }
+                check(components.any { it == "com.github.asasa868:DuskMVX:1.4.0" || it.startsWith("io.github.asasa868:Dusk:") }) { "没有解析固定归档" }
                 if (module != "compose") check(components.none { it.startsWith("androidx.compose") }) { "传统消费者或模型层带入组合界面依赖" }
                 if (module == "compose") check(components.any { it == "androidx.lifecycle:lifecycle-runtime-compose-android:2.11.1" }) { "缺少固定生命周期适配" }
                 reports.resolve("$module-$name.txt").writeText(components.joinToString("\n", postfix = "\n"))
