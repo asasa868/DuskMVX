@@ -160,3 +160,7 @@ CI 只执行检查，不自动更新基线：
 1.1.0 基于 1.0.1 兼容新增且 1.3.0 继续提供 DuskMVX.initialize(application) 的显式 install 入口；核心负责宿主和状态，日志只在安装后应用实际总开关。完整代码、幂等与冲突处理、脱敏快照及旧入口共存见[插件初始化中文用法](api/usage/plugin-initialization.zh-CN.md)，实际可运行工程见[独立插件示例](../examples/plugin-initialization/)。该工程默认排他解析公开 JitPack 坐标，校验运行库和处理器摘要；只有显式提供完整候选参数时才使用本地 Maven 候选。
 
 仅核心、不安装日志与安装日志后关闭是不同配置；首次显式成功后改变插件集合或值会明确冲突，不做热替换。普通 Application 不会因核心插件自动成为业务模块代理，示例的服务回调验证为显式发现和分发。新增 Java 专用入口不属于本轮范围。
+
+## Compose 渐进迁移
+
+横幅列表的两种界面、生命周期收集、一次性效果、所有者与恢复基线见[Compose 渐进接入配方](compose-progressive-integration.zh-CN.md)。
