@@ -1,6 +1,6 @@
 # Compose 渐进接入：横幅列表与本地搜索
 
-本配方使用已发布的 `com.github.asasa868:DuskMVX:1.3.0` 页面状态、效果及任务接口。没有新增 Dawn 接口或制品；业务位于示例模块。公共接口约束仍见[页面状态与任务实现](state-task-1.3-implementation.zh-CN.md)，本次唯一业务契约见[设计](compose-1.4-design.zh-CN.md)。
+1.4.0 已交付本配方、Compose 页面、ViewBinding 对照与独立消费者；Dawn 框架源码及公开接口相对 1.3.0 零改动。公开 1.4.0 验证完成前，本配方消费者默认使用已发布的 `com.github.asasa868:DuskMVX:1.3.0` 页面状态、效果及任务接口。没有新增 Dawn 接口或制品；业务位于示例模块。公共接口约束仍见[页面状态与任务实现](state-task-1.3-implementation.zh-CN.md)，本次唯一业务契约见[设计](compose-1.4-design.zh-CN.md)。
 
 ## 运行与页面入口
 

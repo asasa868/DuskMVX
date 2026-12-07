@@ -30,7 +30,13 @@
 
 1.1.0 基于 1.0.1 兼容新增 Kotlin 入口，通过显式 install 配置核心和可选日志，先冻结配置再安装；未安装日志不会隐式准备日志。详见[中文用法](docs/api/usage/plugin-initialization.zh-CN.md)与[独立可运行示例](examples/plugin-initialization/)。三个独立消费者现默认使用公开 JitPack 1.3.0，并固定校验实际产物摘要。
 
-## 1.3.0 已发布
+## 1.4.0 Compose 渐进接入版
+
+1.4.0 交付 Compose 列表页面、ViewBinding 对照页面、共享业务模型、渐进接入配方及[独立对照消费者](examples/compose-migration/)。Dawn 框架源码与公开接口相对 1.3.0 零改动，没有新增框架 API；页面复用现有状态、一次性效果与任务接口。用法见[Compose 渐进接入配方](docs/compose-progressive-integration.zh-CN.md)。
+
+公开 1.4.0 消费者验证通过前，示例默认依赖与公开接入摘要仍保留 1.3.0；源码候选版本已调整为 1.4.0。
+
+## 1.3.0 历史发布
 
 1.3.0 于 2026-12-04 发布，包含 1.2 开发周期完成的宿主 OkHttp 客户端复用能力，以及页面状态、一次性效果与按键任务控制器；另附缓存刷新与旧状态模型对照示例。三个独立示例默认依赖 JitPack 1.3.0，并固定校验公开产物摘要。
 
@@ -66,7 +72,7 @@ dependencies {
 
 ### 维护者验证本地候选
 
-本地 Maven 候选使用 `io.github.asasa868:Dusk:<候选版本>`，版本以根 `gradle.properties` 的 `PUBLISH_VERSION` 为准，当前源码配置为 1.3.0；同版本源码构建仍不代表已核验的 JitPack 字节。候选只在显式指定的隔离仓库验证，不能标作公开产物，也不能覆盖旧标签或公开产物。
+本地 Maven 候选使用 `io.github.asasa868:Dusk:<候选版本>`，版本以根 `gradle.properties` 的 `PUBLISH_VERSION` 为准，当前源码配置为 1.4.0；同版本源码构建仍不代表已核验的 JitPack 字节。候选只在显式指定的隔离仓库验证，不能标作公开产物，也不能覆盖旧标签或公开产物。
 
 开发机运行 `bash gradlew :dawn:verifyCandidate`，通过 Windows 构建机生成候选并回传到本次命令打印的报告目录，其中仓库相对路径为 `dawn/build/candidate-repository`；持续集成使用 `CI=true bash gradlew :dawn:verifyCandidate` 时直接生成在当前工程的同一路径。独立消费项目可把 `DUSKMVX_CANDIDATE_REPO` 指向实际候选仓库，仅使用候选坐标验证：
 
@@ -81,14 +87,14 @@ dependencyResolutionManagement {
 ```
 
 ```groovy
-implementation 'io.github.asasa868:Dusk:1.3.0'
+implementation 'io.github.asasa868:Dusk:1.4.0'
 ```
 
 需要让模块通过 `@AutoService` 自动注册 `BaseApplicationLifecycle` 时，再为同一坐标添加 `ksp` classifier：
 
 ```groovy
-implementation 'io.github.asasa868:Dusk:1.3.0'
-ksp 'io.github.asasa868:Dusk:1.3.0:ksp'
+implementation 'io.github.asasa868:Dusk:1.4.0'
+ksp 'io.github.asasa868:Dusk:1.4.0:ksp'
 ```
 
 `scripts/fixtures/consumer` 的 `verifyKspRegistration` 验证本地候选的服务生成和依赖边界。

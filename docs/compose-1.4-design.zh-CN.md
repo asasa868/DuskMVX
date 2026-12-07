@@ -1,5 +1,7 @@
 # 1.4 Compose 渐进接入最小设计
 
+> 发行范围：1.4.0 交付页面示例、配方和独立对照消费者；Dawn 框架源码与公开接口相对 1.3.0 零改动。本文保留设计时点的待验证表述，实际实现及验证以[接入配方](compose-progressive-integration.zh-CN.md)和[接入记录](integration.md#已验证组合与已知限制)为准，不把设计清单当成运行证据。
+
 日期：2026-12-04。阶段：E1，立项前置设计。核对基线：master@3482c93cab2408d7b635c1cf03458b615d7bc39f，研究开始时工作区干净。本轮只新增本文，不实施页面、改依赖、增加公开接口或执行构建、设备测试、提交、推送、发布及远端流水线；不涉及 DuskKMP。
 
 **推荐先交付真实列表页面和生命周期配方，新增 Dawn 公开接口为零；Compose 及其生命周期依赖仅由示例和主动选择 Compose 的消费者声明。** 页面业务组合现有 PageController，不继承旧页面基类。1.3 唯一状态、效果与任务契约仍见 [既有设计](state-effect-task-strategy-design.zh-CN.md) 和 [实现说明](state-task-1.3-implementation.zh-CN.md)，本文只定义 1.4 示例业务及接入方式。
