@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:name="com.example.duskmvx.migration.MigrationApplication" android:label="横幅组合消费者" android:theme="@style/Theme.Dusk">
+        <activity android:name="com.example.main_compose.MainActivity" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+    </application>
+</manifest>
