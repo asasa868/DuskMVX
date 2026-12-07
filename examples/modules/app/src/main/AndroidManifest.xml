@@ -11,6 +11,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Dusk">
+        <activity android:name=".content.ContentBindingActivity" android:exported="false" android:label="横幅列表传统视图对照" />
         <activity
             android:name=".statetask.ManagedScenariosActivity"
             android:exported="true"

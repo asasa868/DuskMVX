@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="16dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="横幅列表 · 本地标题搜索" android:textSize="22sp" />
+    <EditText android:id="@+id/content_query" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="搜索标题" android:inputType="text" android:singleLine="true" android:saveEnabled="false" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <Button android:id="@+id/content_refresh" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="刷新" />
+        <Button android:id="@+id/content_clear" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="清空" />
+    </LinearLayout>
+    <TextView android:id="@+id/content_status" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <TextView android:id="@+id/content_error" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <Button android:id="@+id/content_retry" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="重试" />
+    <TextView android:id="@+id/content_empty" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:id="@+id/content_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+    </ScrollView>
+</LinearLayout>

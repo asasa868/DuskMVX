@@ -60,6 +60,10 @@ class MainActivity : BaseMvvmActivity<ActivityMainBinding, MainViewModel>() {
         mViewBinding.btnLoginActivity.setOnClickListener {
             startActivity(Intent(this@MainActivity,LoginActivity::class.java))
         }
+        mViewBinding.btnComposeActivity.setOnLongClickListener {
+            startActivity(Intent(this, com.lzq.dusk.content.ContentBindingActivity::class.java))
+            true
+        }
         mViewBinding.btnComposeActivity.setOnClickListener {
             startActivity(Intent(this@MainActivity,MainActivity::class.java))
         }

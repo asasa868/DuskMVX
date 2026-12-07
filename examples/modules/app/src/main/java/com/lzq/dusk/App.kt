@@ -2,6 +2,9 @@ package com.lzq.dusk
 
 
 import com.lzq.dawn.base.app.BaseApplication
+import com.example.main_compose.content.ContentDemoDependencies
+import com.example.main_compose.content.ContentListViewModel
+import com.lzq.dusk.content.BannerContentRepository
 
 
 
@@ -12,7 +15,8 @@ import com.lzq.dawn.base.app.BaseApplication
  * @version
  * @description:
  */
-class App : BaseApplication() {
+class App : BaseApplication(), ContentDemoDependencies {
+    override fun contentViewModelFactory() = ContentListViewModel.factory(BannerContentRepository())
 
 
 }
