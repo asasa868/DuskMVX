@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,8 +17,21 @@ CHECKS = dict.fromkeys(gate.REQUIRED_CHECKS, "passed")
 
 
 class ReleaseGateTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.initial_temp_dirs = set(Path(tempfile.gettempdir()).glob("duskmvx-release-gate-*"))
+
+    @classmethod
+    def tearDownClass(cls):
+        current_temp_dirs = set(Path(tempfile.gettempdir()).glob("duskmvx-release-gate-*"))
+        if current_temp_dirs - cls.initial_temp_dirs:
+            raise AssertionError("测试产生了未清理的临时目录")
+        super().tearDownClass()
+
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="duskmvx-release-gate-"))
+        self.addCleanup(shutil.rmtree, self.root)
         self.manifest = self.root / "manifest.json"
         for suffix in (".pom", ".aar", ".module", "-sources.jar"):
             (self.root / ("candidate" + suffix)).write_bytes(b"candidate")
