@@ -1,12 +1,13 @@
-# Kotlin 插件式初始化（公开 1.4.0）
+# Kotlin 插件式初始化（公开 1.5.0）
 
-本页入口已随 JitPack `com.github.asasa868:DuskMVX:1.1.0` 公开发布，1.0.1 不含这些入口。按[接入说明](../../integration.md)添加 1.4.0 运行库；需要自动服务注册时添加同坐标的 `ksp` 分类器。[暮光阅读宿主 Application](../../../examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt) 固定消费公开 1.4.0 并校验 AAR 摘要；本地候选由发布流程夹具消费者验证。
+本页入口已随 JitPack `com.github.asasa868:DuskMVX:1.1.0` 公开发布，1.0.1 不含这些入口。按[接入说明](../../integration.md)添加 1.5.0 运行库；需要自动服务注册时添加同坐标的 `ksp` 分类器。[暮光阅读宿主 Application](../../../examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt) 固定消费公开 1.5.0 并校验 AAR 摘要；本地候选由发布流程夹具消费者验证。
 
 | 版本或环境 | 本页插件入口 | 实际验证范围 |
 | --- | --- | --- |
 | JitPack 1.0.1 | 不提供 | 使用原有初始化入口 |
 | JitPack 1.1.0 | 提供 | Kotlin 独立消费者，三配置 Debug/R8 六包，PESM10、Android 12 / API 31 |
 | JitPack 1.3.0 | 提供 | 三配置 Debug/R8 六包通过构建机 Android 14 / API 34 模拟器；每包服务、回调、日志和快照断言通过 |
+| JitPack 1.5.0 | 提供，接口相对 1.4.0 无新增 | 用法模块在公开 1.5.0 下于构建机 Android 14 / API 34 模拟器完成受控设备测试，55 条中 53 条通过，init.snapshot、init.repeat、init.ksp 三条均通过 |
 | JitPack 1.4.0 | 提供，接口相对 1.3.0 无新增 | 三配置完整单测与 Debug/R8 六包通过构建机 API 34 模拟器服务、回调、日志和快照断言 |
 | API 26、其他设备与工具链、Central | 不由本轮结果推断 | minSdk 声明不等于真机验收；Central 未核验 |
 
@@ -105,4 +106,4 @@ Provider 或 DawnApplication 的自动绑定可以先发生；新入口对同一
 
 ## 运行示例
 
-暮光阅读的 [WanApplication](../../../examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt) 保留普通 Application 并调用 DuskMVX.initialize；用法模块的 init.snapshot、init.repeat、init.ksp 条目分别读取快照、验证同配置幂等初始化和发现 UsageLifecycle。该示例固定校验公开坐标与摘要，不提供核心/日志配置变体或七类回调测试。历史 1.1.0 的 Debug 与启用 R8 的 Release 六包曾在 Android 12 / API 31 真机通过；当前 1.4.0 结果见接入说明。暮光阅读各条用法会验证其对应的公开调用，不将结果扩展为完整初始化生命周期覆盖。构建要求见[暮光阅读说明](../../../examples/wanandroid/README.md)，完整支持范围见[验证组合表](../../integration.md#已验证组合与已知限制)。其他设备、API 级别和配置不由此推断通过。
+暮光阅读的 [WanApplication](../../../examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt) 保留普通 Application 并调用 DuskMVX.initialize；用法模块的 init.snapshot、init.repeat、init.ksp 条目分别读取快照、验证同配置幂等初始化和发现 UsageLifecycle。该示例固定校验公开坐标与摘要，不提供核心/日志配置变体或七类回调测试。历史 1.1.0 的 Debug 与启用 R8 的 Release 六包曾在 Android 12 / API 31 真机通过；当前 1.5.0 结果见接入说明。暮光阅读各条用法会验证其对应的公开调用，不将结果扩展为完整初始化生命周期覆盖。构建要求见[暮光阅读说明](../../../examples/wanandroid/README.md)，完整支持范围见[验证组合表](../../integration.md#已验证组合与已知限制)。其他设备、API 级别和配置不由此推断通过。

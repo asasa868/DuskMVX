@@ -15,7 +15,7 @@
 
 ## 按项目阶段选择接入路径
 
-- **真实阅读应用与可点击用法：** 查看 [暮光阅读独立示例](examples/wanandroid/)，五个一级页面接入玩安卓全部 53 个开放接口，包含登录、服务端收藏、待办、消息、搜索和原文阅读，以及 [55 个可执行的公开能力条目](examples/wanandroid/usage/)。界面采用 Material 3 Expressive 风格主题与自适应组合布局，视图绑定承载组合入口；固定公开 1.4.0 并验证归档摘要。
+- **真实阅读应用与可点击用法：** 查看 [暮光阅读独立示例](examples/wanandroid/)，五个一级页面接入玩安卓全部 53 个开放接口，包含登录、服务端收藏、待办、消息、搜索和原文阅读，以及 [55 个可执行的公开能力条目](examples/wanandroid/usage/)。界面采用 Material 3 Expressive 风格主题与自适应组合布局，视图绑定承载组合入口；固定公开 1.5.0 并验证归档摘要。
 - **新建 Android 项目：** 可参考 [模块化应用入口](examples/modules/app/src/main/java/com/lzq/dusk/App.kt) 以 BaseApplication 启动；读取初始化结果可参考[暮光阅读用法条目 init.snapshot](examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt#L56)。
 - **既有项目：** 可参考[暮光阅读的宿主 Application](examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt)，保留普通 `Application` 并调用 `DuskMVX.initialize`；`DawnBridge.init` 路线已无可运行示例。
 - **查询完整公开面与中文用法：** 查看 [接入路径与能力目录](docs/integration.md)、[文件工具中文用法](docs/api/usage/file-remaining.zh-CN.md) 与 [加密/时间中文用法](docs/api/usage/public-encrypt-time.zh-CN.md) 与 [DawnBridge 余量 API 中文用法](docs/api/usage/bridge-extras.zh-CN.md) 与 [中文用法指南索引](docs/api/usage/README.md)；机器清单与历史审计资料仅保留在本地维护环境，不随仓库交付。
@@ -27,7 +27,7 @@
 
 暮光阅读固定校验公开坐标与 AAR 摘要，不接受本地候选参数。本地候选由发布流程的夹具消费者 `scripts/fixtures/consumer` 验证；工作流传入 `candidateVersion`、`candidateRepository`、`candidateAar`，夹具比对实际消费的归档并记录算出的摘要。
 
-## Kotlin 插件初始化（公开 1.4.0）
+## Kotlin 插件初始化（公开 1.5.0）
 
 1.1.0 基于 1.0.1 兼容新增 Kotlin 入口，通过显式 install 配置核心和可选日志，先冻结配置再安装；未安装日志不会隐式准备日志。详见[中文用法](docs/api/usage/plugin-initialization.zh-CN.md)、[暮光阅读宿主初始化](examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt)及其用法条目 init.snapshot、init.repeat、init.ksp。暮光阅读是唯一保留的独立消费者，固定校验公开坐标与归档摘要。
 
@@ -35,7 +35,7 @@
 
 1.5.0 交付[暮光阅读独立示例](examples/wanandroid/)及其[可点击用法模块](examples/wanandroid/usage/)，并移除四个独立消费者工程，examples 只保留模块示例与暮光阅读。Dawn 框架源码与公开接口相对 1.4.0 零改动，没有新增框架 API。
 
-公开 1.5.0 消费者验证通过前，示例默认依赖与公开接入摘要仍保留 1.4.0；源码候选版本已调整为 1.5.0。
+1.5.0 已于 2026-12-08 发布。暮光阅读在构建机隔离目录用公开坐标完成单测与 Debug、R8 构建，调试包在 API 34 模拟器上的 73 项受控设备测试完整重跑通过（第一次运行有一项挂起，经过见接入说明的 1.5.0 验证记录），默认依赖与固定摘要已切至 1.5.0。
 
 ## 1.4.0 历史发布
 
@@ -49,11 +49,11 @@
 
 ## 引入与渠道身份
 
-JitPack 已发布 `com.github.asasa868:DuskMVX:1.4.0`，运行库与处理器分别使用同一坐标的 AAR 和 `ksp` classifier。Maven Central 的 `io.github.asasa868:Dusk:<候选版本>` 仍是发布配置目标；未核验该渠道上传、解析及产物字节，不能与 JitPack 或本地候选证据互换。
+JitPack 已发布 `com.github.asasa868:DuskMVX:1.5.0`，运行库与处理器分别使用同一坐标的 AAR 和 `ksp` classifier。Maven Central 的 `io.github.asasa868:Dusk:<候选版本>` 仍是发布配置目标；未核验该渠道上传、解析及产物字节，不能与 JitPack 或本地候选证据互换。
 
-**1.4.0 已于 2026-12-07 发布**。公开 AAR SHA-256 为 `b5bb8cda45e598d670a47d3d614a2df7eed6d53d934368099aea01cdb5309666`，KSP 分类器为 `c48c4d4aa7bee438e2534b7be2f3015b4a83738be70a5e7d46d56f181ba2aab6`；两者均与 GitHub Release 对应资产逐字节一致。当前版本的消费者与设备验证范围见[接入说明](docs/integration.md#已验证组合与已知限制)，变更见 [Changelog](CHANGELOG.md)。
+**1.5.0 已于 2026-12-08 发布**。公开 AAR SHA-256 为 `b5bb8cda45e598d670a47d3d614a2df7eed6d53d934368099aea01cdb5309666`，KSP 分类器为 `dc7c791ac5989341b4e1137e828c1a03751b4313d5e1512e68e497aa46d5d9f7`；两者均与 GitHub Release 对应资产逐字节一致。当前版本的消费者与设备验证范围见[接入说明](docs/integration.md#已验证组合与已知限制)，变更见 [Changelog](CHANGELOG.md)。
 
-使用公开 1.4.0 时保留 JitPack 仓库：
+使用公开 1.5.0 时保留 JitPack 仓库：
 
 ```kotlin
 repositories {
@@ -63,7 +63,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.asasa868:DuskMVX:1.4.0")
+    implementation("com.github.asasa868:DuskMVX:1.5.0")
 }
 ```
 
@@ -71,7 +71,7 @@ dependencies {
 
 ```kotlin
 dependencies {
-    ksp("com.github.asasa868:DuskMVX:1.4.0:ksp")
+    ksp("com.github.asasa868:DuskMVX:1.5.0:ksp")
 }
 ```
 

@@ -12,8 +12,8 @@ val dawnAar by configurations.creating { isTransitive = false }
 dependencies {
     api(platform("androidx.compose:compose-bom:2026.11.01"))
     api("androidx.compose.material3:material3:1.5.0")
-    api("com.github.asasa868:DuskMVX:1.4.0")
-    add(dawnAar.name, "com.github.asasa868:DuskMVX:1.4.0@aar")
+    api("com.github.asasa868:DuskMVX:1.5.0")
+    add(dawnAar.name, "com.github.asasa868:DuskMVX:1.5.0@aar")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
@@ -21,7 +21,7 @@ dependencies {
 }
 tasks.register("verifyPublishedCoordinate") {
     doLast {
-        val coordinate = "com.github.asasa868:DuskMVX:1.4.0"
+        val coordinate = "com.github.asasa868:DuskMVX:1.5.0"
         val digest = MessageDigest.getInstance("SHA-256").digest(dawnAar.singleFile.readBytes()).joinToString("") { "%02x".format(it) }
         check(digest == "b5bb8cda45e598d670a47d3d614a2df7eed6d53d934368099aea01cdb5309666") { "公开归档摘要不符：$digest" }
         val reports = layout.buildDirectory.dir("reports/identity").get().asFile.apply { mkdirs() }
