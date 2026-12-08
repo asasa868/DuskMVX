@@ -1,0 +1,94 @@
+package com.example.duskmvx.wanandroid
+
+import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import com.example.duskmvx.wanandroid.core.*
+import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import org.junit.*
+import org.junit.Assert.*
+import java.io.File
+
+/** 新阅读器的正文、即时字号、失败、超时、返回与释放必须在设备上成立。 */
+class WebReaderDeviceTest {
+    @get:Rule val compose=createEmptyComposeRule()
+    private lateinit var backend:MockWanServer
+    private var scenario:ActivityScenario<MainActivity>?=null
+    private val instrumentation=InstrumentationRegistry.getInstrumentation()
+    private val app get()=instrumentation.targetContext.applicationContext as WanApplication
+    @Before fun setup(){backend=MockWanServer();app.storage.updateSettings{WanSettings(darkMode="light")};app.storage.saveUser(User());app.cookies.clear()}
+    @After fun cleanup(){scenario?.close();backend.close()}
+    private fun launch(){scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));compose.waitUntil(15000){compose.onAllNodesWithTag(WanTestTags.ARTICLE+1).fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1));compose.onNodeWithTag(WanTestTags.ARTICLE+1).performClick()}
+    private fun status(value:String,timeout:Long=15000){compose.waitUntil(timeout){compose.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty()}}
+    private fun web(view:View):WebView?=if(view is WebView)view else if(view is ViewGroup)(0 until view.childCount).firstNotNullOfOrNull{web(view.getChildAt(it))}else null
+    private fun capture(name:String){compose.waitForIdle();android.os.SystemClock.sleep(400);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);assertTrue(device.takeScreenshot(File(dir,"$name.png")));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
+    @Test fun bodyAndSettingsAreLiveAndLeavingReleasesView(){
+        launch();status("原文加载完成");capture("T7-reader-light")
+        var before:WebView?=null
+        scenario!!.onActivity{before=web(it.window.decorView);assertNotNull(before);assertTrue(before!!.settings.javaScriptEnabled);assertFalse(before!!.settings.allowFileAccess);assertFalse(before!!.settings.allowContentAccess)}
+        app.storage.updateSettings{it.copy(textZoom=140,darkMode="dark")};compose.waitForIdle();scenario!!.onActivity{assertEquals(140,web(it.window.decorView)!!.settings.textZoom)};capture("T7-reader-dark")
+        compose.onNodeWithTag(WanTestTags.BACK).performClick();compose.onNodeWithTag(WanTestTags.NAV+0).assertIsSelected();compose.waitForIdle();assertNull(before!!.parent)
+    }
+    @Test fun httpErrorHasRecoveryAndDoesNotCoverNavigation(){
+        backend.webStatus.set(503);launch();status("原文服务器返回 503，请重试");capture("T7-http-error")
+        backend.webStatus.set(200);compose.onNodeWithTag(WanTestTags.READER_RETRY).performClick();status("原文加载完成");capture("T7-http-recovered")
+    }
+    @Test fun timeoutCanRetryWithFreshView(){
+        backend.webDelay.set(24000);launch();status("原文加载超时（20 秒），请重试",30000);capture("T7-timeout")
+        backend.webDelay.set(0);compose.onNodeWithTag(WanTestTags.READER_RETRY).performClick();status("原文加载完成");capture("T7-timeout-recovered")
+    }
+    @Test fun loadingDoesNotBlockBack(){backend.webDelay.set(24000);launch();compose.onNodeWithTag(WanTestTags.BACK).performClick();compose.onNodeWithTag(WanTestTags.NAV+0).assertIsSelected();capture("T7-returned-loading")}
+    @Test fun mainDocumentFailureAfterHistoryAllowsToolbarAndSystemBack(){
+        for(systemBack in listOf(false,true)) {
+            backend.webStatus.set(200);launch();status("原文加载完成")
+            scenario!!.onActivity { web(it.window.decorView)!!.loadUrl(backend.base+"web/history") }
+            compose.waitUntil(15000){backend.paths.any{it=="/web/history"}}
+            var hasHistory=false
+            // 历史条目提交后仍可能在加载，等正文完成后再注入下一次主文档失败。
+            compose.waitUntil(15000){scenario!!.onActivity{val page=web(it.window.decorView);hasHistory=page?.canGoBack()==true && page.url==backend.base+"web/history" && page.progress==100};hasHistory}
+            status("原文加载完成")
+            backend.webStatus.set(503)
+            scenario!!.onActivity { web(it.window.decorView)!!.loadUrl(backend.base+"web/failure") }
+            status("原文服务器返回 503，请重试");compose.waitForIdle()
+            capture("review-reader-history-error-"+systemBack)
+            if(systemBack)UiDevice.getInstance(instrumentation).pressBack() else compose.onNodeWithTag(WanTestTags.BACK).performClick()
+            compose.waitUntil(5000){compose.onAllNodesWithTag(WanTestTags.NAV+0).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithTag(WanTestTags.NAV+0).assertIsSelected()
+            scenario!!.close();scenario=null
+        }
+    }
+    @Test fun recreatedThemeKeepsTheCurrentWebViewAndBackWorks(){
+        launch();status("原文加载完成")
+        app.storage.updateSettings{it.copy(darkMode="dark")}
+        compose.waitForIdle();status("原文加载完成")
+        scenario!!.onActivity{assertNotNull(web(it.window.decorView));web(it.window.decorView)!!.loadUrl(backend.base+"web/theme-history")}
+        var canBack=false
+        compose.waitUntil(15000){scenario!!.onActivity{canBack=web(it.window.decorView)?.canGoBack()==true};canBack}
+        compose.onNodeWithTag(WanTestTags.BACK).performClick()
+        compose.waitUntil(10000){var isStart=false;scenario!!.onActivity{isStart=web(it.window.decorView)?.url==backend.base+"web/ok?id=1"};isStart}
+        compose.onNodeWithTag(WanTestTags.BACK).performClick()
+        compose.onNodeWithTag(WanTestTags.NAV+0).assertIsSelected()
+    }
+    @Test fun tutorialNextAndPreviousKeepTheCurrentInstanceForHistoryBack(){
+        launch();status("原文加载完成");compose.onNodeWithTag(WanTestTags.BACK).performClick()
+        compose.onNodeWithTag(WanTestTags.NAV+1).performClick();compose.onNodeWithTag(WanTestTags.TAB+"1-2").performClick()
+        compose.waitUntil(10000){compose.onAllNodesWithText("移动开发").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("移动开发").performClick()
+        compose.waitUntil(10000){compose.onAllNodesWithTag(WanTestTags.ARTICLE+1).fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithTag(WanTestTags.ARTICLE+1).performClick();status("原文加载完成")
+        for((button,theme) in listOf("reader-next" to "light","reader-previous" to "dark")){
+            app.storage.updateSettings{it.copy(darkMode=theme)};compose.onNodeWithTag(button).performClick();status("原文加载完成")
+            scenario!!.onActivity{web(it.window.decorView)!!.loadUrl(backend.base+"web/tutorial-"+theme)}
+            compose.waitUntil(15000){var ready=false;scenario!!.onActivity{ready=web(it.window.decorView)?.canGoBack()==true};ready}
+            capture("review-tutorial-reader-"+theme);compose.onNodeWithTag(WanTestTags.BACK).performClick()
+            compose.waitUntil(10000){var ready=false;scenario!!.onActivity{ready=web(it.window.decorView)?.url==backend.base+"web/ok?id="+(if(button=="reader-next")2 else 1)};ready}
+        }
+        compose.onNodeWithTag(WanTestTags.BACK).performClick();compose.onNodeWithTag(WanTestTags.ARTICLE+1).assertExists()
+    }
+}

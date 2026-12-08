@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/test_network_security">
+        <activity android:name=".DesignReviewActivity" android:exported="true" />
+    </application>
+</manifest>

@@ -1,0 +1,53 @@
+articles GET article/list/{page}/json p:page q:cid q:author q:order_type
+banners GET banner/json
+friends GET friend/json
+hotkeys GET hotkey/json
+top GET article/top/json
+tree GET tree/json
+navigation GET navi/json
+projectTree GET project/tree/json
+projects GET project/list/{page}/json p:page q:cid
+login POST user/login f:username f:password
+register POST user/register f:username f:password f:repassword
+logout GET user/logout/json
+collections GET lg/collect/list/{page}/json p:page
+collect POST lg/collect/{id}/json p:id
+addCollection POST lg/collect/add/json f:title f:author f:link
+updateCollection POST lg/collect/user_article/update/{id}/json p:id f:title f:author f:link
+uncollectOrigin POST lg/uncollect_originId/{id}/json p:id
+uncollect POST lg/uncollect/{id}/json p:id f:originId
+userTools GET lg/collect/usertools/json
+addTool POST lg/collect/addtool/json f:name f:link
+updateTool POST lg/collect/updatetool/json f:id f:name f:link
+deleteTool POST lg/collect/deletetool/json f:id
+search POST article/query/{page}/json p:page f:k
+addTodo POST lg/todo/add/json f:title f:content f:date f:type f:priority
+updateTodo POST lg/todo/update/{id}/json p:id f:title f:content f:date f:status f:type f:priority
+deleteTodo POST lg/todo/delete/{id}/json p:id
+doneTodo POST lg/todo/done/{id}/json p:id f:status
+todos GET lg/todo/v2/list/{page}/json p:page q:status q:type q:priority q:orderby
+ranking GET coin/rank/{page}/json p:page
+coinInfo GET lg/coin/userinfo/json
+coins GET lg/coin/list/{page}/json p:page
+square GET user_article/list/{page}/json p:page
+shares GET user/{id}/share_articles/{page}/json p:id p:page
+privateArticles GET user/lg/private_articles/{page}/json p:page
+deleteShare POST lg/user_article/delete/{id}/json p:id
+addShare POST lg/user_article/add/json f:title f:link
+questions GET wenda/list/{page}/json p:page
+comments GET wenda/comments/{id}/json p:id
+userInfo GET user/lg/userinfo/json
+unreadCount GET message/lg/count_unread/json
+unread GET message/lg/unread_list/{page}/json p:page
+read GET message/lg/readed_list/{page}/json p:page
+wxChapters GET wxarticle/chapters/json
+wxArticles GET wxarticle/list/{id}/{page}/json p:id p:page q:k
+latestProjects GET article/listproject/{page}/json p:page
+tools GET tools/list/json
+tutorials GET chapter/547/sublist/json
+harmony GET harmony/index/json
+popularQuestions GET popular/wenda/json
+columns GET popular/column/json
+routes GET popular/route/json
+mavenPackages GET maven_pom/package/json
+mavenSearch GET maven_pom/search/json q:k

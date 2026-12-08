@@ -15,6 +15,7 @@
 
 ## 按项目阶段选择接入路径
 
+- **真实阅读应用与可点击用法：** 查看 [暮光阅读独立示例](examples/wanandroid/)，五个一级页面接入玩安卓全部 53 个开放接口，包含登录、服务端收藏、待办、消息、搜索和原文阅读，以及 [55 个可执行的公开能力条目](examples/wanandroid/usage/)。界面采用 Material 3 Expressive 风格主题与自适应组合布局，视图绑定承载组合入口；固定公开 1.4.0 并验证归档摘要。
 - **新建 Android 项目：** 使用 [完整可编译的快速开始消费者](examples/quick-start/)，其独立构建文件默认依赖公开坐标 com.github.asasa868:DuskMVX:1.4.0，以 BaseApplication 启动并在页面显示初始化结果。
 - **既有项目：** 使用 [保留 Application 与原生页面的渐进接入消费者](examples/gradual-integration/)，仅在既有 Application 的初始化序列里调用 DawnBridge.init，再按需查询网络状态；既有页面基类和请求实现不需迁移。
 - **查询完整公开面与中文用法：** 查看 [接入路径与能力目录](docs/integration.md)、[文件工具中文用法](docs/api/usage/file-remaining.zh-CN.md) 与 [加密/时间中文用法](docs/api/usage/public-encrypt-time.zh-CN.md) 与 [DawnBridge 余量 API 中文用法](docs/api/usage/bridge-extras.zh-CN.md) 与 [中文用法指南索引](docs/api/usage/README.md)；机器清单与历史审计资料仅保留在本地维护环境，不随仓库交付。
