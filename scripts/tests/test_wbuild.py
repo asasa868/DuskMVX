@@ -43,6 +43,8 @@ class SourceBoundaryTest(unittest.TestCase):
     def test_caches_local_settings_and_signing_files_are_excluded(self):
         names = (".git/config", ".idea/misc.xml", "app/build/classes/A.class", "auto-service-ksp/bin/A.class",
                  ".gradle/cache.bin", "local.properties", ".env.production", "signing/release.jks",
+                 ".claude/workflow/evidence/run/screen.png", ".claude/workflow/说明.md",
+                 "examples/app/.claude/settings.json", ".codegraph/codegraph.db",
                  "signing/release.KEY", "signing/secring.gpg", "nested/.wbuild/config")
         for name in names:
             with self.subTest(name=name):
@@ -209,6 +211,10 @@ class ForwardingTest(unittest.TestCase):
         self.assertEqual(arguments, json.loads(base64.b64decode(encoded)))
 
     def test_source_archive_excludes_private_files_and_symlink_targets(self):
+        (self.root / ".claude/workflow/evidence/run").mkdir(parents=True)
+        (self.root / ".claude/workflow/evidence/run/screen.png").write_bytes(b"fake screenshot")
+        (self.root / ".codegraph").mkdir()
+        (self.root / ".codegraph/codegraph.db").write_bytes(b"fake index")
         outside = Path(self.directory.name) / "outside-secret"
         outside.write_text("不可同步", encoding="utf-8")
         (self.root / "linked-secret").symlink_to(outside)
@@ -219,6 +225,8 @@ class ForwardingTest(unittest.TestCase):
         self.assertNotIn("signing/release.jks", names)
         self.assertNotIn("linked-secret", names)
         self.assertNotIn("logs/session.log", names)
+        self.assertNotIn(".claude/workflow/evidence/run/screen.png", names)
+        self.assertNotIn(".codegraph/codegraph.db", names)
 
     def test_source_archive_is_retained_and_bound_to_manifest_and_remote_hash_check(self):
         self.assertEqual(0, self.invoke(["help"]))

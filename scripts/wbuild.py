@@ -13,7 +13,7 @@ import sys
 import tarfile
 import uuid
 
-EXCLUDED = {'.git', '.gradle', '.idea', '.kotlin', 'build', 'bin', 'maven', '.wbuild', '__pycache__'}
+EXCLUDED = {'.claude', '.codegraph', '.git', '.gradle', '.idea', '.kotlin', 'build', 'bin', 'maven', '.wbuild', '__pycache__'}
 SECRET_SUFFIXES = {'.jks', '.keystore', '.p12', '.pfx', '.gpg', '.key', '.pem'}
 SECRET_NAMES = {'local.properties', 'credentials.properties', 'secrets.properties', 'key.properties'}
 SENSITIVE_PROPERTY = re.compile(r'password|passwd|passphrase|pwd|token|secret|credential|privatekey|apikey|accesskey|signingkey|username', re.IGNORECASE)
@@ -60,7 +60,7 @@ def credential_arguments_allowed(arguments):
 
 
 def include_source(path):
-    """仅同步可移植源码，排除本机设置、缓存和签名材料。"""
+    """仅同步可移植源码，排除本机设置、本机笔记与索引、缓存和签名材料。"""
     value = PurePosixPath(path)
     return (not any(part in EXCLUDED for part in value.parts)
             and value.name.lower() not in SECRET_NAMES
