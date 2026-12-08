@@ -16,26 +16,26 @@
 ## 按项目阶段选择接入路径
 
 - **真实阅读应用与可点击用法：** 查看 [暮光阅读独立示例](examples/wanandroid/)，五个一级页面接入玩安卓全部 53 个开放接口，包含登录、服务端收藏、待办、消息、搜索和原文阅读，以及 [55 个可执行的公开能力条目](examples/wanandroid/usage/)。界面采用 Material 3 Expressive 风格主题与自适应组合布局，视图绑定承载组合入口；固定公开 1.4.0 并验证归档摘要。
-- **新建 Android 项目：** 使用 [完整可编译的快速开始消费者](examples/quick-start/)，其独立构建文件默认依赖公开坐标 com.github.asasa868:DuskMVX:1.4.0，以 BaseApplication 启动并在页面显示初始化结果。
-- **既有项目：** 使用 [保留 Application 与原生页面的渐进接入消费者](examples/gradual-integration/)，仅在既有 Application 的初始化序列里调用 DawnBridge.init，再按需查询网络状态；既有页面基类和请求实现不需迁移。
+- **新建 Android 项目：** 可参考 [模块化应用入口](examples/modules/app/src/main/java/com/lzq/dusk/App.kt) 以 BaseApplication 启动；读取初始化结果可参考[暮光阅读用法条目 init.snapshot](examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt#L56)。
+- **既有项目：** 可参考[暮光阅读的宿主 Application](examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt)，保留普通 `Application` 并调用 `DuskMVX.initialize`；`DawnBridge.init` 路线已无可运行示例。
 - **查询完整公开面与中文用法：** 查看 [接入路径与能力目录](docs/integration.md)、[文件工具中文用法](docs/api/usage/file-remaining.zh-CN.md) 与 [加密/时间中文用法](docs/api/usage/public-encrypt-time.zh-CN.md) 与 [DawnBridge 余量 API 中文用法](docs/api/usage/bridge-extras.zh-CN.md) 与 [中文用法指南索引](docs/api/usage/README.md)；机器清单与历史审计资料仅保留在本地维护环境，不随仓库交付。
-- **查看仓库示例：** Gradle 示例模块位于 `examples/modules`（`app`、`login`、`main-compose`）；两个独立消费者工程是 `examples/quick-start` 与 `examples/gradual-integration`。
+- **查看仓库示例：** Gradle 示例模块位于 `examples/modules`（`app`、`login`、`main-compose`）；唯一保留的独立消费者工程是 `examples/wanandroid`。
 
-在复制出的消费者目录中使用标准 Wrapper：
+在仓库根目录运行暮光阅读的公开坐标与摘要校验、单元测试，以及调试与发布两种组装：
 
-    ./gradlew :app:verifyPublishedCoordinate :app:testDebugUnitTest :app:assembleDebug
+    bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
 
-两条消费者默认校验公开 AAR SHA-256 与解析坐标，不使用 project(:dawn)。本地候选 `io.github.asasa868:Dusk:<候选版本>` 需显式传入 candidateVersion/candidateSha256/candidateAar/candidateRepository 四个参数，未发布前不能与公开层混用。
+暮光阅读固定校验公开坐标与 AAR 摘要，不接受本地候选参数。本地候选由发布流程的夹具消费者 `scripts/fixtures/consumer` 验证；工作流传入 `candidateVersion`、`candidateRepository`、`candidateAar`，夹具比对实际消费的归档并记录算出的摘要。
 
 ## Kotlin 插件初始化（公开 1.4.0）
 
-1.1.0 基于 1.0.1 兼容新增 Kotlin 入口，通过显式 install 配置核心和可选日志，先冻结配置再安装；未安装日志不会隐式准备日志。详见[中文用法](docs/api/usage/plugin-initialization.zh-CN.md)与[独立可运行示例](examples/plugin-initialization/)。四条独立消费者现默认使用公开 JitPack 1.4.0；三个普通或插件示例固定校验实际产物摘要，对照消费者通过显式 dawnSha256 参数校验归档。
+1.1.0 基于 1.0.1 兼容新增 Kotlin 入口，通过显式 install 配置核心和可选日志，先冻结配置再安装；未安装日志不会隐式准备日志。详见[中文用法](docs/api/usage/plugin-initialization.zh-CN.md)、[暮光阅读宿主初始化](examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt)及其用法条目 init.snapshot、init.repeat、init.ksp。暮光阅读是唯一保留的独立消费者，固定校验公开坐标与归档摘要。
 
 ## 1.4.0 Compose 渐进接入版
 
-1.4.0 交付 Compose 列表页面、ViewBinding 对照页面、共享业务模型、渐进接入配方及[独立对照消费者](examples/compose-migration/)。Dawn 框架源码与公开接口相对 1.3.0 零改动，没有新增框架 API；页面复用现有状态、一次性效果与任务接口。用法见[Compose 渐进接入配方](docs/compose-progressive-integration.zh-CN.md)。
+1.4.0 交付 Compose 列表页面、ViewBinding 对照页面、共享业务模型、渐进接入配方及独立对照消费者（该工程其后已移除）。Dawn 框架源码与公开接口相对 1.3.0 零改动，没有新增框架 API；页面复用现有状态、一次性效果与任务接口。用法见[Compose 渐进接入配方](docs/compose-progressive-integration.zh-CN.md)。
 
-1.4.0 已于 2026-12-07 发布。四条独立消费者在构建机隔离目录完成公开坐标验证，默认依赖与固定摘要已切至 1.4.0；调试与压缩包均通过 API 34 模拟器冒烟。
+1.4.0 已于 2026-12-07 发布。四条独立消费者在构建机隔离目录完成公开坐标验证，默认依赖与固定摘要已切至 1.4.0；调试与压缩包均通过 API 34 模拟器冒烟，原四个独立消费者工程已移除。
 
 ## 1.3.0 历史发布
 

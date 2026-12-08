@@ -2,7 +2,7 @@
 
 本文按用户用途整理 `DawnBridge` 的 83 个候选 ID（73 个函数与 10 个属性短标签）的用途、初始化依赖、完整调用、参数、预期与已知边界。内容取自真实测试源码，以公开 1.0.1 为接入基线；具体行为验证状态与覆盖结果以绑定实际依赖的报告为准。
 
-公开接入坐标为 `com.github.asasa868:DuskMVX:1.0.1`；本地候选使用显式隔离仓库，与公开产物分开验证。示例均来自 `examples/gradual-integration` 的真实消费者测试。
+公开接入坐标为 `com.github.asasa868:DuskMVX:1.0.1`；本地候选使用显式隔离仓库，与公开产物分开验证。本文改写后的可运行入口仅指向暮光阅读用法模块；原独立消费者测试已随示例瘦身移除，当前没有可运行的对应测试。
 
 
 ## 页面与生命周期
@@ -40,7 +40,6 @@ assertEquals(
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 主线程同步查询或触发生命周期；结束时关闭活动状态夹具并销毁自有活动。基础上下文反向定位活动的假设仍待原始运行结果。
 
-**示例入口**：[globalAndActivityCallbacksRunInScopeThenLifecycleEventOrder](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeActivityExtrasTest.kt)
 
 ### 2. addActivityLifecycleCallbacks
 
@@ -74,7 +73,6 @@ assertEquals(
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 主线程同步查询或触发生命周期；结束时关闭活动状态夹具并销毁自有活动。基础上下文反向定位活动的假设仍待原始运行结果。
 
-**示例入口**：[globalAndActivityCallbacksRunInScopeThenLifecycleEventOrder](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeActivityExtrasTest.kt)
 
 ### 3. finishAllActivities
 
@@ -102,7 +100,6 @@ assertTrue(first.isFinishing)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 主线程同步查询或触发生命周期；结束时关闭活动状态夹具并销毁自有活动。基础上下文反向定位活动的假设仍待原始运行结果。
 
-**示例入口**：[finishAllActivitiesFinishesEveryLiveRegisteredActivity](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeActivityExtrasTest.kt)
 
 ### 4. getActivityByContext
 
@@ -133,7 +130,6 @@ assertSame(activity, DawnBridge.getActivityByContext(activity))
 - 已修正原基础上下文可以反向还原活动的非法夹具假设；原失败保留，当前源码未重跑。
 - 同步查询；活动由既有夹具真实创建并在结束时关闭，新增正向包装不修改框架状态。
 
-**示例入口**：[activityContextAndLivenessProxiesReturnActualActivityState](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeActivityExtrasTest.kt)
 
 ### 5. getLauncherActivity
 
@@ -165,7 +161,6 @@ assertEquals(targetClass, DawnBridge.getLauncherActivity(targetPackage))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步构造并检查意图，不实际拨号、安装、卸载或发短信。重启仅触发沙箱启动记录；临时安装文件经所有权核对后移入系统回收站。
 
-**示例入口**：[installedPackageLaunchUsesResolvedLauncherComponent](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeIntentExtrasTest.kt)
 
 ### 6. isActivityAlive
 
@@ -196,7 +191,7 @@ assertTrue(DawnBridge.isActivityAlive(activity))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 主线程同步查询或触发生命周期；结束时关闭活动状态夹具并销毁自有活动。基础上下文反向定位活动的假设仍待原始运行结果。
 
-**示例入口**：[activityContextAndLivenessProxiesReturnActualActivityState](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeActivityExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `components.activity`（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 ### 7. relaunchApp
 
@@ -225,7 +220,6 @@ assertEquals(ComponentName(app.packageName, targetClass), launched!!.component)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步构造并检查意图，不实际拨号、安装、卸载或发短信。重启仅触发沙箱启动记录；临时安装文件经所有权核对后移入系统回收站。
 
-**示例入口**：[relaunchAppStartsResolvedApplicationWithClearTaskFlags](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeIntentExtrasTest.kt)
 
 ### 8. removeActivityLifecycleCallbacks
 
@@ -256,7 +250,6 @@ assertEquals(listOf("global:ON_PAUSE", "global:paused"), events)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 主线程同步查询或触发生命周期；结束时关闭活动状态夹具并销毁自有活动。基础上下文反向定位活动的假设仍待原始运行结果。
 
-**示例入口**：[removeActivityOverloadStopsLocalCallbacksWithoutRemovingGlobalCallbacks](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeActivityExtrasTest.kt)
 
 ### 9. removeActivityLifecycleCallbacks
 
@@ -288,7 +281,6 @@ assertEquals(listOf("sibling:ON_PAUSE", "sibling:paused", "global:ON_PAUSE", "gl
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 主线程同步查询或触发生命周期；结束时关闭活动状态夹具并销毁自有活动。基础上下文反向定位活动的假设仍待原始运行结果。
 
-**示例入口**：[removingOneActivityCallbackLeavesSiblingAndGlobalListenersActive](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeActivityExtrasTest.kt)
 
 ### 10. removeActivityLifecycleCallbacks
 
@@ -319,7 +311,6 @@ assertEquals(listOf("retained:ON_PAUSE", "retained:paused"), events)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 主线程同步查询或触发生命周期；结束时关闭活动状态夹具并销毁自有活动。基础上下文反向定位活动的假设仍待原始运行结果。
 
-**示例入口**：[removedGlobalListenerStopsReceivingLaterLifecycleEvents](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeActivityExtrasTest.kt)
 
 ### 11. startHomeActivity
 
@@ -347,7 +338,6 @@ assertEquals(Intent.ACTION_MAIN, launched.action)
 - 空活动栈且初始前台标志保持原前置；空栈场景需要运行时回退，不通过先创建或后台化活动规避。
 - 主线程同步查询或触发生命周期；结束时关闭活动状态夹具并销毁自有活动。基础上下文反向定位活动的假设仍待原始运行结果。
 
-**示例入口**：[startHomeActivityRequestsHomeActionWithNewTaskFlag](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeActivityExtrasTest.kt)
 
 
 ## 图片转换
@@ -381,7 +371,6 @@ assertEquals(2, defaultDecoded.width)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[bitmap2BytesOverloadsEncodeDefaultPngAndRequestedJpeg](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeImageExtrasTest.kt)
 
 ### 13. bitmap2Bytes
 
@@ -414,7 +403,6 @@ assertEquals(2, jpegDecoded.width)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。目前没有编码格式及质量参数的独立断言。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[bitmap2BytesOverloadsEncodeDefaultPngAndRequestedJpeg](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeImageExtrasTest.kt)
 
 ### 14. bitmap2Drawable
 
@@ -445,7 +433,6 @@ assertEquals(Color.RED, decoded.getPixel(0, 0))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[bitmap2DrawablePreservesSourceBitmapPixels](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeImageExtrasTest.kt)
 
 ### 15. bytes2Bitmap
 
@@ -476,7 +463,6 @@ assertEquals(Color.RED, decoded.getPixel(0, 0))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[bytes2BitmapDecodesFixedPngAndReturnsNullForEmptyInput](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeImageExtrasTest.kt)
 
 ### 16. bytes2Drawable
 
@@ -507,7 +493,6 @@ assertEquals(Color.RED, decoded.getPixel(0, 0))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[bytes2DrawableDecodesDimensionsAndVisibleColor](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeImageExtrasTest.kt)
 
 ### 17. drawable2Bitmap
 
@@ -538,7 +523,6 @@ assertEquals(Color.MAGENTA, bitmap.getPixel(0, 0))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[drawable2BitmapRendersColorDrawableIntoOnePixelBitmap](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeImageExtrasTest.kt)
 
 ### 18. drawable2Bytes
 
@@ -569,7 +553,6 @@ assertEquals(Color.RED, defaultDecoded.getPixel(0, 0))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[drawable2BytesOverloadsEncodeDefaultPngAndRequestedJpeg](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeImageExtrasTest.kt)
 
 ### 19. drawable2Bytes
 
@@ -602,7 +585,6 @@ assertEquals(2, jpegDecoded.width)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。目前没有编码格式及质量参数的独立断言。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[drawable2BytesOverloadsEncodeDefaultPngAndRequestedJpeg](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeImageExtrasTest.kt)
 
 
 ## 文件与流
@@ -637,7 +619,6 @@ assertEquals(source, DawnBridge.bytes2Object(bytes))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[serializableConversionsRoundTripValueAndRejectMalformedBytes](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
 
 ### 21. bytes2Parcelable
 
@@ -669,7 +650,6 @@ assertEquals(expected, actual)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[parcelableBridgeRoundTripsAndroidRect](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 22. createFileByDeleteOldFile
 
@@ -701,7 +681,6 @@ assertEquals(0L, nested.length())
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[createDirectoryFileAndDeleteOldFileAffectOnlyOwnedPaths](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
 
 ### 23. createOrExistsFile
 
@@ -733,7 +712,7 @@ assertTrue(nested.isFile)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[createDirectoryFileAndDeleteOldFileAffectOnlyOwnedPaths](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `file.roundtrip`（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 ### 24. file2Uri
 
@@ -765,7 +744,6 @@ assertEquals(expectedCacheUri(directory, target.name), uri)
 - 设备待验证；安装授权名运行时缺陷与空栈回退仍是已知边界，尚无设备通过结果。
 - 同步读写真实自有文件；提供方及内容解析器走实际安卓实现，读取流在使用后关闭。方法结束保留自有缓存证据并输出规范路径，由调用方在任务结束时卸载清理，不永久删除或执行宿主回收命令。
 
-**示例入口**：[fileUriBridgeRoundTripsTheSameAppOwnedFile](../../../examples/gradual-integration/app/src/androidTest/java/com/example/duskmvx/catalog/bridgeextras/BridgeProviderDeviceTest.kt)
 
 ### 25. getFileByPath
 
@@ -797,7 +775,6 @@ assertEquals(target, DawnBridge.getFileByPath(target.absolutePath))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[filePathExistenceAndChannelReadWriteReturnExpectedBytes](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
 
 ### 26. input2OutputStream
 
@@ -829,7 +806,6 @@ assertArrayEquals(byteArrayOf(4, 5, 6), output.toByteArray())
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[streamConversionsPreserveBytesLinesAndCloseInputs](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
 
 ### 27. inputStream2Bytes
 
@@ -861,7 +837,6 @@ assertArrayEquals(payload, DawnBridge.inputStream2Bytes(bytesInput))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[streamConversionsPreserveBytesLinesAndCloseInputs](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
 
 ### 28. inputStream2Lines
 
@@ -894,7 +869,6 @@ assertEquals(listOf("one", "two"), DawnBridge.inputStream2Lines(linesInput, "UTF
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[streamConversionsPreserveBytesLinesAndCloseInputs](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
 
 ### 29. isFileExists
 
@@ -926,7 +900,6 @@ assertTrue(DawnBridge.isFileExists(target))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[filePathExistenceAndChannelReadWriteReturnExpectedBytes](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
 
 ### 30. parcelable2Bytes
 
@@ -957,7 +930,6 @@ assertEquals(expected, actual)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[parcelableBridgeRoundTripsAndroidRect](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 31. readFile2Bytes
 
@@ -989,7 +961,6 @@ assertArrayEquals(payload, DawnBridge.readFile2Bytes(target))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[filePathExistenceAndChannelReadWriteReturnExpectedBytes](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
 
 ### 32. runOnUiThread
 
@@ -1020,7 +991,7 @@ assertEquals(listOf(7), values)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[runOnUiThreadExecutesImmediatelyOnThePausedMainLooper](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `thread.main`（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 ### 33. runOnUiThreadDelayed
 
@@ -1052,7 +1023,6 @@ assertEquals(listOf(7), values)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[runOnUiThreadDelayedWaitsForTheRequestedMainLooperDelay](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
 
 ### 34. serializable2Bytes
 
@@ -1084,7 +1054,6 @@ assertEquals(source, DawnBridge.bytes2Object(bytes))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[serializableConversionsRoundTripValueAndRejectMalformedBytes](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
 
 ### 35. uri2File
 
@@ -1116,7 +1085,6 @@ assertEquals(target.canonicalFile, restored.canonicalFile)
 - 设备待验证；安装授权名运行时缺陷与空栈回退仍是已知边界，尚无设备通过结果。
 - 同步读写真实自有文件；提供方及内容解析器走实际安卓实现，读取流在使用后关闭。方法结束保留自有缓存证据并输出规范路径，由调用方在任务结束时卸载清理，不永久删除或执行宿主回收命令。
 
-**示例入口**：[fileUriBridgeRoundTripsTheSameAppOwnedFile](../../../examples/gradual-integration/app/src/androidTest/java/com/example/duskmvx/catalog/bridgeextras/BridgeProviderDeviceTest.kt)
 
 ### 36. writeFileFromBytes
 
@@ -1149,7 +1117,6 @@ assertArrayEquals(payload, DawnBridge.readFile2Bytes(target))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。目前写入结果通过另一代理读取，尚无标准文件读取交叉检查。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[filePathExistenceAndChannelReadWriteReturnExpectedBytes](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
 
 ### 37. writeFileFromIS
 
@@ -1182,7 +1149,6 @@ assertEquals("gamma", target.readText())
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[stringAppendAndInputStreamWritesPersistExactTextAndCloseStream](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
 
 ### 38. writeFileFromString
 
@@ -1216,7 +1182,7 @@ assertEquals("alpha+beta", target.readText())
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[stringAppendAndInputStreamWritesPersistExactTextAndCloseStream](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `file.roundtrip`（演示的是 `FileIOUtils` 按文件对象读写的重载，本节描述的是门面按路径写入的重载）（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 
 ## 应用与系统意图
@@ -1251,7 +1217,6 @@ assertEquals(Intent.ACTION_CALL, call.action)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步构造并检查意图，不实际拨号、安装、卸载或发短信。重启仅触发沙箱启动记录；临时安装文件经所有权核对后移入系统回收站。
 
-**示例入口**：[callAndDialIntentsEncodeNumberAndUseTheirDistinctActions](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeIntentExtrasTest.kt)
 
 ### 40. getDialIntent
 
@@ -1283,7 +1248,6 @@ assertEquals(Intent.ACTION_DIAL, dial.action)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步构造并检查意图，不实际拨号、安装、卸载或发短信。重启仅触发沙箱启动记录；临时安装文件经所有权核对后移入系统回收站。
 
-**示例入口**：[callAndDialIntentsEncodeNumberAndUseTheirDistinctActions](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeIntentExtrasTest.kt)
 
 ### 41. getInstallAppIntent
 
@@ -1315,7 +1279,6 @@ assertEquals(Intent.ACTION_VIEW, actual.action)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步构造并检查意图，不实际拨号、安装、卸载或发短信。重启仅触发沙箱启动记录；临时安装文件经所有权核对后移入系统回收站。
 
-**示例入口**：[installIntentUriOverloadUsesArchiveMimeTypeAndReadGrant](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeIntentExtrasTest.kt)
 
 ### 42. getInstallAppIntent
 
@@ -1347,7 +1310,6 @@ assertEquals(expectedCacheUri(directory, archive.name), actual.data)
 - 设备待验证；安装授权名运行时缺陷与空栈回退仍是已知边界，尚无设备通过结果。
 - 同步读写真实自有文件；提供方及内容解析器走实际安卓实现，读取流在使用后关闭。方法结束保留自有缓存证据并输出规范路径，由调用方在任务结束时卸载清理，不永久删除或执行宿主回收命令。
 
-**示例入口**：[installIntentFileOverloadConvertsOwnedArchiveThroughProvider](../../../examples/gradual-integration/app/src/androidTest/java/com/example/duskmvx/catalog/bridgeextras/BridgeProviderDeviceTest.kt)
 
 ### 43. getLaunchAppDetailsSettingsIntent
 
@@ -1380,7 +1342,6 @@ assertEquals("android.settings.APPLICATION_DETAILS_SETTINGS", withoutNewTask.act
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步构造并检查意图，不实际拨号、安装、卸载或发短信。重启仅触发沙箱启动记录；临时安装文件经所有权核对后移入系统回收站。
 
-**示例入口**：[detailsSettingsIntentPreservesPackageAndNewTaskChoice](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeIntentExtrasTest.kt)
 
 ### 44. getLaunchAppIntent
 
@@ -1412,7 +1373,6 @@ assertEquals(Intent.ACTION_MAIN, actual.action)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步构造并检查意图，不实际拨号、安装、卸载或发短信。重启仅触发沙箱启动记录；临时安装文件经所有权核对后移入系统回收站。
 
-**示例入口**：[installedPackageLaunchUsesResolvedLauncherComponent](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeIntentExtrasTest.kt)
 
 ### 45. getSendSmsIntent
 
@@ -1445,7 +1405,6 @@ assertEquals(Intent.ACTION_SENDTO, actual.action)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步构造并检查意图，不实际拨号、安装、卸载或发短信。重启仅触发沙箱启动记录；临时安装文件经所有权核对后移入系统回收站。
 
-**示例入口**：[smsIntentPreservesBodyAndEncodedDestination](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeIntentExtrasTest.kt)
 
 ### 46. getUninstallAppIntent
 
@@ -1477,7 +1436,6 @@ assertEquals(Intent.ACTION_DELETE, actual.action)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步构造并检查意图，不实际拨号、安装、卸载或发短信。重启仅触发沙箱启动记录；临时安装文件经所有权核对后移入系统回收站。
 
-**示例入口**：[uninstallIntentTargetsRequestedPackage](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeIntentExtrasTest.kt)
 
 ### 47. isAppInstalled
 
@@ -1508,7 +1466,6 @@ assertTrue(DawnBridge.isAppInstalled(app.packageName))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[packageDebugAndInstallationPropertiesFollowApplicationManagerState](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
 
 ### 48. isIntentAvailable
 
@@ -1540,7 +1497,6 @@ assertTrue(DawnBridge.isIntentAvailable(supplied))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步构造并检查意图，不实际拨号、安装、卸载或发短信。重启仅触发沙箱启动记录；临时安装文件经所有权核对后移入系统回收站。
 
-**示例入口**：[intentAvailabilityReflectsRegisteredResolver](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeIntentExtrasTest.kt)
 
 ### 49. notifySystemToScan
 
@@ -1571,7 +1527,6 @@ assertTrue(ShadowMediaScannerConnection.getSavedPaths().contains(target.absolute
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。尚未断言没有额外扫描记录。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[notifySystemToScanRecordsOnlyTheOwnedExistingFile](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
 
 ### 50. appScreenWidth
 
@@ -1599,7 +1554,6 @@ assertEquals(app.resources.displayMetrics.widthPixels, DawnBridge.appScreenWidth
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[appScreenWidthMatchesMdpiWindowMetrics](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 51. applicationByReflect
 
@@ -1627,7 +1581,6 @@ assertSame(app, DawnBridge.applicationByReflect)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[applicationByReflectReturnsTheInitializedConsumerApplication](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
 
 ### 52. isAppDebug
 
@@ -1655,7 +1608,6 @@ assertEquals(expectedDebug, DawnBridge.isAppDebug)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[packageDebugAndInstallationPropertiesFollowApplicationManagerState](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
 
 
 ## 序列化
@@ -1690,8 +1642,6 @@ assertEquals(listOf(3, 8, 13), result)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[fromJsonReadsParameterizedList](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
-
 ### 54. toJson
 
 `com.lzq.dawn.DawnBridge#toJson(Ljava/lang/Object;)Ljava/lang/String;`
@@ -1721,7 +1671,7 @@ assertEquals("""{"name":"Dawn","count":83}""", DawnBridge.toJson(value))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[toJsonPreservesInsertionOrderAndValues](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `json.roundtrip`（调用的是门面转调的 `GsonUtils.toJson`）（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 
 ## 字符串与格式化
@@ -1756,7 +1706,6 @@ assertTrue(DawnBridge.equals("Dawn", StringBuilder("Dawn")))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[equalsComparesCharSequenceContents](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 56. format
 
@@ -1788,7 +1737,6 @@ assertEquals("Dusk 83", DawnBridge.format("Dusk %d", 83))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[formatSubstitutesFixedArguments](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 57. getClassName
 
@@ -1819,7 +1767,6 @@ assertSame(Int::class.javaPrimitiveType, DawnBridge.getClassName("int"))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[getClassNameMapsPrimitiveAndLoadsKnownJvmType](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 58. getString
 
@@ -1851,7 +1798,6 @@ assertEquals(expected, DawnBridge.getString(android.R.string.ok))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步构造并检查意图，不实际拨号、安装、卸载或发短信。重启仅触发沙箱启动记录；临时安装文件经所有权核对后移入系统回收站。
 
-**示例入口**：[bothStringResourceOverloadsReadApplicationResources](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeIntentExtrasTest.kt)
 
 ### 59. getString
 
@@ -1884,7 +1830,6 @@ assertEquals(expected, DawnBridge.getString(android.R.string.ok, "unused extra")
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。资源不含占位符，尚未证明参数替换语义。
 - 同步构造并检查意图，不实际拨号、安装、卸载或发短信。重启仅触发沙箱启动记录；临时安装文件经所有权核对后移入系统回收站。
 
-**示例入口**：[bothStringResourceOverloadsReadApplicationResources](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeIntentExtrasTest.kt)
 
 ### 60. hashTemplate
 
@@ -1916,7 +1861,6 @@ assertArrayEquals(expected, DawnBridge.hashTemplate(payload, "SHA-256"))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[hashTemplateMatchesPlatformSha256](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 61. isSpace
 
@@ -1947,7 +1891,6 @@ assertTrue(DawnBridge.isSpace("   "))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[isSpaceRecognizesNullAndWhitespace](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 
 ## 屏幕密度
@@ -1981,7 +1924,7 @@ assertEquals(12, DawnBridge.dp2px(12f))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[dp2pxUsesMdpiMetrics](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `view.size`（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 ### 63. millis2FitTimeSpan
 
@@ -2013,7 +1956,6 @@ assertEquals("1天1小时1分钟1秒1毫秒", DawnBridge.millis2FitTimeSpan(90_0
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[millis2FitTimeSpanFormatsAllUnitsAtRequestedPrecision](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 64. foregroundProcessName
 
@@ -2041,7 +1983,6 @@ assertEquals(app.packageName, DawnBridge.foregroundProcessName)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[processPropertiesFollowTheControlledForegroundProcess](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
 
 ### 65. px2dp
 
@@ -2072,7 +2013,6 @@ assertEquals(12, DawnBridge.px2dp(12f))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[px2dpUsesMdpiMetrics](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 66. px2sp
 
@@ -2103,7 +2043,6 @@ assertEquals(12, DawnBridge.px2sp(12f))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[px2spUsesMdpiMetrics](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 67. sp2px
 
@@ -2134,7 +2073,6 @@ assertEquals(12, DawnBridge.sp2px(12f))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[sp2pxUsesMdpiMetrics](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 
 ## 进程、通知与执行
@@ -2168,7 +2106,6 @@ assertEquals(42, result.get())
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[doAsyncReturnsSameTaskAndDeliversOneSuccessfulResult](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
 
 ### 69. getNotification
 
@@ -2200,7 +2137,7 @@ assertEquals(title, notification.extras.getCharSequence(Notification.EXTRA_TITLE
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步读取服务或构建通知，消费者在构建过程中写入内容；最终块关闭夹具。不实际发布通知。
 
-**示例入口**：[getNotificationCreatesTheOwnedChannelAndAppliesConsumerContent](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `notification.show`（演示的是 `notify`）（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 ### 70. isServiceRunning
 
@@ -2231,7 +2168,7 @@ assertTrue(DawnBridge.isServiceRunning(target.name))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步读取服务或构建通知，消费者在构建过程中写入内容；最终块关闭夹具。不实际发布通知。
 
-**示例入口**：[isServiceRunningReadsTheControlledRunningServiceList](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `components.service`（演示的是按类判断的重载 `ServiceUtils.isServiceRunning(Class)`，本节描述的是按类名判断的重载）（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 ### 71. currentProcessName
 
@@ -2259,7 +2196,7 @@ assertEquals(app.packageName, DawnBridge.currentProcessName)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[processPropertiesFollowTheControlledForegroundProcess](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `thread.main`（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 ### 72. isMainProcess
 
@@ -2287,7 +2224,6 @@ assertTrue(DawnBridge.isMainProcess)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[processPropertiesFollowTheControlledForegroundProcess](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
 
 
 ## 属性与运行环境
@@ -2324,7 +2260,6 @@ assertEquals(
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[gson4LogUtilsFormatsAndSerializesNullFields](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 74. isDebug
 
@@ -2352,7 +2287,6 @@ assertFalse(DawnBridge.isDebug)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[isDebugReflectsExplicitInitializationFlag](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 75. isGrantedDrawOverlays
 
@@ -2380,7 +2314,6 @@ assertEquals(Settings.canDrawOverlays(app), DawnBridge.isGrantedDrawOverlays)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。未显式切换授权状态。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[drawOverlayPropertyMatchesThePlatformSettingsGrant](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
 
 ### 76. isSDCardEnableByEnvironment
 
@@ -2408,7 +2341,6 @@ assertFalse(DawnBridge.isSDCardEnableByEnvironment)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[sdCardPropertyTracksMountedAndUnmountedEnvironmentStates](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
 
 
 ## 其他
@@ -2442,7 +2374,6 @@ assertEquals("1.000KB", DawnBridge.byte2FitMemorySize(1024L))
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[byte2FitMemorySizeUsesBinaryUnitBoundary](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
 
 ### 78. createOrExistsDir
 
@@ -2474,7 +2405,6 @@ assertTrue(nested.parentFile!!.isDirectory)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[createDirectoryFileAndDeleteOldFileAffectOnlyOwnedPaths](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
 
 ### 79. deleteAllInDir
 
@@ -2506,7 +2436,7 @@ assertEquals(0, directory.listFiles()!!.size)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步文件与流操作，流关闭由独立标志断言；清理前核对规范路径与所有权，系统回收进程最多等待二十秒，失败或超时保留失败，不退化成永久删除。被测删除接口只作用于自有夹具，本身不提供系统回收语义。
 
-**示例入口**：[deleteAllInDirRemovesNestedOwnedFilesButKeepsRootDirectory](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `zip.clean`（只清理不存在的路径）（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 ### 80. execCmd
 
@@ -2538,7 +2468,7 @@ assertEquals(0, result.result)
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 异步路径使用两秒截止时间、真实执行器和直接交付；成功、失败及运行中取消均观察终态交付完成，自有线程池结束后恢复原池引用。扫描文件保留为可回收报告证据。
 
-**示例入口**：[execCmdReturnsSuccessCodeAndCapturedOutputForFixedCommand](../../../examples/gradual-integration/app/src/testCandidate/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeRuntimeExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `thread.shell`（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 ### 81. getFsAvailableSize
 
@@ -2570,7 +2500,7 @@ assertEquals(4_194_304L, available)
 - 默认容量为零，固定容量夹具覆盖该边界；本页不声称已重跑。
 - 只登记本用例唯一目录的容量，最终块注销该目录；不重置其他路径，不把影子默认零容量当成框架返回值缺陷。
 
-**示例入口**：[filesystemSizesArePositiveAndAvailableSpaceDoesNotExceedTotal](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `file.path`（使用 `internalAvailableSize`，没有 total）（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 ### 82. getFsTotalSize
 
@@ -2602,7 +2532,7 @@ assertEquals(16_777_216L, total)
 - 默认容量为零，固定容量夹具覆盖该边界；本页不声称已重跑。
 - 只登记本用例唯一目录的容量，最终块注销该目录；不重置其他路径，不把影子默认零容量当成框架返回值缺陷。
 
-**示例入口**：[filesystemSizesArePositiveAndAvailableSpaceDoesNotExceedTotal](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgeFileExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `file.path`（使用 `internalAvailableSize`，没有 total）（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。
 
 ### 83. getFullStackTrace
 
@@ -2633,4 +2563,4 @@ assertTrue(result.startsWith("java.lang.IllegalArgumentException: 固定输入�
 - 本页只描述公开用法与已知边界；候选验证状态以本地覆盖记录为准，示例存在不等于验证通过。
 - 同步转换并与固定预期比较；图像最终回收源及解码位图，区域设置在最终块恢复。
 
-**示例入口**：[getFullStackTraceRetainsExceptionMessage](../../../examples/gradual-integration/app/src/test/java/com/example/duskmvx/catalog/bridgeextras/DawnBridgePureExtrasTest.kt)
+**示例入口**：暮光阅读用法条目 `log.format`（见 `examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt`）。

@@ -1,6 +1,0 @@
-<resources>
-    <string name="catalog_android_platform_text">平台资源</string>
-    <color name="catalog_android_platform_color">#ff204060</color>
-    <dimen name="catalog_android_platform_dimen">12dp</dimen>
-    <style name="catalog_android_platform_style" parent="@android:style/Theme.Material.Light" />
-</resources>

@@ -171,8 +171,8 @@ def main(arguments):
                             or not (member.isfile() or member.isdir())
                             or not member.name.startswith(('dawn/build/', 'examples/modules/app/build/', 'auto-service-ksp/build/',
                                                            'examples/modules/login/build/', 'examples/modules/main-compose/build/', 'buildSrc/build/',
-                                                           'examples/quick-start/app/build/',
-                                                           'examples/gradual-integration/app/build/',
+                                                           'examples/wanandroid/app/build/',
+                                                           'examples/wanandroid/core/build/',
                                                            'scripts/api-metadata/build/'))):
                         code = code or 1
                         raise ValueError('报告包含不安全路径或文件类型')

@@ -1,6 +1,6 @@
 # 宿主网络复用配方
 
-withClient 已随 1.3.0 公开发布，包含 1.2 开发周期实现的 SSE 与 WebSocket 宿主客户端显式借用工厂。独立消费者默认依赖公开 1.3.0，可直接使用下文新工厂；旧版本 1.1.0 只支持旧构造器。
+withClient 已随 1.3.0 公开发布，包含 1.2 开发周期实现的 SSE 与 WebSocket 宿主客户端显式借用工厂。依赖公开 1.3.0 及以上的工程可直接使用下文新工厂；旧版本 1.1.0 只支持旧构造器。
 
 ## 普通请求
 
@@ -10,7 +10,7 @@ withClient 已随 1.3.0 公开发布，包含 1.2 开发周期实现的 SSE 与 
 override fun createOkhttpClient(): OkHttpClient = hostClient
 ```
 
-宿主接管认证与传输配置；框架默认日志、请求拦截器及请求头处理不会自动追加，需由宿主明确配置。[完整消费者](../examples/gradual-integration/app/src/main/java/com/example/duskmvx/gradual/HostNetworkReuseExample.kt)提供三类协议入口。
+宿主接管认证与传输配置；框架默认日志、请求拦截器及请求头处理不会自动追加，需由宿主明确配置。普通 HTTP 直接返回宿主客户端实例的原写法已无可运行示例；暮光阅读的 [WanRepository.kt](../examples/wanandroid/core/src/main/java/com/example/duskmvx/wanandroid/core/WanRepository.kt#L46) 从 `super.createOkhttpClient()` 派生客户端，覆盖的只是派生写法。SSE 与 WebSocket 分别见 [StreamDemos.kt](../examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/StreamDemos.kt#L13) 的 `sse.connect` 和 `websocket.connect` 用法，均通过 `withClient` 传入自建客户端；三类协议不在同一个文件。
 
 ## 事件流与长连接借用
 

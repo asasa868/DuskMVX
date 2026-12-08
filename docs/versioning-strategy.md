@@ -10,7 +10,7 @@
 
 - **1.0.0 已经发布。** 本文是后续治理草案，不代表重新发布 1.0.0，也不把文档当成补跑发布门禁的证据。受控发布记录成功，GitHub 发布资产及 JitPack AAR/KSP 产物已按候选清单核验。
 - **发布代码模块与渠道坐标要区分。** <code>:dawn</code> 是 Android 库；本次已核实的 1.0.0 公开消费坐标为 JitPack 的 <code>com.github.asasa868:DuskMVX:1.0.0</code>。<code>:auto-service-ksp</code> 是处理器源码模块，处理器作为同一发布的 <code>ksp</code> classifier 提供，没有独立的 <code>auto-service-ksp</code> Maven 坐标。当前仓库另配置了 Central 目标坐标 <code>io.github.asasa868:Dusk:&lt;候选版本&gt;</code>，见 [gradle.properties](../gradle.properties) 和 [dawn/build.gradle.kts](../dawn/build.gradle.kts)；该配置不证明 Central 已发布或可供消费者解析，本次未验证该渠道。
-- `examples/modules/app`、`examples/modules/login`、`examples/modules/main-compose`、`examples/quick-start`、`examples/gradual-integration` 是示例/消费者验证工程，不是独立发行库。
+- `examples/modules/app`、`examples/modules/login`、`examples/modules/main-compose`、`examples/wanandroid` 是示例/消费者验证工程，不是独立发行库。
 - 当前配置基线为：`minSdk=26`、`compileSdk=37`（minor API 2）、`targetSdk=37`、JVM target 17、Gradle Wrapper 9.9.2、Android Gradle Plugin 9.5.3、Kotlin 2.4.21、KSP 2.3.14；正式 CI 配置使用 Temurin JDK 21 及 Android SDK 37.2 / Build Tools 37.0.0。来源分别为 [`ProjectConfigs.kt`](../buildSrc/src/main/java/ProjectConfigs.kt)、[版本目录](../gradle/libs.versions.toml)、[Gradle Wrapper](../gradle/wrapper/gradle-wrapper.properties) 和 [CI 工作流](../.github/workflows/ci.yml)。这些数值说明仓库当前配置及 CI 基线，**不是**对所有历史版本组合或所有 API 26 以上设备的兼容承诺。仓库没有多版本工具链矩阵；API 26 是声明的最低系统版本，不等于已完成 API 26 真机/模拟器覆盖。
 - 历史 1.0.0 的成功候选与少量消费者测试不能代表完整 2,294 项专项验收；该历史专项验收不由本策略追认。历史 1.3.0 的公开消费者复验共 1,942 项零失败，与历史专项验收分别记录，精确范围见[接入说明](integration.md#已验证组合与已知限制)。
 - **1.1.0 已于 2026-12-03 发布**，基于 1.0.1 兼容新增 Kotlin 核心与日志插件初始化、中文指南和独立示例；运行库和处理器共用版本。三个公开消费者在隔离构建与指定 API 31 真机场景通过后已切至 1.1.0；普通示例完整单测和设备测试本轮未重跑。上文 1.0.0 准入记录保留原基线时点，不由新版本追认。
@@ -93,8 +93,8 @@
 - [ ] 变更关联反馈/安全事项；完成严重性、兼容级别、版本号、迁移需求及弃用窗口评审。
 - [ ] `:dawn` 的 `dawnApiCheck` 和 `:auto-service-ksp` 的 `checkKotlinAbi` 成功；所有 ABI 差异均有解释和审阅，不通过更新基线掩盖未审变更。
 - [ ] 按改动影响运行库单元/集成测试、处理器测试、必要的 Android 生命周期测试及静态检查；任何失败必须解决或经记录的风险接受流程处理，安全问题不可豁免。
-- [ ] 构建 release AAR；组装所有当前示例与两个独立消费者（quick-start、gradual-integration）；示例与消费者通过真实坐标验证接入、KSP 服务注册和需要时的 R8/consumer rules。
-- [ ] 正式 CI 基线保持可失败、不可跳过：库构建/测试/ABI 检查，以及 quick-start 和 gradual-integration 的 assemble。当前配置见 [`ci.yml`](../.github/workflows/ci.yml)；受控候选流程还有独立消费者、Android 设备测试、lint、候选清单校验，见 [`release.yml`](../.github/workflows/release.yml)。这是对现有门禁的说明，不要求为本策略改写 CI。
+- [ ] 构建 release AAR；组装当前保留的示例模块与暮光阅读独立消费者；通过真实坐标验证接入、KSP 服务注册和需要时的 R8/consumer rules。
+- [ ] 正式 CI 基线保持可失败、不可跳过：库构建/测试/ABI 检查，以及暮光阅读固定坐标校验、单测和 Debug/Release 组装。当前配置见 [`ci.yml`](../.github/workflows/ci.yml)；受控候选流程由发布工作流运行夹具消费者、Android 设备测试、lint 和候选清单校验，见 [`release.yml`](../.github/workflows/release.yml)。这是对现有门禁的说明，不要求为本策略改写 CI。
 - [ ] 若变更触及未覆盖的行为边界，补跑对应专项验收并标出范围；历史完整验收不自动并入普通 CI，也不把历史本地证据数据库搬进仓库。
 - [ ] 更新 README/接入指南/API 用法/变更记录：写明真实坐标、最低系统、经验证工具链、依赖变化、行为差异、迁移示例和已知限制。
 - [ ] 对照候选 manifest 核验版本、提交、POM/module、AAR、sources、KSP classifier 和签名/校验和；核验候选与最终发布物身份一致，不含凭据或本地路径。标签只能指向本次已审候选提交，发布失败则停止，不复用已发布版本号。

@@ -1,6 +1,6 @@
 # Compose 渐进接入：横幅列表与本地搜索
 
-1.4.0 已交付本配方、Compose 页面、ViewBinding 对照与独立消费者；Dawn 框架源码及公开接口相对 1.3.0 零改动。本配方消费者默认使用已发布的 `com.github.asasa868:DuskMVX:1.4.0` 页面状态、效果及任务接口。没有新增 Dawn 接口或制品；业务位于示例模块。公共接口约束仍见[页面状态与任务实现](state-task-1.3-implementation.zh-CN.md)，本次唯一业务契约见[设计](compose-1.4-design.zh-CN.md)。
+1.4.0 已交付本配方、Compose 页面、ViewBinding 对照、共享业务模型与独立对照消费者（该工程其后已移除），Dawn 框架源码及公开接口相对 1.3.0 零改动。当前组合页面位于 [examples/modules/main-compose](../examples/modules/main-compose)，ViewBinding 对照页位于 [ContentBindingActivity.kt](../examples/modules/app/src/main/java/com/lzq/dusk/content/ContentBindingActivity.kt)。没有新增 Dawn 接口或制品；公共接口约束仍见[页面状态与任务实现](state-task-1.3-implementation.zh-CN.md)，本次唯一业务契约见[设计](compose-1.4-design.zh-CN.md)。
 
 ## 运行与页面入口
 
@@ -8,14 +8,13 @@
 
 `main-compose/content/ContentListViewModel.kt` 定义不可变条目、状态、仓库接口与同一模型；`app/content/BannerContentRepository.kt` 复用现有服务并复制网络实体。宿主应用实现 `ContentDemoDependencies`，工厂只捕获应用资源；不得传入活动、视图、绑定或导航回调。两种页面分别获取自己的模型，分享业务实现和仓库类型，并非跨活动单例。
 
-独立消费者在 `examples/compose-migration`，是独立 Gradle 根工程。`business` 引用公开坐标，两种应用只复用示例源码；传统应用没有 Compose 依赖。消费者使用受控仓库隔离公网，不能用它证明生产服务器可达。
+组合页面的 `main-compose` 模块和宿主 `app` 模块都在根工程下，在仓库根目录构建：
 
 ```bash
-WBUILD_ROOT=C:/dev/DuskMVX-compose-1.4 bash gradlew :examples:modules:app:assembleDebug
-WBUILD_ROOT=C:/dev/DuskMVX-compose-1.4-consumers bash gradlew -p examples/compose-migration :compose:assembleDebug :viewbinding:assembleDebug :business:verifyDawnIdentity
+bash gradlew :examples:modules:app:assembleDebug
 ```
 
-消费者 `release` 启用压缩，使用调试签名便于隔离模拟器安装，只作为验收应用，不是框架发布配置。可通过 `-PdawnCoordinate=...` 和隔离的 `-PcandidateRepository=...` 核验候选，默认固定公开 1.4.0；`-PdawnSha256=...` 对真实解析归档做可失败校验。
+原先另有一个独立消费者工程，用来校验「传统宿主不带 Compose 依赖」，并在独立工程里验证公开坐标、归档摘要与 R8；该工程已移除，目前没有对应的构建命令，也没有可失败的对应校验。公开坐标与归档摘要的核验由暮光阅读负责，本地候选由发布流程的夹具消费者负责。
 
 ## 页面、任务与竞争
 

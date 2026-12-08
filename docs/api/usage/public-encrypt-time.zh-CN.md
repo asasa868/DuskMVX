@@ -4,7 +4,7 @@
 
 ## 0. 范围与边界
 
-本指南覆盖公开 1.0.1 中 `EncryptUtils`、`TimeUtils`、`TimeConstants` 与 `TimeUtils.TimeThreadLocal` 共 124 条 API 的用法。RSA 在 SDK 28 以下走 BC provider、MD2/SHA-224 提供者缺失、Android Base64 运行期行为与 Locale 差异未在本轮单独验证；时间预期均写明时区。
+本指南覆盖公开 1.0.1 中 `EncryptUtils`、`TimeUtils`、`TimeConstants` 与 `TimeUtils.TimeThreadLocal` 共 124 条 API 的用法。RSA 在 SDK 28 以下走 BC provider、MD2/SHA-224 提供者缺失、Android Base64 运行期行为与 Locale 差异未在本轮单独验证；时间预期均写明时区。原独立消费者测试已随示例瘦身移除，当前没有可运行的对应测试。
 
 ## 1. 使用前准备
 
@@ -17,7 +17,7 @@
 
 ## 2.1 摘要（MD2/MD5/SHA-1/SHA-2）
 
-本章调用均使用 `import com.lzq.dawn.util.encrypt.EncryptUtils` 与 `import java.nio.charset.StandardCharsets`。摘要/HMAC 是纯 JVM 计算，不需要 `DawnBridge.init`；输入固定为 ASCII 字符串 `abc`。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/CryptoAlgorithmApiTest.kt` 与 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/AlgorithmApiTest.kt`。
+本章调用均使用 `import com.lzq.dawn.util.encrypt.EncryptUtils` 与 `import java.nio.charset.StandardCharsets`。摘要/HMAC 是纯 JVM 计算，不需要 `DawnBridge.init`；输入固定为 ASCII 字符串 `abc`。暮光阅读用法模块只演示其中的 `encode.hash` 条目（仅 `encryptSHA256ToString`）；本节其余摘要算法没有可运行对应示例。
 
 ### EncryptUtils.encryptMD2(ByteArray?)
 
@@ -235,7 +235,7 @@ val inputBytes = "abc".toByteArray(StandardCharsets.US_ASCII)
 
 ## 2.2 文件 MD5
 
-文件摘要只读调用方给出的文件；示例在应用私有临时目录写入 ASCII `abc` 后计算，并在 finally 清理。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/CryptoAlgorithmApiTest.kt#md5FileOverloadsMatchTheFixedAbcVectorAndCleanTheirTemporaryFile`。
+文件摘要只读调用方给出的文件；示例在应用私有临时目录写入 ASCII `abc` 后计算，并在 finally 清理。
 
 ### EncryptUtils.encryptMD5File(File?)
 
@@ -324,7 +324,7 @@ val input = File(root, "payload.bin").apply { writeBytes("abc".toByteArray(Stand
 
 ## 2.3 HMAC
 
-HMAC 需要调用方保管密钥；本章固定向量来自 RFC 2202/RFC 4231 用例 1：消息 `Hi There`，密钥为 0x0B 重复。String 重载按 UTF-8 编码，测试用 ISO-8859-1 把 0x0B 字节映射成单字节字符串，二者在 0x00–0x7F 范围内一致。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/CryptoAlgorithmApiTest.kt`。
+HMAC 需要调用方保管密钥；本章固定向量来自 RFC 2202/RFC 4231 用例 1：消息 `Hi There`，密钥为 0x0B 重复。String 重载按 UTF-8 编码，测试用 ISO-8859-1 把 0x0B 字节映射成单字节字符串，二者在 0x00–0x7F 范围内一致。
 
 ### EncryptUtils.encryptHmacMD5(ByteArray?, ByteArray?)
 
@@ -623,7 +623,7 @@ val keyBytes = ByteArray(20) { 0x0b.toByte() }
 
 ## 3. 对称加密（DES/3DES/AES）
 
-本章使用固定明密文向量，密钥、IV 与 transformation 都显式给出；DES 密钥 8 字节，3DES 24 字节，AES 16 字节，IV 仅 CBC 需要。Base64 重载使用 `android.util.Base64.NO_WRAP`，因此测试类带 Robolectric；Hex 输出为大写。下文 `hexToBytes` 是测试类中的局部辅助函数：`private fun hexToBytes(hex: String): ByteArray = ByteArray(hex.length / 2) { index -> hex.substring(index * 2, index * 2 + 2).toInt(16).toByte() }`。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/SymmetricAndRsaAlgorithmApiTest.kt`。DES/3DES/AES/RSA 使用固定输入与往返断言，RC4 使用固定向量断言；具体执行结果以绑定实际依赖的测试报告为准。
+本章使用固定明密文向量，密钥、IV 与 transformation 都显式给出；DES 密钥 8 字节，3DES 24 字节，AES 16 字节，IV 仅 CBC 需要。Base64 重载使用 `android.util.Base64.NO_WRAP`，因此测试类带 Robolectric；Hex 输出为大写。下文 `hexToBytes` 是测试类中的局部辅助函数：`private fun hexToBytes(hex: String): ByteArray = ByteArray(hex.length / 2) { index -> hex.substring(index * 2, index * 2 + 2).toInt(16).toByte() }`。
 
 ### EncryptUtils.decrypt3DES(ByteArray?, ByteArray?, String?, ByteArray?)
 
@@ -949,7 +949,7 @@ val transformation = "DES/ECB/NoPadding"
 
 ## 4. RSA
 
-RSA 使用调用方生成的 X.509 公钥 / PKCS#8 私钥；PKCS#1 填充带随机数，密文与 Base64/Hex 文本都不是固定值，独立预期是与 JCE 交叉解密后还原同一明文。测试固定 SDK 28、1024 位密钥与 `RSA/ECB/PKCS1Padding`。示例代码需 `import java.security.KeyPairGenerator`、`import java.nio.charset.StandardCharsets`。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/SymmetricAndRsaAlgorithmApiTest.kt#rsaPublicApiRoundTripsThroughRawHexAndBase64Forms`。
+RSA 使用调用方生成的 X.509 公钥 / PKCS#8 私钥；PKCS#1 填充带随机数，密文与 Base64/Hex 文本都不是固定值，独立预期是与 JCE 交叉解密后还原同一明文。测试固定 SDK 28、1024 位密钥与 `RSA/ECB/PKCS1Padding`。示例代码需 `import java.security.KeyPairGenerator`、`import java.nio.charset.StandardCharsets`。
 
 ### EncryptUtils.decryptBase64RSA(ByteArray?, ByteArray?, Int, String)
 
@@ -1089,7 +1089,7 @@ val plaintext = "DuskMVX RSA example".toByteArray(StandardCharsets.UTF_8)
 
 ## 5. TimeConstants 常量
 
-TimeConstants 只有 5 个 `const val Int` 与一个 SOURCE 保留的 `@Unit` IntDef；单位均为毫秒。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/AlgorithmConstantsApiTest.kt#timeConstantsExpressEachUnitInMilliseconds`。
+TimeConstants 只有 5 个 `const val Int` 与一个 SOURCE 保留的 `@Unit` IntDef；单位均为毫秒。
 
 ### TimeConstants.DAY
 
@@ -1139,7 +1139,7 @@ TimeConstants 只有 5 个 `const val Int` 与一个 SOURCE 保留的 `@Unit` In
 
 ## 6. TimeUtils 格式化与解析
 
-本章的默认模式是 `yyyy-MM-dd HH:mm:ss`，每次通过 `getSafeDateFormat` 新建 `SimpleDateFormat`；公开 1.0.1 把 ThreadLocal 中的 Map 用 `toMutableMap()` 复制后写入副本、未写回，因此缓存不生效。`getSafeDateFormat` 返回的实例可被修改，但修改只影响该实例，不会改变后续调用新建的默认 formatter。`string2Millis` 解析失败返回 -1、null 返回 0；`string2Date` 失败返回 null。跨时区固定断言一律显式使用 UTC formatter。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/AlgorithmApiTest.kt`、`examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/TimeThrowableAlgorithmApiTest.kt`、`examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/TimeZipAlgorithmApiTest.kt`。
+本章的默认模式是 `yyyy-MM-dd HH:mm:ss`，每次通过 `getSafeDateFormat` 新建 `SimpleDateFormat`；公开 1.0.1 把 ThreadLocal 中的 Map 用 `toMutableMap()` 复制后写入副本、未写回，因此缓存不生效。`getSafeDateFormat` 返回的实例可被修改，但修改只影响该实例，不会改变后续调用新建的默认 formatter。`string2Millis` 解析失败返回 -1、null 返回 0；`string2Date` 失败返回 null。跨时区固定断言一律显式使用 UTC formatter。暮光阅读的 `time.now` 条目演示的是 `TimeUtils.nowString`，本页没有为它单列条目；第 6 至 10 节的其余时间成员没有可运行对应示例。
 
 ### TimeUtils.date2String(Date?, String)
 
@@ -1277,7 +1277,7 @@ val utc = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
 
 ## 7. TimeUtils 时间差与可读跨度
 
-时间差按 unit 做整数除法，向零截断；`@TimeConstants.Unit` 只在编译期提示，运行期传 0 会除零。`getFitTimeSpan`/`millis2FitTimeSpan` 只输出非零单位，precision 决定最多输出几级；零值输出 `0+对应单位`，负值加 `-` 前缀。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/AlgorithmApiTest.kt#timeUtilityOverloadsBindStringDateAndMillisecondInputsConsistently` 与 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/TimeZipAlgorithmApiTest.kt`。
+时间差按 unit 做整数除法，向零截断；`@TimeConstants.Unit` 只在编译期提示，运行期传 0 会除零。`getFitTimeSpan`/`millis2FitTimeSpan` 只输出非零单位，precision 决定最多输出几级；零值输出 `0+对应单位`，负值加 `-` 前缀。
 
 ### TimeUtils.getFitTimeSpan(String?, String?, Int)
 
@@ -1397,7 +1397,7 @@ import java.util.Date
 
 ## 8. TimeUtils 偏移计算
 
-偏移计算全部是 `基准 + timeSpan * unit`，不做时区换算；溢出为 Long 回绕。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/AlgorithmApiTest.kt#timeUtilityOverloadsBindStringDateAndMillisecondInputsConsistently`。
+偏移计算全部是 `基准 + timeSpan * unit`，不做时区换算；溢出为 Long 回绕。
 
 ### TimeUtils.getDate(Long, Long, Int)
 
@@ -1592,7 +1592,7 @@ val utc = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
 
 ## 9. TimeUtils 当前时间与网络时间
 
-`nowMills`/`nowDate` 读取系统时钟；`isUsingNetworkProvidedTime` 依赖 Android `Settings.Global.AUTO_TIME`，必须先 `DawnBridge.init(Application)`。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/AlgorithmApiTest.kt` 与 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/TimeZipAlgorithmApiTest.kt#networkTimePropertyTracksGlobalSettingAndRestoresItsPreviousValue`。
+`nowMills`/`nowDate` 读取系统时钟；`isUsingNetworkProvidedTime` 依赖 Android `Settings.Global.AUTO_TIME`，必须先 `DawnBridge.init(Application)`。
 
 ### TimeUtils.isUsingNetworkProvidedTime
 
@@ -1665,7 +1665,7 @@ assertTrue(now in before..after)
 
 ## 10. TimeUtils 今天/闰年/星期/日历/生肖/星座
 
-本章的 `Date`/文本重载在解析失败或传 null 时会回退到当前时间或空字符串，而不是抛异常；默认时区参与年份、日期和星期归属。特别注意：`String + DateFormat` 重载的解析层由传入 formatter 决定，但后续 `Calendar.getInstance()` 提取年份/月日/字段仍用 JVM 默认时区；固定预期必须同时限定默认时区，临时改 `TimeZone.setDefault` 要在 finally 恢复原值。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/AlgorithmApiTest.kt`、`examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/TimeThrowableAlgorithmApiTest.kt`、`examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/TimeZipAlgorithmApiTest.kt`。
+本章的 `Date`/文本重载在解析失败或传 null 时会回退到当前时间或空字符串，而不是抛异常；默认时区参与年份、日期和星期归属。特别注意：`String + DateFormat` 重载的解析层由传入 formatter 决定，但后续 `Calendar.getInstance()` 提取年份/月日/字段仍用 JVM 默认时区；固定预期必须同时限定默认时区，临时改 `TimeZone.setDefault` 要在 finally 恢复原值。
 
 ### TimeUtils.getChineseWeek(String?)
 
@@ -2014,7 +2014,7 @@ import java.util.Date
 
 ## 11. TimeUtils.TimeThreadLocal
 
-`TimeThreadLocal` 是 `TimeUtils` 内公开的可实例化嵌套类，与内部私有缓存不是同一实例；`get()` 的初始值是空可变 Map。完整消费者见 `examples/quick-start/app/src/test/java/com/example/duskmvx/catalog/algorithm/TimeZipAlgorithmApiTest.kt#safeDateFormatAndThreadLocalExposeExpectedFormattingBehavior`。
+`TimeThreadLocal` 是 `TimeUtils` 内公开的可实例化嵌套类，与内部私有缓存不是同一实例；`get()` 的初始值是空可变 Map。
 
 ### TimeUtils.TimeThreadLocal()
 

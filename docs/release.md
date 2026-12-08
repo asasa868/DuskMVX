@@ -6,7 +6,7 @@
 
 ## 当前渠道状态
 
-- 1.4.0 为 Compose 渐进接入版，交付页面示例、配方、ViewBinding 对照和独立消费者；Dawn 框架源码与公开接口相对 1.3.0 零改动，没有新增框架 API。公开消费者验证已通过，四条消费者默认依赖及固定摘要已切至 1.4.0。
+- 1.4.0 为 Compose 渐进接入版，交付页面示例、配方、ViewBinding 对照和独立消费者；Dawn 框架源码与公开接口相对 1.3.0 零改动，没有新增框架 API。公开消费者验证已通过，四条消费者默认依赖及固定摘要已切至 1.4.0；这四个独立消费者工程其后已在示例瘦身时移除，仓库内只保留暮光阅读。
 
 - JitPack 公开版本为 `com.github.asasa868:DuskMVX:1.4.0`，处理器使用 `com.github.asasa868:DuskMVX:1.4.0:ksp`，不是独立模块坐标。
 - **1.1.0 已于 2026-12-03 发布**，基于 1.0.1 兼容新增 Kotlin 核心与日志插件初始化；运行库与处理器共用版本。三个消费者当时经隔离构建与 API 31 真机验收切至 1.1.0，此项保留为历史记录。
@@ -68,21 +68,11 @@ JitPack 镜像会归一化版本号，命令使用 `{version}` 占位符由 API 
 
 ## 4. 切换文档和独立消费者
 
-先选择实际可下载的渠道，并保存 POM、模块元数据、AAR、处理器与摘要。以 JitPack 1.4.0 为例，在仓库外分别复制两个独立消费者，使用独立 Gradle 缓存运行以下最小复验命令。本轮另完成 R8 Release、插件三配置及构建机 API 34 模拟器验收，完整范围见[1.4.0 验证记录](integration.md#已验证组合与已知限制)。仓库内维护者可通过标准构建桥转发同样的参数：
+先选择实际可下载的渠道，并保存 POM、模块元数据、AAR、处理器与摘要。以 JitPack 1.4.0 为例，将 `examples/wanandroid` 复制到仓库外，在复制出的目录里用独立 Gradle 缓存运行以下复验命令（它的包装脚本没有可执行位，所以用 `bash gradlew`）。本轮另完成 R8 Release、插件三配置及构建机 API 34 模拟器验收，完整历史范围见[1.4.0 验证记录](integration.md#已验证组合与已知限制)：
 
-    bash gradlew -p examples/quick-start :app:verifyPublishedCoordinate \
-      :app:testDebugUnitTest :app:assembleDebug \
-      -PpublishedVersion=1.4.0 \
-      -PpublishedCoordinate=com.github.asasa868:DuskMVX \
-      -PpublishedSha256=b5bb8cda45e598d670a47d3d614a2df7eed6d53d934368099aea01cdb5309666
+    bash gradlew :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug
 
-    bash gradlew -p examples/gradual-integration :app:verifyPublishedCoordinate \
-      :app:testDebugUnitTest :app:assembleDebug \
-      -PpublishedVersion=1.4.0 \
-      -PpublishedCoordinate=com.github.asasa868:DuskMVX \
-      -PpublishedSha256=b5bb8cda45e598d670a47d3d614a2df7eed6d53d934368099aea01cdb5309666
-
-四条独立消费者默认使用 JitPack 1.4.0；三个普通或插件示例固定实际摘要，插件示例另校验 KSP 分类器摘要，对照消费者使用显式 dawnSha256 参数验证归档，其复验命令见[示例说明](../examples/plugin-initialization/)。后续版本切换时，仍须先核验相应消费者的坐标、字节和非零行为测试，再更新默认版本、摘要与用户文档。发布包还须验证实际服务发现和回调；`assemble`、映射文件存在或相同摘要的 APK 均不能代替行为测试。若切换 Central，应重新使用 Central 坐标和该渠道独立核验的摘要，不能沿用 JitPack 摘要推断字节相同。
+当前仅保留暮光阅读独立消费者，固定校验公开坐标与实际 AAR 摘要。[暮光阅读 README](../examples/wanandroid/README.md)记录其用法入口；该项目不接受本地候选参数。本地候选由发布流程复制 scripts/fixtures/consumer 验证，工作流传入 candidateVersion、candidateRepository、candidateAar，夹具比对实际消费归档并记录计算所得摘要。后续版本切换时，仍须先核验相应消费者的坐标、字节和非零行为测试，再更新默认版本、摘要与用户文档。发布包还须验证实际服务发现和回调；`assemble`、映射文件存在或相同摘要的 APK 均不能代替行为测试。若切换 Central，应重新使用 Central 坐标和该渠道独立核验的摘要，不能沿用 JitPack 摘要推断字节相同。
 
 1.0.1 的源码元数据存在已知引用问题，1.4.0 复核仍存在：真实 `-sources.jar` 可下载，但 JitPack `.module` 的源码变体指向不存在的无分类器 `.jar`（1.4.0 实测 HTTP 404）。普通 AAR/KSP 消费已通过；手动附加源码和精确验证范围见[接入说明](integration.md#已验证组合与已知限制)。后续发布应遍历对外 `.module` 的每个变体文件并核验 URL、大小及摘要，不能只检查固定附件是否存在。
 

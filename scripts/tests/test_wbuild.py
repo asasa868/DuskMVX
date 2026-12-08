@@ -257,7 +257,7 @@ class ForwardingTest(unittest.TestCase):
 
     def test_additional_module_reports_are_returned_as_verification_evidence(self):
         for module in ("examples/modules/app", "examples/modules/login", "examples/modules/main-compose", "buildSrc",
-                       "examples/quick-start/app", "examples/gradual-integration/app",
+                       "examples/wanandroid/app", "examples/wanandroid/core",
                        "scripts/api-metadata"):
             with self.subTest(module=module):
                 self.archive_member = module + "/build/reports/result.txt"

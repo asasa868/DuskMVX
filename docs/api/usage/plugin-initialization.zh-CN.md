@@ -1,6 +1,6 @@
 # Kotlin 插件式初始化（公开 1.4.0）
 
-本页入口已随 JitPack `com.github.asasa868:DuskMVX:1.1.0` 公开发布，1.0.1 不含这些入口。按[接入说明](../../integration.md)添加 1.4.0 运行库；需要自动服务注册时添加同坐标的 `ksp` 分类器。[独立插件示例](../../../examples/plugin-initialization/)默认消费公开 1.4.0，并校验 AAR 与处理器的固定摘要；本地候选需显式指定，不能与公开模式混用。
+本页入口已随 JitPack `com.github.asasa868:DuskMVX:1.1.0` 公开发布，1.0.1 不含这些入口。按[接入说明](../../integration.md)添加 1.4.0 运行库；需要自动服务注册时添加同坐标的 `ksp` 分类器。[暮光阅读宿主 Application](../../../examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt) 固定消费公开 1.4.0 并校验 AAR 摘要；本地候选由发布流程夹具消费者验证。
 
 | 版本或环境 | 本页插件入口 | 实际验证范围 |
 | --- | --- | --- |
@@ -9,6 +9,8 @@
 | JitPack 1.3.0 | 提供 | 三配置 Debug/R8 六包通过构建机 Android 14 / API 34 模拟器；每包服务、回调、日志和快照断言通过 |
 | JitPack 1.4.0 | 提供，接口相对 1.3.0 无新增 | 三配置完整单测与 Debug/R8 六包通过构建机 API 34 模拟器服务、回调、日志和快照断言 |
 | API 26、其他设备与工具链、Central | 不由本轮结果推断 | minSdk 声明不等于真机验收；Central 未核验 |
+
+表中 1.1.0、1.3.0、1.4.0 三行的「三配置」「六包」指原插件初始化示例工程的三种构建配置（仅核心、关闭日志、开启日志）各出调试包与压缩包；该工程已在示例瘦身时移除，以上结果保留为历史记录，暮光阅读不复现这三组配置的设备断言。
 
 ## 最小接入与可选日志
 
@@ -99,8 +101,8 @@ Provider 或 DawnApplication 的自动绑定可以先发生；新入口对同一
 
 公开 1.0.1 的旧入口首次及同宿主重复调用不会重新应用传入的调试标记，不要通过重复旧调用来实现本页的新日志配置。新路径不安装全局崩溃处理器。
 
-核心插件也不会把普通 Application 变成业务模块代理。继承 BaseApplication 的路线继续由框架分发模块生命周期；保留普通 Application 的宿主如需自行分发，应按自己的生命周期策略处理服务发现。[独立示例](../../../examples/plugin-initialization/)为验证服务注册和回调，会显式发现模块并调用七类回调及前台任务；这不表示 Android 系统会自动触发示例里的每次回调。
+核心插件也不会把普通 Application 变成业务模块代理。继承 BaseApplication 的路线继续由框架分发模块生命周期；保留普通 Application 的宿主如需自行分发，应按自己的生命周期策略处理服务发现。暮光阅读 init.ksp 用法条目只验证 UsageLifecycle 服务可被发现，不验证七类回调执行或前台任务。
 
 ## 运行示例
 
-独立示例提供仅核心、日志关闭、日志开启三个变体。历史 1.1.0 的 Debug 与启用 R8 的 Release 六包已在 Android 12 / API 31 真机通过；当前 1.4.0 结果见接入说明。每包真实发现 2 个服务、执行 8 个回调及任务、读取 50 次快照，并验证状态、日志、文件与目录、回调和崩溃处理器无快照副作用。日志关闭时消息不格式化且无文件；日志开启时核对控制台标记与实际文件标记，普通日志默认不额外写文件。构建要求和运行命令见其说明，完整支持范围见[验证组合表](../../integration.md#已验证组合与已知限制)。其他设备、API 级别和配置不由此推断通过。
+暮光阅读的 [WanApplication](../../../examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt) 保留普通 Application 并调用 DuskMVX.initialize；用法模块的 init.snapshot、init.repeat、init.ksp 条目分别读取快照、验证同配置幂等初始化和发现 UsageLifecycle。该示例固定校验公开坐标与摘要，不提供核心/日志配置变体或七类回调测试。历史 1.1.0 的 Debug 与启用 R8 的 Release 六包曾在 Android 12 / API 31 真机通过；当前 1.4.0 结果见接入说明。暮光阅读各条用法会验证其对应的公开调用，不将结果扩展为完整初始化生命周期覆盖。构建要求见[暮光阅读说明](../../../examples/wanandroid/README.md)，完整支持范围见[验证组合表](../../integration.md#已验证组合与已知限制)。其他设备、API 级别和配置不由此推断通过。
