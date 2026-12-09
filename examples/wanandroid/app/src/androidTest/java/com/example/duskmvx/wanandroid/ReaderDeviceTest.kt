@@ -14,24 +14,25 @@ import java.io.File
 
 /** 保留旧分页、刷新、重试、取消与共享模型行为，新增五页和二级返回验证。 */
 class ReaderDeviceTest {
-    @get:Rule val compose=createEmptyComposeRule()
+    @get:Rule(order = 0) val guard=DeviceGuardRule()
+    @get:Rule(order = 1) val compose=createEmptyComposeRule()
     private lateinit var backend:MockWanServer
     private var scenario:ActivityScenario<MainActivity>?=null
     private val instrumentation=InstrumentationRegistry.getInstrumentation()
     private val app get()=instrumentation.targetContext.applicationContext as WanApplication
     @Before fun setup(){backend=MockWanServer();app.storage.saveUser(User());app.storage.updateSettings {WanSettings()};app.cookies.clear()}
-    @After fun cleanup(){scenario?.close();backend.close()}
+    @After fun cleanup(){closeScenario(compose,scenario);backend.close()}
     private fun launch(){scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
     private fun page()=read {it.model.state.value.pages[PageKey(Feed.HOME)]?:FeedState()}
-    private fun <T> read(block:(MainActivity)->T):T {var value:T?=null;scenario!!.onActivity {value=block(it)};@Suppress("UNCHECKED_CAST") return value as T}
-    private fun ready(){try {compose.waitUntil(15000){page().items.isNotEmpty()&&!page().loading}}catch(error:Throwable){capture("failure-current");throw AssertionError("首页未就绪：${page()}；受控服务请求=${backend.paths}；地址=${backend.base}",error)}}
+    private fun <T> read(block:(MainActivity)->T):T {var value:T?=null;scenario!!.withActivity {value=block(it)};@Suppress("UNCHECKED_CAST") return value as T}
+    private fun ready(){try {compose.waitUntilEvidence(15000){page().items.isNotEmpty()&&!page().loading}}catch(error:Throwable){capture("failure-current");throw AssertionError("首页未就绪：${page()}；受控服务请求=${backend.paths}；地址=${backend.base}",error)}}
     private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);assertTrue(device.takeScreenshot(File(dir,"$name.png")));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     @Test fun fivePrimaryPagesAndSecondaryReturnKeepSharedModel(){
         launch();ready()
         val identity=read{System.identityHashCode(it.model)}
         for(index in 0..4){
             compose.onNodeWithTag(WanTestTags.NAV+index).performClick().assertIsSelected()
-            if(index<4){val key=PageKey(listOf(Feed.HOME,Feed.TREE,Feed.WX_CHAPTERS,Feed.NAV)[index]);compose.waitUntil(10000){read{it.model.state.value.pages[key]?.items?.isNotEmpty()==true}}}
+            if(index<4){val key=PageKey(listOf(Feed.HOME,Feed.TREE,Feed.WX_CHAPTERS,Feed.NAV)[index]);compose.waitUntilEvidence(10000){read{it.model.state.value.pages[key]?.items?.isNotEmpty()==true}}}
             for(mode in listOf("light","dark")){app.storage.updateSettings{it.copy(darkMode=mode)};compose.waitForIdle();android.os.SystemClock.sleep(200);capture("T3-primary-$index-$mode")}
         }
         app.storage.updateSettings{it.copy(darkMode="light")}
@@ -47,24 +48,24 @@ class ReaderDeviceTest {
         launch();ready()
         val before=backend.paths.count{it.startsWith("/article/list/0/")}
         compose.onNodeWithTag(WanTestTags.LIST).performTouchInput{swipeDown()}
-        compose.waitUntil(10000){backend.paths.count{it.startsWith("/article/list/0/")}>before} ; ready()
+        compose.waitUntilEvidence(10000){backend.paths.count{it.startsWith("/article/list/0/")}>before} ; ready()
         repeat(8){compose.onNodeWithTag(WanTestTags.LIST).performTouchInput{swipeUp()}}
-        compose.waitUntil(10000){page().next>1}
+        compose.waitUntilEvidence(10000){page().next>1}
         assertEquals(40,page().items.size);assertTrue(page().over)
         compose.onNodeWithTag(WanTestTags.NAV+0).performClick()
         compose.onNodeWithTag("banner").assertIsDisplayed();compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1));compose.onNodeWithTag(WanTestTags.ARTICLE+1).assertIsDisplayed();capture("pagination-and-top")
     }
     @Test fun disconnectedRefreshPreservesContentAndRetryRecovers(){
         launch();ready();backend.fail.set(true)
-        scenario!!.onActivity{it.model.refresh(PageKey(Feed.HOME))}
-        compose.waitUntil(10000){page().error!=null}
+        scenario!!.withActivity{it.model.refresh(PageKey(Feed.HOME))}
+        compose.waitUntilEvidence(10000){page().error!=null}
         assertEquals(20,page().items.size);capture("refresh-error")
         backend.fail.set(false);compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.RETRY))
         compose.onNodeWithTag(WanTestTags.RETRY).performClick();ready()
         assertNull(page().error);assertEquals(1,page().next);capture("refresh-recovered")
     }
     @Test fun disconnectedFirstLoadCanRetryWithoutCrash(){
-        backend.fail.set(true);launch();compose.waitUntil(10000){page().error!=null}
+        backend.fail.set(true);launch();compose.waitUntilEvidence(10000){page().error!=null}
         assertTrue(page().items.isEmpty());compose.onNodeWithTag(WanTestTags.RETRY).assertIsDisplayed()
         backend.fail.set(false);compose.onNodeWithTag(WanTestTags.RETRY).performClick();ready()
         assertNull(page().error);assertEquals(20,page().items.size);capture("first-load-retried")
@@ -72,9 +73,9 @@ class ReaderDeviceTest {
     @Test fun weakNetworkCancellationDoesNotBecomeFailure(){
         launch();ready();backend.delay.set(2000)
         var running=false
-        scenario!!.onActivity{it.model.refresh(PageKey(Feed.HOME));running=it.model.tasks.value.activeByKey.isNotEmpty();it.model.cancel(PageKey(Feed.HOME))}
+        scenario!!.withActivity{it.model.refresh(PageKey(Feed.HOME));running=it.model.tasks.value.activeByKey.isNotEmpty();it.model.cancel(PageKey(Feed.HOME))}
         assertTrue("必须实际观察到运行任务",running)
-        compose.waitUntil(10000){read{it.model.tasks.value.activeByKey.keys.none {key->key.startsWith("refresh:")}}}
+        compose.waitUntilEvidence(10000){read{it.model.tasks.value.activeByKey.keys.none {key->key.startsWith("refresh:")}}}
         assertNull(page().error);assertFalse(page().loading);assertEquals(20,page().items.size);capture("cancelled-request")
     }
     @Test fun wideWindowShowsRailAndDetailPaneAndRestoresDevice(){
@@ -82,7 +83,7 @@ class ReaderDeviceTest {
         try {
             device.executeShellCommand("wm size 1400x1000");device.executeShellCommand("wm density 160")
             launch();ready();compose.onNodeWithTag(WanTestTags.NAV+1).performClick()
-            compose.waitUntil(10000){compose.onAllNodesWithTag(WanTestTags.WIDE).fetchSemanticsNodes().isNotEmpty()}
+            compose.waitUntilEvidence(10000){compose.onAllNodesWithTag(WanTestTags.WIDE).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithTag(WanTestTags.WIDE).assertIsDisplayed();compose.onNodeWithTag(WanTestTags.NAV+1).assertIsSelected()
             capture("T3-wide-rail-and-pane")
         }finally{device.executeShellCommand("wm size reset");device.executeShellCommand("wm density reset")}

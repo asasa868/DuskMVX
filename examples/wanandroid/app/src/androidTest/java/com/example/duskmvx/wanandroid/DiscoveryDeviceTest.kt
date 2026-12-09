@@ -14,19 +14,20 @@ import java.io.File
 
 /** 通过真实组合界面验证子页、过滤、章节和服务端搜索。 */
 class DiscoveryDeviceTest {
-    @get:Rule val compose=createEmptyComposeRule()
+    @get:Rule(order = 0) val guard=DeviceGuardRule()
+    @get:Rule(order = 1) val compose=createEmptyComposeRule()
     private lateinit var backend:MockWanServer
     private var scenario:ActivityScenario<MainActivity>?=null
     private val instrumentation=InstrumentationRegistry.getInstrumentation()
     private val app get()=instrumentation.targetContext.applicationContext as WanApplication
     @Before fun setup(){backend=MockWanServer();app.storage.updateSettings{WanSettings(darkMode="light")};app.storage.saveUser(User());app.cookies.clear();app.storage.clearSearches();scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));requested("/article/list/0/json")}
-    @After fun cleanup(){scenario?.close();backend.close()}
-    private fun requested(path:String){compose.waitUntil(15000){backend.paths.any{it.startsWith(path)}};compose.waitForIdle()}
+    @After fun cleanup(){closeScenario(compose,scenario);backend.close()}
+    private fun requested(path:String){compose.waitUntilEvidence(15000){backend.paths.any{it.startsWith(path)}};compose.waitForIdle()}
     private fun tab(section:Int,index:Int){compose.onNodeWithTag(WanTestTags.TAB+section+"-"+index).performClick();compose.waitForIdle()}
     private fun nav(index:Int){compose.onNodeWithTag(WanTestTags.NAV+index).performClick();compose.waitForIdle()}
     private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);assertTrue(device.takeScreenshot(File(dir,"$name.png")));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     @Test fun homeHasFourFeedsAndBannerAndRefresh(){
-        compose.waitUntil(10000){compose.onAllNodesWithTag("banner").fetchSemanticsNodes().isNotEmpty()};capture("T4-home-light")
+        compose.waitUntilEvidence(10000){compose.onAllNodesWithTag("banner").fetchSemanticsNodes().isNotEmpty()};capture("T4-home-light")
         tab(0,1);requested("/wenda/list/1/json");capture("T4-qa")
         tab(0,2);requested("/user_article/list/0/json");capture("T4-square")
         tab(0,3);requested("/article/listproject/0/json");capture("T4-latest")

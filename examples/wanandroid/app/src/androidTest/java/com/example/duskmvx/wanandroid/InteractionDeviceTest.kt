@@ -14,14 +14,15 @@ import java.io.File
 
 /** 动效对应真实状态变化：长按、评论弹层、横滑、待办滑删与教程切篇。 */
 class InteractionDeviceTest {
-    @get:Rule val compose=createEmptyComposeRule()
+    @get:Rule(order = 0) val guard=DeviceGuardRule()
+    @get:Rule(order = 1) val compose=createEmptyComposeRule()
     private lateinit var backend:MockWanServer
     private var scenario:ActivityScenario<MainActivity>?=null
     private val instrumentation=InstrumentationRegistry.getInstrumentation()
     private val app get()=instrumentation.targetContext.applicationContext as WanApplication
     private val device=UiDevice.getInstance(instrumentation)
-    @Before fun setup(){backend=MockWanServer();app.storage.updateSettings{WanSettings(darkMode="light")};app.storage.saveUser(User());app.cookies.clear();scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));compose.waitUntil(15000){compose.onAllNodesWithTag("banner").fetchSemanticsNodes().isNotEmpty()}}
-    @After fun cleanup(){scenario?.close();backend.close()}
+    @Before fun setup(){backend=MockWanServer();app.storage.updateSettings{WanSettings(darkMode="light")};app.storage.saveUser(User());app.cookies.clear();scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));compose.waitUntilEvidence(15000){compose.onAllNodesWithTag("banner").fetchSemanticsNodes().isNotEmpty()}}
+    @After fun cleanup(){closeScenario(compose,scenario);backend.close()}
     private fun capture(name:String){compose.waitForIdle();android.os.SystemClock.sleep(400);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};assertTrue(device.takeScreenshot(File(dir,"$name.png")));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     private fun article(){compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1))}
     @Test fun unauthenticatedFavoriteOpensLoginAndLongPressOpensActions(){
@@ -29,17 +30,17 @@ class InteractionDeviceTest {
         article();compose.onNodeWithTag(WanTestTags.ARTICLE+1).performTouchInput{longClick()};compose.onNodeWithText("复制链接").assertIsDisplayed();capture("T10-long-press-actions")
     }
     @Test fun questionCommentsAreBottomSheetAndSquareHasFabMenu(){
-        compose.onNodeWithTag(WanTestTags.TAB+"0-1").performClick();compose.waitUntil(10000){compose.onAllNodesWithContentDescription("评论").fetchSemanticsNodes().isNotEmpty()};compose.onAllNodesWithContentDescription("评论").onFirst().performClick();compose.waitUntil(10000){backend.paths.any{it.startsWith("/wenda/comments/")}};compose.onNodeWithText("很有帮助的解答").assertIsDisplayed();capture("T10-comments-sheet");device.pressBack();compose.waitForIdle()
+        compose.onNodeWithTag(WanTestTags.TAB+"0-1").performClick();compose.waitUntilEvidence(10000){compose.onAllNodesWithContentDescription("评论").fetchSemanticsNodes().isNotEmpty()};compose.onAllNodesWithContentDescription("评论").onFirst().performClick();compose.waitUntilEvidence(10000){backend.paths.any{it.startsWith("/wenda/comments/")}};compose.onNodeWithText("很有帮助的解答").assertIsDisplayed();capture("T10-comments-sheet");device.pressBack();compose.waitForIdle()
         compose.onNodeWithTag(WanTestTags.TAB+"0-2").performClick();compose.onNodeWithTag("square-fab").performClick();compose.onNodeWithText("分享文章").assertIsDisplayed();compose.onNodeWithText("我的分享").assertIsDisplayed();capture("T10-square-fab")
     }
     @Test fun tutorialReaderHasPreviousAndNext(){
-        compose.onNodeWithTag(WanTestTags.NAV+1).performClick();compose.onNodeWithTag(WanTestTags.TAB+"1-2").performClick();compose.waitUntil(10000){compose.onAllNodesWithText("移动开发").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("移动开发").performClick();compose.waitUntil(10000){compose.onAllNodesWithTag(WanTestTags.ARTICLE+1).fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithTag(WanTestTags.ARTICLE+1).performClick();compose.onNodeWithTag("reader-previous").assertIsNotEnabled();compose.onNodeWithTag("reader-next").performClick();compose.onNodeWithText("阅读文章 2").assertExists();compose.onNodeWithTag("reader-previous").assertIsEnabled().performClick();compose.onNodeWithText("阅读文章 1").assertExists();capture("T10-tutorial-reader")
+        compose.onNodeWithTag(WanTestTags.NAV+1).performClick();compose.onNodeWithTag(WanTestTags.TAB+"1-2").performClick();compose.waitUntilEvidence(10000){compose.onAllNodesWithText("移动开发").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("移动开发").performClick();compose.waitUntilEvidence(10000){compose.onAllNodesWithTag(WanTestTags.ARTICLE+1).fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithTag(WanTestTags.ARTICLE+1).performClick();compose.onNodeWithTag("reader-previous").assertIsNotEnabled();compose.onNodeWithTag("reader-next").performClick();compose.onNodeWithText("阅读文章 2").assertExists();compose.onNodeWithTag("reader-previous").assertIsEnabled().performClick();compose.onNodeWithText("阅读文章 1").assertExists();capture("T10-tutorial-reader")
     }
     @Test fun routeCoverContinuesIntoArticleHeaderAndBack(){
         compose.onNodeWithTag(WanTestTags.NAV+1).performClick();compose.onNodeWithTag(WanTestTags.TAB+"1-5").performScrollTo().performClick();compose.onNodeWithTag(WanTestTags.TAB+"1-5").assertIsSelected()
-        compose.waitUntil(10000){backend.paths.any{it.startsWith("/popular/route/json")}}
-        compose.waitUntil(10000){var ready=false;scenario!!.onActivity{ready=it.model.state.value.pages[PageKey(Feed.ROUTES)]?.items?.isNotEmpty()==true};ready};capture("T10-route-before")
-        scenario!!.onActivity{assertTrue(it.model.state.value.pages[PageKey(Feed.ROUTES)]!!.items.first().text("cover").isNotBlank())}
+        compose.waitUntilEvidence(10000){backend.paths.any{it.startsWith("/popular/route/json")}}
+        compose.waitUntilEvidence(10000){var ready=false;scenario!!.withActivity{ready=it.model.state.value.pages[PageKey(Feed.ROUTES)]?.items?.isNotEmpty()==true};ready};capture("T10-route-before")
+        scenario!!.withActivity{assertTrue(it.model.state.value.pages[PageKey(Feed.ROUTES)]!!.items.first().text("cover").isNotBlank())}
         compose.onNodeWithTag("route-cover",useUnmergedTree=true).assertIsDisplayed()
         compose.onNodeWithText("移动开发").performClick();compose.onNodeWithTag("route-cover",useUnmergedTree=true).assertIsDisplayed();capture("T10-route-detail")
         compose.onNodeWithTag(WanTestTags.BACK).performClick();compose.onNodeWithTag(WanTestTags.TAB+"1-5").assertIsSelected();capture("T10-route-return")
@@ -48,12 +49,12 @@ class InteractionDeviceTest {
         val wifi=device.executeShellCommand("settings get global wifi_on").trim();val data=device.executeShellCommand("settings get global mobile_data").trim()
         try {
             device.executeShellCommand("svc wifi disable");device.executeShellCommand("svc data disable")
-            compose.waitUntil(15000){compose.onAllNodesWithText("当前离线，浏览记录仍可查看").fetchSemanticsNodes().isNotEmpty()};capture("T10-offline-banner")
+            compose.waitUntilEvidence(15000){compose.onAllNodesWithText("当前离线，浏览记录仍可查看").fetchSemanticsNodes().isNotEmpty()};capture("T10-offline-banner")
         }finally {if(wifi=="1")device.executeShellCommand("svc wifi enable");if(data=="1")device.executeShellCommand("svc data enable")}
-        compose.waitUntil(15000){compose.onAllNodesWithText("当前离线，浏览记录仍可查看").fetchSemanticsNodes().isEmpty()};capture("T10-offline-restored")
+        compose.waitUntilEvidence(15000){compose.onAllNodesWithText("当前离线，浏览记录仍可查看").fetchSemanticsNodes().isEmpty()};capture("T10-offline-restored")
     }
     @Test fun swipeTodoDeleteAndUndoPreserveCompletedState(){
         backend.todoRows+=mapOf("id" to 700,"title" to "滑动完成项","content" to "可撤销","dateStr" to "2026-12-07","status" to 1,"type" to 1,"priority" to 2)
-        app.storage.saveUser(User(id=99,username="受控账号"));compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag("profile-list").performScrollToNode(hasTestTag(WanTestTags.MENU+Feed.TODOS.name));compose.onNodeWithTag(WanTestTags.MENU+Feed.TODOS.name).performClick();compose.waitUntil(10000){compose.onAllNodesWithTag("managed-700").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithTag("managed-700").performTouchInput{swipeLeft()};compose.waitUntil(10000){backend.todoRows.isEmpty()};compose.waitUntil(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntil(10000){backend.todoRows.size==1 && backend.todoRows.first()["status"]==1};assertEquals(2,backend.todoRows.first()["priority"]);capture("T10-swipe-undo")
+        app.storage.saveUser(User(id=99,username="受控账号"));compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag("profile-list").performScrollToNode(hasTestTag(WanTestTags.MENU+Feed.TODOS.name));compose.onNodeWithTag(WanTestTags.MENU+Feed.TODOS.name).performClick();compose.waitUntilEvidence(10000){compose.onAllNodesWithTag("managed-700").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithTag("managed-700").performTouchInput{swipeLeft()};compose.waitUntilEvidence(10000){backend.todoRows.isEmpty()};compose.waitUntilEvidence(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.todoRows.size==1 && backend.todoRows.first()["status"]==1};assertEquals(2,backend.todoRows.first()["priority"]);capture("T10-swipe-undo")
     }
 }

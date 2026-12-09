@@ -14,7 +14,8 @@ import java.io.File
 
 /** 同一产物核验昼夜、放大字体、最小宽度与双栏，结束恢复设备设置。 */
 class VisualAcceptanceDeviceTest {
-    @get:Rule val compose=createEmptyComposeRule()
+    @get:Rule(order = 0) val guard=DeviceGuardRule()
+    @get:Rule(order = 1) val compose=createEmptyComposeRule()
     private val instrumentation=InstrumentationRegistry.getInstrumentation()
     private val app get()=instrumentation.targetContext.applicationContext as WanApplication
     private val device=UiDevice.getInstance(instrumentation)
@@ -26,8 +27,8 @@ class VisualAcceptanceDeviceTest {
             try {
                 device.executeShellCommand("wm size reset");device.executeShellCommand("wm density reset");device.executeShellCommand("settings put system font_scale 1.0")
                 app.storage.saveUser(User());app.storage.updateSettings{WanSettings(darkMode="light")}
-                ActivityScenario.launch<MainActivity>(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).use {scenario->
-                    compose.waitUntil(15000){backend.paths.any{it.startsWith("/article/list/")}}
+                ActivityScenario.launch<MainActivity>(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).useScenario(compose) {scenario->
+                    compose.waitUntilEvidence(15000){backend.paths.any{it.startsWith("/article/list/")}}
                     for(mode in listOf("light","dark")) {app.storage.updateSettings{it.copy(darkMode=mode)};for(index in 0..4){compose.onNodeWithTag(WanTestTags.NAV+index).performClick().assertIsSelected();capture("T10-primary-$index-$mode")}}
                     app.storage.updateSettings{it.copy(darkMode="light")}
                     device.executeShellCommand("settings put system font_scale 1.3");compose.waitForIdle()
@@ -36,7 +37,7 @@ class VisualAcceptanceDeviceTest {
                     for(index in 0..4){compose.onNodeWithTag(WanTestTags.NAV+index).performClick().assertIsSelected();capture("T10-min360-$index")}
                     device.executeShellCommand("wm size 1400x1000");device.executeShellCommand("wm density 160");compose.waitForIdle()
                     for(index in 0..4){compose.onNodeWithTag(WanTestTags.NAV+index).performClick().assertIsSelected();capture("T10-wide-$index")}
-                    compose.onNodeWithTag(WanTestTags.NAV+2).performClick();compose.waitUntil(10000){compose.onAllNodesWithTag(WanTestTags.ARTICLE+21).fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithTag(WanTestTags.ARTICLE+21).performClick();compose.waitUntil(15000){compose.onAllNodesWithText("原文加载完成").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithTag(WanTestTags.WIDE).assertIsDisplayed();capture("T10-wide-reader")
+                    compose.onNodeWithTag(WanTestTags.NAV+2).performClick();compose.waitUntilEvidence(10000){compose.onAllNodesWithTag(WanTestTags.ARTICLE+21).fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithTag(WanTestTags.ARTICLE+21).performClick();compose.waitUntilEvidence(15000){compose.onAllNodesWithText("原文加载完成").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithTag(WanTestTags.WIDE).assertIsDisplayed();capture("T10-wide-reader")
                     compose.onNodeWithTag(WanTestTags.BACK).performClick()
                     animation.keys.forEach{device.executeShellCommand("settings put global $it 0")};compose.onNodeWithTag(WanTestTags.NAV+0).performClick();capture("T10-animations-off")
                 }

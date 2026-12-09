@@ -17,7 +17,8 @@ import org.junit.Test
 
 /** 五十五个组合界面条目逐一点击执行，同时核对真实结果和代码展开。 */
 class UsageDeviceTest {
-    @get:Rule val compose=createEmptyComposeRule()
+    @get:Rule(order = 0) val guard=DeviceGuardRule()
+    @get:Rule(order = 1) val compose=createEmptyComposeRule()
     private val instrumentation=InstrumentationRegistry.getInstrumentation()
     private val context=instrumentation.targetContext
     private val device=UiDevice.getInstance(instrumentation)
@@ -26,15 +27,15 @@ class UsageDeviceTest {
     private fun capture(name:String){compose.waitForIdle();device.dumpWindowHierarchy(File(evidence,"$name.xml"));assertTrue(device.takeScreenshot(File(evidence,"$name.png")))}
     @Test fun everyUsagePageAndButtonProducesActualResult(){
         val results=JSONArray()
-        ActivityScenario.launch<UsageActivity>(Intent(context,UsageActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).use{scenario->
+        ActivityScenario.launch<UsageActivity>(Intent(context,UsageActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).useScenario(compose){scenario->
             UsageCatalog.groups.forEach{group->
-                scenario.onActivity{it.showGroups()};compose.waitForIdle()
+                scenario.withActivity{it.showGroups()};compose.waitForIdle()
                 reveal("usage-groups","域:"+group.id);compose.onNodeWithContentDescription("域:"+group.id).performClick();compose.waitForIdle()
                 group.items.forEach{item->
                     reveal("usage-items","执行:"+item.id);compose.onNodeWithContentDescription("执行:"+item.id).performClick()
                     if(item.notificationPermission)device.wait(Until.findObject(By.res("com.android.permissioncontroller","permission_allow_button")),5000)?.click()
                     var actual=""
-                    try{compose.waitUntil(12000){scenario.onActivity{actual=it.lastResult};actual.startsWith(item.id+":")}}catch(error:Throwable){capture("failed-"+item.id);throw AssertionError("条目未完成："+item.id+"；上次结果："+actual,error)}
+                    try{compose.waitUntilEvidence(12000){scenario.withActivity{actual=it.lastResult};actual.startsWith(item.id+":")}}catch(error:Throwable){capture("failed-"+item.id);throw AssertionError("条目未完成："+item.id+"；上次结果："+actual,error)}
                     results.put(JSONObject().put("group",group.id).put("item",item.id).put("title",item.title).put("result",actual));File(evidence,"usage-results.json").writeText(results.toString(2))
                     assertFalse("演示失败：$actual",actual.removePrefix(item.id+":").startsWith("失败："));assertTrue(actual.contains("通过：")||actual.contains("需要外部条件："))
                     reveal("usage-items","代码:"+item.id);compose.onNodeWithContentDescription("代码:"+item.id).performClick();compose.waitForIdle()

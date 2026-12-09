@@ -14,7 +14,8 @@ import java.io.File
 
 /** 真实站点仅复用仓外专用账号，不重复注册，不重复既有写入探测。 */
 class LiveNetworkDeviceTest {
-    @get:Rule val compose=createEmptyComposeRule()
+    @get:Rule(order = 0) val guard=DeviceGuardRule()
+    @get:Rule(order = 1) val compose=createEmptyComposeRule()
     private val instrumentation=InstrumentationRegistry.getInstrumentation()
     private val app get()=instrumentation.targetContext.applicationContext as WanApplication
     private val device=UiDevice.getInstance(instrumentation)
@@ -23,27 +24,27 @@ class LiveNetworkDeviceTest {
         coil3.SingletonImageLoader.get(app).memoryCache?.clear()
         coil3.SingletonImageLoader.get(app).diskCache?.clear()
         app.storage.saveUser(User());app.cookies.clear();app.configureBaseUrl("https://wanandroid.com/");app.storage.updateSettings{WanSettings(darkMode="light")}
-        ActivityScenario.launch<MainActivity>(Intent(app,MainActivity::class.java).putExtra("wan_base_url","https://wanandroid.com/").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).use{scenario->
-            fun awaitPage(key:PageKey){compose.waitUntil(45000){var done=false;scenario.onActivity {val page=it.model.state.value.pages[key];done=page?.started==true && !page.loading};done};scenario.onActivity{assertNull("真实接口加载失败："+key,it.model.state.value.pages[key]?.error);assertTrue(it.model.state.value.pages[key]?.items?.isNotEmpty()==true)}}
+        ActivityScenario.launch<MainActivity>(Intent(app,MainActivity::class.java).putExtra("wan_base_url","https://wanandroid.com/").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).useScenario(compose){scenario->
+            fun awaitPage(key:PageKey){compose.waitUntilEvidence(45000){var done=false;scenario.withActivity {val page=it.model.state.value.pages[key];done=page?.started==true && !page.loading};done};scenario.withActivity{assertNull("真实接口加载失败："+key,it.model.state.value.pages[key]?.error);assertTrue(it.model.state.value.pages[key]?.items?.isNotEmpty()==true)}}
             awaitPage(PageKey(Feed.HOME))
-            compose.waitUntil(45000){var ids=emptyList<Int>();scenario.onActivity{ids=it.model.state.value.banners.map{banner->banner.id}};ids.any{id->compose.onAllNodesWithTag("banner-image-loaded-"+id,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
+            compose.waitUntilEvidence(45000){var ids=emptyList<Int>();scenario.withActivity{ids=it.model.state.value.banners.map{banner->banner.id}};ids.any{id->compose.onAllNodesWithTag("banner-image-loaded-"+id,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
             for(mode in listOf("light","dark")){app.storage.updateSettings{it.copy(darkMode=mode)};capture("review-real-home-"+mode)}
             app.storage.updateSettings{it.copy(darkMode="light")};capture("T10-real-home")
             for((index,key)in listOf(1 to PageKey(Feed.TREE),2 to PageKey(Feed.WX_CHAPTERS),3 to PageKey(Feed.NAV))){compose.onNodeWithTag(WanTestTags.NAV+index).performClick();awaitPage(key);capture("T10-real-primary-$index")}
             compose.onNodeWithTag(WanTestTags.NAV+0).performClick();compose.onNodeWithTag(WanTestTags.LIST).performTouchInput{swipeUp()};compose.waitForIdle()
-            var first:Article?=null;scenario.onActivity{first=it.model.state.value.pages[PageKey(Feed.HOME)]!!.items.first().let(it.model.client::article)}
+            var first:Article?=null;scenario.withActivity{first=it.model.state.value.pages[PageKey(Feed.HOME)]!!.items.first().let(it.model.client::article)}
             compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+first!!.id));compose.onNodeWithTag(WanTestTags.ARTICLE+first!!.id).performClick()
-            compose.waitUntil(30000){compose.onAllNodesWithText("原文加载完成").fetchSemanticsNodes().isNotEmpty()};capture("T10-real-reader");compose.onNodeWithTag(WanTestTags.BACK).performClick()
+            compose.waitUntilEvidence(30000){compose.onAllNodesWithText("原文加载完成").fetchSemanticsNodes().isNotEmpty()};capture("T10-real-reader");compose.onNodeWithTag(WanTestTags.BACK).performClick()
             compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag(WanTestTags.LOGIN).performClick()
             val args=InstrumentationRegistry.getArguments();val username=requireNotNull(args.getString("wan_username"));val password=requireNotNull(args.getString("wan_password"))
-            compose.onNodeWithTag(WanTestTags.USERNAME).performTextInput(username);compose.onNodeWithTag(WanTestTags.PASSWORD).performTextInput(password);compose.onNodeWithTag(WanTestTags.SUBMIT).performClick();compose.waitUntil(30000){app.storage.user.value.id>0};capture("T10-real-profile")
+            compose.onNodeWithTag(WanTestTags.USERNAME).performTextInput(username);compose.onNodeWithTag(WanTestTags.PASSWORD).performTextInput(password);compose.onNodeWithTag(WanTestTags.SUBMIT).performClick();compose.waitUntilEvidence(30000){app.storage.user.value.id>0};capture("T10-real-profile")
             for(feed in listOf(Feed.COINS,Feed.RANKING,Feed.UNREAD,Feed.COLLECTIONS,Feed.USER_TOOLS,Feed.SHARES,Feed.PRIVATE,Feed.TODOS)) {
                 compose.onNodeWithTag("profile-list").performScrollToNode(hasTestTag(WanTestTags.MENU+feed.name));compose.onNodeWithTag(WanTestTags.MENU+feed.name).performClick()
-                compose.waitUntil(30000){var finished=false;scenario.onActivity{val page=it.model.state.value.pages.entries.lastOrNull{(key,_)->key.feed==feed}?.value;finished=page?.started==true && !page.loading};finished}
-                scenario.onActivity{val page=it.model.state.value.pages.entries.last{(key,_)->key.feed==feed}.value;assertNull("真实账号接口失败："+feed,page.error)}
+                compose.waitUntilEvidence(30000){var finished=false;scenario.withActivity{val page=it.model.state.value.pages.entries.lastOrNull{(key,_)->key.feed==feed}?.value;finished=page?.started==true && !page.loading};finished}
+                scenario.withActivity{val page=it.model.state.value.pages.entries.last{(key,_)->key.feed==feed}.value;assertNull("真实账号接口失败："+feed,page.error)}
                 capture("T10-real-account-"+feed.name);compose.onNodeWithTag(WanTestTags.BACK).performClick()
             }
-            scenario.onActivity{it.model.logout()};compose.waitUntil(15000){app.storage.user.value.id==0};assertTrue(app.cookies.loadForRequest(okhttp3.HttpUrl.Builder().scheme("https").host("wanandroid.com").build()).isEmpty())
+            scenario.withActivity{it.model.logout()};compose.waitUntilEvidence(15000){app.storage.user.value.id==0};assertTrue(app.cookies.loadForRequest(okhttp3.HttpUrl.Builder().scheme("https").host("wanandroid.com").build()).isEmpty())
         }
     }
 }
