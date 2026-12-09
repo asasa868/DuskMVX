@@ -41,7 +41,12 @@ class WebReaderDeviceTest {
         backend.webStatus.set(200);compose.onNodeWithTag(WanTestTags.READER_RETRY).performClick();status("原文加载完成");capture("T7-http-recovered")
     }
     @Test fun timeoutCanRetryWithFreshView(){
-        backend.webDelay.set(24000);launch();status("原文加载超时（20 秒），请重试",30000);capture("T7-timeout")
+        backend.webDelay.set(24000);launch()
+        // 阅读页的超时是 LaunchedEffect 里的 delay(20000)：界面测试里效果协程跑在测试调度器上，这段延时按虚拟时间走，只有测试线程推进主时钟才前进。
+        // 等待循环每轮只推 16 毫秒虚拟时间、真实睡 10 毫秒，要循环约 1250 轮才到点；替身服务器的 24 秒延迟却是真实时间，
+        // 循环一慢页面就先加载完、超时效果被取消。这里显式把虚拟时间推过应用的超时时长，让超时确定性地先到达，不依赖循环速度。
+        compose.mainClock.advanceTimeBy(21000)
+        status("原文加载超时（20 秒），请重试",30000);capture("T7-timeout")
         backend.webDelay.set(0);compose.onNodeWithTag(WanTestTags.READER_RETRY).performClick();status("原文加载完成");capture("T7-timeout-recovered")
     }
     @Test fun loadingDoesNotBlockBack(){backend.webDelay.set(24000);launch();compose.onNodeWithTag(WanTestTags.BACK).performClick();compose.onNodeWithTag(WanTestTags.NAV+0).assertIsSelected();capture("T7-returned-loading")}
