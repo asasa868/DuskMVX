@@ -15,7 +15,7 @@
 
 ## 按项目阶段选择接入路径
 
-- **真实阅读应用与可点击用法：** 查看 [暮光阅读独立示例](examples/wanandroid/)，五个一级页面接入玩安卓全部 53 个开放接口，包含登录、服务端收藏、待办、消息、搜索和原文阅读，以及 [63 个可执行的公开能力条目](examples/wanandroid/usage/)，服务器事件流与双向消息默认使用内置回环服务。界面采用 Material 3 Expressive 风格主题与自适应组合布局，视图绑定承载组合入口；固定公开 1.6.0 并验证归档摘要。
+- **真实阅读应用与可点击用法：** 查看 [暮光阅读独立示例](examples/wanandroid/)，五个一级页面接入玩安卓全部 53 个开放接口，包含登录、服务端收藏、待办、消息、搜索和原文阅读，以及 [63 个可执行的公开能力条目](examples/wanandroid/usage/)，服务器事件流与双向消息默认使用内置回环服务。界面采用 Material 3 Expressive 风格主题与自适应组合布局，视图绑定承载组合入口；固定公开 1.7.0 并验证归档摘要。
 - **新建 Android 项目：** 可参考 [模块化应用入口](examples/modules/app/src/main/java/com/lzq/dusk/App.kt) 以 BaseApplication 启动；读取初始化结果可参考[暮光阅读用法条目 init.snapshot](examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt#L56)。
 - **既有项目：** 可参考[暮光阅读的宿主 Application](examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt)，保留普通 `Application` 并调用 `DuskMVX.initialize`；`DawnBridge.init` 路线已无可运行示例。
 - **查询完整公开面与中文用法：** 查看 [接入路径与能力目录](docs/integration.md)、[文件工具中文用法](docs/api/usage/file-remaining.zh-CN.md) 与 [加密/时间中文用法](docs/api/usage/public-encrypt-time.zh-CN.md) 与 [DawnBridge 余量 API 中文用法](docs/api/usage/bridge-extras.zh-CN.md) 与 [中文用法指南索引](docs/api/usage/README.md)；机器清单与历史审计资料仅保留在本地维护环境，不随仓库交付。
@@ -39,7 +39,7 @@
 
 ## 1.6.0 分页与权限版
 
-1.6.0 新增[分页列表控制器](docs/api/usage/page-list.zh-CN.md)与[权限请求薄封装](docs/api/usage/permission.zh-CN.md)：`PageListController` 以同一份状态机支持页码与游标分页，内置刷新去重、追加失败重试、过期结果隔离与关闭释放；`PermissionRequester` 预注册系统权限契约，统一处理前台阈值、进行中忽略与永久拒绝，`PermissionSettings` 提供设置入口。暮光阅读用法模块新增三条可点击条目并完成设备验收。
+1.6.0 新增分页列表控制器与权限请求薄封装（见[中文用法指南索引](docs/api/usage/README.md)）：`PageListController` 以同一份状态机支持页码与游标分页，内置刷新去重、追加失败重试、过期结果隔离与关闭释放；`PermissionRequester` 预注册系统权限契约，统一处理前台阈值、进行中忽略与永久拒绝，`PermissionSettings` 提供设置入口。暮光阅读用法模块新增三条可点击条目并完成设备验收。
 
 ## 1.5.2 发布体验修复版
 
@@ -95,7 +95,7 @@ dependencies {
 
 ### 维护者验证本地候选
 
-本地 Maven 候选使用 `io.github.asasa868:Dusk:<候选版本>`，版本以根 `gradle.properties` 的 `PUBLISH_VERSION` 为准，当前源码配置为 1.6.0；同版本源码构建仍不代表已核验的 JitPack 字节。候选只在显式指定的隔离仓库验证，不能标作公开产物，也不能覆盖旧标签或公开产物。
+本地 Maven 候选使用 `io.github.asasa868:Dusk:<候选版本>`，版本以根 `gradle.properties` 的 `PUBLISH_VERSION` 为准，当前源码配置为 1.7.0；同版本源码构建仍不代表已核验的 JitPack 字节。候选只在显式指定的隔离仓库验证，不能标作公开产物，也不能覆盖旧标签或公开产物。
 
 开发机运行 `bash gradlew :dawn:verifyCandidate`，通过 Windows 构建机生成候选并回传到本次命令打印的报告目录，其中仓库相对路径为 `dawn/build/candidate-repository`；持续集成使用 `CI=true bash gradlew :dawn:verifyCandidate` 时直接生成在当前工程的同一路径。独立消费项目可把 `DUSKMVX_CANDIDATE_REPO` 指向实际候选仓库，仅使用候选坐标验证：
 
@@ -110,14 +110,14 @@ dependencyResolutionManagement {
 ```
 
 ```groovy
-implementation 'io.github.asasa868:Dusk:1.6.0'
+implementation 'io.github.asasa868:Dusk:1.7.0'
 ```
 
 需要让模块通过 `@AutoService` 自动注册 `BaseApplicationLifecycle` 时，再为同一坐标添加 `ksp` classifier：
 
 ```groovy
-implementation 'io.github.asasa868:Dusk:1.6.0'
-ksp 'io.github.asasa868:Dusk:1.6.0:ksp'
+implementation 'io.github.asasa868:Dusk:1.7.0'
+ksp 'io.github.asasa868:Dusk:1.7.0:ksp'
 ```
 
 `scripts/fixtures/consumer` 的 `verifyKspRegistration` 验证本地候选的服务生成和依赖边界。

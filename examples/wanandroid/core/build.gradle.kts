@@ -13,8 +13,8 @@ val duskLocalDev = providers.gradleProperty("duskLocalDev").orNull == "true"
 dependencies {
     api(platform("androidx.compose:compose-bom:2026.11.01"))
     api("androidx.compose.material3:material3:1.5.0")
-    // 1.6.0 开发期仅在显式开启临时开关时切到本地复合构建，默认保持公开固定坐标不变。
-    api(if (duskLocalDev) "io.github.asasa868:dusk-local-dawn:1.6.0-dev" else "com.github.asasa868:DuskMVX:1.5.2")
+    // 1.7.0 开发期仅在显式开启临时开关时切到本地复合构建，默认保持公开固定坐标不变。
+    api(if (duskLocalDev) "io.github.asasa868:dusk-local-dawn:1.7.0-dev" else "com.github.asasa868:DuskMVX:1.5.2")
     add(dawnAar.name, "com.github.asasa868:DuskMVX:1.5.2@aar")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
@@ -25,7 +25,7 @@ tasks.register("verifyPublishedCoordinate") {
     doLast {
         val reports = layout.buildDirectory.dir("reports/identity").get().asFile.apply { mkdirs() }
         if (duskLocalDev) {
-            // 1.6.0 开发期复合构建模式：验证本地 :dawn 替换生效且未混入公开运行库；
+            // 1.7.0 开发期复合构建模式：验证本地 :dawn 替换生效且未混入公开运行库；
             // 公开坐标与摘要校验在切回发布模式后自动恢复，不能成为默认路径。
             rootProject.subprojects.forEach { module ->
                 listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").forEach { name ->
