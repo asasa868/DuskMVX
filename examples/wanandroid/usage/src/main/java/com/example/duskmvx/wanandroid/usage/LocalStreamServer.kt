@@ -122,10 +122,14 @@ class LocalStreamServer private constructor(private val serverSocket: SSLServerS
     private fun handleSseReconnect(socket: Socket, output: OutputStream, headers: Map<String, String>) {
         val attempt = attempts.computeIfAbsent("sse.reconnect") { AtomicInteger() }.incrementAndGet()
         if (attempt == 1) {
-            writeSseHeaders(output)
-            output.write("id: 10\ndata: 首段\n\n".toByteArray())
+            // 库约定正常 EOF 不重连、只有传输失败才按配置重试，所以首段用分块传输并故意不写结束分块：
+            // 客户端读到截断的分块会抛 IOException，随后携带 Last-Event-ID 重连。
+            writeSseHeaders(output, chunked = true)
+            val payload = "id: 10\ndata: 首段\n\n".toByteArray()
+            output.write((Integer.toHexString(payload.size) + "\r\n").toByteArray())
+            output.write(payload)
+            output.write("\r\n".toByteArray())
             output.flush()
-            // 留出读取窗口后正常关闭首段流（FIN），SSE 客户端按协议携带 Last-Event-ID 重连。
             Thread.sleep(120)
             socket.close()
             return
@@ -229,11 +233,12 @@ class LocalStreamServer private constructor(private val serverSocket: SSLServerS
         return true
     }
 
-    private fun writeSseHeaders(output: OutputStream) {
+    private fun writeSseHeaders(output: OutputStream, chunked: Boolean = false) {
         val response = buildString {
             append("HTTP/1.1 200 OK\r\n")
             append("Content-Type: text/event-stream\r\n")
             append("Cache-Control: no-cache\r\n")
+            if (chunked) append("Transfer-Encoding: chunked\r\n")
             append("Connection: close\r\n\r\n")
         }
         output.write(response.toByteArray())
