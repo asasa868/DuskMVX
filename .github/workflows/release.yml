@@ -56,7 +56,38 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash gradlew :dawn:connectedDebugAndroidTest --stacktrace
+          script: |
+            set -euo pipefail
+            export PATH="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/platform-tools:$PATH"
+            # AGP 9 的设备测试由 UTP 安装测试包时会授予全部运行时权限，权限弹窗用例必须从未授予状态开始；
+            # 因此先用 notClass 执行其余设备用例并生成 Gradle 报告，再在新装的测试包上单独执行权限用例。
+            bash gradlew :dawn:connectedDebugAndroidTest \
+              -Pandroid.testInstrumentationRunnerArguments.notClass=com.lzq.dawn.permission.PermissionRequesterDeviceTest \
+              --stacktrace
+            apk=dawn/build/outputs/apk/androidTest/debug/dawn-debug-androidTest.apk
+            test -f "$apk"
+            adb uninstall com.lzq.dawn.test >/dev/null 2>&1 || true
+            adb install -t "$apk"
+            adb shell dumpsys package com.lzq.dawn.test > device-permission-baseline.txt
+            if grep -E 'android\.permission\.(CAMERA|POST_NOTIFICATIONS|ACCESS_LOCAL_NETWORK): granted=true' device-permission-baseline.txt; then
+              echo '安装后运行时权限已被授予，权限弹窗用例无法从未授予状态开始' >&2
+              exit 1
+            fi
+            set +e
+            adb shell am instrument -w \
+              -e class com.lzq.dawn.permission.PermissionRequesterDeviceTest \
+              com.lzq.dawn.test/androidx.test.runner.AndroidJUnitRunner | tee device-permission-test-output.txt
+            set -e
+            mkdir -p dawn/build/outputs/androidTest-results/connected/debug
+            cp device-permission-test-output.txt device-permission-baseline.txt dawn/build/outputs/androidTest-results/connected/debug/
+            if grep -qE 'FAILURES!!!|INSTRUMENTATION_ABORTED|INSTRUMENTATION_FAILED' device-permission-test-output.txt; then
+              echo '权限弹窗设备用例执行失败' >&2
+              exit 1
+            fi
+            if ! grep -qE '^OK \(([7-9]|[1-9][0-9]+) tests?\)' device-permission-test-output.txt; then
+              echo '权限弹窗设备用例未完整通过' >&2
+              exit 1
+            fi
       - name: 保存设备回归报告
         if: always()
         uses: actions/upload-artifact@v7
