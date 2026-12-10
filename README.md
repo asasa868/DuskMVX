@@ -15,7 +15,7 @@
 
 ## 按项目阶段选择接入路径
 
-- **真实阅读应用与可点击用法：** 查看 [暮光阅读独立示例](examples/wanandroid/)，五个一级页面接入玩安卓全部 53 个开放接口，包含登录、服务端收藏、待办、消息、搜索和原文阅读，以及 [55 个可执行的公开能力条目](examples/wanandroid/usage/)。界面采用 Material 3 Expressive 风格主题与自适应组合布局，视图绑定承载组合入口；固定公开 1.5.0 并验证归档摘要。
+- **真实阅读应用与可点击用法：** 查看 [暮光阅读独立示例](examples/wanandroid/)，五个一级页面接入玩安卓全部 53 个开放接口，包含登录、服务端收藏、待办、消息、搜索和原文阅读，以及 [63 个可执行的公开能力条目](examples/wanandroid/usage/)，服务器事件流与双向消息默认使用内置回环服务。界面采用 Material 3 Expressive 风格主题与自适应组合布局，视图绑定承载组合入口；固定公开 1.6.0 并验证归档摘要。
 - **新建 Android 项目：** 可参考 [模块化应用入口](examples/modules/app/src/main/java/com/lzq/dusk/App.kt) 以 BaseApplication 启动；读取初始化结果可参考[暮光阅读用法条目 init.snapshot](examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt#L56)。
 - **既有项目：** 可参考[暮光阅读的宿主 Application](examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt)，保留普通 `Application` 并调用 `DuskMVX.initialize`；`DawnBridge.init` 路线已无可运行示例。
 - **查询完整公开面与中文用法：** 查看 [接入路径与能力目录](docs/integration.md)、[文件工具中文用法](docs/api/usage/file-remaining.zh-CN.md) 与 [加密/时间中文用法](docs/api/usage/public-encrypt-time.zh-CN.md) 与 [DawnBridge 余量 API 中文用法](docs/api/usage/bridge-extras.zh-CN.md) 与 [中文用法指南索引](docs/api/usage/README.md)；机器清单与历史审计资料仅保留在本地维护环境，不随仓库交付。
@@ -30,6 +30,12 @@
 ## Kotlin 插件初始化（公开 1.5.0）
 
 1.1.0 基于 1.0.1 兼容新增 Kotlin 入口，通过显式 install 配置核心和可选日志，先冻结配置再安装；未安装日志不会隐式准备日志。详见[中文用法](docs/api/usage/plugin-initialization.zh-CN.md)、[暮光阅读宿主初始化](examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt)及其用法条目 init.snapshot、init.repeat、init.ksp。暮光阅读是唯一保留的独立消费者，固定校验公开坐标与归档摘要。
+
+## 1.7.0 文档与示例覆盖面版
+
+1.7.0 不新增公开 API，交付 [6 篇中文模块用法指南](docs/api/usage/README.md)与可执行示例扩容：能力域条目从 58 增至 63，服务器事件流与双向消息改为默认启动只绑定 127.0.0.1 的内置回环 TLS 服务，覆盖正常结束、断线续传、错误响应、握手失败重连、服务端关闭与协议错误；自备地址仍可改连加密服务端。
+
+同时新增公开 API 分级与覆盖率统计脚本（`scripts/coverage_report.py`）与文档片段同源校验脚本（`scripts/doc_snippets.py --check`），持续集成把文档漂移检查作为硬门禁；当前示例覆盖 605/1476（41.0%）、L1 常用级 439/444，未覆盖的 5 项为客户端内部监听器回调（由 WebSocketClient 私有创建，宿主不可直接引用，其行为已由双向消息条目在设备上覆盖）。
 
 ## 1.6.0 分页与权限版
 
