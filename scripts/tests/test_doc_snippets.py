@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("duskmvx_doc_snippets", ROOT / "scripts" / "doc_snippets.py")
 doc_snippets = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = doc_snippets
 SPEC.loader.exec_module(doc_snippets)
 
 

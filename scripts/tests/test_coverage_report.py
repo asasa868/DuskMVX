@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("duskmvx_coverage_report", ROOT / "scripts" / "coverage_report.py")
 coverage_report = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = coverage_report
 SPEC.loader.exec_module(coverage_report)
 
 
