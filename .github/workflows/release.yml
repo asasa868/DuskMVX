@@ -57,6 +57,15 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: bash gradlew :dawn:connectedDebugAndroidTest --stacktrace
+      - name: 保存设备回归报告
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dawn-device-test-results
+          path: |
+            dawn/build/outputs/androidTest-results/connected/
+            dawn/build/reports/androidTests/connected/
+          if-no-files-found: ignore
       - name: 候选产物检查
         run: bash gradlew :dawn:verifyCandidate -PpublishPassword="$CANDIDATE_SENTINEL" -PcredentialSentinel="$CANDIDATE_SENTINEL" --stacktrace
       - name: 独立消费者验证
