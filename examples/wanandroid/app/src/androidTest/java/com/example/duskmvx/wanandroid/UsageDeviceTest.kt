@@ -15,7 +15,7 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
-/** 五十八个组合界面条目逐一点击执行，同时核对真实结果和代码展开。 */
+/** 六十三个组合界面条目逐一点击执行，同时核对真实结果和代码展开。 */
 class UsageDeviceTest {
     @get:Rule(order = 0) val guard=DeviceGuardRule()
     @get:Rule(order = 1) val compose=createEmptyComposeRule()
@@ -45,6 +45,6 @@ class UsageDeviceTest {
                 capture("usage-"+group.id)
             }
         }
-        assertEquals(58,results.length());assertEquals(UsageCatalog.groups.sumOf{it.items.size},results.length())
+        assertEquals(63,results.length());assertEquals(UsageCatalog.groups.sumOf{it.items.size},results.length())
     }
 }

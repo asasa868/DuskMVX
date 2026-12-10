@@ -363,7 +363,7 @@ fun ProfileNavigation(model: WanViewModel, navigator: WanNavigator, modifier: Mo
                                 MenuRow("添加收藏","把站外好文章也留在这里",{model.authenticated{addCollection=model.state.value.session to model.storage.user.value.id}},Modifier.testTag("profile-add-collection"),leading={Icon(Icons.Rounded.BookmarkAdd,null,tint=MaterialTheme.colorScheme.primary)})
                             }
                             if(group=="通用") {
-                                listOf(Triple("settings","设置","主题、阅读偏好与缓存"),Triple("usage","Dawn API 用法","58 个可执行的公开能力条目"),Triple("about","关于暮光","版本、接口来源与开源许可")).forEach{(route,title,subtitle)->
+                                listOf(Triple("settings","设置","主题、阅读偏好与缓存"),Triple("usage","Dawn API 用法","63 个可执行的公开能力条目"),Triple("about","关于暮光","版本、接口来源与开源许可")).forEach{(route,title,subtitle)->
                                     HorizontalDivider(Modifier.padding(start=56.dp,end=16.dp),color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=0.5f))
                                     MenuRow(title,subtitle,{navigator.route(route)},Modifier.testTag(WanTestTags.MENU+route),leading={Icon(when(route){"settings"->Icons.Rounded.Settings;"usage"->Icons.Rounded.Code;else->Icons.Rounded.Info},null,tint=MaterialTheme.colorScheme.primary)})
                                 }

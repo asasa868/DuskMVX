@@ -77,10 +77,15 @@ object UsageCatalog {
             item("network.status", "读取连接状态", "网络已连接不代表互联网或业务接口可达。", "NetworkUtils.isConnected") { NetworkUtils.isConnected }
         )),
         UsageGroup("sse", "服务器事件流", listOf(
-            UsageItem("sse.connect", "连接事件流", "需要自备事件流服务端；填写 HTTPS 地址，八秒内退出并取消收集。", "SseClient.withClient(SseConfig(url, maxRetry = 0), client).connect().collect { state -> /* 展示事件 */ }") { streamSse(it.endpoint) }
+            item("sse.connect", "连接事件流", "内置回环事件流：观察连接状态并读取两条事件；填写外部地址时改连你的服务端。", "SseClient.withClient(SseConfig(url, maxRetry = 0), client, callback).connect().collect { event -> /* 展示事件 */ }") { sseConnect(it) },
+            item("sse.reconnect", "断线续传", "内置服务端首帧后中断连接，客户端带 Last-Event-ID 重连并收到续传事件。", "SseClient.withClient(SseConfig(url, maxRetry = 2, retryDelayMillis = 300), client, callback).connect()") { sseReconnect(it) },
+            item("sse.error", "错误响应分支", "服务端返回 503 与非事件流媒体类型时以异常结束，不当作普通事件。", "runCatching { SseClient.withClient(SseConfig(url, maxRetry = 0), client).connect().collect { } }") { sseError(it) }
         )),
         UsageGroup("websocket", "双向消息", listOf(
-            UsageItem("websocket.connect", "连接并发送消息", "需要自备回声服务端；填写 WSS 地址，退出后关闭连接。", "WebSocketClient.withClient(url, client, config, strategy).sendMessage(\"暮光阅读\")") { streamSocket(it.endpoint) }
+            item("websocket.connect", "连接并收发消息", "内置回环回声服务：发送文本并读取文本与二进制回声；填写外部地址时改连你的服务端。", "WebSocketClient.withClient(url, client, config, strategy).sendMessage(\"暮光阅读\")") { webSocketConnect(it) },
+            item("websocket.reconnect", "握手失败后重连", "内置服务端首次握手返回 503，客户端按重试配置重连成功后完成回声。", "WebSocketConfig(retryConfig = WebSocketConfig.RetryConfig(retryInterval = 300, maxRetries = 1))") { webSocketReconnect(it) },
+            item("websocket.server_close", "服务端主动关闭", "回声后服务端发送关闭帧，客户端收到关闭码与原因。", "strategy.handleClosing(webSocket, code, reason)") { webSocketServerClose(it) },
+            item("websocket.error", "协议错误分支", "服务端发送掩码帧触发协议错误，客户端进入失败回调且不重连。", "strategy.handleFailure(webSocket, t, response)") { webSocketError(it) }
         )),
         UsageGroup("page", "页面状态与任务", listOf(
             item("page.latest", "最新任务获胜", "连续两次提交同键任务，只保留最后结果。", "controller.launchTask(\"demo\", TaskPolicy.LATEST, failure, task)") { policyDemo(com.lzq.dawn.page.TaskPolicy.LATEST) },
