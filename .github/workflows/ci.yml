@@ -28,6 +28,10 @@ jobs:
       - name: 构建与测试两个发布库
         run: |
           bash gradlew :dawn:testDebugUnitTest :dawn:lintDebug :dawn:assembleRelease :dawn:dawnApiCheck :auto-service-ksp:build :auto-service-ksp:checkKotlinAbi --no-daemon --stacktrace
+      - name: 校验文档片段同源与脚本测试
+        run: |
+          python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+          python3 scripts/doc_snippets.py --check
 
   examples:
     runs-on: ubuntu-latest
