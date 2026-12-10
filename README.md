@@ -31,11 +31,11 @@
 
 1.1.0 基于 1.0.1 兼容新增 Kotlin 入口，通过显式 install 配置核心和可选日志，先冻结配置再安装；未安装日志不会隐式准备日志。详见[中文用法](docs/api/usage/plugin-initialization.zh-CN.md)、[暮光阅读宿主初始化](examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt)及其用法条目 init.snapshot、init.repeat、init.ksp。暮光阅读是唯一保留的独立消费者，固定校验公开坐标与归档摘要。
 
-## 1.5.1 发布体验修复版
+## 1.5.2 发布体验修复版
 
-1.5.1 修复 JitPack 模块元数据的源码变体指向不存在文件的问题（仅在 JitPack 构建中关闭 Gradle Module Metadata，保留 POM 与 `-sources.jar` classifier），并为暮光阅读示例补充启动主题，修复 API 26 上的启动崩溃。Dawn 运行库与处理器产物、公开接口均无变化。
+1.5.2 修复 JitPack 模块元数据的源码变体指向不存在文件的问题（仅在 JitPack 构建中关闭 Gradle Module Metadata，并让 JitPack 构建中的候选校验不再要求 `.module`，保留 POM 与 `-sources.jar` classifier），并为暮光阅读示例补充启动主题，修复 API 26 上的启动崩溃。Dawn 运行库与处理器产物、公开接口均无变化。1.5.1 因同一修复在 JitPack 构建中未通过候选校验而未发布，由 1.5.2 取代。
 
-公开 1.5.1 消费者验证完成前，示例默认依赖与公开接入摘要仍保留已验证的 1.5.0；源码候选版本已调整为 1.5.1。
+公开 1.5.2 消费者验证完成前，示例默认依赖与公开接入摘要仍保留已验证的 1.5.0；源码候选版本已调整为 1.5.2。
 
 ## 1.5.0 暮光阅读版
 
@@ -85,7 +85,7 @@ dependencies {
 
 ### 维护者验证本地候选
 
-本地 Maven 候选使用 `io.github.asasa868:Dusk:<候选版本>`，版本以根 `gradle.properties` 的 `PUBLISH_VERSION` 为准，当前源码配置为 1.5.1；同版本源码构建仍不代表已核验的 JitPack 字节。候选只在显式指定的隔离仓库验证，不能标作公开产物，也不能覆盖旧标签或公开产物。
+本地 Maven 候选使用 `io.github.asasa868:Dusk:<候选版本>`，版本以根 `gradle.properties` 的 `PUBLISH_VERSION` 为准，当前源码配置为 1.5.2；同版本源码构建仍不代表已核验的 JitPack 字节。候选只在显式指定的隔离仓库验证，不能标作公开产物，也不能覆盖旧标签或公开产物。
 
 开发机运行 `bash gradlew :dawn:verifyCandidate`，通过 Windows 构建机生成候选并回传到本次命令打印的报告目录，其中仓库相对路径为 `dawn/build/candidate-repository`；持续集成使用 `CI=true bash gradlew :dawn:verifyCandidate` 时直接生成在当前工程的同一路径。独立消费项目可把 `DUSKMVX_CANDIDATE_REPO` 指向实际候选仓库，仅使用候选坐标验证：
 
@@ -100,14 +100,14 @@ dependencyResolutionManagement {
 ```
 
 ```groovy
-implementation 'io.github.asasa868:Dusk:1.5.1'
+implementation 'io.github.asasa868:Dusk:1.5.2'
 ```
 
 需要让模块通过 `@AutoService` 自动注册 `BaseApplicationLifecycle` 时，再为同一坐标添加 `ksp` classifier：
 
 ```groovy
-implementation 'io.github.asasa868:Dusk:1.5.1'
-ksp 'io.github.asasa868:Dusk:1.5.1:ksp'
+implementation 'io.github.asasa868:Dusk:1.5.2'
+ksp 'io.github.asasa868:Dusk:1.5.2:ksp'
 ```
 
 `scripts/fixtures/consumer` 的 `verifyKspRegistration` 验证本地候选的服务生成和依赖边界。
