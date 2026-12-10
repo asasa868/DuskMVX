@@ -1,6 +1,24 @@
 # Changelog
 
-当前 JitPack 公开接入版本为 1.5.2，已于 2026-12-10 发布，修复 JitPack 源码变体 404 与示例 API 26 启动崩溃；Maven Central 渠道仍未核验。
+当前 JitPack 公开接入版本为 1.6.0，已于 2026-12-10 发布；Maven Central 渠道仍未核验。
+
+## 1.6.0 — 2026-12-10
+
+### Added
+
+- 新增 `com.lzq.dawn.page.PageListController` 分页列表控制器：同时支持页码与游标两种模式，提供刷新、加载更多、重试、取消、重置与关闭，公开 `StateFlow<PageListState>` 状态；刷新采用最新任务获胜策略，追加运行中忽略重复请求，用生成号防止过期结果回写，公开 `PageResult`、`PageLoader`、`IndexedPageLoader` 与 `PageLoadStatus`。
+- 新增权限薄封装：`PermissionRequester` 在注册时绑定结果回调并使用预注册的 `ActivityResultContracts.RequestMultiplePermissions`，覆盖前台阈值、进行中请求忽略与永久拒绝判定；`PermissionSettings` 通过公开 `IntentUtils` 打开应用设置；`LocalNetworkPermission` 在 Android 17 以下委托请求器，不改变旧系统语义。
+- 运行库显式声明 `androidx.activity` 依赖，权限请求所需契约不再依赖传递引入。
+
+### 示例与文档
+
+- 暮光阅读用法模块新增分页列表与权限请求的真实可点击条目（`page.list.indexed`、`page.list.cursor`、`connectivity.permission.request`），设备验收覆盖分页去重、追加失败重试与最新刷新覆盖。
+- 公开 ABI 快照同步至 1.6：新增均为纯增量，既有签名未变。
+
+### 验证
+
+- 单元测试 543/582 通过；API 34 模拟器设备测试全绿；API 26 上的已知失败为示例/测试在旧系统上的环境差异，继续按既有条目跟踪。
+- 持续集成（含示例）在合并提交上通过。
 
 ## 1.5.2 — 2026-12-10
 
