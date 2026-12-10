@@ -1,5 +1,6 @@
 import java.util.jar.JarEntry
 import java.util.jar.JarFile
+import org.gradle.api.publish.tasks.GenerateModuleMetadata
 buildscript {
     repositories {
         mavenCentral()
@@ -75,6 +76,12 @@ android {
 
     publishing { singleVariant("release") { withSourcesJar() } }
 
+}
+
+// 仅在 JitPack 构建中关闭 GMM，规避其重写 sources 文件名导致的 404；
+// 普通候选发布必须保留 GMM，供发布门禁校验并保留完整变体信息。
+tasks.withType<GenerateModuleMetadata>().configureEach {
+    enabled = System.getenv("JITPACK") != "true"
 }
 
 kotlin {
