@@ -125,9 +125,8 @@ class LocalStreamServer private constructor(private val serverSocket: SSLServerS
             writeSseHeaders(output)
             output.write("id: 10\ndata: 首段\n\n".toByteArray())
             output.flush()
-            // 留出读取窗口，再以置零的 SO_LINGER 直接发送 RST 模拟传输中断。
+            // 留出读取窗口后正常关闭首段流（FIN），SSE 客户端按协议携带 Last-Event-ID 重连。
             Thread.sleep(120)
-            socket.setSoLinger(true, 0)
             socket.close()
             return
         }
