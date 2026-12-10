@@ -23,10 +23,31 @@ dependencies {
 }
 tasks.register("verifyPublishedCoordinate") {
     doLast {
+        val reports = layout.buildDirectory.dir("reports/identity").get().asFile.apply { mkdirs() }
+        if (duskLocalDev) {
+            // 1.6.0 开发期复合构建模式：验证本地 :dawn 替换生效且未混入公开运行库；
+            // 公开坐标与摘要校验在切回发布模式后自动恢复，不能成为默认路径。
+            rootProject.subprojects.forEach { module ->
+                listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").forEach { name ->
+                    val components = module.configurations.getByName(name).incoming.resolutionResult.allComponents
+                    check(components.none { component ->
+                        component.moduleVersion?.group == "com.github.asasa868" && component.moduleVersion?.name == "DuskMVX"
+                    }) { "本地开发模式仍解析到公开运行库：${module.name}/$name" }
+                    check(components.any { component ->
+                        component.id is org.gradle.api.artifacts.component.ProjectComponentIdentifier &&
+                            component.id.displayName.contains("dawn", true)
+                    }) { "本地开发模式未解析到 :dawn 复合构建：${module.name}/$name" }
+                    val ids = components.mapNotNull { it.moduleVersion?.toString() }.sorted()
+                    reports.resolve("${module.name}-$name.txt").writeText(ids.joinToString("\n"))
+                }
+            }
+            reports.resolve("dependency-identity.txt").writeText("mode=local-dev\nrepositories=google,mavenCentral\n")
+            println(reports.resolve("dependency-identity.txt").readText())
+            return@doLast
+        }
         val coordinate = "com.github.asasa868:DuskMVX:1.5.2"
         val digest = MessageDigest.getInstance("SHA-256").digest(dawnAar.singleFile.readBytes()).joinToString("") { "%02x".format(it) }
         check(digest == "b5bb8cda45e598d670a47d3d614a2df7eed6d53d934368099aea01cdb5309666") { "公开归档摘要不符：$digest" }
-        val reports = layout.buildDirectory.dir("reports/identity").get().asFile.apply { mkdirs() }
         rootProject.subprojects.forEach { module ->
             listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").forEach { name ->
                 val components = module.configurations.getByName(name).incoming.resolutionResult.allComponents

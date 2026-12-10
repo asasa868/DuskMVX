@@ -39,7 +39,7 @@
       :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest \
       --max-workers=4 --no-daemon --console=plain
 
-> 1.6.0 开发期临时开关：仅未发版前显式传 `-PduskLocalDev=true` 时，通过复合构建将运行库与处理器切至本地模块验证新能力；该开关不得作为默认路径，1.6.0 发布后立即移除并切回公开 1.6.0 坐标与固定摘要。
+> 1.6.0 开发期临时开关：仅未发版前显式传 `-PduskLocalDev=true` 时，通过复合构建将运行库与处理器切至本地模块验证新能力；该开关不得作为默认路径，1.6.0 发布后立即移除并切回公开 1.6.0 坐标与固定摘要。开发期 CI 同样以该开关构建本示例（见 `.github/workflows/ci.yml`），坐标校验在该模式下改验「本地替换生效且未混入公开运行库」。
 
 调试包接受启动参数 `wan_base_url`，用回环受控服务验证失败、分页和账号操作；发布包忽略该参数。设备测试通过 `WanTestTags` 定位。登录态真实测试从仪器参数读取 `wan_username` 和 `wan_password`，禁止把值写入源码、命令回显或证据。缺少凭据必须报告跳过，不能计为通过。
 
