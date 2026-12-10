@@ -106,6 +106,9 @@ class LocalStreamServer private constructor(private val serverSocket: SSLServerS
             }
         } catch (_: IOException) {
             // 客户端提前断开属预期路径，直接释放连接。
+        } catch (_: InterruptedException) {
+            // 服务关闭会中断演示用的等待；恢复中断位，避免线程未捕获异常导致宿主进程崩溃。
+            Thread.currentThread().interrupt()
         } catch (_: RuntimeException) {
             // 帧解析失败等异常只影响当前连接。
         }
