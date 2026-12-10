@@ -101,6 +101,7 @@ dependencies {
     // ---------------------------依赖---------------------------
     // 公开签名中出现的类型必须是 api；仅内部实现使用的依赖放到 implementation。
     api(libs.androidx.appcompat)
+    api(libs.androidx.activity)
     api(libs.androidx.core.ktx)
     api(libs.androidx.fragment)
     api(libs.androidx.multidex)
