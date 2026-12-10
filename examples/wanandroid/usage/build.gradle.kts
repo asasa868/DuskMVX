@@ -11,6 +11,6 @@ dependencies {
     implementation("org.greenrobot:eventbus:3.3.1")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
-    ksp("com.github.asasa868:DuskMVX:1.5.0:ksp")
+    ksp("com.github.asasa868:DuskMVX:1.5.2:ksp")
     ksp("androidx.room:room-compiler:2.8.5")
 }
