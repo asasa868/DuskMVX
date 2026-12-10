@@ -28,6 +28,7 @@ import coil3.request.crossfade
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
 import com.google.gson.JsonObject
+import com.lzq.dawn.page.RefreshPolicy
 import com.lzq.dawn.util.clipboard.ClipboardUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -156,7 +157,7 @@ fun SearchScreen(model: WanViewModel, navigator: WanNavigator, back: ()->Unit, w
     val state by model.state.collectAsStateWithLifecycle()
     val keyboard=LocalSoftwareKeyboardController.current
     val focus=LocalFocusManager.current
-    fun submit(value:String) {val text=value.trim();if(text.isNotEmpty()){query=text;submitted=text;model.storage.rememberSearch(text);revision++;model.refresh(PageKey(if(wx>0) Feed.WX else Feed.SEARCH,id=wx,query=text));focus.clearFocus();keyboard?.hide()}}
+    fun submit(value:String) {val text=value.trim();if(text.isNotEmpty()){query=text;submitted=text;model.storage.rememberSearch(text);revision++;model.refresh(PageKey(if(wx>0) Feed.WX else Feed.SEARCH,id=wx,query=text), policy = RefreshPolicy.LATEST);focus.clearFocus();keyboard?.hide()}}
     LaunchedEffect(Unit){model.hotkeys()}
     LaunchedEffect(bar.currentValue){if(bar.currentValue==SearchBarValue.Collapsed)back()}
     ExpandedFullScreenSearchBar(state=bar,inputField={SearchBarDefaults.InputField(query,{query=it},::submit,true,{},Modifier.testTag(WanTestTags.SEARCH_INPUT),placeholder={Text(if(wx>0) "搜索当前公众号" else "搜索文章、作者与灵感")},leadingIcon={IconButton(back,Modifier.testTag(WanTestTags.BACK)){Icon(Icons.AutoMirrored.Rounded.ArrowBack,"返回")}},trailingIcon={IconButton({submit(query)},Modifier.testTag(WanTestTags.SEARCH_SUBMIT)){Icon(Icons.Rounded.Search,"搜索")}})}) {

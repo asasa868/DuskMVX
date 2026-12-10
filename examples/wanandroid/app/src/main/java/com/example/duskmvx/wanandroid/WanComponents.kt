@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import com.lzq.dawn.page.*
 
 /** 原始文本只在渲染边界去除网页标签，数据层仍保留服务端原文。 */
 fun plainText(text: String): String = android.text.Html.fromHtml(text, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
@@ -106,6 +107,26 @@ fun FeedStatus(state: FeedState, retry: () -> Unit, cancel: () -> Unit, modifier
             }
         }
     }
+}
+
+/** 从通用分页列表状态映射页面四态，复用于已迁移至分页控制器的列表页。 */
+@Composable
+fun FeedStatus(state: PageListState<*, *>, retry: () -> Unit, cancel: () -> Unit, modifier: Modifier = Modifier, empty: EmptyContent = emptyContent(Feed.HOME), emptyAction: () -> Unit = retry) {
+    val rawError = (state.appendStatus as? PageLoadStatus.Error)?.cause ?: (state.refreshStatus as? PageLoadStatus.Error)?.cause
+    val failure = when (rawError) {
+        null -> null
+        is WanFailure -> rawError
+        else -> wanFailure(rawError)
+    }
+    val initialPending = !state.hasLoaded && state.items.isEmpty() && state.refreshStatus is PageLoadStatus.Idle && state.appendStatus is PageLoadStatus.Idle
+    val mapped = FeedState(
+        loading = state.isRefreshing || initialPending,
+        error = failure,
+        over = state.endReached,
+        retryAppend = state.appendStatus is PageLoadStatus.Error,
+        cancelled = state.refreshStatus is PageLoadStatus.Cancelled || state.appendStatus is PageLoadStatus.Cancelled,
+    )
+    FeedStatus(mapped, retry, cancel, modifier, empty, emptyAction)
 }
 
 /** 流式标签保留足够点击区域，窄屏自动换行。 */

@@ -9,10 +9,12 @@ android {
     buildFeatures { compose = true }
 }
 val dawnAar by configurations.creating { isTransitive = false }
+val duskLocalDev = providers.gradleProperty("duskLocalDev").orNull == "true"
 dependencies {
     api(platform("androidx.compose:compose-bom:2026.11.01"))
     api("androidx.compose.material3:material3:1.5.0")
-    api("com.github.asasa868:DuskMVX:1.5.2")
+    // 1.6.0 开发期仅在显式开启临时开关时切到本地复合构建，默认保持公开固定坐标不变。
+    api(if (duskLocalDev) "io.github.asasa868:dusk-local-dawn:1.6.0-dev" else "com.github.asasa868:DuskMVX:1.5.2")
     add(dawnAar.name, "com.github.asasa868:DuskMVX:1.5.2@aar")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")

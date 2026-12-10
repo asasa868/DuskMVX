@@ -6,10 +6,44 @@ import com.google.gson.JsonObject
 import com.lzq.dawn.page.*
 import com.lzq.dawn.util.log.LogUtils
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+/** 判断该页面键是否已迁移至通用分页列表控制器（首页、全局搜索与公众号内搜索）。 */
+fun isPagedListFeed(key: PageKey): Boolean =
+    key.feed == Feed.HOME || key.feed == Feed.SEARCH || (key.feed == Feed.WX && key.query.isNotBlank())
+
+/** 将分页列表状态快照映射为通用列表展示状态，兼容既有组件与状态读法。 */
+fun PageListState<JsonObject, Int>.toFeedState(
+    startPage: Int = 0,
+    started: Boolean = hasLoaded || isRefreshing || refreshStatus !is PageLoadStatus.Idle,
+): FeedState {
+    val rawError = (appendStatus as? PageLoadStatus.Error)?.cause ?: (refreshStatus as? PageLoadStatus.Error)?.cause
+    val failure = when (rawError) {
+        null -> null
+        is WanFailure -> rawError
+        else -> wanFailure(rawError)
+    }
+    return FeedState(
+        items = items,
+        started = started,
+        loading = isRefreshing,
+        appending = isAppending,
+        error = failure,
+        next = nextKey ?: startPage,
+        over = endReached,
+        retryAppend = appendStatus is PageLoadStatus.Error,
+        cancelled = refreshStatus is PageLoadStatus.Cancelled || appendStatus is PageLoadStatus.Cancelled,
+    )
+}
 
 /** 每个页面保存独立四态和版本，重试失败分页不会跳页。 */
 data class FeedState(val items: List<JsonObject> = emptyList(), val started: Boolean = false, val loading: Boolean = false, val appending: Boolean = false,
@@ -31,6 +65,9 @@ data class PendingWanEffect(val id: Long, val effect: WanEffect)
 /** 页面任务统一使用公开控制器，网络不在构造函数内启动。 */
 class WanViewModel(val client: WanClient, private val cookies: PersistentCookieJar) : ViewModel() {
     private val controller = PageController<WanState, WanEffect>(WanState(collected=client.storage.user.value.collectIds.orEmpty().toSet()), viewModelScope)
+    private val pagedControllers = mutableMapOf<PageKey, PageListController<JsonObject, Int>>()
+    private val pagedCollectors = mutableMapOf<PageKey, Job>()
+    private val pagedStarted = mutableSetOf<PageKey>()
     private val handles = mutableMapOf<String, TaskHandle>()
     private var afterLogin: (() -> Unit)? = null
     private val externalCollections = mutableMapOf<String,Int>()
@@ -47,10 +84,31 @@ class WanViewModel(val client: WanClient, private val cookies: PersistentCookieJ
     val tasks = controller.tasks
     val effects = controller.effects
     val storage get() = client.storage
+    /** 返回已迁移路径的分页列表状态流；未迁移列表返回空。 */
+    fun pageListState(key: PageKey): StateFlow<PageListState<JsonObject, Int>>? =
+        if (isPagedListFeed(key)) pagedController(key).state else null
+    /** 判断指定页面在当前会话是否尚未启动首次加载。 */
+    fun needsEnter(key: PageKey): Boolean =
+        if (isPagedListFeed(key)) key !in pagedStarted else state.value.pages[key] == null
     /** 首次进入页面时请求，重复进入复用已有状态。 */
-    fun enter(key: PageKey) { if (state.value.pages[key]?.started != true) refresh(key,forceExtras=false) else if(key.feed==Feed.HOME)homeExtras() }
-    /** 刷新取消追加任务，跨键版本阻止旧分页回写。 */
-    fun refresh(key: PageKey, forceExtras: Boolean = true) {
+    fun enter(key: PageKey) {
+        if (isPagedListFeed(key)) {
+            if (key !in pagedStarted) refresh(key, forceExtras = false)
+            else if (key.feed == Feed.HOME) homeExtras()
+            return
+        }
+        if (state.value.pages[key]?.started != true) refresh(key,forceExtras=false) else if(key.feed==Feed.HOME)homeExtras()
+    }
+    /** 刷新取消追加任务；已迁移路径委托分页列表控制器处理并发与去重。 */
+    fun refresh(key: PageKey, forceExtras: Boolean = true, policy: RefreshPolicy = RefreshPolicy.IGNORE_WHILE_RUNNING) {
+        if (isPagedListFeed(key)) {
+            val listController = pagedController(key)
+            val handle = listController.refresh(policy)
+            pagedStarted += key
+            if (handle.accepted && key.feed == Feed.HOME) homeExtras(force = forceExtras)
+            projectPagedState(key, listController.state.value)
+            return
+        }
         if(key.feed.requiresLogin && (storage.user.value.id==0 || loggingOut)){updatePage(key){FeedState(started=true,error=WanFailure.LoginRequired)};return}
         handles["append:${key.taskKey}"]?.cancel()
         val revision = (state.value.pages[key]?.revision ?: 0) + 1
@@ -66,6 +124,12 @@ class WanViewModel(val client: WanClient, private val cookies: PersistentCookieJ
     }
     /** 追加运行中忽略重复，失败保留原页码和已有内容。 */
     fun append(key: PageKey) {
+        if (isPagedListFeed(key)) {
+            val listController = pagedControllers[key] ?: return
+            listController.loadMore()
+            projectPagedState(key, listController.state.value)
+            return
+        }
         if(key.feed.requiresLogin && (storage.user.value.id==0 || loggingOut))return
         val current = state.value.pages[key] ?: return
         if (current.loading || current.over || current.error != null || current.appending) return
@@ -82,9 +146,28 @@ class WanViewModel(val client: WanClient, private val cookies: PersistentCookieJ
         handles["append:${key.taskKey}"] = handle
     }
     /** 根据失败位置重试，禁止失败分页被误当作刷新。 */
-    fun retry(key: PageKey) { val append = state.value.pages[key]?.retryAppend == true; if (append) { updatePage(key) { it.copy(error=null) }; this.append(key) } else refresh(key) }
+    fun retry(key: PageKey) {
+        if (isPagedListFeed(key)) {
+            val listController = pagedController(key)
+            val wasAppendError = listController.state.value.appendStatus is PageLoadStatus.Error
+            val handle = listController.retry()
+            pagedStarted += key
+            if (!wasAppendError && handle.accepted && key.feed == Feed.HOME) homeExtras(force = true)
+            projectPagedState(key, listController.state.value)
+            return
+        }
+        val append = state.value.pages[key]?.retryAppend == true; if (append) { updatePage(key) { it.copy(error=null) }; this.append(key) } else refresh(key)
+    }
     /** 用户主动取消保持内容，不产生失败事件。 */
-    fun cancel(key: PageKey) { handles["refresh:${key.taskKey}"]?.cancel(); handles["append:${key.taskKey}"]?.cancel(); updatePage(key) { it.copy(loading=false, appending=false, cancelled=true) } }
+    fun cancel(key: PageKey) {
+        if (isPagedListFeed(key)) {
+            val listController = pagedControllers[key] ?: return
+            listController.cancel()
+            projectPagedState(key, listController.state.value)
+            return
+        }
+        handles["refresh:${key.taskKey}"]?.cancel(); handles["append:${key.taskKey}"]?.cancel(); updatePage(key) { it.copy(loading=false, appending=false, cancelled=true) }
+    }
     /** 首页四类附加数据独立并行，某项失败不会抹掉文章。 */
     fun homeExtras(force: Boolean = false) {
         hotkeys(force)
@@ -243,6 +326,68 @@ class WanViewModel(val client: WanClient, private val cookies: PersistentCookieJ
         if(effect!=WanEffect.Saved)pending.value=pending.value+PendingWanEffect(++effectSequence,effect)
         controller.launchTask("effect",TaskPolicy.PARALLEL,TaskFailure { _, _ -> },PageTask { it.emitEffect(effect) })
     }
+    /** 获取或懒创建并绑定指定键对应的分页列表控制器。 */
+    private fun pagedController(key: PageKey): PageListController<JsonObject, Int> {
+        pagedControllers[key]?.let { return it }
+        val listController = PageListController.indexed(
+            parentScope = viewModelScope,
+            startPage = key.feed.start,
+            itemKey = ::rowIdentity,
+        ) { page ->
+            val session = sessionRevision
+            try {
+                val result = client.page(key, page)
+                if (currentCoroutineContext().isActive && session == sessionRevision) {
+                    val links = favoriteLinks(key, result.items)
+                    if (links.isNotEmpty()) {
+                        controller.updateState { old ->
+                            if (session != sessionRevision) old
+                            else old.copy(favoriteSnapshots = old.favoriteSnapshots + links)
+                        }
+                    }
+                }
+                PageResult(
+                    items = result.items,
+                    nextKey = result.next,
+                    endReached = result.over,
+                )
+            } catch (error: Throwable) {
+                val failure = wanFailure(error)
+                LogUtils.e("页面请求失败", key.feed.name, failure.message.orEmpty(), error.javaClass.simpleName, error.message.orEmpty())
+                if (failure == WanFailure.LoginRequired && currentCoroutineContext().isActive && session == sessionRevision) {
+                    expireSession()
+                    afterLogin = { refresh(key) }
+                    emit(WanEffect.Login)
+                }
+                throw failure
+            }
+        }
+        pagedControllers[key] = listController
+        pagedCollectors[key] = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            listController.state.collect { snapshot ->
+                projectPagedState(key, snapshot)
+            }
+        }
+        return listController
+    }
+    /** 将分页列表控制器状态同步投影进页面快照池，并保留会话重置时的可读公开正文。 */
+    private fun projectPagedState(key: PageKey, snapshot: PageListState<JsonObject, Int>) {
+        if (key !in pagedStarted &&
+            !snapshot.hasLoaded &&
+            snapshot.items.isEmpty() &&
+            snapshot.refreshStatus == PageLoadStatus.Idle &&
+            snapshot.appendStatus == PageLoadStatus.Idle
+        ) {
+            return
+        }
+        controller.updateState { old ->
+            val projected = snapshot.toFeedState(
+                startPage = key.feed.start,
+                started = key in pagedStarted && (snapshot.hasLoaded || snapshot.isRefreshing || snapshot.refreshStatus !is PageLoadStatus.Idle),
+            )
+            if (old.pages[key] == projected) old else old.copy(pages = old.pages + (key to projected))
+        }
+    }
     private fun updatePage(key: PageKey, reducer: (FeedState) -> FeedState) { controller.updateState { it.copy(pages=it.pages+(key to reducer(it.pages[key] ?: FeedState(next=key.feed.start)))) } }
     private fun failure(key: PageKey, revision: Long, append: Boolean) = TaskFailure<WanState,WanEffect> { task, error ->
         val failure=wanFailure(error); LogUtils.e("页面请求失败", key.feed.name, failure.message.orEmpty(),error.javaClass.simpleName,error.message.orEmpty())
@@ -252,6 +397,8 @@ class WanViewModel(val client: WanClient, private val cookies: PersistentCookieJ
     /** 新会话不会继承旧账号的任务、收藏映射和服务端快照。 */
     private fun resetSessionState(cancelAction: Boolean = true) {
         sessionRevision++
+        pagedStarted.clear()
+        pagedControllers.values.forEach { it.reset() }
         handles.filterKeys{cancelAction || it!="action"}.values.forEach {it.cancel()};handles.clear()
         afterLogin=null;externalCollections.clear();pending.value=emptyList();extrasStarted.clear();hotkeysStarted=false
         controller.updateState { old ->
@@ -264,7 +411,13 @@ class WanViewModel(val client: WanClient, private val cookies: PersistentCookieJ
     private fun favoriteLinks(key:PageKey,rows:List<JsonObject>):Map<String,Boolean> = if(key.feed==Feed.HISTORY || storage.user.value.id==0)emptyMap()else rows.filter{it.text("link").isNotBlank()}.associate{it.text("link") to (key.feed==Feed.COLLECTIONS || it.bool("collect"))}
     private fun replaceFavoriteLinks(before:Map<String,Boolean>,key:PageKey,rows:List<JsonObject>):Map<String,Boolean> = before+favoriteLinks(key,rows)
     private fun rowKey(row: JsonObject) = rowIdentity(row)
-    override fun onCleared() { controller.close() }
+    override fun onCleared() {
+        pagedStarted.clear()
+        pagedCollectors.values.forEach { it.cancel() }
+        pagedCollectors.clear()
+        pagedControllers.values.forEach { it.close() }
+        controller.close()
+    }
 }
 
 /** 章节分段属于条目身份，不能因共享章节编号丢掉不同分组。 */

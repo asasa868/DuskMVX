@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import com.lzq.dawn.page.PageLoadStatus
 import org.junit.*
 import org.junit.Assert.*
 import java.io.File
@@ -25,14 +26,14 @@ class LiveNetworkDeviceTest {
         coil3.SingletonImageLoader.get(app).diskCache?.clear()
         app.storage.saveUser(User());app.cookies.clear();app.configureBaseUrl("https://wanandroid.com/");app.storage.updateSettings{WanSettings(darkMode="light")}
         ActivityScenario.launch<MainActivity>(Intent(app,MainActivity::class.java).putExtra("wan_base_url","https://wanandroid.com/").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).useScenario(compose){scenario->
-            fun awaitPage(key:PageKey){compose.waitUntilEvidence(45000){var done=false;scenario.withActivity {val page=it.model.state.value.pages[key];done=page?.started==true && !page.loading};done};scenario.withActivity{assertNull("真实接口加载失败："+key,it.model.state.value.pages[key]?.error);assertTrue(it.model.state.value.pages[key]?.items?.isNotEmpty()==true)}}
+            fun awaitPage(key:PageKey){compose.waitUntilEvidence(45000){var done=false;scenario.withActivity {val paged=it.model.pageListState(key)?.value;done=if(paged!=null) paged.hasLoaded && !paged.isRefreshing else {val page=it.model.state.value.pages[key];page?.started==true && !page.loading}};done};scenario.withActivity{val paged=it.model.pageListState(key)?.value;if(paged!=null){assertFalse("真实接口加载失败："+key,paged.refreshStatus is PageLoadStatus.Error);assertTrue(paged.items.isNotEmpty())}else{assertNull("真实接口加载失败："+key,it.model.state.value.pages[key]?.error);assertTrue(it.model.state.value.pages[key]?.items?.isNotEmpty()==true)}}}
             awaitPage(PageKey(Feed.HOME))
             compose.waitUntilEvidence(45000){var ids=emptyList<Int>();scenario.withActivity{ids=it.model.state.value.banners.map{banner->banner.id}};ids.any{id->compose.onAllNodesWithTag("banner-image-loaded-"+id,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
             for(mode in listOf("light","dark")){app.storage.updateSettings{it.copy(darkMode=mode)};capture("review-real-home-"+mode)}
             app.storage.updateSettings{it.copy(darkMode="light")};capture("T10-real-home")
             for((index,key)in listOf(1 to PageKey(Feed.TREE),2 to PageKey(Feed.WX_CHAPTERS),3 to PageKey(Feed.NAV))){compose.onNodeWithTag(WanTestTags.NAV+index).performClick();awaitPage(key);capture("T10-real-primary-$index")}
             compose.onNodeWithTag(WanTestTags.NAV+0).performClick();compose.onNodeWithTag(WanTestTags.LIST).performTouchInput{swipeUp()};compose.waitForIdle()
-            var first:Article?=null;scenario.withActivity{first=it.model.state.value.pages[PageKey(Feed.HOME)]!!.items.first().let(it.model.client::article)}
+            var first:Article?=null;scenario.withActivity{first=it.model.pageListState(PageKey(Feed.HOME))!!.value.items.first().let(it.model.client::article)}
             compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+first!!.id));compose.onNodeWithTag(WanTestTags.ARTICLE+first!!.id).performClick()
             compose.waitUntilEvidence(30000){compose.onAllNodesWithText("原文加载完成").fetchSemanticsNodes().isNotEmpty()};capture("T10-real-reader");compose.onNodeWithTag(WanTestTags.BACK).performClick()
             compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag(WanTestTags.LOGIN).performClick()

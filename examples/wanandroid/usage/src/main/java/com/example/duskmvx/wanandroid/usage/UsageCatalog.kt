@@ -41,7 +41,11 @@ import java.io.File
 import java.util.ServiceLoader
 import kotlinx.coroutines.*
 
-data class UsageContext(val activity: Activity, val endpoint: String)
+data class UsageContext(
+    val activity: Activity,
+    val endpoint: String,
+    val requestLocalNetworkPermission: suspend () -> String = { "需要外部条件：未绑定局域网权限请求器" },
+)
 data class UsageItem(val id: String, val title: String, val description: String, val code: String,
     val notificationPermission: Boolean = false, val action: suspend (UsageContext) -> String)
 data class UsageGroup(val id: String, val title: String, val items: List<UsageItem>)
@@ -82,7 +86,9 @@ object UsageCatalog {
             item("page.latest", "最新任务获胜", "连续两次提交同键任务，只保留最后结果。", "controller.launchTask(\"demo\", TaskPolicy.LATEST, failure, task)") { policyDemo(com.lzq.dawn.page.TaskPolicy.LATEST) },
             item("page.ignore", "运行中忽略重复", "运行中连续点击仅接受一次请求。", "controller.launchTask(\"demo\", TaskPolicy.IGNORE_WHILE_RUNNING, failure, task)") { policyDemo(com.lzq.dawn.page.TaskPolicy.IGNORE_WHILE_RUNNING) },
             item("page.parallel", "同键并行任务", "两次提交分别执行，显示完成数量。", "controller.launchTask(\"demo\", TaskPolicy.PARALLEL, failure, task)") { policyDemo(com.lzq.dawn.page.TaskPolicy.PARALLEL) },
-            item("page.effect", "一次性效果", "当前收集者收到一次效果，晚到的收集者不重放。", "task.emitEffect(\"已完成\")") { effectDemo() }
+            item("page.effect", "一次性效果", "当前收集者收到一次效果，晚到的收集者不重放。", "task.emitEffect(\"已完成\")") { effectDemo() },
+            item("page.list.indexed", "页码分页列表", "页码模式下演练首载去重、追加失败不跳页重试与最新刷新覆盖。", "PageListController.indexed(scope, startPage = 0, itemKey = { it }) { page -> PageResult(items, nextPage) }") { pageListIndexedDemo() },
+            item("page.list.cursor", "游标分页列表", "游标模式下演练空初始游标首载、翻页推进及空下页游标终止。", "PageListController.cursor<String, String>(scope) { cursor -> PageResult(items, nextCursor) }") { pageListCursorDemo() }
         )),
         UsageGroup("architecture", "既有双向与单向模型", listOf(
             item("architecture.mvvm", "双向模型回调", "公开模型基类收集数据流并回调结果。", "model.launchCallBackFlow(flowOf(7), OnSuccess { value -> /* 展示结果 */ })") { mvvmDemo() },
@@ -111,7 +117,8 @@ object UsageCatalog {
         )),
         UsageGroup("connectivity", "网络状态与权限", listOf(
             item("connectivity.type", "网络类型", "查询当前连接类型和无线连接状态。", "NetworkUtils.networkType; NetworkUtils.isWifiConnected") { NetworkUtils.networkType.toString() + "，无线连接=" + NetworkUtils.isWifiConnected },
-            item("connectivity.permission", "局域网权限规则", "根据系统与目标版本读取是否需要局域网权限。", "LocalNetworkPermission.isRequired(activity); LocalNetworkPermission.isGranted(activity)") { "需要=" + LocalNetworkPermission.isRequired(it.activity) + "，已授予=" + LocalNetworkPermission.isGranted(it.activity) }
+            item("connectivity.permission", "局域网权限规则", "根据系统与目标版本读取是否需要局域网权限。", "LocalNetworkPermission.isRequired(activity); LocalNetworkPermission.isGranted(activity)") { "需要=" + LocalNetworkPermission.isRequired(it.activity) + "，已授予=" + LocalNetworkPermission.isGranted(it.activity) },
+            UsageItem("connectivity.permission.request", "请求局域网权限", "通过预注册权限请求器发起局域网授权：旧系统直通不弹窗，Android 17 走系统弹窗并在永久拒绝时提供设置入口。", "registerPermissionRequester(onRationale = { it.proceed() }) { if (it.hasPermanentlyDenied) PermissionSettings.openAppDetails(activity) }.request(LocalNetworkPermission.PERMISSION)") { it.requestLocalNetworkPermission() }
         )),
         UsageGroup("file", "文件与存储", listOf(
             item("file.roundtrip", "私有文件读写", "在应用私有目录写入并读取，不需存储权限。", "FileIOUtils.writeFileFromString(file, \"暮光阅读\"); FileIOUtils.readFile2String(file)") { withContext(Dispatchers.IO) {

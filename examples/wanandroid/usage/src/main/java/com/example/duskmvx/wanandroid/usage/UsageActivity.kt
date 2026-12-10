@@ -2,7 +2,6 @@
 package com.example.duskmvx.wanandroid.usage
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -23,6 +22,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTheme
+import com.lzq.dawn.permission.PermissionLaunchStatus
+import com.lzq.dawn.permission.PermissionRationaleRequest
+import com.lzq.dawn.permission.PermissionSettings
+import com.lzq.dawn.permission.registerPermissionRequester
+import com.lzq.dawn.util.network.LocalNetworkPermission
 import com.lzq.dawn.util.notification.NotificationUtils
 import kotlinx.coroutines.*
 
@@ -35,7 +39,48 @@ class UsageActivity : ComponentActivity() {
     private var endpoint by mutableStateOf("")
     var lastResult:String=""
         private set
-    private var permissionAction:(()->Unit)?=null
+    private var rationaleRequest by mutableStateOf<PermissionRationaleRequest?>(null)
+    private var permanentlyDeniedMessage by mutableStateOf<String?>(null)
+    private var pendingNotificationItem by mutableStateOf<UsageItem?>(null)
+    private var localNetworkDeferred:CompletableDeferred<String>?=null
+    // 在活动创建阶段预注册通知与局域网权限请求器，避免重建丢回调或后台弹出系统框。
+    private val notificationRequester = registerPermissionRequester(
+        onRationale = { request -> rationaleRequest = request },
+        onResult = { result ->
+            val target = pendingNotificationItem
+            pendingNotificationItem = null
+            if (target == null) return@registerPermissionRequester
+            if (result.allGranted) {
+                launchItem(target)
+            } else {
+                val value = if (result.hasPermanentlyDenied) {
+                    permanentlyDeniedMessage = "通知权限已被系统限制弹窗，请前往应用设置页手动开启。"
+                    "需要外部条件：通知权限被永久拒绝，请在设置中开启后重试"
+                } else {
+                    "需要外部条件：通知权限被拒绝，可重新执行申请"
+                }
+                results[target.id] = value
+                lastResult = target.id + ":" + value
+            }
+        },
+    )
+    private val localNetworkRequester = registerPermissionRequester(
+        onRationale = { request -> rationaleRequest = request },
+        onResult = { result ->
+            val deferred = localNetworkDeferred
+            localNetworkDeferred = null
+            val message = when {
+                result.allGranted && LocalNetworkPermission.isGranted(this) ->
+                    "通过：已授权（旧系统直通=${!LocalNetworkPermission.isRequired(this)}，isGranted=${LocalNetworkPermission.isGranted(this)}）"
+                result.hasPermanentlyDenied -> {
+                    permanentlyDeniedMessage = "局域网权限已被系统限制弹窗，请前往应用设置页开启后重试。"
+                    "需要外部条件：局域网权限被永久拒绝，请在设置中开启后重试"
+                }
+                else -> "需要外部条件：局域网权限被拒绝，可重新执行申请"
+            }
+            deferred?.complete(message)
+        },
+    )
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         val storage=WanStorage(getSharedPreferences("reader-settings",MODE_PRIVATE))
@@ -64,24 +109,77 @@ class UsageActivity : ComponentActivity() {
                         }
                     }
                 }
+                rationaleRequest?.let { pending ->
+                    AlertDialog(
+                        onDismissRequest = { rationaleRequest = null; pending.cancel() },
+                        title = { Text("权限使用说明") },
+                        text = { Text("演示该公开能力需要以下权限：${pending.permissions.joinToString()}") },
+                        confirmButton = { TextButton({ rationaleRequest = null; pending.proceed() }) { Text("继续申请") } },
+                        dismissButton = { TextButton({ rationaleRequest = null; pending.cancel() }) { Text("暂不授权") } },
+                    )
+                }
+                permanentlyDeniedMessage?.let { detail ->
+                    AlertDialog(
+                        onDismissRequest = { permanentlyDeniedMessage = null },
+                        title = { Text("需要系统设置开启") },
+                        text = { Text(detail) },
+                        confirmButton = { TextButton({ permanentlyDeniedMessage = null; PermissionSettings.openAppDetails(this@UsageActivity) }) { Text("前往设置") } },
+                        dismissButton = { TextButton({ permanentlyDeniedMessage = null }) { Text("关闭") } },
+                    )
+                }
             }
         }
     }
     fun showGroups(){cancelJobs();selected=null}
     fun showGroup(id:String){cancelJobs();selected=id;expanded.clear()}
-    private fun execute(item:UsageItem) {
-        fun run(){if(jobs[item.id]?.isActive==true)return;results[item.id]="运行中";jobs[item.id]=lifecycleScope.launch {
-            val value=try {withTimeout(8000){item.action(UsageContext(this@UsageActivity,endpoint))}}
+    private fun launchItem(item:UsageItem) {
+        if(jobs[item.id]?.isActive==true)return
+        results[item.id]="运行中"
+        jobs[item.id]=lifecycleScope.launch {
+            val value=try {withTimeout(8000){item.action(UsageContext(this@UsageActivity,endpoint,::requestLocalNetworkPermission))}}
                 catch(cancelled:CancellationException){if(cancelled is TimeoutCancellationException)"失败：操作超时，可以重试"else throw cancelled}
                 catch(error:Exception){"失败："+(error.message?:error.javaClass.simpleName)}
             results[item.id]=value;lastResult=item.id+":"+value
-        }}
-        if(item.notificationPermission && Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) {
-            permissionAction={if(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)run()else {val value="需要外部条件：通知权限被拒绝，可重新执行申请";results[item.id]=value;lastResult=item.id+":"+value}}
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),70)
-        }else run()
+        }
     }
-    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<String>,grantResults:IntArray){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==70){permissionAction?.invoke();permissionAction=null}}
+    private suspend fun requestLocalNetworkPermission():String {
+        val deferred = CompletableDeferred<String>()
+        localNetworkDeferred?.cancel()
+        localNetworkDeferred = deferred
+        return when (localNetworkRequester.request(LocalNetworkPermission.PERMISSION)) {
+            PermissionLaunchStatus.ALREADY_GRANTED,
+            PermissionLaunchStatus.AWAITING_RATIONALE,
+            PermissionLaunchStatus.LAUNCHED -> deferred.await()
+            PermissionLaunchStatus.IGNORED_IN_FLIGHT -> {
+                localNetworkDeferred = null
+                "需要外部条件：权限请求正在进行中，请稍候重试"
+            }
+            PermissionLaunchStatus.REJECTED_NOT_FOREGROUND -> {
+                localNetworkDeferred = null
+                "需要外部条件：页面不在前台，无法弹出权限请求"
+            }
+        }
+    }
+    private fun execute(item:UsageItem) {
+        if(item.notificationPermission && Build.VERSION.SDK_INT>=33) {
+            pendingNotificationItem = item
+            when (notificationRequester.request(Manifest.permission.POST_NOTIFICATIONS)) {
+                PermissionLaunchStatus.ALREADY_GRANTED,
+                PermissionLaunchStatus.AWAITING_RATIONALE,
+                PermissionLaunchStatus.LAUNCHED -> Unit
+                PermissionLaunchStatus.IGNORED_IN_FLIGHT -> {
+                    pendingNotificationItem = null
+                    val value="需要外部条件：权限请求正在进行中，请稍候重试"
+                    results[item.id]=value;lastResult=item.id+":"+value
+                }
+                PermissionLaunchStatus.REJECTED_NOT_FOREGROUND -> {
+                    pendingNotificationItem = null
+                    val value="需要外部条件：页面不在前台，无法弹出通知权限"
+                    results[item.id]=value;lastResult=item.id+":"+value
+                }
+            }
+        }else launchItem(item)
+    }
     private fun cancelJobs(){jobs.values.forEach{it.cancel()};jobs.clear()}
-    override fun onDestroy(){cancelJobs();NotificationUtils.cancel(7040);super.onDestroy()}
+    override fun onDestroy(){cancelJobs();localNetworkDeferred?.cancel();localNetworkDeferred=null;pendingNotificationItem=null;rationaleRequest=null;permanentlyDeniedMessage=null;NotificationUtils.cancel(7040);super.onDestroy()}
 }

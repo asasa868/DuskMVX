@@ -30,7 +30,7 @@ class AccountDeviceTest {
     @Test fun officialArticleCollectAndUncollectUseResponseId(){
         backend.internalArticles.set(true);login();compose.onNodeWithTag(WanTestTags.NAV+0).performClick()
         compose.onNodeWithContentDescription("更多").performClick();compose.onNodeWithTag(WanTestTags.REFRESH).performClick()
-        compose.waitUntilEvidence(15000){var official=false;scenario!!.withActivity{official=it.model.state.value.pages[PageKey(Feed.HOME)]?.items?.firstOrNull()?.text("link")?.startsWith("https://wanandroid.com/")==true};official}
+        compose.waitUntilEvidence(15000){var official=false;scenario!!.withActivity{official=it.model.pageListState(PageKey(Feed.HOME))?.value?.items?.firstOrNull()?.text("link")?.startsWith("https://wanandroid.com/")==true};official}
         compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1))
         compose.onNodeWithTag(WanTestTags.FAVORITE+1).performClick();requested("/lg/collect/1/json")
         compose.waitUntilEvidence(10000){backend.collectionRows.any{it["originId"]==1}}

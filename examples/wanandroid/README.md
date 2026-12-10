@@ -23,7 +23,7 @@
 
 - `app/`：活动、视图绑定承载入口、组合页面、导航、阅读器、设备测试。
 - `core/`：接口、公开网络适配、会话、本地存储、分页与错误契约、共享主题、单元测试。
-- `usage/`：二十九个能力域、五十五个可执行条目与结果展示。
+- `usage/`：二十九个能力域、五十八个可执行条目与结果展示。
 
 业务采用单向状态流，模型由活动持有，界面使用生命周期感知收集。公开页面控制器管理刷新最新获胜、分页运行中忽略重复、附加内容并行任务；刷新取消分页，并用版本阻止过期结果提交。协程取消继续传播，主动取消不会显示失败。
 
@@ -38,6 +38,8 @@
     bash gradlew :core:verifyPublishedCoordinate :core:testDebugUnitTest \
       :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest \
       --max-workers=4 --no-daemon --console=plain
+
+> 1.6.0 开发期临时开关：仅未发版前显式传 `-PduskLocalDev=true` 时，通过复合构建将运行库与处理器切至本地模块验证新能力；该开关不得作为默认路径，1.6.0 发布后立即移除并切回公开 1.6.0 坐标与固定摘要。
 
 调试包接受启动参数 `wan_base_url`，用回环受控服务验证失败、分页和账号操作；发布包忽略该参数。设备测试通过 `WanTestTags` 定位。登录态真实测试从仪器参数读取 `wan_username` 和 `wan_password`，禁止把值写入源码、命令回显或证据。缺少凭据必须报告跳过，不能计为通过。
 

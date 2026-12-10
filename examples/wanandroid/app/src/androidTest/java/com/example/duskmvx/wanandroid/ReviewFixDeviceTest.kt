@@ -87,8 +87,8 @@ class ReviewFixDeviceTest {
         val before=backend.paths.count{it=="/article/list/1/json"}
         backend.fail.set(false);compose.onNodeWithTag(WanTestTags.MORE).performClick()
         compose.waitUntilEvidence(10000){backend.paths.count{it=="/article/list/1/json"}==before+1}
-        compose.waitUntilEvidence(10000){var count=0;scenario.withActivity{count=it.model.state.value.pages.getValue(PageKey(Feed.HOME)).items.size};count==40}
-        scenario.withActivity{assertEquals(40,it.model.state.value.pages.getValue(PageKey(Feed.HOME)).items.size)}
+        compose.waitUntilEvidence(10000){var count=0;scenario.withActivity{count=it.model.pageListState(PageKey(Feed.HOME))!!.value.items.size};count==40}
+        scenario.withActivity{assertEquals(40,it.model.pageListState(PageKey(Feed.HOME))!!.value.items.size)}
     }
     @Test fun noImagesAlsoPreventsWebsiteIcons(){
         app.storage.updateSettings{it.copy(noImages=true)}

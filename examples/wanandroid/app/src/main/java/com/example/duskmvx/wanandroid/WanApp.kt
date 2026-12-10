@@ -33,7 +33,9 @@ import com.example.duskmvx.wanandroid.core.ui.WanTestTags
 import com.example.duskmvx.wanandroid.usage.UsageActivity
 import com.google.gson.Gson
 import com.google.gson.JsonObject
+import com.lzq.dawn.page.*
 import com.lzq.dawn.util.network.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
@@ -212,11 +214,31 @@ fun FeedScreen(model: WanViewModel, key: PageKey, navigator: WanNavigator, modif
     val history by model.storage.historyEntries.collectAsStateWithLifecycle()
     val settings by model.storage.settings.collectAsStateWithLifecycle()
     val user by model.storage.user.collectAsStateWithLifecycle()
-    val page=all.pages[key] ?: FeedState(loading=true)
+    val emptyPagedFlow = remember { MutableStateFlow<PageListState<JsonObject, Int>?>(null) }
+    val pagedFlow = remember(model, key) { model.pageListState(key) }
+    val pagedState by (pagedFlow ?: emptyPagedFlow).collectAsStateWithLifecycle()
+    val legacyPage = all.pages[key] ?: FeedState(loading=true)
+    val currentPaged = if (pagedFlow != null) pagedState else null
+    val pageItems = currentPaged?.items ?: legacyPage.items
+    val isRefreshing = currentPaged?.isRefreshing ?: legacyPage.loading
+    val isAppending = currentPaged?.isAppending ?: legacyPage.appending
+    val isOver = currentPaged?.endReached ?: legacyPage.over
+    val pageError: WanFailure? = if (currentPaged != null) {
+        val rawError = (currentPaged.appendStatus as? PageLoadStatus.Error)?.cause ?: (currentPaged.refreshStatus as? PageLoadStatus.Error)?.cause
+        when (rawError) {
+            null -> null
+            is WanFailure -> rawError
+            else -> wanFailure(rawError)
+        }
+    } else {
+        legacyPage.error
+    }
+    val isRetryAppend = if (currentPaged != null) currentPaged.appendStatus is PageLoadStatus.Error else legacyPage.retryAppend
+    val canAppend = if (currentPaged != null) currentPaged.canLoadMore else (pageItems.isNotEmpty() && !isRefreshing && !isAppending && pageError == null && !isOver)
     val list=rememberLazyListState()
-    val searchableItems=remember(page.items){page.items.map {it to plainText(it.toString())}}
+    val searchableItems=remember(pageItems){pageItems.map {it to plainText(it.toString())}}
     val visibleItems=remember(searchableItems,filter){searchableItems.filter {filter.isBlank() || it.second.contains(filter,true)}.map {it.first}}
-    val siblings=remember(page.items,key.order){if(key.order==1)page.items.map(model.client::article)else emptyList()}
+    val siblings=remember(pageItems,key.order){if(key.order==1)pageItems.map(model.client::article)else emptyList()}
     val empty=emptyContent(key.feed,filter.isNotBlank())
     var share by remember {mutableStateOf<Pair<Long,Int>?>(null)}
     var fab by remember {mutableStateOf(false)}
@@ -225,14 +247,14 @@ fun FeedScreen(model: WanViewModel, key: PageKey, navigator: WanNavigator, modif
     LaunchedEffect(all.session,user.id) {if(share!=(all.session to user.id))share=null;fab=false}
     LaunchedEffect(list){snapshotFlow{list.isScrollInProgress}.collect{onScrolling(it);if(it)fab=false}}
     LaunchedEffect(key,if(key.feed.requiresLogin)all.session else 0L,if(key.feed.requiresLogin)user.id else 0) {onActive(key);model.enter(key)}
-    LaunchedEffect(key,all.session) {if(!key.feed.requiresLogin && model.state.value.pages[key]==null)model.enter(key)}
+    LaunchedEffect(key,all.session) {if(!key.feed.requiresLogin && model.needsEnter(key))model.enter(key)}
     LaunchedEffect(scrollTick) {if(scrollTick>0)list.animateScrollToItem(0)}
-    LaunchedEffect(key,page.items.size,page.over,page.loading,page.appending,page.error) {
+    LaunchedEffect(key,pageItems.size,isOver,isRefreshing,isAppending,pageError,canAppend) {
         snapshotFlow {
             val layout=list.layoutInfo
             list.isScrollInProgress && layout.visibleItemsInfo.isNotEmpty() && layout.totalItemsCount>0 && (layout.visibleItemsInfo.lastOrNull()?.index?:0)>=layout.totalItemsCount-3
         }.distinctUntilChanged().collect {nearEnd->
-            if(nearEnd && page.items.isNotEmpty() && !page.loading && !page.appending && page.error==null && !page.over) model.append(key)
+            if(nearEnd && canAppend) model.append(key)
         }
     }
     if(key.feed.requiresLogin && (user.id==0 || all.loggingOut)){
@@ -243,12 +265,19 @@ fun FeedScreen(model: WanViewModel, key: PageKey, navigator: WanNavigator, modif
         }
         return
     }
-    PullToRefreshBox(page.loading && page.items.isNotEmpty(),{model.refresh(key)},modifier.fillMaxSize().testTag("feed-page-"+key.taskKey)) {
+    PullToRefreshBox(isRefreshing && pageItems.isNotEmpty(),{model.refresh(key)},modifier.fillMaxSize().testTag("feed-page-"+key.taskKey)) {
         LazyColumn(Modifier.fillMaxSize().testTag(WanTestTags.LIST),state=list,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             if(key.feed==Feed.HOME) item("home-header") {HomeHeader(model,navigator)}
             if(cover.isNotBlank() && !settings.noImages) item("route-cover") {RouteCover(cover,Modifier.fillMaxWidth().height(160.dp))}
-            if(visibleItems.isEmpty()) item("status") {FeedStatus(page,{model.retry(key)},{model.cancel(key)},empty=empty,emptyAction={if(onEmpty!=null)onEmpty()else if(empty.goHome)navigator.route("home")else model.retry(key)})}
-            if(page.items.isNotEmpty() && page.error!=null) item("error") {FeedStatus(page,{model.retry(key)},{model.cancel(key)})}
+            if(visibleItems.isEmpty()) item("status") {
+                val emptyClick = {if(onEmpty!=null)onEmpty()else if(empty.goHome)navigator.route("home")else model.retry(key)}
+                if(currentPaged!=null) FeedStatus(currentPaged,{model.retry(key)},{model.cancel(key)},empty=empty,emptyAction=emptyClick)
+                else FeedStatus(legacyPage,{model.retry(key)},{model.cancel(key)},empty=empty,emptyAction=emptyClick)
+            }
+            if(pageItems.isNotEmpty() && pageError!=null) item("error") {
+                if(currentPaged!=null) FeedStatus(currentPaged,{model.retry(key)},{model.cancel(key)})
+                else FeedStatus(legacyPage,{model.retry(key)},{model.cancel(key)})
+            }
             items(visibleItems,key=::rowIdentity) {row->
                 val article=remember(row,key.feed){if(key.feed==Feed.COLLECTIONS)model.client.collectionArticle(row)else model.client.article(row)}
                 ManagedEntry(model,key,row,navigator) {
@@ -261,10 +290,10 @@ fun FeedScreen(model: WanViewModel, key: PageKey, navigator: WanNavigator, modif
                 } else AccountRow(model,key,row,navigator,Modifier.animateItem())
                 }
             }
-            if(page.items.isNotEmpty()) item("more") {
-                Box(Modifier.fillMaxWidth().padding(12.dp),contentAlignment=Alignment.Center) {when{page.appending->CircularWavyProgressIndicator();page.over->Text("已经读到这里了",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant);else->TextButton({if(page.retryAppend)model.retry(key)else model.append(key)},Modifier.testTag(WanTestTags.MORE)){Text(if(page.retryAppend)"重试加载"else"继续加载")}}}
+            if(pageItems.isNotEmpty()) item("more") {
+                Box(Modifier.fillMaxWidth().padding(12.dp),contentAlignment=Alignment.Center) {when{isAppending->CircularWavyProgressIndicator();isOver->Text("已经读到这里了",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant);else->TextButton({if(isRetryAppend)model.retry(key)else model.append(key)},Modifier.testTag(WanTestTags.MORE)){Text(if(isRetryAppend)"重试加载"else"继续加载")}}}
             }
-            if(key.feed==Feed.HOME && page.items.isNotEmpty()) item("home-footer") {HomeFooter(model,navigator)}
+            if(key.feed==Feed.HOME && pageItems.isNotEmpty()) item("home-footer") {HomeFooter(model,navigator)}
         }
         if(key.feed==Feed.SQUARE) FloatingActionButtonMenu(fab,button={ToggleFloatingActionButton(fab,{fab=it},Modifier.testTag("square-fab")){Icon(if(fab)Icons.Rounded.Close else Icons.Rounded.Add,"分享菜单")}},modifier=Modifier.align(Alignment.BottomEnd).padding(bottom=16.dp)) {
             FloatingActionButtonMenuItem({fab=false;model.authenticated{share=model.state.value.session to model.storage.user.value.id}},text={Text("分享文章")},icon={Icon(Icons.Rounded.Edit,null)})
@@ -334,7 +363,7 @@ fun ProfileNavigation(model: WanViewModel, navigator: WanNavigator, modifier: Mo
                                 MenuRow("添加收藏","把站外好文章也留在这里",{model.authenticated{addCollection=model.state.value.session to model.storage.user.value.id}},Modifier.testTag("profile-add-collection"),leading={Icon(Icons.Rounded.BookmarkAdd,null,tint=MaterialTheme.colorScheme.primary)})
                             }
                             if(group=="通用") {
-                                listOf(Triple("settings","设置","主题、阅读偏好与缓存"),Triple("usage","Dawn API 用法","55 个可执行的公开能力条目"),Triple("about","关于暮光","版本、接口来源与开源许可")).forEach{(route,title,subtitle)->
+                                listOf(Triple("settings","设置","主题、阅读偏好与缓存"),Triple("usage","Dawn API 用法","58 个可执行的公开能力条目"),Triple("about","关于暮光","版本、接口来源与开源许可")).forEach{(route,title,subtitle)->
                                     HorizontalDivider(Modifier.padding(start=56.dp,end=16.dp),color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=0.5f))
                                     MenuRow(title,subtitle,{navigator.route(route)},Modifier.testTag(WanTestTags.MENU+route),leading={Icon(when(route){"settings"->Icons.Rounded.Settings;"usage"->Icons.Rounded.Code;else->Icons.Rounded.Info},null,tint=MaterialTheme.colorScheme.primary)})
                                 }

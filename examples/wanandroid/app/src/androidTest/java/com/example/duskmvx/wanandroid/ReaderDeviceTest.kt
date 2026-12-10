@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import com.lzq.dawn.page.PageLoadStatus
 import org.junit.*
 import org.junit.Assert.*
 import java.io.File
@@ -23,16 +24,16 @@ class ReaderDeviceTest {
     @Before fun setup(){backend=MockWanServer();app.storage.saveUser(User());app.storage.updateSettings {WanSettings()};app.cookies.clear()}
     @After fun cleanup(){closeScenario(compose,scenario);backend.close()}
     private fun launch(){scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
-    private fun page()=read {it.model.state.value.pages[PageKey(Feed.HOME)]?:FeedState()}
+    private fun page()=read {it.model.pageListState(PageKey(Feed.HOME))!!.value}
     private fun <T> read(block:(MainActivity)->T):T {var value:T?=null;scenario!!.withActivity {value=block(it)};@Suppress("UNCHECKED_CAST") return value as T}
-    private fun ready(){try {compose.waitUntilEvidence(15000){page().items.isNotEmpty()&&!page().loading}}catch(error:Throwable){capture("failure-current");throw AssertionError("首页未就绪：${page()}；受控服务请求=${backend.paths}；地址=${backend.base}",error)}}
+    private fun ready(){try {compose.waitUntilEvidence(15000){page().items.isNotEmpty()&&!page().isRefreshing}}catch(error:Throwable){capture("failure-current");throw AssertionError("首页未就绪：${page()}；受控服务请求=${backend.paths}；地址=${backend.base}",error)}}
     private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);assertTrue(device.takeScreenshot(File(dir,"$name.png")));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     @Test fun fivePrimaryPagesAndSecondaryReturnKeepSharedModel(){
         launch();ready()
         val identity=read{System.identityHashCode(it.model)}
         for(index in 0..4){
             compose.onNodeWithTag(WanTestTags.NAV+index).performClick().assertIsSelected()
-            if(index<4){val key=PageKey(listOf(Feed.HOME,Feed.TREE,Feed.WX_CHAPTERS,Feed.NAV)[index]);compose.waitUntilEvidence(10000){read{it.model.state.value.pages[key]?.items?.isNotEmpty()==true}}}
+            if(index<4){val key=PageKey(listOf(Feed.HOME,Feed.TREE,Feed.WX_CHAPTERS,Feed.NAV)[index]);compose.waitUntilEvidence(10000){read{it.model.pageListState(key)?.value?.items?.isNotEmpty()==true || it.model.state.value.pages[key]?.items?.isNotEmpty()==true}}}
             for(mode in listOf("light","dark")){app.storage.updateSettings{it.copy(darkMode=mode)};compose.waitForIdle();android.os.SystemClock.sleep(200);capture("T3-primary-$index-$mode")}
         }
         app.storage.updateSettings{it.copy(darkMode="light")}
@@ -50,33 +51,34 @@ class ReaderDeviceTest {
         compose.onNodeWithTag(WanTestTags.LIST).performTouchInput{swipeDown()}
         compose.waitUntilEvidence(10000){backend.paths.count{it.startsWith("/article/list/0/")}>before} ; ready()
         repeat(8){compose.onNodeWithTag(WanTestTags.LIST).performTouchInput{swipeUp()}}
-        compose.waitUntilEvidence(10000){page().next>1}
-        assertEquals(40,page().items.size);assertTrue(page().over)
+        compose.waitUntilEvidence(10000){(page().nextKey?:0)>1}
+        assertEquals(40,page().items.size);assertTrue(page().endReached)
         compose.onNodeWithTag(WanTestTags.NAV+0).performClick()
         compose.onNodeWithTag("banner").assertIsDisplayed();compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1));compose.onNodeWithTag(WanTestTags.ARTICLE+1).assertIsDisplayed();capture("pagination-and-top")
     }
     @Test fun disconnectedRefreshPreservesContentAndRetryRecovers(){
         launch();ready();backend.fail.set(true)
         scenario!!.withActivity{it.model.refresh(PageKey(Feed.HOME))}
-        compose.waitUntilEvidence(10000){page().error!=null}
+        compose.waitUntilEvidence(10000){page().refreshStatus is PageLoadStatus.Error}
         assertEquals(20,page().items.size);capture("refresh-error")
         backend.fail.set(false);compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.RETRY))
         compose.onNodeWithTag(WanTestTags.RETRY).performClick();ready()
-        assertNull(page().error);assertEquals(1,page().next);capture("refresh-recovered")
+        assertFalse(page().refreshStatus is PageLoadStatus.Error);assertEquals(1,page().nextKey);capture("refresh-recovered")
     }
     @Test fun disconnectedFirstLoadCanRetryWithoutCrash(){
-        backend.fail.set(true);launch();compose.waitUntilEvidence(10000){page().error!=null}
+        backend.fail.set(true);launch();compose.waitUntilEvidence(10000){page().refreshStatus is PageLoadStatus.Error}
         assertTrue(page().items.isEmpty());compose.onNodeWithTag(WanTestTags.RETRY).assertIsDisplayed()
         backend.fail.set(false);compose.onNodeWithTag(WanTestTags.RETRY).performClick();ready()
-        assertNull(page().error);assertEquals(20,page().items.size);capture("first-load-retried")
+        assertFalse(page().refreshStatus is PageLoadStatus.Error);assertEquals(20,page().items.size);capture("first-load-retried")
     }
     @Test fun weakNetworkCancellationDoesNotBecomeFailure(){
         launch();ready();backend.delay.set(2000)
+        val homeKey=PageKey(Feed.HOME)
         var running=false
-        scenario!!.withActivity{it.model.refresh(PageKey(Feed.HOME));running=it.model.tasks.value.activeByKey.isNotEmpty();it.model.cancel(PageKey(Feed.HOME))}
+        scenario!!.withActivity{it.model.refresh(homeKey);running=it.model.pageListState(homeKey)?.value?.isRefreshing==true;it.model.cancel(homeKey)}
         assertTrue("必须实际观察到运行任务",running)
-        compose.waitUntilEvidence(10000){read{it.model.tasks.value.activeByKey.keys.none {key->key.startsWith("refresh:")}}}
-        assertNull(page().error);assertFalse(page().loading);assertEquals(20,page().items.size);capture("cancelled-request")
+        compose.waitUntilEvidence(10000){read{val current=it.model.pageListState(homeKey)?.value;current!=null && !current.isRefreshing && current.refreshStatus==PageLoadStatus.Cancelled}}
+        assertFalse(page().refreshStatus is PageLoadStatus.Error);assertFalse(page().isRefreshing);assertEquals(20,page().items.size);capture("cancelled-request")
     }
     @Test fun wideWindowShowsRailAndDetailPaneAndRestoresDevice(){
         val device=UiDevice.getInstance(instrumentation)

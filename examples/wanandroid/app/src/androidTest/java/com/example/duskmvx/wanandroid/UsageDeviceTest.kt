@@ -15,7 +15,7 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
-/** 五十五个组合界面条目逐一点击执行，同时核对真实结果和代码展开。 */
+/** 五十八个组合界面条目逐一点击执行，同时核对真实结果和代码展开。 */
 class UsageDeviceTest {
     @get:Rule(order = 0) val guard=DeviceGuardRule()
     @get:Rule(order = 1) val compose=createEmptyComposeRule()
@@ -33,7 +33,7 @@ class UsageDeviceTest {
                 reveal("usage-groups","域:"+group.id);compose.onNodeWithContentDescription("域:"+group.id).performClick();compose.waitForIdle()
                 group.items.forEach{item->
                     reveal("usage-items","执行:"+item.id);compose.onNodeWithContentDescription("执行:"+item.id).performClick()
-                    if(item.notificationPermission)device.wait(Until.findObject(By.res("com.android.permissioncontroller","permission_allow_button")),5000)?.click()
+                    if(item.notificationPermission || (item.id=="connectivity.permission.request" && com.lzq.dawn.util.network.LocalNetworkPermission.isRequired(context)))device.wait(Until.findObject(By.res("com.android.permissioncontroller","permission_allow_button")),5000)?.click()
                     var actual=""
                     try{compose.waitUntilEvidence(12000){scenario.withActivity{actual=it.lastResult};actual.startsWith(item.id+":")}}catch(error:Throwable){capture("failed-"+item.id);throw AssertionError("条目未完成："+item.id+"；上次结果："+actual,error)}
                     results.put(JSONObject().put("group",group.id).put("item",item.id).put("title",item.title).put("result",actual));File(evidence,"usage-results.json").writeText(results.toString(2))
@@ -45,6 +45,6 @@ class UsageDeviceTest {
                 capture("usage-"+group.id)
             }
         }
-        assertEquals(55,results.length());assertEquals(UsageCatalog.groups.sumOf{it.items.size},results.length())
+        assertEquals(58,results.length());assertEquals(UsageCatalog.groups.sumOf{it.items.size},results.length())
     }
 }
