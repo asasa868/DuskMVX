@@ -354,7 +354,7 @@ class LocalStreamServer private constructor(private val serverSocket: SSLServerS
         /**
          * 启动仅监听 127.0.0.1 的本地流服务。
          *
-         * @param assets 提供 `local_stream.p12` 的资产来源。
+         * @param assets 提供 `local_stream.dat` 的资产来源。
          * @return 已开始监听的服务实例，使用后必须关闭。
          */
         fun start(assets: AssetManager): LocalStreamServer {
@@ -372,7 +372,7 @@ class LocalStreamServer private constructor(private val serverSocket: SSLServerS
         /**
          * 构造只信任内置回环证书的客户端，主机名限定 127.0.0.1 与 localhost。
          *
-         * @param assets 提供 `local_stream.p12` 的资产来源。
+         * @param assets 提供 `local_stream.dat` 的资产来源。
          * @return 仅用于本地演示的客户端；不得复用于外部地址。
          */
         fun trustedClient(assets: AssetManager): OkHttpClient {
@@ -393,7 +393,7 @@ class LocalStreamServer private constructor(private val serverSocket: SSLServerS
 
         private fun loadKeyStore(assets: AssetManager): KeyStore {
             return KeyStore.getInstance("PKCS12").apply {
-                assets.open("local_stream.p12").use { stream -> load(stream, CERT_PASSWORD) }
+                assets.open("local_stream.dat").use { stream -> load(stream, CERT_PASSWORD) }
             }
         }
     }
