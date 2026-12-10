@@ -236,7 +236,13 @@ val verifyCandidate = tasks.register("verifyCandidate") {
         val candidate = layout.buildDirectory.dir("candidate-repository").get().asFile
         val sentinel = providers.gradleProperty("credentialSentinel").orElse("SENTINEL_DUSKMVX_13_9f82c").get()
         val files = candidate.walkTopDown().filter { it.isFile }.toList()
-        check(listOf(".aar", ".pom", ".module", "-sources.jar").all { suffix -> files.any { it.name.endsWith(suffix) } }) { "候选产物不完整" }
+        // JitPack 构建已按发布修复关闭 GMM，不要求 .module；本地与持续集成候选仍强制校验完整元数据。
+        val requiredSuffixes = if (System.getenv("JITPACK") == "true") {
+            listOf(".aar", ".pom", "-sources.jar")
+        } else {
+            listOf(".aar", ".pom", ".module", "-sources.jar")
+        }
+        check(requiredSuffixes.all { suffix -> files.any { it.name.endsWith(suffix) } }) { "候选产物不完整" }
         fun checkBytes(bytes: ByteArray, label: String) {
             check(!bytes.toString(Charsets.ISO_8859_1).contains(sentinel)) { "候选产物包含敏感哨兵：$label" }
             if (label.endsWith(".jar") || label.endsWith(".aar") || label.endsWith(".zip")) {
