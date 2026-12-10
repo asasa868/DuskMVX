@@ -821,6 +821,10 @@ public final class com/lzq/dawn/network/interceptor/DawnRequestInterceptor : okh
 	public fun intercept (Lokhttp3/Interceptor$Chain;)Lokhttp3/Response;
 }
 
+public abstract interface class com/lzq/dawn/page/IndexedPageLoader {
+	public abstract fun load (ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/lzq/dawn/page/PageController : com/lzq/dawn/page/PageEffectSource, com/lzq/dawn/page/PageStateSource, java/lang/AutoCloseable {
 	public fun <init> (Ljava/lang/Object;Lkotlinx/coroutines/CoroutineScope;)V
 	public fun close ()V
@@ -835,12 +839,122 @@ public abstract interface class com/lzq/dawn/page/PageEffectSource {
 	public abstract fun getEffects ()Lkotlinx/coroutines/flow/SharedFlow;
 }
 
+public final class com/lzq/dawn/page/PageListController : com/lzq/dawn/page/PageStateSource, java/lang/AutoCloseable {
+	public static final field Companion Lcom/lzq/dawn/page/PageListController$Companion;
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lcom/lzq/dawn/page/PageLoader;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun cancel ()V
+	public fun close ()V
+	public fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun loadMore ()Lcom/lzq/dawn/page/TaskHandle;
+	public final fun refresh (Lcom/lzq/dawn/page/RefreshPolicy;)Lcom/lzq/dawn/page/TaskHandle;
+	public static synthetic fun refresh$default (Lcom/lzq/dawn/page/PageListController;Lcom/lzq/dawn/page/RefreshPolicy;ILjava/lang/Object;)Lcom/lzq/dawn/page/TaskHandle;
+	public final fun reset ()V
+	public final fun retry ()Lcom/lzq/dawn/page/TaskHandle;
+}
+
+public final class com/lzq/dawn/page/PageListController$Companion {
+	public final fun cursor (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lcom/lzq/dawn/page/PageLoader;)Lcom/lzq/dawn/page/PageListController;
+	public static synthetic fun cursor$default (Lcom/lzq/dawn/page/PageListController$Companion;Lkotlinx/coroutines/CoroutineScope;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lcom/lzq/dawn/page/PageLoader;ILjava/lang/Object;)Lcom/lzq/dawn/page/PageListController;
+	public final fun indexed (Lkotlinx/coroutines/CoroutineScope;ILkotlin/jvm/functions/Function1;Lcom/lzq/dawn/page/IndexedPageLoader;)Lcom/lzq/dawn/page/PageListController;
+	public static synthetic fun indexed$default (Lcom/lzq/dawn/page/PageListController$Companion;Lkotlinx/coroutines/CoroutineScope;ILkotlin/jvm/functions/Function1;Lcom/lzq/dawn/page/IndexedPageLoader;ILjava/lang/Object;)Lcom/lzq/dawn/page/PageListController;
+}
+
+public final class com/lzq/dawn/page/PageListState {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Ljava/lang/Object;ZZLcom/lzq/dawn/page/PageLoadStatus;Lcom/lzq/dawn/page/PageLoadStatus;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/Object;ZZLcom/lzq/dawn/page/PageLoadStatus;Lcom/lzq/dawn/page/PageLoadStatus;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/Object;
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()Lcom/lzq/dawn/page/PageLoadStatus;
+	public final fun component6 ()Lcom/lzq/dawn/page/PageLoadStatus;
+	public final fun copy (Ljava/util/List;Ljava/lang/Object;ZZLcom/lzq/dawn/page/PageLoadStatus;Lcom/lzq/dawn/page/PageLoadStatus;)Lcom/lzq/dawn/page/PageListState;
+	public static synthetic fun copy$default (Lcom/lzq/dawn/page/PageListState;Ljava/util/List;Ljava/lang/Object;ZZLcom/lzq/dawn/page/PageLoadStatus;Lcom/lzq/dawn/page/PageLoadStatus;ILjava/lang/Object;)Lcom/lzq/dawn/page/PageListState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAppendStatus ()Lcom/lzq/dawn/page/PageLoadStatus;
+	public final fun getCanLoadMore ()Z
+	public final fun getEndReached ()Z
+	public final fun getHasLoaded ()Z
+	public final fun getItems ()Ljava/util/List;
+	public final fun getNextKey ()Ljava/lang/Object;
+	public final fun getRefreshStatus ()Lcom/lzq/dawn/page/PageLoadStatus;
+	public fun hashCode ()I
+	public final fun isAppending ()Z
+	public final fun isEmpty ()Z
+	public final fun isRefreshing ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/lzq/dawn/page/PageLoadStatus {
+}
+
+public final class com/lzq/dawn/page/PageLoadStatus$Cancelled : com/lzq/dawn/page/PageLoadStatus {
+	public static final field INSTANCE Lcom/lzq/dawn/page/PageLoadStatus$Cancelled;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dawn/page/PageLoadStatus$Error : com/lzq/dawn/page/PageLoadStatus {
+	public fun <init> (Ljava/lang/Throwable;)V
+	public final fun component1 ()Ljava/lang/Throwable;
+	public final fun copy (Ljava/lang/Throwable;)Lcom/lzq/dawn/page/PageLoadStatus$Error;
+	public static synthetic fun copy$default (Lcom/lzq/dawn/page/PageLoadStatus$Error;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dawn/page/PageLoadStatus$Error;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Throwable;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dawn/page/PageLoadStatus$Idle : com/lzq/dawn/page/PageLoadStatus {
+	public static final field INSTANCE Lcom/lzq/dawn/page/PageLoadStatus$Idle;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dawn/page/PageLoadStatus$Loading : com/lzq/dawn/page/PageLoadStatus {
+	public static final field INSTANCE Lcom/lzq/dawn/page/PageLoadStatus$Loading;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/lzq/dawn/page/PageLoader {
+	public abstract fun load (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dawn/page/PageResult {
+	public fun <init> (Ljava/util/List;Ljava/lang/Object;Z)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/Object;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/Object;
+	public final fun component3 ()Z
+	public final fun copy (Ljava/util/List;Ljava/lang/Object;Z)Lcom/lzq/dawn/page/PageResult;
+	public static synthetic fun copy$default (Lcom/lzq/dawn/page/PageResult;Ljava/util/List;Ljava/lang/Object;ZILjava/lang/Object;)Lcom/lzq/dawn/page/PageResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEndReached ()Z
+	public final fun getItems ()Ljava/util/List;
+	public final fun getNextKey ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/lzq/dawn/page/PageStateSource {
 	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 }
 
 public abstract interface class com/lzq/dawn/page/PageTask {
 	public abstract fun run (Lcom/lzq/dawn/page/TaskContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dawn/page/RefreshPolicy : java/lang/Enum {
+	public static final field IGNORE_WHILE_RUNNING Lcom/lzq/dawn/page/RefreshPolicy;
+	public static final field LATEST Lcom/lzq/dawn/page/RefreshPolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dawn/page/RefreshPolicy;
+	public static fun values ()[Lcom/lzq/dawn/page/RefreshPolicy;
 }
 
 public abstract interface class com/lzq/dawn/page/StateReducer {
@@ -881,6 +995,71 @@ public final class com/lzq/dawn/page/TaskSnapshot {
 	public final fun getActiveByKey ()Ljava/util/Map;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dawn/permission/PermissionLaunchStatus : java/lang/Enum {
+	public static final field ALREADY_GRANTED Lcom/lzq/dawn/permission/PermissionLaunchStatus;
+	public static final field AWAITING_RATIONALE Lcom/lzq/dawn/permission/PermissionLaunchStatus;
+	public static final field IGNORED_IN_FLIGHT Lcom/lzq/dawn/permission/PermissionLaunchStatus;
+	public static final field LAUNCHED Lcom/lzq/dawn/permission/PermissionLaunchStatus;
+	public static final field REJECTED_NOT_FOREGROUND Lcom/lzq/dawn/permission/PermissionLaunchStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dawn/permission/PermissionLaunchStatus;
+	public static fun values ()[Lcom/lzq/dawn/permission/PermissionLaunchStatus;
+}
+
+public abstract interface class com/lzq/dawn/permission/PermissionRationaleCallback {
+	public abstract fun onRationale (Lcom/lzq/dawn/permission/PermissionRationaleRequest;)V
+}
+
+public abstract interface class com/lzq/dawn/permission/PermissionRationaleRequest {
+	public abstract fun cancel ()V
+	public abstract fun getPermissions ()Ljava/util/List;
+	public abstract fun proceed ()Lcom/lzq/dawn/permission/PermissionLaunchStatus;
+}
+
+public final class com/lzq/dawn/permission/PermissionRequester {
+	public synthetic fun <init> (Landroidx/lifecycle/LifecycleOwner;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/lzq/dawn/permission/PermissionRationaleCallback;Lcom/lzq/dawn/permission/PermissionResultCallback;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun isInFlight ()Z
+	public final fun request (Ljava/lang/String;)Lcom/lzq/dawn/permission/PermissionLaunchStatus;
+	public final fun request (Ljava/util/Collection;)Lcom/lzq/dawn/permission/PermissionLaunchStatus;
+}
+
+public final class com/lzq/dawn/permission/PermissionRequesterKt {
+	public static final fun registerPermissionRequester (Landroidx/activity/ComponentActivity;Lcom/lzq/dawn/permission/PermissionRationaleCallback;Lcom/lzq/dawn/permission/PermissionResultCallback;)Lcom/lzq/dawn/permission/PermissionRequester;
+	public static final fun registerPermissionRequester (Landroidx/fragment/app/Fragment;Lcom/lzq/dawn/permission/PermissionRationaleCallback;Lcom/lzq/dawn/permission/PermissionResultCallback;)Lcom/lzq/dawn/permission/PermissionRequester;
+	public static synthetic fun registerPermissionRequester$default (Landroidx/activity/ComponentActivity;Lcom/lzq/dawn/permission/PermissionRationaleCallback;Lcom/lzq/dawn/permission/PermissionResultCallback;ILjava/lang/Object;)Lcom/lzq/dawn/permission/PermissionRequester;
+	public static synthetic fun registerPermissionRequester$default (Landroidx/fragment/app/Fragment;Lcom/lzq/dawn/permission/PermissionRationaleCallback;Lcom/lzq/dawn/permission/PermissionResultCallback;ILjava/lang/Object;)Lcom/lzq/dawn/permission/PermissionRequester;
+}
+
+public final class com/lzq/dawn/permission/PermissionResult {
+	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)Lcom/lzq/dawn/permission/PermissionResult;
+	public static synthetic fun copy$default (Lcom/lzq/dawn/permission/PermissionResult;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/lzq/dawn/permission/PermissionResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllGranted ()Z
+	public final fun getDenied ()Ljava/util/List;
+	public final fun getGranted ()Ljava/util/List;
+	public final fun getHasPermanentlyDenied ()Z
+	public final fun getPermanentlyDenied ()Ljava/util/List;
+	public final fun getRequested ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/lzq/dawn/permission/PermissionResultCallback {
+	public abstract fun onResult (Lcom/lzq/dawn/permission/PermissionResult;)V
+}
+
+public final class com/lzq/dawn/permission/PermissionSettings {
+	public static final field INSTANCE Lcom/lzq/dawn/permission/PermissionSettings;
+	public final fun createAppDetailsIntent (Landroid/content/Context;Z)Landroid/content/Intent;
+	public static synthetic fun createAppDetailsIntent$default (Lcom/lzq/dawn/permission/PermissionSettings;Landroid/content/Context;ZILjava/lang/Object;)Landroid/content/Intent;
+	public final fun openAppDetails (Landroid/content/Context;)Z
 }
 
 public abstract interface class com/lzq/dawn/room/BaseDao {
