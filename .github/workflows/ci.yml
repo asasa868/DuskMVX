@@ -52,7 +52,6 @@ jobs:
       - name: 安装项目固定 Android 工具
         run: |
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
-      - name: 组装暮光阅读示例并运行单元测试（1.7.0 开发期本地复合构建）
-        # 1.7.0 发布并切回公开坐标后，移除 -PduskLocalDev=true 恢复固定公开坐标与摘要校验。
+      - name: 组装暮光阅读示例并运行单元测试（公开固定坐标）
         run: |
-          bash gradlew -p examples/${{ matrix.consumer }} -PduskLocalDev=true :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
+          bash gradlew -p examples/${{ matrix.consumer }} :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace

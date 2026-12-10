@@ -13,9 +13,9 @@ val duskLocalDev = providers.gradleProperty("duskLocalDev").orNull == "true"
 dependencies {
     api(platform("androidx.compose:compose-bom:2026.11.01"))
     api("androidx.compose.material3:material3:1.5.0")
-    // 1.7.0 开发期仅在显式开启临时开关时切到本地复合构建，默认保持公开固定坐标不变。
-    api(if (duskLocalDev) "io.github.asasa868:dusk-local-dawn:1.7.0-dev" else "com.github.asasa868:DuskMVX:1.5.2")
-    add(dawnAar.name, "com.github.asasa868:DuskMVX:1.5.2@aar")
+    // 本地开发可显式开启临时开关切到复合构建；默认使用已核验的公开固定坐标与摘要。
+    api(if (duskLocalDev) "io.github.asasa868:dusk-local-dawn:1.7.0-dev" else "com.github.asasa868:DuskMVX:1.7.0")
+    add(dawnAar.name, "com.github.asasa868:DuskMVX:1.7.0@aar")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
@@ -45,9 +45,9 @@ tasks.register("verifyPublishedCoordinate") {
             println(reports.resolve("dependency-identity.txt").readText())
             return@doLast
         }
-        val coordinate = "com.github.asasa868:DuskMVX:1.5.2"
+        val coordinate = "com.github.asasa868:DuskMVX:1.7.0"
         val digest = MessageDigest.getInstance("SHA-256").digest(dawnAar.singleFile.readBytes()).joinToString("") { "%02x".format(it) }
-        check(digest == "b5bb8cda45e598d670a47d3d614a2df7eed6d53d934368099aea01cdb5309666") { "公开归档摘要不符：$digest" }
+        check(digest == "1bca5eaf38744ff7c10e893bf4142fb769e8872d6bd550072a48da17f809d940") { "公开归档摘要不符：$digest" }
         rootProject.subprojects.forEach { module ->
             listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").forEach { name ->
                 val components = module.configurations.getByName(name).incoming.resolutionResult.allComponents
