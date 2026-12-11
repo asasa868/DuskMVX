@@ -1,6 +1,6 @@
 # 从 DuskMVX 2.0 升级到 2.1
 
-> **适用版本**：2.0.0 → 2.1（开发中）。制品与坐标不变，仍是唯一制品 `com.github.asasa868:DuskMVX`；发布候选阶段 `PUBLISH_VERSION` 已升为 `2.1.0-rc01`（`DuskVersion.CURRENT` 同步），正式发布时再升为 `2.1.0`。
+> **适用版本**：2.0.0 → 2.1（开发中）。制品与坐标不变，仍是唯一制品 `com.github.asasa868:DuskMVX`；当前 `PUBLISH_VERSION` 为 `2.1.0`（`DuskVersion.CURRENT` 同步）。
 >
 > 2.1 是**源码级不兼容**的次版本：按能力子域重排了 `com.lzq.dusk` 下的公开包，168 个公开类型的 FQCN 发生变化（只移动，不改类名与成员签名）。按本文第 4 节对照表批量改 import 即可，业务逻辑无需改动。本文 Kotlin 代码块同源绑定到[外部消费夹具](../scripts/fixtures/consumer-2.1/)。
 

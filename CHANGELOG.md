@@ -1,14 +1,14 @@
 # Changelog
 
-当前公开版本为 2.0.0，于 2026-12-11 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.0.0`（JitPack）。2.1.0-rc01 候选验证中，尚未发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
+当前公开版本为 2.0.0，于 2026-12-11 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.0.0`（JitPack）。2.1.0 已通过 rc01 候选验证，正式发布流程进行中；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
 
-## 2.1.0-rc01 — 候选验证中（2026-12-11）
+## 2.1.0 — 2026-12-12
 
 > 2.1 是源码级不兼容的次版本：公开包按能力子域重排，168 个公开类型的 FQCN 变化（只移动，不改类名与成员签名）。升级按[2.0 → 2.1 升级指南](docs/dusk-2.1-upgrade-from-2.0.zh-CN.md)批量替换 import；新能力用法见[2.1 离线优先、应用内更新与后台任务](docs/dusk-2.1-offline-first.zh-CN.md)。
 
 ### 状态
 
-- 候选验证中，未发布。`PUBLISH_VERSION` 与 `DuskVersion.CURRENT` 已升为 `2.1.0-rc01`；正式发布时再同步升为 `2.1.0`。
+- 已升为正式版本号 `2.1.0`，进入正式发布流程。`PUBLISH_VERSION` 与 `DuskVersion.CURRENT` 同步为 `2.1.0`。
 - 制品与坐标不变，仍是唯一制品 `com.github.asasa868:DuskMVX`。
 
 ### 新增能力
