@@ -18,8 +18,10 @@ python3 -m unittest discover -s scripts/tests -p 'test_*.py'
 python3 scripts/doc_snippets.py --check
 ```
 
-- 仓库管理员须配置覆盖全部标签、无排除项且启用创建限制的有效规则集，并为 `release` 环境设置必要审核人。规则最多只允许单一自动化应用绕过；管理员角色、组织管理员或团队等人工绕过均被门禁拒绝。工作流通过接口校验实际策略，未配置则失败。
-- 发布使用的自动化仍须具备该规则允许的标签创建权限；权限不足时保留失败，不关闭保护，也不改用未审核凭据。
+- 仓库管理员须为 `release` 环境设置必要审核人，并配置覆盖全部标签、无排除项且处于启用状态的标签规则集。门禁接受两种形态：
+  - **组织仓库**：规则集拦截 `creation`，至多允许单一 `Integration`（GitHub Actions 应用）以 `always` 模式绕过；管理员角色、组织管理员或团队等人工绕过均被拒绝。
+  - **个人仓库**：GitHub 拒绝为个人仓库配置 GitHub Actions 应用旁路，实测 `PUT /repos/asasa868/DuskMVX/rulesets/28561889` 返回 422（`Actor GitHub Actions integration must be part of the ruleset source or owner organization`）。因此规则集不拦截 `creation`，但必须同时保护 `deletion` 与 `update`（标签不可删除、不可移动），旁路至多一个 `Integration` 或 `RepositoryRole` 且必须为 `always`。标签创建改由发布门禁控制：候选证据、`release` 环境人工审核与 `authorize-tag` 的版本/提交校验。自 2.1.0 起本仓库采用这一形态；2.0 及以前「停用规则集→创建标签→恢复规则集」的恢复流程仅作历史记录。
+- 工作流通过接口校验实际策略，未配置或形态不符则失败。发布使用的自动化仍须具备该规则允许的标签创建权限；权限不足时保留失败，不关闭保护，也不改用未审核凭据。
 
 ## 二、发布步骤
 
@@ -69,7 +71,7 @@ bash gradlew --project-dir scripts/fixtures/consumer-2.1 \
 6. 记录公开 AAR 的 SHA-256，切换 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 与文档入口。
 7. 预发布版本公开消费实测通过后，再按同样步骤发布正式版本；不要把预发布版本与正式版混用同一标签。
 
-外部 JitPack 可能直接监听标签，标签后的检查无法阻止它提前开始构建；受控入口把候选检查与人工授权安排在创建标签之前，覆盖全部标签的远端创建限制仍是防止其他入口绕过的必要条件。未经远端策略核验，不得声称所有标签路径已被阻断。
+外部 JitPack 可能直接监听标签，标签后的检查无法阻止它提前开始构建；受控入口把候选检查与人工授权安排在创建标签之前。个人仓库形态下远端规则集不拦截创建，其他具备写权限的入口仍可自行创建标签，因此不得声称所有标签路径已被阻断；未经远端策略核验，也不得把受控入口的校验等同于全局约束。
 
 ## 三、发布后校验
 

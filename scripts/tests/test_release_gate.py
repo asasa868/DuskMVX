@@ -99,6 +99,15 @@ class ReleaseGateTest(unittest.TestCase):
             }],
         }
 
+    def personal_policy(self):
+        """个人仓库现实形态：规则集只保护标签删除与更新，创建环节交给发布门禁。"""
+        policy = self.policy()
+        policy["rulesets"][0].update({
+            "rules": [{"type": "deletion"}, {"type": "update"}],
+            "bypass_actors": [{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}],
+        })
+        return policy
+
     def test_recorded_candidate_matches_commit_and_every_file(self):
         expected = self.record()
 
@@ -315,6 +324,47 @@ class ReleaseGateTest(unittest.TestCase):
             policy["rulesets"][0]["bypass_actors"] = actors
             with self.subTest(actors=actors), self.assertRaises(gate.GateError):
                 gate.validate_release_policy(policy)
+
+    def test_personal_repository_tag_protection_passes(self):
+        for actors in (
+                [],
+                [{"actor_type": "Integration", "actor_id": 1, "bypass_mode": "always"}],
+                [{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}]):
+            policy = self.personal_policy()
+            policy["rulesets"][0]["bypass_actors"] = actors
+            with self.subTest(actors=actors):
+                self.assertIsNone(gate.validate_release_policy(policy))
+
+    def test_personal_repository_requires_both_deletion_and_update(self):
+        for rules in ([{"type": "deletion"}], [{"type": "update"}], [{"type": "creation"}], []):
+            policy = self.personal_policy()
+            policy["rulesets"][0]["rules"] = rules
+            with self.subTest(rules=rules), self.assertRaises(gate.GateError):
+                gate.validate_release_policy(policy)
+
+    def test_personal_repository_rejects_multiple_or_unknown_bypasses(self):
+        invalid_bypasses = (
+            [{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}] * 2,
+            [{"actor_type": "Team", "actor_id": 1, "bypass_mode": "always"}],
+            [{"actor_type": "OrganizationAdmin", "actor_id": 1, "bypass_mode": "always"}],
+            [{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "pull_request"}],
+            [{"actor_type": "RepositoryRole", "actor_id": 0, "bypass_mode": "always"}],
+            [{"actor_type": "RepositoryRole", "actor_id": True, "bypass_mode": "always"}],
+            None,
+        )
+        for actors in invalid_bypasses:
+            policy = self.personal_policy()
+            policy["rulesets"][0]["bypass_actors"] = actors
+            with self.subTest(actors=actors), self.assertRaises(gate.GateError):
+                gate.validate_release_policy(policy)
+
+    def test_creation_ruleset_rejects_human_role_bypass(self):
+        policy = self.policy()
+        policy["rulesets"][0]["bypass_actors"] = [
+            {"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}]
+
+        with self.assertRaises(gate.GateError):
+            gate.validate_release_policy(policy)
 
     def test_tag_authorization_requires_verified_candidate_policy_and_version(self):
         self.record()

@@ -296,8 +296,60 @@ def validate_release_tag(tag, version):
     return tag
 
 
+TAG_BYPASS_ALWAYS = "always"
+INTEGRATION_BYPASS = "Integration"
+REPOSITORY_ROLE_BYPASS = "RepositoryRole"
+REQUIRED_PERSONAL_TAG_RULES = {"deletion", "update"}
+
+
+def _valid_tag_bypasses(actors, allowed_types):
+    """确认旁路至多一个、类型受支持、标识为正整数且始终生效；空列表表示没有旁路。"""
+    if not isinstance(actors, list) or len(actors) > 1:
+        return False
+    return all(
+        isinstance(actor, dict) and actor.get("actor_type") in allowed_types
+        and type(actor.get("actor_id")) is int and actor["actor_id"] > 0
+        and actor.get("bypass_mode") == TAG_BYPASS_ALWAYS
+        for actor in actors)
+
+
+def _tag_rule_types(ruleset):
+    """返回规则集声明的规则类型集合，规则结构不合法时返回 None。"""
+    rules = ruleset.get("rules")
+    if not isinstance(rules, list):
+        return None
+    return {rule.get("type") for rule in rules if isinstance(rule, dict)}
+
+
+def _valid_tag_ruleset(ruleset):
+    """按组织仓库与个人仓库两种形态核验标签规则集是否满足发布门禁。"""
+    if not isinstance(ruleset, dict):
+        return False
+    if ruleset.get("target") != "tag" or ruleset.get("enforcement") != "active":
+        return False
+    conditions = ruleset.get("conditions")
+    names = conditions.get("ref_name") if isinstance(conditions, dict) else None
+    if not isinstance(names, dict) or not isinstance(names.get("include"), list):
+        return False
+    if "~ALL" not in names["include"] or names.get("exclude") != []:
+        return False
+    rule_types = _tag_rule_types(ruleset)
+    if rule_types is None:
+        return False
+    bypasses = ruleset.get("bypass_actors")
+    if "creation" in rule_types:
+        # 形态 A：规则集拦截标签创建，仅允许单一自动化应用始终绕过；
+        # 人工角色绕过会与创建限制自相矛盾，按非法策略拒绝。
+        return _valid_tag_bypasses(bypasses, {INTEGRATION_BYPASS})
+    # 形态 B：个人仓库不允许配置 GitHub Actions 应用旁路，创建环节交给发布门禁，
+    # 规则集必须同时保护标签删除与移动，旁路至多一个自动化应用或仓库角色。
+    if not REQUIRED_PERSONAL_TAG_RULES <= rule_types:
+        return False
+    return _valid_tag_bypasses(bypasses, {INTEGRATION_BYPASS, REPOSITORY_ROLE_BYPASS})
+
+
 def validate_release_policy(policy):
-    """核验接口返回的人工审核与完整标签保护，缺失或存在人工绕过时拒绝发布。"""
+    """核验接口返回的人工审核与标签规则集保护，缺失或存在非法绕过时拒绝发布。"""
     if not isinstance(policy, dict):
         raise GateError("发布策略格式错误")
     environment = policy.get("environment")
@@ -311,26 +363,11 @@ def validate_release_policy(policy):
         raise GateError("发布环境必须配置人工审核")
     rulesets = policy.get("rulesets")
     if not isinstance(rulesets, list):
-        raise GateError("标签创建保护策略缺失")
-    for ruleset in rulesets:
-        if not isinstance(ruleset, dict) or ruleset.get("target") != "tag" or ruleset.get("enforcement") != "active":
-            continue
-        conditions = ruleset.get("conditions")
-        names = conditions.get("ref_name") if isinstance(conditions, dict) else None
-        if not isinstance(names, dict) or not isinstance(names.get("include"), list):
-            continue
-        if "~ALL" not in names["include"] or names.get("exclude") != []:
-            continue
-        bypasses = ruleset.get("bypass_actors")
-        if not isinstance(bypasses, list) or len(bypasses) > 1 or any(
-                not isinstance(actor, dict) or actor.get("actor_type") != "Integration"
-                or type(actor.get("actor_id")) is not int or actor["actor_id"] <= 0
-                or actor.get("bypass_mode") != "always" for actor in bypasses):
-            continue
-        rules = ruleset.get("rules")
-        if isinstance(rules, list) and any(isinstance(rule, dict) and rule.get("type") == "creation" for rule in rules):
-            return
-    raise GateError("必须配置覆盖全部标签且无排除项的有效创建限制，仅可允许单一自动化应用绕过")
+        raise GateError("标签保护策略缺失")
+    if not any(_valid_tag_ruleset(ruleset) for ruleset in rulesets):
+        raise GateError(
+            "必须配置覆盖全部标签且无排除项的有效标签规则集：拦截创建时仅允许单一自动化应用绕过；"
+            "不拦截创建时必须同时保护标签删除与更新，且旁路至多一个自动化应用或仓库角色")
 
 
 def read_release_policy(path):
