@@ -15,7 +15,7 @@ DuskMVX 2.0.0 是面向 Android 的 Compose + Kotlin + 协程开发框架。整�
 | core | `DuskApplication` 单层应用入口与 `DuskMVX.initialize`；`DuskConfiguration.Builder` 的 `install` / `replace` / `disable`；`InitStage` 两阶段与 `ProcessPolicy`；`Dusk.snapshot()` 脱敏初始化快照；零反射容器 `DuskDI`；不可变状态 + 一次性效果的 `DuskViewModel`；`PageController` / `PageListController`；强类型页面契约 `DuskActivityContract`；`PermissionRequester`、`NetworkMonitor`、可注入 `DuskClock` |
 | network | 组合式 `DuskNetwork` 与 `DuskNetwork.Builder`；信封声明 `DuskEnvelopeFields`；结果分类 `Success` / `ApiFailure` / `NetworkFailure` / `SerializationFailure`；kotlinx.serialization；`DuskSseClient`、`DuskWebSocketClient`、`DuskFileTransfer`、并发单飞刷新的 `DuskTokenAuthenticator` |
 | storage | `KeyValueStore` 契约；`DataStoreKeyValueStore`；基于 Google Tink AEAD 的 `EncryptedKeyValueStore` 与加密 Cookie 会话；Room 经 `DuskStorageRuntime` 注册，Release 强制禁止主线程查询；实例首次取用时才创建 |
-| compose | `DuskComposeActivity` 与全局浮层宿主 `DuskOverlayHost`；`Dusk.snackbar` / `dialog` / `showLoading` 统一投递；`DuskAppTheme`；主题模式与逐应用语言走 `Dusk.themeMode` / `Dusk.setLocale`；`DuskScreenHost` 统一生命周期收集、效果消费与曝光去重 |
+| compose | `DuskComposeActivity` 与全局浮层宿主 `DuskOverlayHost`；`Dusk.snackbar` / `dialog` / `showLoading` 统一投递，`Dusk.toast` 提供系统 Toast 兜底（无浮层订阅者时 `Dusk.snackbar` 自动降级）；`DuskAppTheme`；主题模式与逐应用语言走 `Dusk.themeMode` / `Dusk.setLocale`；`DuskScreenHost` 统一生命周期收集、效果消费与曝光去重 |
 | webview | `DuskSafeWebView`（Compose `AndroidView` 承载）；`DuskWebViewPolicy` 默认拒绝混合内容、SSL 错误一律取消、关闭本地文件访问；`DuskJsBridge`；渲染进程崩溃恢复与 `DuskCustomTabs` 兜底 |
 | testing | 纯 Kotlin 测试基座 `DuskTestHarness`，按用例隔离容器、依赖、网络、存储、WebView 与浮层事件源；`FakeKeyValueStore`、`FakeNetworkMonitor`、`FakePermissionRequester`、`FakeDuskClock`、`DuskEventRecorder` |
 

@@ -15,7 +15,9 @@ import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.di.DuskDI
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
 import com.lzq.dusk.core.ui.DuskSnackbarDuration
+import com.lzq.dusk.core.ui.DuskToast
 import com.lzq.dusk.core.ui.DuskThemeMode
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.reflect.KClass
@@ -55,12 +57,40 @@ object Dusk {
     /** 返回当前初始化快照。 */
     fun snapshot(): DuskInitializationSnapshot = DuskMVX.snapshot()
 
-    /** 投递一条全局提示条。 */
+    /**
+     * 投递一条全局提示条。
+     *
+     * 有订阅者时按原行为投递事件；没有订阅者且 `toastEnabled = true` 时退化为系统 Toast，
+     * 避免宿主未挂载浮层时提示丢失。
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun snackbar(
         message: String,
         actionLabel: String? = null,
         duration: DuskSnackbarDuration = DuskSnackbarDuration.SHORT,
-    ) = DuskContainer.current().overlayController.showSnackbar(message, actionLabel, duration)
+    ) {
+        val container = DuskContainer.current()
+        val controller = container.overlayController
+        if (controller.snackbarSubscriberCount.value == 0 && container.toastEnabled) {
+            DuskToast.show(container.application, message, long = duration != DuskSnackbarDuration.SHORT)
+            return
+        }
+        controller.showSnackbar(message, actionLabel, duration)
+    }
+
+    /**
+     * 显示一条系统 Toast。
+     *
+     * 尚未完成装配或 `toastEnabled = false` 时静默跳过；只使用应用上下文，不持有页面或视图。
+     *
+     * @param message 提示文案。
+     * @param long 是否使用长时长。
+     */
+    fun toast(message: String, long: Boolean = false) {
+        val container = DuskContainer.current()
+        if (!container.toastEnabled) return
+        DuskToast.show(container.application, message, long)
+    }
 
     /** 投递一条全局对话框。 */
     fun dialog(

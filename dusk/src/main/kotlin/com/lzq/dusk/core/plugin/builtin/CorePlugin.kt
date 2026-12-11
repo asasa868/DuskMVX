@@ -72,6 +72,7 @@ object CorePlugin : DuskPlugin<CoreConfig> {
         val container = context.container
         container.isDebug = resolveDebug(context.application, config)
         container.toastEnabled = config.toastEnabled
+        container.application = context.application
         config.dispatchers?.let { container.dispatchers = it }
         config.clock?.let { container.clock = it }
         container.appearanceController.attach(context.application)
@@ -82,6 +83,7 @@ object CorePlugin : DuskPlugin<CoreConfig> {
         container.networkMonitor = monitor
         monitor.start()
         context.onRollback {
+            container.application = null
             monitor.stop()
             if (config.activityLifecycleTracking) {
                 container.activityTracker.detach(context.application)

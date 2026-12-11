@@ -54,7 +54,7 @@ dependencies {
 | `Dusk.put` / `Dusk.find` / `DuskDI` | 宿主自建单例或 1.x 全局对象 | 1.x 没有等价零反射容器 |
 | `DuskViewModel<S, E>` | `BaseMvvmViewModel` / `BaseMviViewModel` + `MutableLiveData` | 状态与效果需改回 LiveData/回调 |
 | `DuskComposeActivity` | 1.x Compose 示例中的 Activity 或 `BaseRootActivity` + Compose View | `DuskOverlayHost` 需替换为宿主自己的弹窗/Toast 方案 |
-| `Dusk.snackbar` / `dialog` / `showLoading` | `ToastUtils` / `ShapeLoadingDialog` / 宿主 Dialog | 1.x 没有统一浮层事件源 |
+| `Dusk.snackbar` / `Dusk.toast` / `dialog` / `showLoading` | `ToastUtils` / `ShapeLoadingDialog` / 宿主 Dialog | 1.x 没有统一浮层事件源；`Dusk.toast` 对应 `ToastUtils` 的系统 Toast 语义 |
 | `DuskNetwork` + `DuskHttpResult` | `DawnNetWork<T>` + `DawnHttpResult` + `IResponseCode` | 结果只有成功/失败两态，错误分类需宿主自行补 |
 | `DuskEnvelopeFields` / `allowNullData` | `IResponseEnvelopeParser` / 自定义转换器 | 玩安卓式 `errorCode` / 空数据要重新写解析器 |
 | `kotlinx.serialization` 模型 | Gson 模型或继续使用 kotlinx.serialization + 自定义转换器 | 1.x 默认转换器是 Gson，混用需显式配置 |

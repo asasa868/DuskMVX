@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.core.di
 
+import android.app.Application
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -84,6 +85,9 @@ class DuskContainer(
     var toastEnabled: Boolean = true
         internal set
 
+    /** 当前进程的应用上下文，由 `Core` 插件装配时写入；仅供框架内部使用，避免持有页面或视图。 */
+    internal var application: Application? = null
+
     /** 当前生效的日志配置，未安装 `Logging` 插件时为空。 */
     internal var logState: DuskLogState? = null
 
@@ -113,6 +117,7 @@ class DuskContainer(
         networkMonitor = InactiveNetworkMonitor()
         isDebug = false
         toastEnabled = true
+        application = null
         logState = null
     }
 

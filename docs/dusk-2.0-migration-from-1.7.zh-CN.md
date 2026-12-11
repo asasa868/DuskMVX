@@ -154,7 +154,7 @@ runBlocking { encryptedStore.write("session", "demo-token") }
 | 项目 | 1.7.0 用法 | 2.0 用法 | 差异原因 |
 | --- | --- | --- | --- |
 | 页面内容 | XML 布局 + ViewBinding + `getLayoutId()` | `DuskComposeActivity.content()` 内的 `@Composable` | 布局即代码，去掉 XML 与绑定类 |
-| 全局提示 | `ToastUtils` / `ShapeLoadingDialog` / 自定义 Dialog | `Dusk.snackbar` / `Dusk.dialog` / `Dusk.showLoading` / `Dusk.dismissLoading` | 统一投递给当前页面 `DuskOverlayHost`，不持有视图句柄 |
+| 全局提示 | `ToastUtils` / `ShapeLoadingDialog` / 自定义 Dialog | `Dusk.snackbar` / `Dusk.toast` / `Dusk.dialog` / `Dusk.showLoading` / `Dusk.dismissLoading` | 统一投递给当前页面 `DuskOverlayHost`；`Dusk.toast` 走系统 Toast，作为无浮层订阅者时的兜底，不持有视图句柄 |
 | 浮层宿主 | 无统一宿主 | `DuskOverlayHost`（`DuskComposeActivity` 默认包裹，也可显式挂载） | 无 `Activity`/`View` 强引用泄漏，跨窗体不崩溃 |
 | 主题与语言 | 手动重建 Activity | `Dusk.themeMode` / `Dusk.setThemeMode` / `Dusk.localeTag` / `Dusk.setLocale` | 底层接官方逐应用语言 API，不篡改全局 `DisplayMetrics` |
 | 多 Activity | 显式 `Intent` + `onActivityResult` | `Dusk.to(contract, input)` / `Dusk.offAll` / `Dusk.back` | 强类型输入输出契约，结果回传不丢类型 |

@@ -34,6 +34,8 @@ public final class com/lzq/dusk/Dusk {
 	public static synthetic fun snackbar$default (Lcom/lzq/dusk/Dusk;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/core/ui/DuskSnackbarDuration;ILjava/lang/Object;)V
 	public final fun snapshot ()Lcom/lzq/dusk/core/plugin/DuskInitializationSnapshot;
 	public final fun to (Lcom/lzq/dusk/core/system/DuskActivityContract;Ljava/lang/Object;)Z
+	public final fun toast (Ljava/lang/String;Z)V
+	public static synthetic fun toast$default (Lcom/lzq/dusk/Dusk;Ljava/lang/String;ZILjava/lang/Object;)V
 }
 
 public class com/lzq/dusk/DuskApplication : android/app/Application {
