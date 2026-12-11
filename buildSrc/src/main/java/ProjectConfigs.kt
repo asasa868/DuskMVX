@@ -11,11 +11,11 @@ object ProjectConfigs {
     const val compileSdk = 37
     const val compileSdkMinor = 2
     const val targetSdk = 37
-    const val versionCode = 3
-    const val versionName = "1.7.0"
+    const val versionCode = 4
+    const val versionName = "2.0.0-rc01"
     const val applicationId = "com.lzq.dusk"
-    const val namespace = "com.lzq.dawn"
-    const val resourcePrefix = "dawn_"
+    const val namespace = "com.lzq.dusk"
+    const val resourcePrefix = "dusk_"
     const val testRunner = "androidx.test.runner.AndroidJUnitRunner"
     const val consumerRules = "consumer-rules.pro"
     const val proguardRules = "proguard-rules.pro"

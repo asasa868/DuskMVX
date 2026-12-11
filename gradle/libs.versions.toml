@@ -1,49 +1,31 @@
 [versions]
-auto-service = "1.1.1"
-eventbus = "3.3.1"
-gson = "2.15.0"
+kotlinx-serialization = "1.9.0"
+androidx-startup = "1.2.0"
+androidx-webkit = "1.14.0"
+androidx-browser = "1.9.0"
+tink = "1.18.0"
+androidx-material3-adaptive = "1.2.0"
 hilt-android-compiler = "2.60.1"
 network-okhttp = "5.5.1"
 network-retrofit = "2.12.0"
 json-moshi = "1.15.2"
 
-# [ https://github.com/Kotlin/kotlinx.coroutines ]
 kotlin-coroutines-core = "1.11.0"
 
-# [ https://github.com/Kotlin/kotlinx-datetime ]
 kotlin-datetime = "0.8.0"
 
-# [ https://github.com/orhanobut/logger ]
 logger = "2.2.0"
 
-# [ https://github.com/leandroBorgesFerreira/LoadingButtonAndroid/tree/master ]
 loading-button = "2.3.0"
 
-# [ https://github.com/square/leakcanary ]
 leakcanary-android = "2.14"
 
-# [ https://github.com/guolindev/Glance ]
 glance = "1.1.0"
 
-# [ https://github.com/LuckSiege/PictureSelector ]
-lucksiege-pictureselector = "v3.11.3"
-
-rxjava3 = "3.1.12"
-rxjava3-android = "3.0.2"
-
-# [ https://insert-koin.io/ ]
 koin-android = "4.2.2"
 
-# [ https://github.com/airbnb/lottie-android ]
 lottie = "6.7.1"
 
-# [ https://github.com/Baseflow/PhotoView ]
-photoview = "2.3.0"
-
-# [ https://github.com/scwang90/SmartRefreshLayout ]
-smartrefresh = "2.1.1"
-
-glide = "5.0.10"
 activity-compose = "1.13.0"
 
 android-gradle-plugin = "9.5.3"
@@ -78,7 +60,6 @@ androidx-test-services = "1.6.0"
 androidx-test-monitor = "1.8.0"
 androidx-test-espresso = "3.7.0"
 androidx-lifecycle = "2.11.1"
-androidx-lifecycle-extensions = "2.2.0"
 androidx-paging = "3.5.3"
 androidx-paging-common-iosx64 = "3.3.6"
 androidx-paging-common-jvm = "3.3.6"
@@ -99,12 +80,9 @@ androidx-dynamicanimation = "1.1.0"
 androidx-swiperefreshlayout = "1.2.0"
 androidx-navigation = "2.10.2"
 androidx-media3 = "1.11.1"
-androidx-multidex = "2.0.1"
 androidx-exifinterface = "1.4.2"
 
 compose-bom = "2026.11.01"
-accompanist = "0.36.0"
-accompanist-permissions = "0.37.3"
 androidx-material-icons-extended = "1.7.8"
 androidx-foundation = "1.13.0"
 androidx-material3 = "1.5.0"
@@ -113,19 +91,19 @@ androidx-ui-util = "1.13.0"
 androidx-ui-tooling = "1.13.0"
 androidx-animation = "1.13.0"
 
-
 [libraries]
+kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinx-serialization" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+retrofit-converter-serialization = { module = "com.squareup.retrofit2:converter-kotlinx-serialization", version.ref = "network-retrofit" }
+androidx-startup = { module = "androidx.startup:startup-runtime", version.ref = "androidx-startup" }
+androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "androidx-webkit" }
+androidx-browser = { module = "androidx.browser:browser", version.ref = "androidx-browser" }
+tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
+androidx-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive", version.ref = "androidx-material3-adaptive" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlin-coroutines-core" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "network-okhttp" }
-auto-service-annotations = { module = "com.google.auto.service:auto-service-annotations", version.ref = "auto-service" }
-auto-service = { module = "com.google.auto.service:auto-service", version.ref = "auto-service" }
-
-eventbus = { module = "org.greenrobot:eventbus", version.ref = "eventbus" }
-eventbus-annotation = { module = "org.greenrobot:eventbus-annotation-processor", version.ref = "eventbus" }
-
-gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt-android-compiler" }
 hilt-android-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt-android-compiler" }
@@ -142,7 +120,6 @@ kotlin-reflect = { group = "org.jetbrains.kotlin", name = "kotlin-reflect", vers
 
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "network-retrofit" }
 retrofit-converter-scalar = { group = "com.squareup.retrofit2", name = "converter-scalars", version.ref = "network-retrofit" }
-retrofit-converter-gson = { group = "com.squareup.retrofit2", name = "converter-gson", version.ref = "network-retrofit" }
 retrofit-converter-moshi = { group = "com.squareup.retrofit2", name = "converter-moshi", version.ref = "network-retrofit" }
 
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "network-okhttp" }
@@ -160,31 +137,12 @@ loading-button = { group = "com.github.leandroborgesferreira", name = "loading-b
 leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-android", version.ref = "leakcanary-android" }
 glance = { group = "com.guolindev.glance", name = "glance", version.ref = "glance" }
 
-luksiege-picture-selector = { group = "io.github.lucksiege", name = "pictureselector", version.ref = "lucksiege-pictureselector" }
-luksiege-compress = { group = "io.github.lucksiege", name = "compress", version.ref = "lucksiege-pictureselector" }
-luksiege-ucrop = { group = "io.github.lucksiege", name = "ucrop", version.ref = "lucksiege-pictureselector" }
-luksiege-camerax = { group = "io.github.lucksiege", name = "camerax", version.ref = "lucksiege-pictureselector" }
-
-reactivex-rxjava3 = { group = "io.reactivex.rxjava3", name = "rxjava", version.ref = "rxjava3" }
-reactivex-rxjava3-rxandroid = { group = "io.reactivex.rxjava3", name = "rxandroid", version.ref = "rxjava3-android" }
-
 koin-android = { group = "io.insert-koin", name = "koin-android", version.ref = "koin-android" }
 koin-androidx-navigation = { group = "io.insert-koin", name = "koin-androidx-navigation", version.ref = "koin-android" }
 koin-androidx-workmanager = { group = "io.insert-koin", name = "koin-androidx-workmanager", version.ref = "koin-android" }
 koin-android-test = { group = "io.insert-koin", name = "koin-android-test", version.ref = "koin-android" }
 
 lottie = { group = "com.airbnb.android", name = "lottie", version.ref = "lottie" }
-photoview = { group = "com.github.chrisbanes", name = "PhotoView", version.ref = "photoview" }
-
-refresh-layout-kernel = { group = "io.github.scwang90", name = "refresh-layout-kernel", version.ref = "smartrefresh" }
-refresh-header-classics = { group = "io.github.scwang90", name = "refresh-header-classics", version.ref = "smartrefresh" }
-refresh-header-material = { group = "io.github.scwang90", name = "refresh-header-material", version.ref = "smartrefresh" }
-
-glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "glide" }
-glide-compiler = { group = "com.github.bumptech.glide", name = "compiler", version.ref = "glide" }
-glide-ksp = { group = "com.github.bumptech.glide", name = "ksp", version.ref = "glide" }
-glide-annotations = { group = "com.github.bumptech.glide", name = "annotations", version.ref = "glide" }
-glide-okhttp3-integration = { group = "com.github.bumptech.glide", name = "okhttp3-integration", version.ref = "glide" }
 
 activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity-compose" }
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
@@ -195,12 +153,6 @@ ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 material3 = { group = "androidx.compose.material3", name = "material3" }
 
-
-
-# MultiDex : [https://developer.android.google.cn/studio/build/multidex?hl=zh-cn]
-androidx-multidex = { group = "androidx.multidex", name = "multidex", version.ref = "androidx-multidex" }
-
-# 针对最新的平台功能和 API 调整应用,同时还支持旧设备 : [https://developer.android.google.cn/jetpack/androidx/releases/core?hl=zh-cn]
 androidx-core = { module = "androidx.core:core", version.ref = "androidx-core" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 androidx-core-animation = { module = "androidx.core:core-animation", version.ref = "androidx-core-animation" }
@@ -219,16 +171,13 @@ androidx-arch-core-common = { module = "androidx.arch.core:core-common", version
 androidx-arch-core-runtime = { module = "androidx.arch.core:core-runtime", version.ref = "androidx-arch" }
 androidx-arch-core-testing = { module = "androidx.arch.core:core-testing", version.ref = "androidx-arch" }
 
-# 允许在平台的旧版 API 上访问新 API
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidx-appcompat" }
 androidx-appcompat-resources = { module = "androidx.appcompat:appcompat-resources", version.ref = "androidx-appcompat" }
 
-# 访问基于 Activity 构建的可组合 API
 androidx-activity = { module = "androidx.activity:activity", version.ref = "androidx-activity" }
 androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "androidx-activity" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "androidx-exifinterface" }
 
-# Androidce测试组件
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidx-test-core" }
 androidx-test-core-ktx = { module = "androidx.test:core-ktx", version.ref = "androidx-test-core" }
 androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-test-junit" }
@@ -246,11 +195,8 @@ androidx-test-espresso-idling-resource = { group = "androidx.test.espresso", nam
 androidx-test-espresso-intents = { group = "androidx.test.espresso", name = "espresso-intents", version.ref = "androidx-test-espresso" }
 androidx-test-espresso-web = { group = "androidx.test.espresso", name = "espresso-web", version.ref = "androidx-test-espresso" }
 
-# 生命周期感知型组件可执行操作来响应另一个组件（如 activity 和 fragment）的生命周期状态的变化。这些组件有助于您写出更有条理且往往更精简的代码，这样的代码更易于维护。
 androidx-lifecycle-common = { module = "androidx.lifecycle:lifecycle-common", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-common-java8 = { module = "androidx.lifecycle:lifecycle-common-java8", version.ref = "androidx-lifecycle" }
-androidx-lifecycle-common-compiler = { module = "androidx.lifecycle:lifecycle-compiler", version.ref = "androidx-lifecycle" }
-androidx-lifecycle-extensions = { module = "androidx.lifecycle:lifecycle-extensions", version.ref = "androidx-lifecycle-extensions" }
 androidx-lifecycle-livedata = { module = "androidx.lifecycle:lifecycle-livedata", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-livedata-ktx = { module = "androidx.lifecycle:lifecycle-livedata-ktx", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-livedata-core = { module = "androidx.lifecycle:lifecycle-livedata-core", version.ref = "androidx-lifecycle" }
@@ -267,7 +213,6 @@ androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmode
 androidx-lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-viewmodel-savedstate = { module = "androidx.lifecycle:lifecycle-viewmodel-savedstate", version.ref = "androidx-lifecycle" }
 
-# androidx paging
 androidx-paging-runtime = { module = "androidx.paging:paging-runtime", version.ref = "androidx-paging" }
 androidx-paging-runtime-ktx = { module = "androidx.paging:paging-runtime-ktx", version.ref = "androidx-paging" }
 androidx-paging-common-common = { module = "androidx.paging:paging-common", version.ref = "androidx-paging" }
@@ -281,9 +226,6 @@ androidx-paging-common-ktx = { module = "androidx.paging:paging-common-ktx", ver
 androidx-paging-common-macosarm64 = { module = "androidx.paging:paging-common-macosarm64", version.ref = "androidx-paging" }
 androidx-paging-common-macosx64 = { module = "androidx.paging:paging-common-macosx64", version.ref = "androidx-paging-common-macosx64" }
 androidx-paging-guava = { module = "androidx.paging:paging-guava", version.ref = "androidx-paging" }
-androidx-paging-rxjava2 = { module = "androidx.paging:paging-rxjava2", version.ref = "androidx-paging" }
-androidx-paging-rxjava2-ktx = { module = "androidx.paging:paging-rxjava2-ktx", version.ref = "androidx-paging" }
-androidx-paging-rxjava3 = { module = "androidx.paging:paging-rxjava3", version.ref = "androidx-paging" }
 androidx-paging-testing = { module = "androidx.paging:paging-testing", version.ref = "androidx-paging" }
 androidx-paging-testing-android = { module = "androidx.paging:paging-testing-android", version.ref = "androidx-paging" }
 androidx-paging-testing-jvm = { module = "androidx.paging:paging-testing-jvm", version.ref = "androidx-paging" }
@@ -300,25 +242,17 @@ androidx-room-compiler =  { module = "androidx.room:room-compiler", version.ref 
 androidx-room-compiler-processing =  { module = "androidx.room:room-compiler-processing", version.ref = "androidx-room" }
 androidx-room-coroutines =  { module = "androidx.room:room-ktx", version.ref = "androidx-room" }
 androidx-room-paging =  { module = "androidx.room:room-paging", version.ref = "androidx-room" }
-androidx-room-rxjava2 =  { module = "androidx.room:room-rxjava2", version.ref = "androidx-room" }
-androidx-room-rxjava3 =  { module = "androidx.room:room-rxjava3", version.ref = "androidx-room" }
-androidx-room-paging-rxjava2 =  { module = "androidx.room:room-paging-rxjava2", version.ref = "androidx-room" }
-androidx-room-paging-rxjava3 =  { module = "androidx.room:room-paging-rxjava3", version.ref = "androidx-room" }
 androidx-room-paging-guava =  { module = "androidx.room:room-paging-guava", version.ref = "androidx-room" }
 
-# 使用“相对定位(约束布局)”灵活地确定控件的位置和大小
 androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "androidx-constraintlayout" }
 androidx-constraintlayout-core = { module = "androidx.constraintlayout:constraintlayout-core", version.ref = "androidx-constraintlayout-core" }
 androidx-constraintlayout-solver = { module = "androidx.constraintlayout:constraintlayout-solver", version.ref = "androidx-constraintlayout-solver" }
 
-# Palette 获取颜色可以用于沉浸式
 androidx-palette = { module = "androidx.palette:palette", version.ref = "androidx-palette" }
 androidx-palette-ktx = { module = "androidx.palette:palette-ktx", version.ref = "androidx-palette" }
 
-# Material Design 界面组件 [https://mvnrepository.com/artifact/com.google.android.material/material]
 androidx-material = { module = "com.google.android.material:material", version.ref = "androidx-material" }
 
-# DataStore 替换 SharedPreference
 androidx-datastore = { module = "androidx.datastore:datastore", version.ref = "androidx-datastore" }
 androidx-datastore-android = { module = "androidx.datastore:datastore-android", version.ref = "androidx-datastore" }
 androidx-datastore-core = { module = "androidx.datastore:datastore-core", version.ref = "androidx-datastore" }
@@ -327,27 +261,18 @@ androidx-datastore-preferences = { module = "androidx.datastore:datastore-prefer
 androidx-datastore-preferences-android = { module = "androidx.datastore:datastore-preferences-android", version.ref = "androidx-datastore" }
 androidx-datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version.ref = "androidx-datastore" }
 androidx-datastore-preferences-core-jvm = { module = "androidx.datastore:datastore-preferences-core-jvm", version.ref = "androidx-datastore" }
-androidx-datastore-preferences-rxjava2 = { module = "androidx.datastore:datastore-preferences-rxjava2", version.ref = "androidx-datastore" }
-androidx-datastore-preferences-rxjava3 = { module = "androidx.datastore:datastore-preferences-rxjava3", version.ref = "androidx-datastore" }
 androidx-datastore-preferences-core-okio = { module = "androidx.datastore:datastore-core-okio", version.ref = "androidx-datastore" }
 androidx-datastore-preferences-core-okio-jvm = { module = "androidx.datastore:datastore-core-okio-jvm", version.ref = "androidx-datastore" }
-androidx-datastore-rxjava2 = { module = "androidx.datastore:datastore-rxjava2", version.ref = "androidx-datastore" }
-androidx-datastore-rxjava3 = { module = "androidx.datastore:datastore-rxjava3", version.ref = "androidx-datastore" }
 
-# 无需与设备存储空间交互，也不需要管理界面，便能构建交互式设置画面。
 androidx-preference = { module = "androidx.preference:preference", version.ref = "androidx-preference" }
 androidx-preference-ktx = { module = "androidx.preference:preference-ktx", version.ref = "androidx-preference" }
 
-# 使用 WorkManager API 可以轻松地调度那些必须可靠运行的可延期异步任务。通过这些 API，您可以创建任务并提交给 WorkManager，以便在满足工作约束条件时运行。
 androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "androidx-work" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "androidx-work" }
 androidx-work-gcm = { module = "androidx.work:work-gcm", version.ref = "androidx-work" }
 androidx-work-multiprocess = { module = "androidx.work:work-multiprocess", version.ref = "androidx-work" }
-androidx-work-rxjava2 = { module = "androidx.work:work-rxjava2", version.ref = "androidx-work" }
-androidx-work-rxjava3 = { module = "androidx.work:work-rxjava3", version.ref = "androidx-work" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "androidx-work" }
 
-# 扩展了 Dagger Hilt 的功能，以实现 AndroidX 库中某些类的依赖项注入。
 androidx-hilt-commin = { module = "androidx.hilt:hilt-common", version.ref = "androidx-hilt" }
 androidx-hilt-compiler = { module = "androidx.hilt:hilt-compiler", version.ref = "androidx-hilt" }
 androidx-hilt-lifecycle-viewmodel = { module = "androidx.hilt:hilt-lifecycle-viewmodel", version.ref = "androidx-hilt" }
@@ -355,20 +280,16 @@ androidx-hilt-navigation = { module = "androidx.hilt:hilt-navigation", version.r
 androidx-hilt-navigation-fragment = { module = "androidx.hilt:hilt-navigation-fragment", version.ref = "androidx-hilt" }
 androidx-hilt-work = { module = "androidx.hilt:hilt-work", version.ref = "androidx-hilt" }
 
-# 将您的应用细分为在一个 Activity 中托管的多个独立屏幕。
 androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "androidx-fragment" }
 androidx-fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "androidx-fragment" }
 androidx-fragment-testing = { module = "androidx.fragment:fragment-testing", version.ref = "androidx-fragment" }
 androidx-fragment-testing-manifest = { module = "androidx.fragment:fragment-testing-manifest", version.ref = "androidx-fragment" }
 
-# 使用基于物理特性的动画 API 制作流畅的动画。
 androidx-dynamicanimation = { module = "androidx.dynamicanimation:dynamicanimation", version.ref = "androidx-dynamicanimation" }
 androidx-dynamicanimation-ktx = { module = "androidx.dynamicanimation:dynamicanimation-ktx", version.ref = "androidx-dynamicanimation" }
 
-# 实现下拉刷新的界面模式
 androidx-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "androidx-swiperefreshlayout" }
 
-# Navigation 是一个框架，用于在 Android 应用中的“目的地”之间导航，该框架提供一致的 API，无论目的地是作为 Fragment、Activity 还是其他组件实现。
 androidx-navigation-common = { module = "androidx.navigation:navigation-common", version.ref = "androidx-navigation" }
 androidx-navigation-common-ktx = { module = "androidx.navigation:navigation-common-ktx", version.ref = "androidx-navigation" }
 androidx-navigation-dynamic-features-fragment = { module = "androidx.navigation:navigation-dynamic-features-fragment", version.ref = "androidx-navigation" }
@@ -413,22 +334,12 @@ androidx-ui-util = { module = "androidx.compose.ui:ui-util", version.ref = "andr
 androidx-ui-tooling = { module = "androidx.compose.ui:ui-tooling", version.ref = "androidx-ui-tooling" }
 androidx-animation = { module = "androidx.compose.animation:animation", version.ref = "androidx-animation"}
 
-accompanist-pager = { module = "com.google.accompanist:accompanist-pager", version.ref = "accompanist"}
-accompanist-pager-indicator = { module = "com.google.accompanist:accompanist-pager-indicators", version.ref = "accompanist"}
-accompanist-webview = { module = "com.google.accompanist:accompanist-webview", version.ref = "accompanist" }
-accompanist-permissions = { module = "com.google.accompanist:accompanist-permissions", version.ref = "accompanist-permissions" }
-accompanist-themeadapter = { module = "com.google.accompanist:accompanist-themeadapter-material3", version.ref = "accompanist" }
-accompanist-systemuicontroller = { module = "com.google.accompanist:accompanist-systemuicontroller", version.ref = "accompanist" }
-
-ksp-api = { module = "com.google.devtools.ksp:symbol-processing-api", version.ref = "ksp" }
-# 原第三方版本清单已停更，保留别名并迁移至官方稳定版本清单。
 bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
-coil = { module = "io.coil-kt:coil-compose", version = "2.7.0"}
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "android-gradle-plugin" }
 android-library = { id = "com.android.library", version.ref = "android-gradle-plugin" }
-android-kotlin = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 android-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

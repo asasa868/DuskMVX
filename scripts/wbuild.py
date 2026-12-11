@@ -158,7 +158,7 @@ def main(arguments):
         if code:
             return code
         encoded_args = base64.b64encode(json.dumps(arguments, ensure_ascii=True).encode()).decode()
-        command = '& ' + ps_string(snapshot + '/scripts/Invoke-Wbuild.ps1') + ' -Snapshot ' + ps_string(snapshot) + ' -ArgumentsBase64 ' + ps_string(encoded_args)
+        command = ('$env:JITPACK=' + ps_string(environment.get('JITPACK', '')) + '; ') + '& ' + ps_string(snapshot + '/scripts/Invoke-Wbuild.ps1') + ' -Snapshot ' + ps_string(snapshot) + ' -ArgumentsBase64 ' + ps_string(encoded_args)
         execute = '$ErrorActionPreference="Stop"; $p=' + ps_string(snapshot) + '; Write-Output ([IO.Path]::GetFullPath($p)); Set-Location -LiteralPath $p; if((Get-FileHash -LiteralPath source.tgz -Algorithm SHA256).Hash -ne ' + ps_string(archive_hash) + '){throw "源码归档校验失败"}; tar -xzf source.tgz; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}; ' + command
         code = run([str(win), execute], log, environment)
         part = artifact / 'reports.tgz.part'
@@ -169,15 +169,24 @@ def main(arguments):
                     target = (artifact / member.name).resolve()
                     if (not target.is_relative_to(artifact.resolve())
                             or not (member.isfile() or member.isdir())
-                            or not member.name.startswith(('dawn/build/', 'examples/modules/app/build/', 'auto-service-ksp/build/',
+                            or not (member.name == 'dusk/api' and member.isdir() or member.name.startswith(('dusk/build/', 'dusk/api/', 'dawn/build/', 'examples/modules/app/build/', 'auto-service-ksp/build/',
                                                            'examples/modules/login/build/', 'examples/modules/main-compose/build/', 'buildSrc/build/',
                                                            'examples/wanandroid/app/build/',
                                                            'examples/wanandroid/core/build/',
-                                                           'scripts/api-metadata/build/'))):
+                                                           'scripts/api-metadata/build/',
+                                                           'scripts/fixtures/consumer-2.0/build/')))):
                         code = code or 1
                         raise ValueError('报告包含不安全路径或文件类型')
                 source.extractall(artifact)
             part.replace(artifact / 'reports.tgz')
+            if code == 0 and ':dusk:duskApiUpdate' in arguments:
+                generated = artifact / 'dusk/api/dusk.api'
+                extracted = artifact / 'dusk/build/abi/generated/dusk.api'
+                if not generated.is_file() or not generated.stat().st_size or generated.read_bytes() != extracted.read_bytes():
+                    raise ValueError('远端接口基线缺失、为空或与提取结果不一致')
+                baseline = root / 'dusk/api/dusk.api'
+                baseline.parent.mkdir(parents=True, exist_ok=True)
+                baseline.write_bytes(generated.read_bytes())
         elif code == 0:
             code = copied
         return code

@@ -1,0 +1,437 @@
+import java.util.jar.JarEntry
+import java.util.jar.JarFile
+import org.gradle.api.publish.tasks.GenerateModuleMetadata
+buildscript {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath("org.jetbrains.kotlinx:binary-compatibility-validator:0.18.2")
+    }
+}
+
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import java.io.ByteArrayInputStream
+
+plugins {
+    id("com.android.library")
+    id("maven-publish")
+    id("signing")
+    id("com.google.devtools.ksp")
+    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+android {
+    namespace = ProjectConfigs.namespace
+    resourcePrefix = ProjectConfigs.resourcePrefix
+    compileSdk {
+        version = release(ProjectConfigs.compileSdk) {
+            minorApiLevel = ProjectConfigs.compileSdkMinor
+        }
+    }
+    buildToolsVersion = ProjectConfigs.buildToolsVersion
+
+    defaultConfig {
+        minSdk = ProjectConfigs.minSdk
+
+        testInstrumentationRunner = ProjectConfigs.testRunner
+        consumerProguardFiles(ProjectConfigs.consumerRules)
+
+
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(getDefaultProguardFile(ProjectConfigs.proguardName), ProjectConfigs.proguardRules)
+        }
+
+        debug {
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+
+    buildFeatures {
+        compose = true
+        viewBinding = false
+    }
+
+    sourceSets.named("main") {
+        java.srcDirs(ProjectConfigs.javaSrc)
+        kotlin.directories += ProjectConfigs.ktSrc
+        jniLibs.srcDirs(ProjectConfigs.libs, ProjectConfigs.jniLibs)
+    }
+
+    lint {
+        enable += "Deprecated"
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
+
+    publishing { singleVariant("release") { withSourcesJar() } }
+
+}
+
+tasks.withType<GenerateModuleMetadata>().configureEach {
+    enabled = System.getenv("JITPACK") != "true"
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    api(libs.kotlin.coroutines.core) // 出现在公开 API 签名中，必须对消费端可见
+    api(libs.kotlinx.coroutines.android) // 出现在公开 API 签名中，必须对消费端可见
+    api(libs.kotlinx.serialization.core) // 出现在公开 API 签名中，必须对消费端可见
+    api(libs.kotlinx.serialization.json) // 出现在公开 API 签名中，必须对消费端可见
+    api(libs.androidx.core.ktx) // 出现在公开 API 签名中，必须对消费端可见
+    api(libs.androidx.activity) // 出现在公开 API 签名中，必须对消费端可见
+    implementation(libs.activity.compose)
+    api(libs.androidx.lifecycle.runtime.ktx) // 出现在公开 API 签名中，必须对消费端可见
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    api(libs.androidx.lifecycle.viewmodel.ktx) // 出现在公开 API 签名中，必须对消费端可见
+    api(libs.androidx.lifecycle.viewmodel.savedstate) // 出现在公开 API 签名中，必须对消费端可见
+    implementation(libs.androidx.startup)
+    api(libs.okhttp) // 出现在公开 API 签名中，必须对消费端可见
+    implementation(libs.okhttp.logging.interceptor)
+    api(libs.retrofit) // 出现在公开 API 签名中，必须对消费端可见
+    implementation(libs.retrofit.converter.serialization)
+    api(libs.androidx.datastore.preferences) // 出现在公开 API 签名中，必须对消费端可见
+    api(libs.androidx.room.runtime) // 出现在公开 API 签名中，必须对消费端可见
+    implementation(libs.androidx.room.ktx)
+    // 仅使用二进制密钥格式，禁止引入旧文本序列化实现。
+    api(libs.tink.android) {
+        exclude(group = "com.google.code.gson", module = "gson")
+    } // 出现在公开 API 签名中，必须对消费端可见
+    api(libs.androidx.material3) // 出现在公开 API 签名中，必须对消费端可见
+    api(libs.androidx.material3.adaptive) // 出现在公开 API 签名中，必须对消费端可见
+    implementation(libs.androidx.webkit)
+    implementation(libs.androidx.browser)
+    api(platform(libs.bom)) // 统一 Compose 版本，公开 API 依赖其类型
+    api(libs.ui) // 出现在公开 API 签名中，必须对消费端可见
+    api(libs.androidx.foundation) // 出现在公开 API 签名中，必须对消费端可见
+    testImplementation(libs.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.okhttp.mockwebserver)
+}
+
+val publishVersion = providers.gradleProperty("PUBLISH_VERSION").get()
+val mavenGroupId = providers.gradleProperty("PUBLISH_GROUP_ID").get()
+val mavenArtifactId = providers.gradleProperty("PUBLISH_ARTIFACT_ID").get()
+require(listOf(publishVersion, mavenGroupId, mavenArtifactId).all { it.isNotBlank() }) {
+    "发布坐标不得为空"
+}
+require(publishVersion == ProjectConfigs.versionName) {
+    "PUBLISH_VERSION 与 ProjectConfigs.versionName 必须保持一致"
+}
+
+afterEvaluate {
+    publishing {
+        repositories {
+            maven {
+                name = "Central"
+                url = uri(CentralPortalStaging.deployUrl())
+                credentials {
+                    username = providers.gradleProperty("publishUsername").orElse(providers.environmentVariable("MAVEN_USERNAME")).orNull
+                    password = providers.gradleProperty("publishPassword").orElse(providers.environmentVariable("MAVEN_PASSWORD")).orNull
+                }
+            }
+            maven {
+                name = "Candidate"
+                url = uri(layout.buildDirectory.dir("candidate-repository"))
+            }
+        }
+        publications {
+            create<MavenPublication>("release") {
+                from(components["release"])
+                groupId = mavenGroupId
+                artifactId = mavenArtifactId
+                version = publishVersion
+                pom {
+                    name.set(mavenArtifactId)
+                    description.set("An Android application development framework")
+                    url.set("https://github.com/asasa868/DuskMVX")
+                    licenses {
+                        license {
+                            name.set("The Apache License, Version 2.0")
+                            url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                        }
+                    }
+                    developers { developer { id.set("asasa868"); name.set("asasa868"); email.set("asasa868@users.noreply.github.com") } }
+                    scm {
+                        connection.set("scm:git:https://github.com/asasa868/DuskMVX.git")
+                        developerConnection.set("scm:git:ssh://git@github.com/asasa868/DuskMVX.git")
+                        url.set("https://github.com/asasa868/DuskMVX")
+                    }
+                }
+            }
+        }
+    }
+    if (providers.gradleProperty("signRelease").orNull == "true") {
+        val signingKey = providers.gradleProperty("signingKey")
+            .orElse(providers.environmentVariable("SIGNING_KEY")).orNull
+        val signingPassword = providers.gradleProperty("signingPassword")
+            .orElse(providers.environmentVariable("SIGNING_PASSWORD")).orNull
+        signing {
+            if (!signingKey.isNullOrBlank() && !signingPassword.isNullOrBlank()) {
+                useInMemoryPgpKeys(signingKey, signingPassword)
+            }
+            sign(publishing.publications["release"])
+        }
+    }
+}
+
+tasks.withType<PublishToMavenRepository>().configureEach {
+    doFirst {
+        if (repository.name == "Central") {
+            check(!publishVersion.endsWith("SNAPSHOT")) { "Central Portal staging 兼容端点不接受 SNAPSHOT 版本" }
+            check(providers.gradleProperty("allowRemotePublish").orNull == "true") { "远端发布需要维护者单独授权" }
+            check(providers.gradleProperty("signRelease").orNull == "true") { "远端发布必须显式启用签名" }
+            check(!repository.credentials.username.isNullOrBlank() && !repository.credentials.password.isNullOrBlank()) { "远端发布认证参数缺失" }
+        }
+    }
+}
+
+tasks.register("centralManualUpload") {
+    group = "publishing"
+    description = "显式创建 Central Portal USER_MANAGED 部署，不执行正式发布；需要 -PallowCentralStaging=true"
+    doLast {
+        check(providers.gradleProperty("allowCentralStaging").orNull == "true") {
+            "Central Portal 部署交接需要维护者单独授权：-PallowCentralStaging=true"
+        }
+        check(!publishVersion.endsWith("SNAPSHOT")) {
+            "Central Portal staging 兼容端点不接受 SNAPSHOT 版本，请先设置发布版本"
+        }
+        val injectedUser = providers.gradleProperty("publishUsername")
+            .orElse(providers.environmentVariable("MAVEN_USERNAME")).orNull
+        val injectedPassword = providers.gradleProperty("publishPassword")
+            .orElse(providers.environmentVariable("MAVEN_PASSWORD")).orNull
+        val tokenUser = injectedUser?.takeIf { it.isNotBlank() } ?: error("缺少 Central Portal user token 用户名")
+        val tokenPassword = injectedPassword?.takeIf { it.isNotBlank() } ?: error("缺少 Central Portal user token 密码")
+        val namespace = mavenGroupId
+        val status = CentralPortalStaging.manualUpload(
+            CentralPortalStaging.BASE_URL,
+            namespace,
+            tokenUser,
+            tokenPassword,
+        )
+        logger.lifecycle(
+            "已创建 Central Portal USER_MANAGED 部署（HTTP $status，命名空间 $namespace）。" +
+                "请到 central.sonatype.com/publishing 人工发布或丢弃；本任务不执行正式发布。",
+        )
+    }
+}
+
+
+abstract class DuskAbiExtract : DefaultTask() {
+    @get:InputFile
+    abstract val aar: RegularFileProperty
+
+    @get:OutputFile
+    abstract val outputJar: RegularFileProperty
+
+    @TaskAction
+    fun extract() {
+        val aarFile = aar.get().asFile
+        if (!aarFile.isFile || aarFile.length() == 0L) throw GradleException("ABI AAR 缺失或为空：$aarFile")
+        val out = outputJar.get().asFile
+        out.parentFile.mkdirs()
+        val temp = out
+        run {
+            ZipFile(aarFile).use { zip ->
+                val entries = zip.entries().asSequence()
+                    .filter { it.name == "classes.jar" && !it.isDirectory }.toList()
+                if (entries.size != 1) throw GradleException("AAR 必须包含唯一 classes.jar，实际 ${entries.size}")
+                zip.getInputStream(entries[0]).use { input -> temp.outputStream().use { input.copyTo(it) } }
+            }
+            if (temp.length() == 0L) throw GradleException("classes.jar 为空")
+            JarFile(temp).use { jar ->
+                var classes = 0
+                val entries = jar.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (!entry.isDirectory) jar.getInputStream(entry).use { it.readBytes() }
+                    if (!entry.isDirectory && entry.name.endsWith(".class") && !entry.name.startsWith("META-INF/")) classes++
+                }
+                if (classes == 0) throw GradleException("classes.jar 不含 .class")
+            }
+
+        }
+    }
+}
+
+val duskAbiExtract by tasks.registering(DuskAbiExtract::class) {
+    dependsOn("assembleRelease")
+    aar.set(layout.buildDirectory.file("outputs/aar/dusk-release.aar"))
+    outputJar.set(layout.buildDirectory.file("abi/dusk-classes.jar"))
+    outputs.upToDateWhen { false }
+}
+
+val duskApiDump by tasks.registering(kotlinx.validation.KotlinApiBuildTask::class) {
+    dependsOn(duskAbiExtract)
+    inputJar.set(duskAbiExtract.flatMap { it.outputJar })
+    outputApiFile.set(layout.buildDirectory.file("abi/generated/dusk.api"))
+}
+
+val duskApiValidate by tasks.registering {
+    dependsOn(duskApiDump)
+    doLast {
+        val generated = layout.buildDirectory.file("abi/generated/dusk.api").get().asFile
+        val golden = layout.projectDirectory.file("api/dusk.api").asFile
+        if (!generated.isFile || generated.length() == 0L) throw GradleException("生成的 ABI 为空或缺失")
+        if (!golden.isFile || golden.length() == 0L) throw GradleException("golden ABI 为空或缺失")
+    }
+}
+
+val duskApiUpdate by tasks.registering(Copy::class) {
+    dependsOn(duskApiDump)
+    from(duskApiDump.flatMap { it.outputApiFile })
+    into(layout.projectDirectory.dir("api"))
+    rename { "dusk.api" }
+}
+
+val duskApiCheck by tasks.registering(kotlinx.validation.KotlinApiCompareTask::class) {
+    dependsOn(duskApiValidate)
+    projectApiFile.set(layout.projectDirectory.file("api/dusk.api"))
+    generatedApiFile.set(duskApiDump.flatMap { it.outputApiFile })
+}
+
+val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
+    group = "verification"
+    description = "检查生产源码的能力包依赖方向与禁用依赖"
+    val sources = fileTree("src/main") { include("**/*.kt", "**/*.java") }
+    inputs.files(sources)
+    doLast {
+        // 全局红线：历史包袱、商业 SDK 与任何测试库都不允许出现在生产源码中。
+        val global = listOf(
+            "androidx.appcompat", "androidx.fragment", "com.google.gson", "io.reactivex",
+            "org.greenrobot.eventbus", "com.lzq.dawn", "com.google.auto.service",
+            "org.junit", "junit", "kotlinx.coroutines.test", "org.robolectric",
+            "okhttp3.mockwebserver", "mockwebserver3", "androidx.compose.ui.test", "androidx.test",
+        )
+        val restricted = mapOf(
+            "com.lzq.dusk.core" to listOf("com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.testing", "androidx.compose", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit"),
+            // 网络包零 Gson、零 RxJava，也不得反向依赖存储、界面、WebView 或测试基座。
+            "com.lzq.dusk.network" to listOf("com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.testing", "androidx.compose", "android.webkit", "androidx.webkit", "androidx.room", "androidx.datastore", "androidx.browser"),
+            // 存储包不触碰网络客户端、界面框架与 WebView。
+            "com.lzq.dusk.storage" to listOf("com.lzq.dusk.network", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.compose", "android.webkit", "androidx.webkit", "androidx.browser"),
+            // 界面包严禁 appcompat/fragment/viewbinding（全局已禁止），也不强绑 WebView 与存储实现。
+            "com.lzq.dusk.compose" to listOf("android.webkit", "androidx.webkit", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.webview", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "androidx.browser"),
+            // WebView 包自包含，不反向依赖网络、存储、界面包与测试基座。
+            "com.lzq.dusk.webview" to listOf("com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore"),
+            "com.lzq.dusk.testing" to listOf("org.junit", "junit", "kotlinx.coroutines.test", "org.robolectric", "com.lzq.dusk.compose"),
+        )
+        val violations = mutableListOf<String>()
+        sources.sortedBy { it.path }.forEach { source ->
+            val text = source.readText().replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), " ")
+                .replace(Regex("(?m)//.*$"), "")
+            val packageName = Regex("(?m)^\\s*package\\s+([\\w.]+)").find(text)?.groupValues?.get(1).orEmpty()
+            val forbidden = global + restricted.filterKeys { packageName == it || packageName.startsWith("$it.") }.values.flatten()
+            Regex("\\bimport\\s+(?:static\\s+)?([\\w.*]+)").findAll(text).forEach { match ->
+                val imported = match.groupValues[1]
+                if (forbidden.any { imported == it || imported.startsWith("$it.") }) {
+                    violations += "${source.relativeTo(projectDir)}：$packageName 导入 $imported"
+                }
+            }
+        }
+        if (violations.isNotEmpty()) throw GradleException("能力包依赖越界：\n" + violations.joinToString("\n"))
+        logger.lifecycle("能力包依赖边界通过，共检查 ${sources.files.size} 个源码文件")
+    }
+}
+
+tasks.named("check") { dependsOn(verifyPackageBoundaries, duskApiCheck) }
+
+val verifyCandidate = tasks.register("verifyCandidate") {
+    group = "verification"
+    description = "检查唯一候选制品、敏感信息、发布元数据与依赖边界"
+    dependsOn("publishReleasePublicationToCandidateRepository", verifyPackageBoundaries, duskApiCheck)
+    doLast {
+        val candidate = layout.buildDirectory.dir("candidate-repository").get().asFile
+        val sentinel = providers.gradleProperty("credentialSentinel").orElse("SENTINEL_DUSKMVX_13_9f82c").get()
+        val files = candidate.walkTopDown().filter { it.isFile }.toList()
+        val requiredSuffixes = if (System.getenv("JITPACK") == "true") {
+            listOf(".aar", ".pom", "-sources.jar")
+        } else {
+            listOf(".aar", ".pom", ".module", "-sources.jar")
+        }
+        val coordinatePath = mavenGroupId.replace('.', '/') + "/$mavenArtifactId/$publishVersion/"
+        requiredSuffixes.forEach { suffix ->
+            val expected = candidate.resolve(coordinatePath + "$mavenArtifactId-$publishVersion$suffix")
+            check(expected.isFile && expected.length() > 0L) { "候选产物缺失或为空：$expected" }
+        }
+        check(files.none { it.name.endsWith("-ksp.jar") }) { "候选仓库不得包含旧处理器制品" }
+        check(files.count { it.extension == "aar" } == 1) { "候选仓库必须仅含唯一库制品" }
+        fun checkBytes(bytes: ByteArray, label: String) {
+            check(!bytes.toString(Charsets.ISO_8859_1).contains(sentinel)) { "候选产物包含敏感哨兵：$label" }
+            if (label.endsWith(".jar") || label.endsWith(".aar") || label.endsWith(".zip")) {
+                ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        if (!entry.isDirectory) checkBytes(zip.readBytes(), label + ":" + entry.name)
+                    }
+                }
+            }
+        }
+        files.forEach { checkBytes(it.readBytes(), it.name) }
+        val pomFile = files.single { it.extension == "pom" }
+        val document = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        }.newDocumentBuilder().parse(pomFile)
+        val root = document.documentElement
+        fun directValue(name: String): String = (0 until root.childNodes.length).map { root.childNodes.item(it) }
+            .single { it.nodeName == name }.textContent.trim()
+        check(directValue("groupId") == mavenGroupId && directValue("artifactId") == mavenArtifactId && directValue("version") == publishVersion) { "候选坐标不一致" }
+        check(listOf("licenses", "developers", "email", "scm").all { document.getElementsByTagName(it).length > 0 }) { "发布元数据不完整" }
+        val blacklist = listOf("rxjava", "rxandroid", "eventbus", "multidex", "gson", "appcompat", "fragment", "viewbinding", "auto-service", "symbol-processing-api", "junit", "kotlinx-coroutines-test", "robolectric", "mockwebserver", "hilt-android", "ui-tooling", "material-icons-extended", "firebase", "jpush", "umeng", "sensorsdata", "bugly", "mmkv", "coil", "glide")
+        val dependencies = document.getElementsByTagName("dependency")
+        val dependencyCoordinates = (0 until dependencies.length).map { index ->
+            val dependency = dependencies.item(index)
+            val fields = (0 until dependency.childNodes.length).map { dependency.childNodes.item(it) }
+            listOf("groupId", "artifactId", "version").joinToString(":") { field ->
+                fields.singleOrNull { it.nodeName == field }?.textContent?.trim().orEmpty()
+            }
+        }
+        val leaks = dependencyCoordinates.filter { dependency -> blacklist.any { dependency.contains(it, ignoreCase = true) } }
+        check(leaks.isEmpty()) { "发布依赖命中黑名单：$leaks" }
+        val runtimeCoordinates = configurations.getByName("releaseRuntimeClasspath").resolvedConfiguration.resolvedArtifacts.map {
+            it.moduleVersion.id.toString()
+        }.sorted()
+        val runtimeLeaks = runtimeCoordinates.filter { dependency -> blacklist.any { dependency.contains(it, ignoreCase = true) } }
+        check(runtimeLeaks.isEmpty()) { "传递运行依赖命中黑名单：$runtimeLeaks" }
+        ZipFile(files.single { it.extension == "aar" }).use { zip ->
+            val rules = zip.getEntry("proguard.txt")?.let { zip.getInputStream(it).bufferedReader().use { reader -> reader.readText() } }.orEmpty()
+            check(listOf("-optimizationpasses", "BaseApplicationLifecycle", "eventbus", "com.lzq.dawn").none { rules.contains(it, ignoreCase = true) }) { "消费者规则包含禁用内容" }
+            check(rules.contains("com.lzq.dusk.core.DuskPlugin")) { "消费者规则缺少插件契约" }
+        }
+        if (providers.gradleProperty("signRelease").orNull == "true") {
+            requiredSuffixes.forEach { suffix ->
+                val artifact = files.single { it.name.endsWith(suffix) }
+                check(files.any { it.name == artifact.name + ".asc" }) { "候选缺少签名：${artifact.name}.asc" }
+            }
+        }
+        val report = layout.buildDirectory.file("reports/candidate-validation.txt").get().asFile
+        report.parentFile.mkdirs()
+        report.writeText("坐标=$mavenGroupId:$mavenArtifactId:$publishVersion\n文件数=${files.size}\n依赖数=${dependencies.length}\n唯一制品、哨兵、发布元数据、消费者规则、依赖黑名单与接口基线通过\n" + dependencyCoordinates.joinToString("\n") + "\n实际运行依赖：\n" + runtimeCoordinates.joinToString("\n"))
+    }
+}
+
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    maxHeapSize = "2g"
+}
