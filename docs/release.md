@@ -124,11 +124,11 @@ python3 scripts/release_gate.py central \
 - 公开 AAR SHA-256：`9b8e782f6c2117d7fb48d46c324b703e58d28c84d9d7fb3765bf056ea114c78c`（567949 字节）；`-sources.jar` 120938 字节，二者与 JitPack 逐字节一致；JitPack 不提供 `.module`（HTTP 404），消费端回退到 POM；POM 27 条直接依赖与候选一致。
 - 暮光阅读默认依赖已切至公开 `2.0.0`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
-### 2.1.0 — 待发布
+### 2.1.0 — 待发布（rc01 验证中）
 
-- 状态：**待发布**（占位记录，发布时补全；在正式发布前不得把本段当作已发布事实）。
+- 状态：**待发布（rc01 验证中）**（占位记录，发布时补全；在正式发布前不得把本段当作已发布事实）。
 - 目标坐标：`com.github.asasa868:DuskMVX:2.1.0`（JitPack），待发布。
-- 发布前须完成：`PUBLISH_VERSION` 与 `DuskVersion.CURRENT` 同步升为 `2.1.0`；`scripts/fixtures/consumer-2.0` 与 `scripts/fixtures/consumer-2.1` 两个夹具全部通过；`verifyCandidate` 的 Maven 与 JitPack 两种形态通过；Android 17（API 37.2）设备回归通过。
+- 发布前须完成：rc01 阶段 `PUBLISH_VERSION` 与 `DuskVersion.CURRENT` 已升为 `2.1.0-rc01`，正式发布时再升为 `2.1.0`；`scripts/fixtures/consumer-2.0` 与 `scripts/fixtures/consumer-2.1` 两个夹具全部通过；`verifyCandidate` 的 Maven 与 JitPack 两种形态通过；Android 17（API 37.2）设备回归通过。
 - 发布后待填：标签与提交 SHA、公开 AAR SHA-256 与字节数、`-sources.jar` 字节数、JitPack 产物校验结果。
 - 发布后必须回填：`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate=com.github.asasa868:DuskMVX:2.1.0`。
 
