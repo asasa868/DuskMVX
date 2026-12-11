@@ -134,9 +134,9 @@ python3 scripts/release_gate.py central \
 - 本轮为标签规则集新形态（保护删除 / 更新、不拦截创建）下的首次发布，标签创建一次通过，未走恢复流程。
 - 暮光阅读默认依赖已回填公开 `2.1.0`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
-### 2.2.0 — 待发布（rc01 验证中）
+### 2.2.0 — 待发布（正式发布流程中）
 
-- 目标坐标 `com.github.asasa868:DuskMVX:2.2.0`（JitPack，唯一制品不变）；候选版本 `PUBLISH_VERSION=2.2.0-rc01`，截至本节填写时**尚未发布**，公开坐标仍为 2.1.0。
+- 目标坐标 `com.github.asasa868:DuskMVX:2.2.0`（JitPack，唯一制品不变）；`PUBLISH_VERSION` 已切到 `2.2.0`，截至本节填写时**尚未发布**，公开坐标仍为 2.1.0。
 - 候选范围：Navigation 3 强类型导航与分栏、深链、H5 一等目的地、后端路由配置与页面指令、凭据登录与生物识别、系统 Photo Picker、逐应用语言列表；2.1 公开 API 零删除。
 
 发布前须完成：

@@ -2,14 +2,14 @@
 
 当前公开版本为 2.1.0，于 2026-12-12 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.1.0`（JitPack）。2.0.0 于 2026-12-11 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
 
-## 2.2.0-rc01 — 候选验证中（2026-12-12）
+## 2.2.0 — 2026-12-12（正式发布流程中）
 
 > 2.2 是源码级兼容的次版本：2.1 公开 API 零删除、零改名，新增 `com.lzq.dusk.navigation`、`com.lzq.dusk.auth` 与 `com.lzq.dusk.compose.media`。升级步骤见[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)，新能力用法见[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)。
 
 ### 状态
 
-- **候选，尚未发布**：`PUBLISH_VERSION` 为 `2.2.0-rc01`，公开坐标仍为 `com.github.asasa868:DuskMVX:2.1.0`（JitPack），README 的依赖示例保持 2.1.0。
-- 候选验证：`:dusk:verifyCandidate`（Maven 与 JitPack 两形态）、发布工作流的候选消费作业（夹具 `consumer-2.2`）与持续集成三个作业通过后，由协调端派发 rc01 发布流程；本条目在正式发布前不代表可用版本。
+- **正式发布流程中，尚未发布**：`PUBLISH_VERSION` 已切到 `2.2.0`，公开坐标仍为 `com.github.asasa868:DuskMVX:2.1.0`（JitPack），README 的依赖示例保持 2.1.0，直到 2.2.0 标签真正发布。
+- 发布验证：`:dusk:verifyCandidate`（Maven 与 JitPack 两形态）、发布工作流的候选消费作业（夹具 `consumer-2.2`，版本 `2.2.0`）与持续集成三个作业通过后，由负责人授权派发 2.2.0 发布流程；本条目在正式发布前不代表可用版本。
 - 设备回归：Android 8.0 / 14 / 17（API 26 / 34 / 37）三台标准模拟器各 10 个 instrumented 用例全部通过，覆盖深链冷启动、分栏、H5 互跳、后端配置门控、认证降级、无权限选图与语言切换持久化。
 
 ### 新增能力
@@ -38,6 +38,7 @@
 
 - 暮光阅读示例落地 Nav 3 分栏、`dusk://article/{id}` 深链、H5 帮助页互跳、后端路由与三种页面指令、无密登录降级、Photo Picker 与语言切换。
 - 新增中文文档：[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)、[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)；代码块同源绑定到新增外部消费夹具 `scripts/fixtures/consumer-2.2`。
+- 设备用例加固：`AccountDeviceTest` 点击行内编辑/删除前先等该行进入语义树、编辑弹层关闭后才继续，删除后同时等界面行消失，消除「后端状态先于界面就绪」造成的偶发超时。
 - 发布工作流的候选消费夹具切换到 `consumer-2.2`；`consumer-2.0` 与 `consumer-2.1` 继续保留兼容验证。
 
 ## 2.1.0 — 2026-12-12

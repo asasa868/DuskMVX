@@ -1,6 +1,6 @@
 # DuskMVX 2.2 导航、H5、后端路由与认证
 
-> **适用版本**：2.2（候选 `2.2.0-rc01`，验证中；2.1.0 仍是当前公开版本）。制品与坐标不变，仍是唯一坐标 `com.github.asasa868:DuskMVX`，命名空间 `com.lzq.dusk`。升级步骤见[从 2.1 升级到 2.2](dusk-2.2-upgrade-from-2.1.zh-CN.md)。
+> **适用版本**：2.2（`2.2.0`，正式发布流程中；发布前公开坐标仍为 2.1.0）。制品与坐标不变，仍是唯一坐标 `com.github.asasa868:DuskMVX`，命名空间 `com.lzq.dusk`。升级步骤见[从 2.1 升级到 2.2](dusk-2.2-upgrade-from-2.1.zh-CN.md)。
 >
 > 本文所有 Kotlin 代码块都同源绑定到可编译的[外部消费夹具](../scripts/fixtures/consumer-2.2/)，由 `python3 scripts/doc_snippets.py --check` 在持续集成中校验；手动修改文档代码块会直接失败。
 
