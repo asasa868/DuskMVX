@@ -27,8 +27,9 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter-api:5.13.4")
 }
 /**
- * 依赖身份校验：本地复合构建必须解析到 :dusk 工程，公开模式必须解析到公开坐标，
- * 且两种模式都不允许重新混入 1.x 的 `com.github.asasa868:DuskMVX` 归档。
+ * 依赖身份校验：本地复合构建必须解析到 :dusk 工程，公开模式必须解析到公开坐标。
+ * 复合模式不得解析到任何已发布的 `com.github.asasa868:DuskMVX` 归档；公开模式下解析到的
+ * `com.github.asasa868:DuskMVX` 模块必须恰好是开关指定的那一条（含版本），其它版本（包括 1.x）都算失败。
  */
 tasks.register("verifyPublishedCoordinate") {
     doLast {
@@ -36,18 +37,26 @@ tasks.register("verifyPublishedCoordinate") {
         val localMode = duskPublicCoordinate.isBlank()
         rootProject.subprojects.forEach { module ->
             listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").forEach { name ->
+                // allComponents 对未解析的依赖不抛错，只会少一个组件，所以两种模式都要自己断言解析结果。
                 val components = module.configurations.getByName(name).incoming.resolutionResult.allComponents
-                check(components.none { it.moduleVersion?.group == "com.github.asasa868" && it.moduleVersion?.name == "DuskMVX" }) {
-                    "示例不得混入 1.x 公开归档：${module.name}/$name"
-                }
+                val publishedArchives = components
+                    .mapNotNull { it.moduleVersion }
+                    .filter { it.group == "com.github.asasa868" && it.name == "DuskMVX" }
+                    .map { it.toString() }
+                    .sorted()
                 if (localMode) {
+                    check(publishedArchives.isEmpty()) {
+                        "复合模式解析到了已发布的归档 ${publishedArchives.joinToString(", ")}：${module.name}/$name"
+                    }
                     check(components.any { component ->
                         component.id is org.gradle.api.artifacts.component.ProjectComponentIdentifier &&
                             component.id.displayName.contains("dusk", true)
                     }) { "本地模式未解析到 :dusk 复合构建：${module.name}/$name" }
                 } else {
-                    val ids = components.mapNotNull { it.moduleVersion?.toString() }
-                    check(duskPublicCoordinate in ids) { "公开模式缺少固定公开依赖 $duskPublicCoordinate：${module.name}/$name" }
+                    check(publishedArchives == listOf(duskPublicCoordinate)) {
+                        "公开模式解析到的 com.github.asasa868:DuskMVX 必须恰好是开关指定的 $duskPublicCoordinate，" +
+                            "实际为 ${publishedArchives.joinToString(", ").ifEmpty { "空，说明该依赖未解析或被排除" }}：${module.name}/$name"
+                    }
                 }
                 val ids = components.mapNotNull { it.moduleVersion?.toString() }.sorted()
                 reports.resolve("${module.name}-$name.txt").writeText(ids.joinToString("\n"))

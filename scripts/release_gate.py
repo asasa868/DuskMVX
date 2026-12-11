@@ -28,6 +28,10 @@ TRIM_REQUIRED_ABSENT = (
     "com.lzq.dusk.network.DuskWebSocketClient",
     "com.lzq.dusk.webview.DuskCustomTabs",
 )
+FRAMEWORK_PACKAGE_PREFIX = "com.lzq.dusk."
+FRAMEWORK_FACADE_CLASS = "com.lzq.dusk.Dusk"
+R8_MARKER_PREFIX = "R8$$"
+R8_CLASS_LINE = re.compile(r"^([^#\s]\S*) -> (\S*):$", re.MULTILINE)
 
 
 class GateError(ValueError):
@@ -206,8 +210,26 @@ def verify_single_coordinate(text, version):
     return {"coordinate": expected, "sha256": headers["sha256"], "dependencyCount": len(set(coordinates))}
 
 
+def retained_framework_classes(mapping):
+    """列出映射到真实类名的框架类；R8$$ 标记与空目标都不算保留。
+
+    门面 com.lzq.dusk.Dusk 的方法被 R8 内联进调用方后，类本身会被移除，
+    映射里只剩 R8$$REMOVED$$CLASS 标记，不能当作「报告可信」的对照。
+    """
+    return [original for original, target in R8_CLASS_LINE.findall(mapping)
+            if original.startswith(FRAMEWORK_PACKAGE_PREFIX)
+            and target and not target.startswith(R8_MARKER_PREFIX)]
+
+
+def facade_mapping_line(mapping):
+    """返回 Dusk 门面类那一行的原文；映射里没有这一行时返回 none。"""
+    pattern = r"^" + re.escape(FRAMEWORK_FACADE_CLASS) + r" -> \S*:$"
+    match = re.search(pattern, mapping, re.MULTILINE)
+    return match.group(0) if match else "none"
+
+
 def verify_r8_trimming(mapping, usage):
-    """确认 R8 映射中未引用能力与 testing 包全部被裁剪，且门面仍然保留。"""
+    """确认 R8 映射中未引用能力与 testing 包全部被裁剪，且至少保留一个框架类作对照。"""
     if " -> " not in mapping:
         raise GateError("R8 映射报告不可信")
     for name in TRIM_REQUIRED_ABSENT:
@@ -215,9 +237,12 @@ def verify_r8_trimming(mapping, usage):
             raise GateError("R8 未裁剪未引用能力：" + name)
     if "com.lzq.dusk.testing.DuskTestHarness" not in usage:
         raise GateError("R8 使用报告缺少 testing 包裁剪证据")
-    if "com.lzq.dusk.Dusk ->" not in mapping:
-        raise GateError("R8 映射缺少已保留的 Dusk 门面")
-    return {"trimmed": list(TRIM_REQUIRED_ABSENT)}
+    retained = retained_framework_classes(mapping)
+    if not retained:
+        raise GateError("R8 映射没有映射到真实类名的 " + FRAMEWORK_PACKAGE_PREFIX + " 框架类，裁剪报告不可信")
+    return {"trimmed": list(TRIM_REQUIRED_ABSENT),
+            "retainedFrameworkClasses": len(retained),
+            "facadeMapping": facade_mapping_line(mapping)}
 
 
 def verify_consumer_proguard(text):
