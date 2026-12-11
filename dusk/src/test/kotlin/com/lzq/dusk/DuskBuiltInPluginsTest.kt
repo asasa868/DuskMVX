@@ -5,7 +5,7 @@
  * @version 2.0.0
  * @description: 根包内置插件装配测试
  *
- * 验证 `Network` / `Storage` / `WebView` / `Work` / `Navigation` 五个能力插件随默认全装登记，
+ * 验证 `Network` / `Storage` / `WebView` / `Work` / `Navigation` / `Auth` 六个能力插件随默认全装登记，
  * 安装阶段只冻结配置且冷启动零客户端、零磁盘、零内核触碰。
  */
 package com.lzq.dusk
@@ -17,6 +17,7 @@ import com.lzq.dusk.core.plugin.builtin.CorePlugin
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.PluginInstallState
 import com.lzq.dusk.core.plugin.PluginSource
+import com.lzq.dusk.auth.DuskAuthRuntime
 import com.lzq.dusk.navigation.DuskNavigationRuntime
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 import com.lzq.dusk.network.http.NetworkPlugin
@@ -46,6 +47,7 @@ class DuskBuiltInPluginsTest {
         DuskWebViewRuntime.reset()
         DuskWorkRuntime.reset()
         DuskNavigationRuntime.reset()
+        DuskAuthRuntime.reset()
         application = ApplicationProvider.getApplicationContext()
     }
 
@@ -57,10 +59,11 @@ class DuskBuiltInPluginsTest {
         DuskWebViewRuntime.reset()
         DuskWorkRuntime.reset()
         DuskNavigationRuntime.reset()
+        DuskAuthRuntime.reset()
     }
 
     @Test
-    fun zeroConfigInitializationInstallsAllEightCapabilityPlugins() {
+    fun zeroConfigInitializationInstallsAllNineCapabilityPlugins() {
         val snapshot = DuskMVX.initialize(application)
 
         listOf(
@@ -69,18 +72,20 @@ class DuskBuiltInPluginsTest {
             BuiltInPluginIds.WEBVIEW,
             BuiltInPluginIds.WORK,
             BuiltInPluginIds.NAVIGATION,
+            BuiltInPluginIds.AUTH,
         ).forEach { id ->
             val plugin = snapshot.plugins.getValue(id)
             assertEquals(PluginSource.DEFAULT, plugin.source)
             assertEquals(PluginInstallState.INSTALLED, plugin.state)
         }
-        assertEquals(8, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+        assertEquals(9, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
 
         assertTrue(DuskNetworkRuntime.isInstalled)
         assertTrue(DuskStorageRuntime.isInstalled)
         assertTrue(DuskWebViewRuntime.isInstalled)
         assertTrue(DuskWorkRuntime.isInstalled)
         assertTrue(DuskNavigationRuntime.isInstalled)
+        assertTrue(DuskAuthRuntime.isInstalled)
 
         assertEquals(0, DuskNetworkRuntime.clientInitializations)
         assertEquals(0, DuskStorageRuntime.storeCreations)
@@ -135,6 +140,6 @@ class DuskBuiltInPluginsTest {
 
         val snapshot = DuskMVX.initialize(application)
 
-        assertEquals(8, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+        assertEquals(9, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
     }
 }

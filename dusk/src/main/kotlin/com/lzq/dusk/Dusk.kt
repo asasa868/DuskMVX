@@ -10,10 +10,13 @@
  */
 package com.lzq.dusk
 
-import com.lzq.dusk.core.system.DuskActivityContract
+import com.lzq.dusk.auth.DuskAuth
+import com.lzq.dusk.auth.DuskAuthRuntime
+import com.lzq.dusk.auth.DuskBiometric
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.di.DuskDI
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
+import com.lzq.dusk.core.system.DuskActivityContract
 import com.lzq.dusk.core.ui.DuskSnackbarDuration
 import com.lzq.dusk.core.ui.DuskToast
 import com.lzq.dusk.core.ui.DuskThemeMode
@@ -143,6 +146,12 @@ object Dusk {
 
     /** 导航能力入口：控制器创建、深链解析与分发。 */
     fun navigation(): DuskNavigation = DuskNavigation
+
+    /** 认证能力入口：凭据登录与登出。 */
+    fun auth(): DuskAuth = DuskAuthRuntime.auth()
+
+    /** 生物识别能力入口。 */
+    fun biometric(): DuskBiometric = DuskAuthRuntime.biometric()
 
     /** 内存压力事件流。 */
     val memoryTrimEvents: SharedFlow<Int>

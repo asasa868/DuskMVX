@@ -23,10 +23,10 @@ class DuskContractsTest {
     @Test fun defaultPluginsContainAllIdsInStableOrderWithoutDuplicates() {
         val expected = listOf(BuiltInPluginIds.CORE, BuiltInPluginIds.LOGGING, BuiltInPluginIds.CRASH,
             BuiltInPluginIds.NETWORK, BuiltInPluginIds.STORAGE, BuiltInPluginIds.WEBVIEW,
-            BuiltInPluginIds.WORK, BuiltInPluginIds.NAVIGATION)
+            BuiltInPluginIds.WORK, BuiltInPluginIds.NAVIGATION, BuiltInPluginIds.AUTH)
 
         assertEquals(expected, DuskDefaultPlugins.ids)
-        assertEquals(8, DuskDefaultPlugins.ids.toSet().size)
+        assertEquals(9, DuskDefaultPlugins.ids.toSet().size)
         expected.forEach { assertTrue(DuskDefaultPlugins.contains(it)) }
         assertFalse(DuskDefaultPlugins.contains("unknown"))
     }

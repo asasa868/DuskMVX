@@ -4,6 +4,9 @@
     <!-- 网络状态监视依赖网络能力查询，该权限为普通权限，安装时即授予。 -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- 生物识别弹窗需要该普通权限；androidx.biometric 的清单会合并同一权限，这里显式声明以表明能力来源。 -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <!--
         后台下载与离线队列以数据同步类型的前台服务执行。
         两个权限均为普通权限，由库清单统一声明，宿主无需逐个补齐。

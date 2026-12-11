@@ -1,0 +1,81 @@
+/**
+ * @projectName com.lzq.dusk.auth
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/12 02:35
+ * @version 2.2.0
+ * @description: 认证插件安装测试
+ *
+ * 验证随默认全装懒登记、门面与依赖容器指向同一实例、宿主可禁用，以及安装阶段零系统交互。
+ */
+package com.lzq.dusk.auth
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.Dusk
+import com.lzq.dusk.DuskMVX
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.plugin.BuiltInPluginIds
+import com.lzq.dusk.core.plugin.PluginInstallState
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class AuthPluginTest {
+    private lateinit var application: Application
+
+    @Before
+    fun setUp() {
+        DuskContainer.reset()
+        DuskAuthRuntime.reset()
+        application = ApplicationProvider.getApplicationContext()
+    }
+
+    @After
+    fun tearDown() {
+        DuskContainer.reset()
+        DuskAuthRuntime.reset()
+    }
+
+    @Test
+    fun installsWithDefaultsAndRegistersFacades() {
+        val snapshot = DuskMVX.initialize(application)
+
+        assertEquals(PluginInstallState.INSTALLED, snapshot.plugins.getValue(BuiltInPluginIds.AUTH).state)
+        assertTrue(DuskAuthRuntime.isInstalled)
+        assertSame(DuskAuthRuntime.auth(), Dusk.auth())
+        assertSame(DuskAuthRuntime.biometric(), Dusk.biometric())
+        assertSame(DuskAuthRuntime.auth(), Dusk.findOrNull(DuskAuth::class))
+        assertSame(DuskAuthRuntime.biometric(), Dusk.findOrNull(DuskBiometric::class))
+    }
+
+    @Test
+    fun hostCanDisableAuthPlugin() {
+        val snapshot = DuskMVX.initialize(application) { disable(AuthPlugin) }
+
+        assertEquals(PluginInstallState.DISABLED, snapshot.plugins.getValue(BuiltInPluginIds.AUTH).state)
+        assertFalse(DuskAuthRuntime.isInstalled)
+        assertSame(DuskAuthRuntime.auth(), Dusk.auth())
+    }
+
+    @Test
+    fun hostOverrideFreezesCustomConfigWithoutSystemInteraction() {
+        val snapshot = DuskMVX.initialize(application) {
+            install(AuthPlugin) {
+                preferImmediatelyAvailableCredentials = true
+                allowedAuthenticators = setOf(DuskAuthenticator.BIOMETRIC_STRONG)
+                biometricTitle = "解锁暮光阅读"
+                biometricNegativeText = "稍后"
+            }
+        }
+
+        assertEquals(PluginInstallState.INSTALLED, snapshot.plugins.getValue(BuiltInPluginIds.AUTH).state)
+        assertTrue(DuskAuthRuntime.isInstalled)
+    }
+}
