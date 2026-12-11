@@ -2,7 +2,9 @@ public final class com/lzq/dusk/Dusk {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dusk/Dusk;
 	public final fun activateDeferred ()Lcom/lzq/dusk/core/plugin/DuskInitializationSnapshot;
+	public final fun auth ()Lcom/lzq/dusk/auth/DuskAuth;
 	public final fun back ()Z
+	public final fun biometric ()Lcom/lzq/dusk/auth/DuskBiometric;
 	public final fun container ()Lcom/lzq/dusk/core/di/DuskContainer;
 	public final fun di ()Lcom/lzq/dusk/core/di/DuskDI;
 	public final fun dialog (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
@@ -14,6 +16,7 @@ public final class com/lzq/dusk/Dusk {
 	public static synthetic fun find$default (Lcom/lzq/dusk/Dusk;Lkotlin/reflect/KClass;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun findOrNull (Lkotlin/reflect/KClass;Ljava/lang/String;)Ljava/lang/Object;
 	public static synthetic fun findOrNull$default (Lcom/lzq/dusk/Dusk;Lkotlin/reflect/KClass;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun getAppLocales ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getLocaleTag ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getMemoryTrimEvents ()Lkotlinx/coroutines/flow/SharedFlow;
 	public final fun getThemeMode ()Lkotlinx/coroutines/flow/StateFlow;
@@ -27,6 +30,7 @@ public final class com/lzq/dusk/Dusk {
 	public static synthetic fun put$default (Lcom/lzq/dusk/Dusk;Lkotlin/reflect/KClass;Ljava/lang/Object;Ljava/lang/String;ILjava/lang/Object;)V
 	public final fun remove (Lkotlin/reflect/KClass;Ljava/lang/String;)Z
 	public static synthetic fun remove$default (Lcom/lzq/dusk/Dusk;Lkotlin/reflect/KClass;Ljava/lang/String;ILjava/lang/Object;)Z
+	public final fun setAppLocales (Ljava/util/List;)V
 	public final fun setLocale (Ljava/lang/String;)V
 	public final fun setThemeMode (Lcom/lzq/dusk/core/ui/DuskThemeMode;)V
 	public final fun showLoading (Ljava/lang/String;)V
@@ -71,6 +75,272 @@ public final class com/lzq/dusk/DuskUpdate {
 	public final fun updater (Lcom/lzq/dusk/core/update/DuskUpdateSource;)Lcom/lzq/dusk/core/update/DuskUpdater;
 }
 
+public final class com/lzq/dusk/auth/AuthPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/auth/AuthPlugin;
+	public fun createConfig ()Lcom/lzq/dusk/auth/DuskAuthConfig;
+	public synthetic fun createConfig ()Ljava/lang/Object;
+	public fun getDependencies ()Ljava/util/Set;
+	public fun getId ()Ljava/lang/String;
+	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
+	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
+	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/auth/DuskAuthConfig;)V
+	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
+}
+
+public final class com/lzq/dusk/auth/DuskAuth {
+	public static final field $stable I
+	public final fun signIn (Lcom/lzq/dusk/auth/DuskSignInRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun signOut (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/auth/DuskAuthConfig {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun getAllowedAuthenticators ()Ljava/util/Set;
+	public final fun getBiometricNegativeText ()Ljava/lang/String;
+	public final fun getBiometricTitle ()Ljava/lang/String;
+	public final fun getPreferImmediatelyAvailableCredentials ()Z
+	public final fun setAllowedAuthenticators (Ljava/util/Set;)V
+	public final fun setBiometricNegativeText (Ljava/lang/String;)V
+	public final fun setBiometricTitle (Ljava/lang/String;)V
+	public final fun setPreferImmediatelyAvailableCredentials (Z)V
+}
+
+public final class com/lzq/dusk/auth/DuskAuthError : java/lang/Enum {
+	public static final field INTERRUPTED Lcom/lzq/dusk/auth/DuskAuthError;
+	public static final field NO_PROVIDER Lcom/lzq/dusk/auth/DuskAuthError;
+	public static final field SECURITY_UPDATE_REQUIRED Lcom/lzq/dusk/auth/DuskAuthError;
+	public static final field UNKNOWN Lcom/lzq/dusk/auth/DuskAuthError;
+	public static final field USER_CANCELED Lcom/lzq/dusk/auth/DuskAuthError;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/auth/DuskAuthError;
+	public static fun values ()[Lcom/lzq/dusk/auth/DuskAuthError;
+}
+
+public abstract interface class com/lzq/dusk/auth/DuskAuthResult {
+}
+
+public final class com/lzq/dusk/auth/DuskAuthResult$Canceled : com/lzq/dusk/auth/DuskAuthResult {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskAuthResult$Canceled;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/DuskAuthResult$Failed : com/lzq/dusk/auth/DuskAuthResult {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/auth/DuskAuthError;Ljava/lang/Throwable;)V
+	public final fun component1 ()Lcom/lzq/dusk/auth/DuskAuthError;
+	public final fun component2 ()Ljava/lang/Throwable;
+	public final fun copy (Lcom/lzq/dusk/auth/DuskAuthError;Ljava/lang/Throwable;)Lcom/lzq/dusk/auth/DuskAuthResult$Failed;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskAuthResult$Failed;Lcom/lzq/dusk/auth/DuskAuthError;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskAuthResult$Failed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Throwable;
+	public final fun getReason ()Lcom/lzq/dusk/auth/DuskAuthError;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/DuskAuthResult$NoCredential : com/lzq/dusk/auth/DuskAuthResult {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskAuthResult$NoCredential;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/DuskAuthResult$Success : com/lzq/dusk/auth/DuskAuthResult {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/auth/DuskCredential;)V
+	public final fun component1 ()Lcom/lzq/dusk/auth/DuskCredential;
+	public final fun copy (Lcom/lzq/dusk/auth/DuskCredential;)Lcom/lzq/dusk/auth/DuskAuthResult$Success;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskAuthResult$Success;Lcom/lzq/dusk/auth/DuskCredential;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskAuthResult$Success;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCredential ()Lcom/lzq/dusk/auth/DuskCredential;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/DuskAuthResult$Unavailable : com/lzq/dusk/auth/DuskAuthResult {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskAuthResult$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/DuskAuthRuntime {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskAuthRuntime;
+	public final fun auth ()Lcom/lzq/dusk/auth/DuskAuth;
+	public final fun biometric ()Lcom/lzq/dusk/auth/DuskBiometric;
+	public final fun isInstalled ()Z
+	public final fun reset ()V
+}
+
+public final class com/lzq/dusk/auth/DuskAuthenticator : java/lang/Enum {
+	public static final field BIOMETRIC_STRONG Lcom/lzq/dusk/auth/DuskAuthenticator;
+	public static final field BIOMETRIC_WEAK Lcom/lzq/dusk/auth/DuskAuthenticator;
+	public static final field DEVICE_CREDENTIAL Lcom/lzq/dusk/auth/DuskAuthenticator;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/auth/DuskAuthenticator;
+	public static fun values ()[Lcom/lzq/dusk/auth/DuskAuthenticator;
+}
+
+public final class com/lzq/dusk/auth/DuskBiometric {
+	public static final field $stable I
+	public final fun authenticate (Lcom/lzq/dusk/auth/DuskBiometricPrompt;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun authenticate$default (Lcom/lzq/dusk/auth/DuskBiometric;Lcom/lzq/dusk/auth/DuskBiometricPrompt;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun canAuthenticate ()Lcom/lzq/dusk/auth/DuskBiometricAvailability;
+}
+
+public final class com/lzq/dusk/auth/DuskBiometricAvailability : java/lang/Enum {
+	public static final field AVAILABLE Lcom/lzq/dusk/auth/DuskBiometricAvailability;
+	public static final field HARDWARE_UNAVAILABLE Lcom/lzq/dusk/auth/DuskBiometricAvailability;
+	public static final field NONE_ENROLLED Lcom/lzq/dusk/auth/DuskBiometricAvailability;
+	public static final field NO_HARDWARE Lcom/lzq/dusk/auth/DuskBiometricAvailability;
+	public static final field SECURITY_UPDATE_REQUIRED Lcom/lzq/dusk/auth/DuskBiometricAvailability;
+	public static final field UNKNOWN Lcom/lzq/dusk/auth/DuskBiometricAvailability;
+	public static final field UNSUPPORTED Lcom/lzq/dusk/auth/DuskBiometricAvailability;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/auth/DuskBiometricAvailability;
+	public static fun values ()[Lcom/lzq/dusk/auth/DuskBiometricAvailability;
+}
+
+public final class com/lzq/dusk/auth/DuskBiometricPrompt {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/auth/DuskCryptoObject;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/auth/DuskCryptoObject;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/lzq/dusk/auth/DuskCryptoObject;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/auth/DuskCryptoObject;)Lcom/lzq/dusk/auth/DuskBiometricPrompt;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskBiometricPrompt;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/auth/DuskCryptoObject;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskBiometricPrompt;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCrypto ()Lcom/lzq/dusk/auth/DuskCryptoObject;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getNegativeText ()Ljava/lang/String;
+	public final fun getSubtitle ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/lzq/dusk/auth/DuskBiometricResult {
+}
+
+public final class com/lzq/dusk/auth/DuskBiometricResult$Canceled : com/lzq/dusk/auth/DuskBiometricResult {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskBiometricResult$Canceled;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/DuskBiometricResult$Failed : com/lzq/dusk/auth/DuskBiometricResult {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/auth/DuskAuthError;Ljava/lang/Throwable;)V
+	public final fun component1 ()Lcom/lzq/dusk/auth/DuskAuthError;
+	public final fun component2 ()Ljava/lang/Throwable;
+	public final fun copy (Lcom/lzq/dusk/auth/DuskAuthError;Ljava/lang/Throwable;)Lcom/lzq/dusk/auth/DuskBiometricResult$Failed;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskBiometricResult$Failed;Lcom/lzq/dusk/auth/DuskAuthError;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskBiometricResult$Failed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Throwable;
+	public final fun getError ()Lcom/lzq/dusk/auth/DuskAuthError;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/DuskBiometricResult$Lockout : com/lzq/dusk/auth/DuskBiometricResult {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskBiometricResult$Lockout;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/DuskBiometricResult$Success : com/lzq/dusk/auth/DuskBiometricResult {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/auth/DuskCryptoObject;)V
+	public final fun component1 ()Lcom/lzq/dusk/auth/DuskCryptoObject;
+	public final fun copy (Lcom/lzq/dusk/auth/DuskCryptoObject;)Lcom/lzq/dusk/auth/DuskBiometricResult$Success;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskBiometricResult$Success;Lcom/lzq/dusk/auth/DuskCryptoObject;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskBiometricResult$Success;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCrypto ()Lcom/lzq/dusk/auth/DuskCryptoObject;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/DuskBiometricResult$Unavailable : com/lzq/dusk/auth/DuskBiometricResult {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskBiometricResult$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/DuskCredential {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/auth/DuskCredential;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskCredential;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskCredential;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/DuskCredentialKind : java/lang/Enum {
+	public static final field PASSKEY Lcom/lzq/dusk/auth/DuskCredentialKind;
+	public static final field PASSWORD Lcom/lzq/dusk/auth/DuskCredentialKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/auth/DuskCredentialKind;
+	public static fun values ()[Lcom/lzq/dusk/auth/DuskCredentialKind;
+}
+
+public final class com/lzq/dusk/auth/DuskCryptoObject {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/auth/DuskCryptoObject$Companion;
+	public synthetic fun <init> (Ljavax/crypto/Cipher;Ljava/security/Signature;Ljavax/crypto/Mac;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCipher ()Ljavax/crypto/Cipher;
+	public final fun getMac ()Ljavax/crypto/Mac;
+	public final fun getSignature ()Ljava/security/Signature;
+}
+
+public final class com/lzq/dusk/auth/DuskCryptoObject$Companion {
+	public final fun fromCipher (Ljavax/crypto/Cipher;)Lcom/lzq/dusk/auth/DuskCryptoObject;
+	public final fun fromMac (Ljavax/crypto/Mac;)Lcom/lzq/dusk/auth/DuskCryptoObject;
+	public final fun fromSignature (Ljava/security/Signature;)Lcom/lzq/dusk/auth/DuskCryptoObject;
+}
+
+public final class com/lzq/dusk/auth/DuskSignInRequest {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Lcom/lzq/dusk/auth/DuskCredentialKind;Ljava/lang/String;[BLjava/lang/Boolean;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/auth/DuskCredentialKind;Ljava/lang/String;[BLjava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/lzq/dusk/auth/DuskCredentialKind;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()[B
+	public final fun component4 ()Ljava/lang/Boolean;
+	public final fun copy (Lcom/lzq/dusk/auth/DuskCredentialKind;Ljava/lang/String;[BLjava/lang/Boolean;)Lcom/lzq/dusk/auth/DuskSignInRequest;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskSignInRequest;Lcom/lzq/dusk/auth/DuskCredentialKind;Ljava/lang/String;[BLjava/lang/Boolean;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskSignInRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClientDataHash ()[B
+	public final fun getKind ()Lcom/lzq/dusk/auth/DuskCredentialKind;
+	public final fun getPreferImmediatelyAvailableCredentials ()Ljava/lang/Boolean;
+	public final fun getRequestJson ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract class com/lzq/dusk/compose/activity/DuskComposeActivity : androidx/activity/ComponentActivity, androidx/activity/result/ActivityResultCaller {
 	public static final field $stable I
 	public fun <init> ()V
@@ -109,6 +379,37 @@ public final class com/lzq/dusk/compose/activity/DuskWindowWidthClass : java/lan
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/compose/activity/DuskWindowWidthClass;
 	public static fun values ()[Lcom/lzq/dusk/compose/activity/DuskWindowWidthClass;
+}
+
+public final class com/lzq/dusk/compose/media/DuskEmbeddedPhotoPickerSupport {
+	public static final field $stable I
+	public static final field EVALUATED_VERSION Ljava/lang/String;
+	public static final field INSTANCE Lcom/lzq/dusk/compose/media/DuskEmbeddedPhotoPickerSupport;
+	public static final field IS_AVAILABLE Z
+}
+
+public final class com/lzq/dusk/compose/media/DuskMediaType : java/lang/Enum {
+	public static final field Image Lcom/lzq/dusk/compose/media/DuskMediaType;
+	public static final field ImageAndVideo Lcom/lzq/dusk/compose/media/DuskMediaType;
+	public static final field Video Lcom/lzq/dusk/compose/media/DuskMediaType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/compose/media/DuskMediaType;
+	public static fun values ()[Lcom/lzq/dusk/compose/media/DuskMediaType;
+}
+
+public final class com/lzq/dusk/compose/media/DuskPhotoPicker {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/compose/media/DuskPhotoPicker;
+	public final fun rememberLauncher (ILcom/lzq/dusk/compose/media/DuskMediaType;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Lcom/lzq/dusk/compose/media/DuskPhotoPickerLauncher;
+}
+
+public final class com/lzq/dusk/compose/media/DuskPhotoPickerKt {
+	public static final fun DuskEmbeddedPhotoPicker (Landroidx/compose/ui/Modifier;ILcom/lzq/dusk/compose/media/DuskMediaType;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Lcom/lzq/dusk/compose/media/DuskPhotoPickerLauncher;
+}
+
+public final class com/lzq/dusk/compose/media/DuskPhotoPickerLauncher {
+	public static final field $stable I
+	public final fun launch ()V
 }
 
 public final class com/lzq/dusk/compose/overlay/ComposableSingletons$DuskOverlayHostKt {
@@ -215,6 +516,7 @@ public final class com/lzq/dusk/core/di/DuskDI$Companion {
 
 public final class com/lzq/dusk/core/plugin/BuiltInPluginIds {
 	public static final field $stable I
+	public static final field AUTH Ljava/lang/String;
 	public static final field CORE Ljava/lang/String;
 	public static final field CRASH Ljava/lang/String;
 	public static final field INSTANCE Lcom/lzq/dusk/core/plugin/BuiltInPluginIds;
@@ -762,14 +1064,19 @@ public final class com/lzq/dusk/core/system/DuskActivityTracker : android/app/Ap
 
 public final class com/lzq/dusk/core/system/DuskAppearanceController {
 	public static final field $stable I
+	public static final field KEY_APP_LOCALES Ljava/lang/String;
+	public static final field PREFERENCES_NAME Ljava/lang/String;
+	public static final field SEPARATOR Ljava/lang/String;
 	public fun <init> ()V
 	public fun <init> (Lcom/lzq/dusk/core/ui/DuskThemeMode;Ljava/lang/String;)V
 	public synthetic fun <init> (Lcom/lzq/dusk/core/ui/DuskThemeMode;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAppLocales ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getLocaleTag ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getSystemDark ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getSystemLocaleTag ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getThemeMode ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun onConfigurationChanged (Landroid/content/res/Configuration;)V
+	public final fun setAppLocales (Ljava/util/List;)V
 	public final fun setLocale (Ljava/lang/String;)V
 	public final fun setThemeMode (Lcom/lzq/dusk/core/ui/DuskThemeMode;)V
 }

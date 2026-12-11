@@ -136,6 +136,13 @@ object Dusk {
     /** 设置逐应用语言，传空值恢复跟随系统。 */
     fun setLocale(tag: String?) = DuskContainer.current().appearanceController.setLocale(tag)
 
+    /** 宿主期望的语言列表，空列表表示跟随系统；第一个元素是界面主语言。 */
+    val appLocales: StateFlow<List<String>>
+        get() = DuskContainer.current().appearanceController.appLocales
+
+    /** 设置逐应用语言列表，空列表恢复跟随系统。 */
+    fun setAppLocales(tags: List<String>) = DuskContainer.current().appearanceController.setAppLocales(tags)
+
     /** 应用当前是否处于前台。 */
     val isAppForeground: StateFlow<Boolean>
         get() = DuskContainer.current().activityTracker.isAppForeground
