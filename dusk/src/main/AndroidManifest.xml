@@ -1,9 +1,43 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- 网络状态监视依赖网络能力查询，该权限为普通权限，安装时即授予。 -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!--
+        后台下载与离线队列以数据同步类型的前台服务执行。
+        两个权限均为普通权限，由库清单统一声明，宿主无需逐个补齐。
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
     <application>
+        <!--
+            移除 WorkManager 的自动初始化，改为首次使用时按需初始化：
+            未使用后台能力时进程内不会创建任何 WorkManager 实例。
+            宿主如需自定义 Configuration，实现 Configuration.Provider 即可，
+            本库的按需初始化会自动让位给宿主提供的配置。
+        -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
+        <!--
+            WorkManager 自带的前台服务在 API 34 起必须在清单声明服务类型，
+            这里用 merge 合并而不新增组件；运行期 ForegroundInfo 使用同一类型。
+        -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
         <!--
             应用内更新通过 FileProvider 把缓存目录中的安装包以 content:// 形式交给系统安装器；
             authority 以宿主 applicationId 为前缀避免多应用冲突。

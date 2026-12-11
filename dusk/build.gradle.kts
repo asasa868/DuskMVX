@@ -122,6 +122,8 @@ dependencies {
     api(libs.androidx.material3.adaptive) // 出现在公开 API 签名中，必须对消费端可见
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.browser)
+    // Worker 公开继承 CoroutineWorker，WorkManager 类型进入公开 ABI，消费端需要可见。
+    api(libs.androidx.work.runtime.ktx)
     api(platform(libs.bom)) // 统一 Compose 版本，公开 API 依赖其类型
     api(libs.ui) // 出现在公开 API 签名中，必须对消费端可见
     api(libs.androidx.foundation) // 出现在公开 API 签名中，必须对消费端可见
@@ -130,6 +132,8 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.okhttp.mockwebserver)
+    // 仅测试使用，绝不进入生产 POM。
+    testImplementation(libs.androidx.work.testing)
 }
 
 val publishVersion = providers.gradleProperty("PUBLISH_VERSION").get()
@@ -327,7 +331,7 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             "okhttp3.mockwebserver", "mockwebserver3", "androidx.compose.ui.test", "androidx.test",
         )
         val restricted = mapOf(
-            "com.lzq.dusk.core" to listOf("com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.testing", "androidx.compose", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit"),
+            "com.lzq.dusk.core" to listOf("com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.work", "com.lzq.dusk.testing", "androidx.compose", "androidx.work", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit"),
             // 网络包零 Gson、零 RxJava，也不得反向依赖存储、界面、WebView 或测试基座。
             "com.lzq.dusk.network" to listOf("com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.testing", "androidx.compose", "android.webkit", "androidx.webkit", "androidx.room", "androidx.datastore", "androidx.browser"),
             // 存储包不触碰网络客户端、界面框架与 WebView。
@@ -337,6 +341,8 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             // WebView 包自包含，不反向依赖网络、存储、界面包与测试基座。
             "com.lzq.dusk.webview" to listOf("com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore"),
             "com.lzq.dusk.testing" to listOf("org.junit", "junit", "kotlinx.coroutines.test", "org.robolectric", "com.lzq.dusk.compose"),
+            // 后台能力包只允许依赖内核与 AndroidX，不得反向依赖网络、存储、界面、WebView 或测试基座。
+            "com.lzq.dusk.work" to listOf("com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.testing", "androidx.compose", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit", "androidx.browser"),
         )
         val violations = mutableListOf<String>()
         sources.sortedBy { it.path }.forEach { source ->
