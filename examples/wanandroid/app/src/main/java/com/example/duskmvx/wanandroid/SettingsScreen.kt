@@ -7,21 +7,40 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.*
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import com.lzq.dusk.Dusk
+import com.lzq.dusk.auth.DuskAuthResult
+import com.lzq.dusk.auth.DuskCredentialKind
+import com.lzq.dusk.auth.DuskSignInRequest
+import com.lzq.dusk.compose.media.DuskPhotoPicker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** 设置保存后即时生效，自动时段由前台时钟按分钟重算。 */
 @Composable
-fun SettingsScreen(model: WanViewModel) {
+fun SettingsScreen(
+    model: WanViewModel,
+    onOpenHelp: () -> Unit = {},
+    onOpenExternal: () -> Unit = {},
+) {
     val value by model.storage.settings.collectAsStateWithLifecycle()
     val context=LocalContext.current
     var time by remember {mutableStateOf<String?>(null)}
     var cache by remember {mutableLongStateOf(0)}
     var revision by remember {mutableIntStateOf(0)}
+    var authText by remember { mutableStateOf("未开始") }
+    var biometric by remember { mutableStateOf("") }
+    var picked by remember { mutableIntStateOf(-1) }
+    val locales by Dusk.appLocales.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val pickSingle = DuskPhotoPicker.rememberLauncher(maxItems = 1) { picked = it.size }
+    val pickMultiple = DuskPhotoPicker.rememberLauncher(maxItems = 3) { picked = it.size }
+    LaunchedEffect(Unit) { biometric = Dusk.biometric().canAuthenticate().name }
     LaunchedEffect(revision){cache=withContext(Dispatchers.IO){context.cacheDir.walkTopDown().filter{it.isFile}.sumOf{it.length()}}}
     fun hour(minutes:Int)="%02d:%02d".format(minutes/60,minutes%60)
     LazyColumn(Modifier.fillMaxSize().testTag("settings-list"),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -38,7 +57,15 @@ fun SettingsScreen(model: WanViewModel) {
         item {SettingSwitch("首页显示置顶","收起的置顶分组仍可随时展开",value.showTop,"top"){enabled->model.storage.updateSettings{it.copy(showTop=enabled)}}}
         item {Text("正文字号 "+value.textZoom+"%");Slider(value.textZoom.toFloat(),{zoom->model.storage.previewTextZoom(zoom.toInt())},onValueChangeFinished={model.storage.persistSettings()},valueRange=100f..145f,steps=8,modifier=Modifier.testTag(WanTestTags.SETTINGS+"zoom"))}
         item {MenuRow("清除缓存","当前占用 "+(cache/1024)+" KB",{model.action{withContext(Dispatchers.IO){check(cleanInternalCache(context)){ "缓存清理失败，请重试" }};revision++;model.notice("缓存已清除")}},Modifier.testTag(WanTestTags.SETTINGS+"cache"))}
-        item {Text("暮光阅读 · DuskMVX 2.0.0\n接口：玩安卓开放接口\nCompose、AndroidX、Coil 等组件遵循各自开源许可。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+        item {HorizontalDivider();Text("平台能力示例",style=MaterialTheme.typography.titleMedium);Text("导航、认证、选图与逐应用语言均来自 DuskMVX 2.2.0。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+        item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){TextButton({Dusk.setAppLocales(listOf("zh-CN"))},Modifier.testTag("locale-zh")){Text("中文")};TextButton({Dusk.setAppLocales(listOf("en"))},Modifier.testTag("locale-en")){Text("English")};Text(locales.joinToString(","),Modifier.testTag("locale-state"))}}
+        item {Text(stringResource(R.string.dusk_demo_locale_sample),Modifier.testTag("locale-sample"),style=MaterialTheme.typography.bodyLarge)}
+        item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){TextButton({scope.launch{authText=Dusk.auth().signIn(DuskSignInRequest(kind=DuskCredentialKind.PASSKEY,requestJson="{}")).label()}},Modifier.testTag("auth-signin")){Text("无密登录")};Text(authText,Modifier.testTag("auth-result"),style=MaterialTheme.typography.bodyMedium)}}
+        item {Text("生物识别：" + biometric,Modifier.testTag("biometric-state"),style=MaterialTheme.typography.bodyMedium)}
+        item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){TextButton({pickSingle.launch()},Modifier.testTag("pick-single")){Text("选择图片")};TextButton({pickMultiple.launch()},Modifier.testTag("pick-multi")){Text("选择多张")};Text("已选 " + picked,Modifier.testTag("pick-result"),style=MaterialTheme.typography.bodyMedium)}}
+        if (WanLinks.helpUrl != null) item {MenuRow("帮助与反馈","H5 容器页，可回跳原生文章",onOpenHelp,Modifier.testTag("open-help"))}
+        if (BuildConfig.DEBUG) item {MenuRow("打开站外页面","验证 H5 白名单拒绝域外地址",onOpenExternal,Modifier.testTag("open-external"))}
+        item {Text("暮光阅读 · DuskMVX 2.2.0\n接口：玩安卓开放接口\nCompose、AndroidX、Coil 等组件遵循各自开源许可。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     }
     time?.let {field->val minute=if(field=="start")value.nightStart else value.nightEnd;val picker=rememberTimePickerState(minute/60,minute%60,true)
         VibrantTimePickerDialog({time=null},confirmButton={TextButton({val next=picker.hour*60+picker.minute;model.storage.updateSettings{if(field=="start")it.copy(nightStart=next)else it.copy(nightEnd=next)};time=null}){Text("确定")}},dismissButton={TextButton({time=null}){Text("取消")}}){TimePicker(picker)}
@@ -49,4 +76,13 @@ fun SettingsScreen(model: WanViewModel) {
 @Composable
 fun SettingSwitch(title:String, description:String, checked:Boolean, tag:String, enabled:Boolean=true, change:(Boolean)->Unit) {
     Surface(shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainerLow) {Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleMedium);Text(description,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Switch(checked,change,enabled=enabled,modifier=Modifier.testTag(WanTestTags.SETTINGS+tag))}}
+}
+
+/** 登录结果转为可读文案，模拟器没有凭据提供方时也能平稳展示。 */
+private fun DuskAuthResult.label(): String = when (this) {
+    is DuskAuthResult.Success -> "已取得凭据：" + credential.type
+    DuskAuthResult.Canceled -> "已取消"
+    DuskAuthResult.NoCredential -> "无可用凭据"
+    DuskAuthResult.Unavailable -> "系统不支持或无凭据提供方"
+    is DuskAuthResult.Failed -> "失败：" + reason.name
 }
