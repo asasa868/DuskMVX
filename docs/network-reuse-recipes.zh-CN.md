@@ -10,7 +10,7 @@ withClient 已随 1.3.0 公开发布，包含 1.2 开发周期实现的 SSE 与 
 override fun createOkhttpClient(): OkHttpClient = hostClient
 ```
 
-宿主接管认证与传输配置；框架默认日志、请求拦截器及请求头处理不会自动追加，需由宿主明确配置。普通 HTTP 直接返回宿主客户端实例的原写法已无可运行示例；暮光阅读的 [WanRepository.kt](../examples/wanandroid/core/src/main/java/com/example/duskmvx/wanandroid/core/WanRepository.kt#L46) 从 `super.createOkhttpClient()` 派生客户端，覆盖的只是派生写法。SSE 与 WebSocket 分别见 [StreamDemos.kt](../examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/StreamDemos.kt#L13) 的 `sse.connect` 和 `websocket.connect` 用法，均通过 `withClient` 传入自建客户端；三类协议不在同一个文件。
+宿主接管认证与传输配置；框架默认日志、请求拦截器及请求头处理不会自动追加，需由宿主明确配置。普通 HTTP 直接返回宿主客户端实例的原写法已无可运行示例；暮光阅读的 [WanRepository.kt](../examples/wanandroid/core/src/main/java/com/example/duskmvx/wanandroid/core/WanRepository.kt#L46) 从 `super.createOkhttpClient()` 派生客户端，覆盖的只是派生写法。2.0 示例的统一网关见 [WanGateway.kt](../examples/wanandroid/core/src/main/java/com/example/duskmvx/wanandroid/core/WanGateway.kt)，`DuskNetwork.execute` 复用宿主 `OkHttpClient`；1.x 的 SSE / WebSocket 用法模块已随迁移移除，流式协议入口保留在 `DuskSseClient` 与 `DuskWebSocketClient`。
 
 ## 事件流与长连接借用
 

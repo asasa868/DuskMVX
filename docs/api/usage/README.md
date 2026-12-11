@@ -2,6 +2,12 @@
 
 当前接入基线为公开 JitPack 1.7.0，插件初始化、分页与权限用法和支持范围已按该版本更新。标有 1.0.1 的专项指南保留原验证身份，不代表其中全部场景已在 1.5.0 重跑；具体场景的验证边界见对应指南与[接入支持表](../../integration.md#已验证组合与已知限制)。
 
+## 2.0 迁移与回退
+
+- [1.7 → 2.0 逐项迁移对照表](../../dusk-2.0-migration-from-1.7.zh-CN.md)：按模块给出 1.x 用法、2.0 用法与差异原因，代码块同源绑定可编译源码。
+- [从 2.0 回退到 1.7.0 指南](../../dusk-2.0-rollback-to-1.7.zh-CN.md)：坐标切换、API 回退与回退后验证。
+- [2.0 快速入门](../../dusk-2.0-quick-start.zh-CN.md)：唯一制品坐标、零配置启动与九条可编译配方。
+
 ## docs 通用指南
 
 - [<p align="center"> DuskMVX</p>](../../../README.md) — `README.md`
@@ -11,7 +17,7 @@
 
 ## examples 示例指南
 
-- [暮光阅读可执行用法模块](../../../examples/wanandroid/usage/README.md) 与 [UsageCatalog.kt](../../../examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt)：29 个能力域、63 条公开能力用法，流式条目默认使用内置回环服务。
+- [暮光阅读独立工程](../../../examples/wanandroid/)：2.0 唯一可执行消费者，覆盖 53 个官方接口、单层插件覆盖、Tink 会话存储与 WebView 阅读；可编译配方见 [2.0 快速入门](../../dusk-2.0-quick-start.zh-CN.md)。
 
 ## 1.7.0 新增模块指南
 

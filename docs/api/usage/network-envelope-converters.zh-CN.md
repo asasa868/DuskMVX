@@ -17,7 +17,7 @@
 
 适合根 JSON 对象直接包含整数状态码、消息与数据字段的接口；`IResponseCode` 按字面名称匹配，不解析点号嵌套路径。
 
-<!-- snippet:begin id=network.envelope.response-code source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/NetworkEnvelopeSnippets.kt -->
+<!-- snippet:begin id=network.envelope.response-code source=docs/api/usage/snippets-1.x/NetworkEnvelopeSnippets.kt -->
 ```kotlin
 /** 顶层平铺信封：通过 IResponseCode 指定字段字面名与成功状态码。 */
 class FlatEnvelopeService(private val base: String) : DawnNetWork<EnvelopeDemoApi>(EnvelopeDemoApi::class.java) {
@@ -59,7 +59,7 @@ class FlatEnvelopeService(private val base: String) : DawnNetWork<EnvelopeDemoAp
 
 字段存在层级嵌套、成功标志为字符串或布尔值，或同一服务存在不同包装结构时，重写 `getResponseEnvelopeParser()` 并返回实际数据节点（`JsonElement?`）；后续反序列化仍由 Gson 按接口声明类型处理。
 
-<!-- snippet:begin id=network.envelope.custom-parser source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/NetworkEnvelopeSnippets.kt -->
+<!-- snippet:begin id=network.envelope.custom-parser source=docs/api/usage/snippets-1.x/NetworkEnvelopeSnippets.kt -->
 ```kotlin
 /** 嵌套信封或非整数状态码：通过 IResponseEnvelopeParser 返回数据节点并交由 Gson 解析。 */
 class NestedEnvelopeService(private val base: String) : DawnNetWork<EnvelopeDemoApi>(EnvelopeDemoApi::class.java) {
@@ -98,7 +98,7 @@ fun consumeResult(result: DawnHttpResult<List<EnvelopeItem>>): String {
 
 宿主已有自建 `Retrofit.Builder` 与 `OkHttpClient` 时，可通过 `DawnConverterFactory` 与 `DawnCallAdapterFactory` 静态工厂直接装配；推荐将 `DawnRequestInterceptor` 显式加入请求链以保留框架请求头处理。
 
-<!-- snippet:begin id=network.envelope.standalone-retrofit source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/NetworkEnvelopeSnippets.kt -->
+<!-- snippet:begin id=network.envelope.standalone-retrofit source=docs/api/usage/snippets-1.x/NetworkEnvelopeSnippets.kt -->
 ```kotlin
 /** 不继承 DawnNetWork 时，独立组合转换器工厂、调用适配器与请求头拦截器。 */
 fun createStandaloneRetrofit(baseUrl: String): Retrofit {
@@ -124,7 +124,7 @@ fun createStandaloneRetrofit(baseUrl: String): Retrofit {
 
 ## 4. 失败边界与常见陷阱
 
-<!-- snippet:begin id=network.envelope.failure-boundaries source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/NetworkEnvelopeSnippets.kt -->
+<!-- snippet:begin id=network.envelope.failure-boundaries source=docs/api/usage/snippets-1.x/NetworkEnvelopeSnippets.kt -->
 ```kotlin
 /** 失败边界：空 Gson 防护、无参工厂对比及错误码常量约定。 */
 fun verifyEnvelopeFailureBoundaries(): List<Int> {

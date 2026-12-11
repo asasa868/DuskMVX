@@ -1,5 +1,6 @@
 """发布门禁的离线回归，不访问发布渠道。"""
 
+import hashlib
 import importlib.util
 import json
 import shutil
@@ -13,6 +14,8 @@ SPEC = importlib.util.spec_from_file_location("release_gate", Path(__file__).par
 gate = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(gate)
 COMMIT = "a" * 40
+VERSION = "2.0.0-rc01"
+COORDINATE = "com.github.asasa868:DuskMVX:" + VERSION
 CHECKS = dict.fromkeys(gate.REQUIRED_CHECKS, "passed")
 
 
@@ -35,6 +38,7 @@ class ReleaseGateTest(unittest.TestCase):
         self.manifest = self.root / "manifest.json"
         for suffix in (".pom", ".aar", ".module", "-sources.jar"):
             (self.root / ("candidate" + suffix)).write_bytes(b"candidate")
+        self.candidate_digest = hashlib.sha256(b"candidate").hexdigest()
         for module in gate.REQUIRED_TEST_MODULES:
             report = self.module_report(module)
             report.parent.mkdir(parents=True)
@@ -44,16 +48,34 @@ class ReleaseGateTest(unittest.TestCase):
         (consumer / "test-results").mkdir(parents=True)
         (consumer / "test-results" / "TEST-consumer.xml").write_text(
             '<testsuite tests="2" failures="0" errors="0" skipped="0"/>', encoding="utf-8")
-        (consumer / "consumer-dependencies.txt").write_text("候选依赖验证通过", encoding="utf-8")
+        self.write_consumer_report(consumer)
+        (consumer / "r8-mapping.txt").write_text(
+            "com.lzq.dusk.Dusk -> com.lzq.dusk.a:\ncom.example.Consumer -> com.example.a:\n",
+            encoding="utf-8")
+        (consumer / "r8-usage.txt").write_text(
+            "com.lzq.dusk.testing.DuskTestHarness\ncom.lzq.dusk.testing.FakeKeyValueStore\n",
+            encoding="utf-8")
+        (consumer / "proguard-rules.pro").write_text("# 消费者不新增规则\n", encoding="utf-8")
+
+    def write_consumer_report(self, consumer):
+        (consumer / "consumer-dependencies.txt").write_text(
+            "version=" + VERSION + "\n"
+            "coordinate=" + COORDINATE + "\n"
+            "[debugRuntimeClasspath]\n"
+            ":fixture:unspecified\n"
+            + COORDINATE + "\n"
+            "androidx.core:core-ktx:1.19.1\n"
+            "sha256=" + self.candidate_digest + "\n",
+            encoding="utf-8")
 
     def record(self):
-        return gate.record_candidate(self.root, self.manifest, COMMIT, CHECKS)
+        return gate.record_candidate(self.root, self.manifest, COMMIT, CHECKS, VERSION)
 
     def module_report(self, module):
         return self.root / "reports" / module / "test-results" / ("TEST-" + module + ".xml")
 
     def response(self, **changes):
-        result = {"status": "ok", "commit": COMMIT, "version": "v0.0.30", "modules": ["dawn"]}
+        result = {"status": "ok", "commit": COMMIT, "version": "v" + VERSION, "modules": ["dusk"]}
         result.update(changes)
         return json.dumps(result)
 
@@ -73,10 +95,14 @@ class ReleaseGateTest(unittest.TestCase):
     def test_recorded_candidate_matches_commit_and_every_file(self):
         expected = self.record()
 
-        actual = gate.verify_candidate(self.root, self.manifest, COMMIT)
+        actual = gate.verify_candidate(self.root, self.manifest, COMMIT, VERSION)
 
         self.assertEqual(expected, actual)
-        self.assertEqual(6 + len(gate.REQUIRED_TEST_MODULES), len(actual["sha256"]))
+        self.assertEqual(9 + len(gate.REQUIRED_TEST_MODULES), len(actual["sha256"]))
+        self.assertEqual(COORDINATE, actual["consumer"]["coordinate"])
+        self.assertEqual(self.candidate_digest, actual["consumer"]["sha256"])
+        self.assertEqual(list(gate.TRIM_REQUIRED_ABSENT), actual["consumer"]["trimmed"])
+        self.assertEqual(0, actual["consumer"]["proguardDirectives"])
         self.assertEqual(2 + 3 * len(gate.REQUIRED_TEST_MODULES), actual["tests"])
         self.assertEqual(2, actual["consumerTests"])
         self.assertEqual(dict.fromkeys(gate.REQUIRED_TEST_MODULES, 3), actual["moduleTests"])
@@ -85,19 +111,31 @@ class ReleaseGateTest(unittest.TestCase):
         self.record()
 
         with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.root, self.manifest, "b" * 40)
+            gate.verify_candidate(self.root, self.manifest, "b" * 40, VERSION)
 
     def test_changed_or_added_artifacts_are_rejected(self):
         self.record()
         (self.root / "candidate.aar").write_bytes(b"changed")
 
         with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.root, self.manifest, COMMIT)
+            gate.verify_candidate(self.root, self.manifest, COMMIT, VERSION)
 
+        (self.root / "candidate.aar").write_bytes(b"candidate")
         self.record()
         (self.root / "unexpected.jar").write_bytes(b"unexpected")
         with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.root, self.manifest, COMMIT)
+            gate.verify_candidate(self.root, self.manifest, COMMIT, VERSION)
+
+    def test_consumer_archive_must_match_candidate_artifact(self):
+        (self.root / "candidate.aar").write_bytes(b"other")
+
+        with self.assertRaises(gate.GateError):
+            self.record()
+
+        (self.root / "candidate.aar").write_bytes(b"candidate")
+        (self.root / "another.aar").write_bytes(b"candidate")
+        with self.assertRaises(gate.GateError):
+            self.record()
 
     def test_missing_artifact_is_rejected(self):
         (self.root / "candidate.module").rename(self.root / "candidate.metadata")
@@ -108,7 +146,7 @@ class ReleaseGateTest(unittest.TestCase):
     def test_failed_or_missing_check_cannot_record_candidate(self):
         for checks in ({"build": "passed"}, {**CHECKS, "tests": "failed"}, {**CHECKS, "lint": "skipped"}):
             with self.subTest(checks=checks), self.assertRaises(gate.GateError):
-                gate.record_candidate(self.root, self.manifest, COMMIT, checks)
+                gate.record_candidate(self.root, self.manifest, COMMIT, checks, VERSION)
 
     def test_failed_check_in_downloaded_manifest_is_rejected(self):
         evidence = self.record()
@@ -116,16 +154,16 @@ class ReleaseGateTest(unittest.TestCase):
         self.manifest.write_text(json.dumps(evidence), encoding="utf-8")
 
         with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.root, self.manifest, COMMIT)
+            gate.verify_candidate(self.root, self.manifest, COMMIT, VERSION)
 
     def test_invalid_manifest_is_rejected(self):
         self.manifest.write_text("not json", encoding="utf-8")
 
         with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.root, self.manifest, COMMIT)
+            gate.verify_candidate(self.root, self.manifest, COMMIT, VERSION)
 
     def test_no_source_skipped_or_failed_tests_do_not_pass(self):
-        report = self.module_report("dawn")
+        report = self.module_report("dusk")
         for values in ((0, 0, 0), (3, 0, 3), (3, 0, 1), (3, 1, 0)):
             tests, failures, skipped = values
             report.write_text(
@@ -168,24 +206,24 @@ class ReleaseGateTest(unittest.TestCase):
                 report.write_bytes(original)
 
     def test_android_instrumentation_testsuites_report_is_counted(self):
-        report = self.module_report("dawn-device")
+        report = self.module_report("dusk-device")
         report.write_text(
             "<?xml version='1.0' encoding='UTF-8' ?>"
             '<testsuites tests="1" failures="0" errors="0" skipped="0">'
-            '<testsuite name="com.lzq.dawn.lifecycle.DevicePageLifecycleTest" '
+            '<testsuite name="com.lzq.dusk.lifecycle.DevicePageLifecycleTest" '
             'tests="1" failures="0" errors="0" skipped="0">'
             '<testcase name="deviceLifecycle"/></testsuite></testsuites>', encoding="utf-8")
 
         self.assertEqual(1, gate.count_tests(report.parent))
-        self.assertEqual(1, self.record()["moduleTests"]["dawn-device"])
+        self.assertEqual(1, self.record()["moduleTests"]["dusk-device"])
 
     def test_downloaded_manifest_requires_matching_module_counts(self):
         evidence = self.record()
-        evidence["moduleTests"]["dawn"] = 0
+        evidence["moduleTests"]["dusk"] = 0
         self.manifest.write_text(json.dumps(evidence), encoding="utf-8")
 
         with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.root, self.manifest, COMMIT)
+            gate.verify_candidate(self.root, self.manifest, COMMIT, VERSION)
 
     def test_missing_consumer_test_report_blocks_candidate(self):
         report = self.root / "reports" / "consumer" / "test-results" / "TEST-consumer.xml"
@@ -274,32 +312,32 @@ class ReleaseGateTest(unittest.TestCase):
     def test_tag_authorization_requires_verified_candidate_policy_and_version(self):
         self.record()
 
-        tag = gate.authorize_tag_creation(self.root, self.manifest, COMMIT, self.policy(), "v0.0.30", "0.0.30")
+        tag = gate.authorize_tag_creation(self.root, self.manifest, COMMIT, self.policy(), "v" + VERSION, VERSION)
 
-        self.assertEqual("v0.0.30", tag)
+        self.assertEqual("v" + VERSION, tag)
 
     def test_changed_candidate_cannot_authorize_tag_creation(self):
         self.record()
         (self.root / "candidate.aar").write_bytes(b"changed")
 
         with self.assertRaises(gate.GateError):
-            gate.authorize_tag_creation(self.root, self.manifest, COMMIT, self.policy(), "v0.0.30", "0.0.30")
+            gate.authorize_tag_creation(self.root, self.manifest, COMMIT, self.policy(), "v" + VERSION, VERSION)
 
     def test_wrong_commit_unprotected_policy_or_wrong_version_cannot_authorize_tag(self):
         self.record()
         for commit, policy, tag in (
-                ("b" * 40, self.policy(), "v0.0.30"),
-                (COMMIT, {}, "v0.0.30"),
-                (COMMIT, self.policy(), "v0.0.31")):
+                ("b" * 40, self.policy(), "v" + VERSION),
+                (COMMIT, {}, "v" + VERSION),
+                (COMMIT, self.policy(), "v9.9.9")):
             with self.subTest(commit=commit, policy=policy, tag=tag), self.assertRaises(gate.GateError):
-                gate.authorize_tag_creation(self.root, self.manifest, commit, policy, tag, "0.0.30")
+                gate.authorize_tag_creation(self.root, self.manifest, commit, policy, tag, VERSION)
 
     def test_tag_authorization_command_requires_readable_policy_evidence(self):
         policy_path = self.root / "release-policy.json"
         policy_path.write_text(json.dumps(self.policy()), encoding="utf-8")
         self.record()
         arguments = ["authorize-tag", "--root", str(self.root), "--manifest", str(self.manifest),
-                     "--commit", COMMIT, "--policy", str(policy_path), "--tag", "v0.0.30", "--version", "0.0.30"]
+                     "--commit", COMMIT, "--policy", str(policy_path), "--tag", "v" + VERSION, "--version", VERSION]
 
         with patch("builtins.print"):
             self.assertEqual(0, gate.main(arguments))
@@ -309,34 +347,114 @@ class ReleaseGateTest(unittest.TestCase):
             self.assertEqual(1, gate.main(arguments))
 
     def test_http_success_requires_matching_build_commit_tag_and_module(self):
-        result = gate.validate_jitpack(200, self.response(), COMMIT, "v0.0.30", "dawn")
+        result = gate.validate_jitpack(200, self.response(), COMMIT, "v" + VERSION, "dusk")
 
         self.assertEqual("ok", result["status"])
 
     def test_http_failure_is_rejected_even_with_success_json(self):
         for status in (302, 400, 404, 500, 503):
             with self.subTest(status=status), self.assertRaises(gate.GateError):
-                gate.validate_jitpack(status, self.response(), COMMIT, "v0.0.30", "dawn")
+                gate.validate_jitpack(status, self.response(), COMMIT, "v" + VERSION, "dusk")
 
     def test_invalid_json_or_non_object_is_rejected(self):
         for body in ("<html>failure</html>", "null", "[]", "{}"):
             with self.subTest(body=body), self.assertRaises(gate.GateError):
-                gate.validate_jitpack(200, body, COMMIT, "v0.0.30", "dawn")
+                gate.validate_jitpack(200, body, COMMIT, "v" + VERSION, "dusk")
 
     def test_wrong_build_status_or_identity_is_rejected(self):
         for changes in ({"status": "error"}, {"status": "building"}, {"commit": "b" * 40},
-                        {"version": "other"}, {"modules": "dawn"}):
+                        {"version": "other"}, {"modules": "dusk"}):
             with self.subTest(changes=changes), self.assertRaises(gate.GateError):
-                gate.validate_jitpack(200, self.response(**changes), COMMIT, "v0.0.30", "dawn")
+                gate.validate_jitpack(200, self.response(**changes), COMMIT, "v" + VERSION, "dusk")
 
     def test_single_artifact_build_accepts_empty_module_list(self):
-        result = gate.validate_jitpack(200, self.response(modules=[]), COMMIT, "v0.0.30", "dawn")
+        result = gate.validate_jitpack(200, self.response(modules=[]), COMMIT, "v" + VERSION, "dusk")
 
         self.assertEqual([], result["modules"])
 
     def test_non_empty_module_list_must_contain_expected_module(self):
         with self.assertRaises(gate.GateError):
-            gate.validate_jitpack(200, self.response(modules=["other"]), COMMIT, "v0.0.30", "dawn")
+            gate.validate_jitpack(200, self.response(modules=["other"]), COMMIT, "v" + VERSION, "dusk")
+
+    def consumer_file(self, name):
+        return self.root / "reports" / "consumer" / name
+
+    def test_version_must_be_semantic(self):
+        for value in ("", "2.0", "v2.0.0-rc01", "2.0.0/extra", None):
+            with self.subTest(value=value), self.assertRaises(gate.GateError):
+                gate.validate_version(value)
+
+    def test_consumer_report_requires_single_coordinate(self):
+        report = self.consumer_file("consumer-dependencies.txt")
+        base = report.read_text(encoding="utf-8")
+        invalid = (
+            base.replace("coordinate=" + COORDINATE,
+                         "coordinate=com.github.asasa868:DuskMVX:" + VERSION + ":ksp"),
+            base + "com.github.asasa868:DuskMVX:1.7.0\n",
+            base + "com.lzq.dawn:dawn:1.7.0\n",
+            base + "com.google.devtools.ksp:symbol-processing-api:2.3.14\n",
+            base + "junit:junit:4.13.2\n",
+            base + "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0\n",
+            base.replace("version=" + VERSION, "version=2.0.0-rc02"),
+            base.replace("sha256=" + self.candidate_digest, "sha256=abc"),
+            base + "unknownField=1\n",
+        )
+        for content in invalid:
+            report.write_text(content, encoding="utf-8")
+            with self.subTest(content=content), self.assertRaises(gate.GateError):
+                self.record()
+
+    def test_r8_mapping_must_trim_testing_and_unused_capabilities(self):
+        mapping = self.consumer_file("r8-mapping.txt")
+        original = mapping.read_text(encoding="utf-8")
+        try:
+            for name in gate.TRIM_REQUIRED_ABSENT:
+                mapping.write_text(original + name + " -> a.b:\n", encoding="utf-8")
+                with self.subTest(name=name), self.assertRaises(gate.GateError):
+                    self.record()
+            mapping.write_text("", encoding="utf-8")
+            with self.assertRaises(gate.GateError):
+                self.record()
+            mapping.write_text("com.example.Consumer -> a.b:\n", encoding="utf-8")
+            with self.assertRaises(gate.GateError):
+                self.record()
+        finally:
+            mapping.write_text(original, encoding="utf-8")
+
+    def test_r8_usage_must_prove_testing_was_removed(self):
+        usage = self.consumer_file("r8-usage.txt")
+        try:
+            usage.write_text("com.lzq.dusk.network.DuskSseClient\n", encoding="utf-8")
+            with self.assertRaises(gate.GateError):
+                self.record()
+        finally:
+            usage.write_text(
+                "com.lzq.dusk.testing.DuskTestHarness\ncom.lzq.dusk.testing.FakeKeyValueStore\n",
+                encoding="utf-8")
+
+    def test_consumer_proguard_rules_must_stay_empty(self):
+        rules = self.consumer_file("proguard-rules.pro")
+        for content in ("-keep class com.lzq.dusk.** { *; }\n",
+                        "-dontwarn okhttp3.**\n",
+                        "# 复用 com.lzq.dawn 规则\n"):
+            rules.write_text(content, encoding="utf-8")
+            with self.subTest(content=content), self.assertRaises(gate.GateError):
+                self.record()
+
+    def test_tampered_consumer_evidence_blocks_verification(self):
+        self.record()
+        self.consumer_file("r8-mapping.txt").write_text(
+            "com.lzq.dusk.Dusk -> a.a:\ncom.lzq.dusk.testing.DuskTestHarness -> a.b:\n",
+            encoding="utf-8")
+
+        with self.assertRaises(gate.GateError):
+            gate.verify_candidate(self.root, self.manifest, COMMIT, VERSION)
+
+    def test_manifest_version_must_match_release_version(self):
+        self.record()
+
+        with self.assertRaises(gate.GateError):
+            gate.verify_candidate(self.root, self.manifest, COMMIT, "2.0.0")
 
     @patch.object(gate, "probe_url", return_value=True)
     @patch.object(gate, "urlopen")
@@ -349,19 +467,19 @@ class ReleaseGateTest(unittest.TestCase):
 
         urls = gate.verify_central("https://repo1.maven.org/maven2", "io.github.asasa868", "Dusk", "1.0.0")
 
-        self.assertEqual(5, len(urls))
-        self.assertEqual(5, probe.call_count)
+        self.assertEqual(4, len(urls))
+        self.assertEqual(4, probe.call_count)
 
     @patch.object(gate, "urlopen", side_effect=URLError("offline"))
     def test_network_failure_is_visible(self, request):
         with self.assertRaises(gate.GateError):
-            gate.fetch_jitpack("https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/v0.0.30",
-                               COMMIT, "v0.0.30", "dawn")
+            gate.fetch_jitpack("https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/v" + VERSION,
+                               COMMIT, "v" + VERSION, "dusk")
         request.assert_called_once()
 
     def test_other_query_destinations_are_rejected(self):
         with self.assertRaises(gate.GateError):
-            gate.fetch_jitpack("https://example.invalid/builds", COMMIT, "v0.0.30", "dawn")
+            gate.fetch_jitpack("https://example.invalid/builds", COMMIT, "v" + VERSION, "dusk")
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@
 
 ## 1. 日志、异常与隔离型 `GsonUtils`
 
-<!-- snippet:begin id=utils.log-gson source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/HighFrequencyUtilsSnippets.kt -->
+<!-- snippet:begin id=utils.log-gson source=docs/api/usage/snippets-1.x/HighFrequencyUtilsSnippets.kt -->
 ```kotlin
 /** 日志输出、异常格式化与命名隔离型 GsonUtils 用法。 */
 fun runLogAndGsonSnippets(): String {
@@ -54,7 +54,7 @@ fun runLogAndGsonSnippets(): String {
 
 ## 2. `ToastUtils` 与 `NotificationUtils` 渠道通知
 
-<!-- snippet:begin id=utils.toast-notification source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/HighFrequencyUtilsSnippets.kt -->
+<!-- snippet:begin id=utils.toast-notification source=docs/api/usage/snippets-1.x/HighFrequencyUtilsSnippets.kt -->
 ```kotlin
 /** ToastUtils 与带渠道配置的 NotificationUtils。 */
 fun runToastAndNotificationSnippets(context: Context): Boolean {
@@ -79,7 +79,7 @@ fun runToastAndNotificationSnippets(context: Context): Boolean {
 
 ## 3. 网络状态监听与 Android 17 局域网权限门控
 
-<!-- snippet:begin id=utils.network-permission source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/HighFrequencyUtilsSnippets.kt -->
+<!-- snippet:begin id=utils.network-permission source=docs/api/usage/snippets-1.x/HighFrequencyUtilsSnippets.kt -->
 ```kotlin
 /** 网络连通性监听与 Android 17+ 局域网权限门控。 */
 fun runNetworkAndPermissionSnippets(context: Context): String {
@@ -106,7 +106,7 @@ fun runNetworkAndPermissionSnippets(context: Context): String {
 
 ## 4. 线程、应用版本、页面栈、尺寸、私有文件与时间
 
-<!-- snippet:begin id=utils.thread-app-file-time source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/HighFrequencyUtilsSnippets.kt -->
+<!-- snippet:begin id=utils.thread-app-file-time source=docs/api/usage/snippets-1.x/HighFrequencyUtilsSnippets.kt -->
 ```kotlin
 /** 线程调度、应用版本、页面栈、尺寸、字符串、私有文件与时间格式化高频集合。 */
 fun runThreadAppFileTimeSnippets(activity: Activity): String {
@@ -161,7 +161,7 @@ fun runThreadAppFileTimeSnippets(activity: Activity): String {
 
 ## 5. 失败边界、平台限制与不推荐类型说明
 
-<!-- snippet:begin id=utils.failure-boundaries source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/HighFrequencyUtilsSnippets.kt -->
+<!-- snippet:begin id=utils.failure-boundaries source=docs/api/usage/snippets-1.x/HighFrequencyUtilsSnippets.kt -->
 ```kotlin
 /** 失败边界：空白 Toast 静默忽略、DawnBridge 初始化状态与 LogUtils.Config 隔离说明。 */
 fun verifyUtilBoundaries(context: Context): String {

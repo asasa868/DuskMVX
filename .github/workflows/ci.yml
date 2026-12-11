@@ -1,4 +1,4 @@
-name: 库构建与示例接入
+name: 单制品构建与示例接入
 
 on:
   workflow_dispatch:
@@ -9,8 +9,11 @@ on:
 permissions:
   contents: read
 
+env:
+  CI: 'true'
+
 jobs:
-  libraries:
+  library:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,10 +28,14 @@ jobs:
       - name: 安装项目固定 Android 工具
         run: |
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
-      - name: 构建与测试两个发布库
+      - name: 单制品编译、单测、Lint、包边界与接口基线
         run: |
-          bash gradlew :dawn:testDebugUnitTest :dawn:lintDebug :dawn:assembleRelease :dawn:dawnApiCheck :auto-service-ksp:build :auto-service-ksp:checkKotlinAbi --no-daemon --stacktrace
-      - name: 校验文档片段同源与脚本测试
+          bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease :dusk:verifyPackageBoundaries :dusk:duskApiCheck :buildSrc:test --no-daemon --stacktrace
+      - name: 候选制品校验（Maven 与 JitPack 两种形态）
+        run: |
+          bash gradlew :dusk:verifyCandidate --no-daemon --stacktrace
+          JITPACK=true bash gradlew :dusk:verifyCandidate --no-daemon --stacktrace
+      - name: 校验脚本单测与文档同源
         run: |
           python3 -m unittest discover -s scripts/tests -p 'test_*.py'
           python3 scripts/doc_snippets.py --check
@@ -52,6 +59,45 @@ jobs:
       - name: 安装项目固定 Android 工具
         run: |
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
-      - name: 组装暮光阅读示例并运行单元测试（公开固定坐标）
+      - name: 组装暮光阅读示例并运行单元测试（本地复合构建）
         run: |
           bash gradlew -p examples/${{ matrix.consumer }} :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
+
+  consumer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '12266719'
+          packages: platform-tools
+      - name: 安装项目固定 Android 工具
+        run: |
+          sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+      - name: 发布 2.0 单坐标到 mavenLocal
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
+          bash gradlew :dusk:publishReleasePublicationToMavenLocal \
+            -PPUBLISH_GROUP_ID=com.github.asasa868 -PPUBLISH_ARTIFACT_ID=DuskMVX -PPUBLISH_VERSION="$version" \
+            --no-daemon --stacktrace
+      - name: 外部消费夹具 Debug、R8 与裁剪取证
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
+          bash gradlew --project-dir scripts/fixtures/consumer-2.0 -PduskVersion="$version" \
+            testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
+            verifyConsumerProguard verifyR8Trimming --no-daemon --stacktrace
+      - name: 保存消费者证据
+        uses: actions/upload-artifact@v4
+        with:
+          name: consumer-2.0-evidence
+          path: |
+            scripts/fixtures/consumer-2.0/build/reports/
+            scripts/fixtures/consumer-2.0/build/test-results/
+            scripts/fixtures/consumer-2.0/build/outputs/mapping/release/
+          if-no-files-found: error

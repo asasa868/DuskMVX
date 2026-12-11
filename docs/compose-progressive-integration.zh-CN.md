@@ -1,6 +1,6 @@
 # Compose 渐进接入：横幅列表与本地搜索
 
-1.4.0 已交付本配方、Compose 页面、ViewBinding 对照、共享业务模型与独立对照消费者（该工程其后已移除），Dawn 框架源码及公开接口相对 1.3.0 零改动。当前组合页面位于 [examples/modules/main-compose](../examples/modules/main-compose)，ViewBinding 对照页位于 [ContentBindingActivity.kt](../examples/modules/app/src/main/java/com/lzq/dusk/content/ContentBindingActivity.kt)。没有新增 Dawn 接口或制品；公共接口约束仍见[页面状态与任务实现](state-task-1.3-implementation.zh-CN.md)，本次唯一业务契约见[设计](compose-1.4-design.zh-CN.md)。
+1.4.0 已交付本配方、Compose 页面、ViewBinding 对照、共享业务模型与独立对照消费者（该工程其后已移除），Dawn 框架源码及公开接口相对 1.3.0 零改动。2.0 起组合页面统一位于 [examples/wanandroid](../examples/wanandroid/)，原文阅读页见 [ReaderScreen.kt](../examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/ReaderScreen.kt)；1.x 的 ViewBinding 对照工程已移除。没有新增 Dawn 接口或制品；公共接口约束仍见[页面状态与任务实现](state-task-1.3-implementation.zh-CN.md)，本次唯一业务契约见[设计](compose-1.4-design.zh-CN.md)。
 
 ## 运行与页面入口
 

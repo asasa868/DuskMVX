@@ -14,9 +14,9 @@
 
 ## 1. 多模块 `BaseApplication` 与服务发现
 
-新建模块需要通过 `@AutoService(BaseApplicationLifecycle::class)` 自动接入 `RootApplication` 代理链（实际模块示例见 [UsageLifecycle.kt](../../../examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageLifecycle.kt)）。如果宿主保留普通 `Application`，则改用 [Kotlin 插件式初始化](plugin-initialization.zh-CN.md)。
+新建模块需要通过 `@AutoService(BaseApplicationLifecycle::class)` 自动接入 `RootApplication` 代理链（1.x 用法模块已在 2.0 迁移中移除，归档片段见 [PageBaseLifecycleSnippets.kt](snippets-1.x/PageBaseLifecycleSnippets.kt)）。如果宿主保留普通 `Application`，则改用 [Kotlin 插件式初始化](plugin-initialization.zh-CN.md)。
 
-<!-- snippet:begin id=lifecycle.app.module source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/PageBaseLifecycleSnippets.kt -->
+<!-- snippet:begin id=lifecycle.app.module source=docs/api/usage/snippets-1.x/PageBaseLifecycleSnippets.kt -->
 ```kotlin
 /** 多模块根应用（继承 BaseApplication 自动分发模块代理链与网络监听）。 */
 abstract class SnippetHostApplication : BaseApplication() {
@@ -44,7 +44,7 @@ class SnippetModuleLifecycle : BaseApplicationLifecycle {
 
 ## 2. Activity 基类与时序对比
 
-<!-- snippet:begin id=lifecycle.activity.mvvm-mvi source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/PageBaseLifecycleSnippets.kt -->
+<!-- snippet:begin id=lifecycle.activity.mvvm-mvi source=docs/api/usage/snippets-1.x/PageBaseLifecycleSnippets.kt -->
 ```kotlin
 /** MVVM Activity：视图挂载与 Observer 建立发生在 super.onCreate() 之后。 */
 class SnippetMvvmActivity : BaseMvvmActivity<SnippetViewBinding, LegacyMvvmVm>() {
@@ -103,7 +103,7 @@ class SnippetMviActivity :
 
 ## 3. Fragment 视图生命周期、弹窗与系统安全区
 
-<!-- snippet:begin id=lifecycle.fragment.safe source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/PageBaseLifecycleSnippets.kt -->
+<!-- snippet:begin id=lifecycle.fragment.safe source=docs/api/usage/snippets-1.x/PageBaseLifecycleSnippets.kt -->
 ```kotlin
 /** Fragment 基类：mViewBinding 仅在 onViewCreated ~ onDestroyView 期间有效。 */
 class SnippetMvvmFragment : BaseMvvmFragment<SnippetViewBinding, LegacyMvvmVm>() {
@@ -156,7 +156,7 @@ fun buildLoadingDialog(activity: Activity): ShapeLoadingDialog {
 
 ## 4. 失败边界与典型生命周期陷阱
 
-<!-- snippet:begin id=lifecycle.failure-boundaries source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/PageBaseLifecycleSnippets.kt -->
+<!-- snippet:begin id=lifecycle.failure-boundaries source=docs/api/usage/snippets-1.x/PageBaseLifecycleSnippets.kt -->
 ```kotlin
 /** 失败边界：Fragment 视图销毁前手动确认事件注册、系统栏版本门控。 */
 fun verifyLifecycleSafeGuards(rootView: View): Boolean {
