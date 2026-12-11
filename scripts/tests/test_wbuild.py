@@ -116,6 +116,13 @@ class ForwardingTest(unittest.TestCase):
             member.type = self.archive_type
             member.size = len(payload) if member.isfile() else 0
             archive.addfile(member, io.BytesIO(payload) if member.isfile() else None)
+            if self.archive_member == "dusk/api/dusk.api":
+                directory = tarfile.TarInfo("dusk/api")
+                directory.type = tarfile.DIRTYPE
+                archive.addfile(directory)
+                extracted = tarfile.TarInfo("dusk/build/abi/generated/dusk.api")
+                extracted.size = len(payload)
+                archive.addfile(extracted, io.BytesIO(payload))
         return 0
 
     def invoke(self, arguments):
@@ -280,6 +287,32 @@ class ForwardingTest(unittest.TestCase):
         self.assertEqual(1, len(self.calls))
         self.assertIn("退出码=19", (self.root / "logs/session.log").read_text(encoding="utf-8"))
 
+    def test_dusk_artifacts_and_api_baseline_are_returned(self):
+        for path in ("dusk/build/reports/result.txt", "dusk/api/dusk.api"):
+            with self.subTest(path=path):
+                self.archive_member = path
+                self.assertEqual(0, self.invoke([":dusk:verifyCandidate"]))
+                self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
+
+    def test_api_update_promotes_only_verified_remote_baseline(self):
+        self.archive_member = "dusk/api/dusk.api"
+        self.assertEqual(0, self.invoke([":dusk:duskApiUpdate"]))
+        self.assertEqual(b"result", (self.root / "dusk/api/dusk.api").read_bytes())
+
+    def test_missing_remote_api_never_overwrites_existing_baseline(self):
+        baseline = self.root / "dusk/api/dusk.api"
+        baseline.parent.mkdir(parents=True)
+        baseline.write_bytes(b"existing baseline")
+        with self.assertRaises(ValueError):
+            self.invoke([":dusk:duskApiUpdate"])
+        self.assertEqual(b"existing baseline", baseline.read_bytes())
+
+    def test_jitpack_mode_is_forwarded_to_isolated_remote_build(self):
+        with mock.patch.dict(os.environ, {"JITPACK": "true"}):
+            self.assertEqual(0, self.invoke([":dusk:verifyCandidate"]))
+        remote = next(call[1] for call in self.calls if call[0] == str(self.win) and "Invoke-Wbuild.ps1" in call[1])
+        self.assertIn("$env:JITPACK='true'", remote)
+
     def test_report_path_traversal_is_rejected_before_extraction(self):
         self.archive_member = "../../outside.txt"
         with self.assertRaises(ValueError):
@@ -320,6 +353,18 @@ class EntryPointTest(unittest.TestCase):
         self.assertIn('gradlew.local" "$@"', script)
         self.assertIn('scripts/wbuild.py" "$@"', script)
         self.assertIn("MINGW*|MSYS*|CYGWIN*", script)
+
+    def test_explicit_isolated_root_keeps_jitpack_on_remote_route(self):
+        with EvidenceDirectory(prefix="isolated entry ") as directory:
+            root = Path(directory)
+            (root / "scripts").mkdir()
+            (root / "gradlew").write_text((ROOT / "gradlew").read_text(encoding="utf-8"), encoding="utf-8")
+            (root / "scripts/wbuild.py").write_text("import os; print(os.environ['WBUILD_ROOT']); print(os.environ['JITPACK'])", encoding="utf-8")
+            environment = dict(os.environ, WBUILD_ROOT="C:/dev/DuskMVX-v2", JITPACK="true")
+            environment.pop("WBUILD_LOCAL", None)
+            result = subprocess.run(["bash", str(root / "gradlew"), ":dusk:verifyCandidate"], text=True, capture_output=True, env=environment)
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertEqual(["C:/dev/DuskMVX-v2", "true"], result.stdout.splitlines())
 
     def test_powershell_restricts_execution_to_valid_snapshot(self):
         script = (ROOT / "scripts/Invoke-Wbuild.ps1").read_text(encoding="utf-8-sig")

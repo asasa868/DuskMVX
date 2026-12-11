@@ -10,4 +10,4 @@ before_install:
       yes | "$SDKMANAGER" "platforms;android-37.2" "build-tools;37.0.0" >/dev/null
     fi
 install:
-  - CI=true bash gradlew :dawn:verifyCandidate :dawn:publishReleasePublicationToMavenLocal -PPUBLISH_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_ARTIFACT_ID=dawn "-PPUBLISH_VERSION=$VERSION" --stacktrace
+  - CI=true bash gradlew :dusk:verifyCandidate :dusk:publishReleasePublicationToMavenLocal -PPUBLISH_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_ARTIFACT_ID=dusk "-PPUBLISH_VERSION=$VERSION" --stacktrace

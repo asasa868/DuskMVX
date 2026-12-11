@@ -150,8 +150,8 @@ class CentralPortalStagingTest {
 
     @Test
     fun `发布任务保持显式且不接入默认或自动发布路径`() {
-        val script = File("../dawn/build.gradle.kts")
-        assertTrue("未找到 dawn 构建脚本：" + script.absolutePath, script.isFile)
+        val script = File("../dusk/build.gradle.kts")
+        assertTrue("未找到唯一发布模块构建脚本：" + script.absolutePath, script.isFile)
         val text = script.readText()
         assertFalse("旧 OSSRH 地址必须移除", text.contains("s01.oss.sonatype.org"))
         assertTrue("Central 仓库应使用统一常量", text.contains("CentralPortalStaging.deployUrl()"))
