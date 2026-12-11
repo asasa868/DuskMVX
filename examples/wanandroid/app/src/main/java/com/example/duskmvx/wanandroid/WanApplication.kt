@@ -117,6 +117,8 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
                 logLevel = if (BuildConfig.DEBUG) DuskNetworkLogLevel.BASIC else DuskNetworkLogLevel.NONE
                 clientProvider = { buildHttpClient() }
             }
+            // 2.2 导航：深链、H5 白名单、后端路由配置与页面注册表都在安装期冻结。
+            installWanNavigation(this@WanApplication)
             // Storage / WebView 不覆写：保留框架安全默认值，演示「默认全装 + 宿主增量覆盖」。
         }
     }

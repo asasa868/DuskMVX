@@ -30,6 +30,14 @@ import androidx.navigation.compose.*
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
 import com.lzq.dusk.Dusk
+import com.lzq.dusk.navigation.DuskH5Destination
+import com.lzq.dusk.navigation.DuskNavHost
+import com.lzq.dusk.navigation.DuskH5Route
+import com.lzq.dusk.navigation.DuskNavigation
+import com.lzq.dusk.navigation.rememberDuskNavController
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
@@ -52,9 +60,16 @@ internal val LocalShared = staticCompositionLocalOf<SharedTransitionScope?> { nu
 internal val LocalTransition = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
 
 /** 五页导航、全局一次性事件和宽屏侧栏的组合入口。 */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun WanApp(model: WanViewModel, width: WindowWidthSizeClass, modifier: Modifier = Modifier) {
-    val nav = rememberNavController()
+fun WanApp(
+    model: WanViewModel,
+    width: WindowWidthSizeClass,
+    deepLink: android.net.Uri? = null,
+    onDeepLinkHandled: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val nav = rememberDuskNavController(MainRoute)
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -63,9 +78,17 @@ fun WanApp(model: WanViewModel, width: WindowWidthSizeClass, modifier: Modifier 
     val state by model.state.collectAsStateWithLifecycle()
     val navigator = remember(nav) {
         WanNavigator(
-            feed = { nav.navigate("feed/" + WanRoutes.encodeFeed(it)) },
-            article = { model.storage.rememberArticle(it.article); nav.navigate("reader/" + WanRoutes.encodeReader(it)) },
-            route = { if (it == "home") nav.navigate("main") { popUpTo("main") { inclusive = true } } else nav.navigate(it) },
+            feed = { nav.navigate(FeedRoute(WanRoutes.encodeFeed(it))) },
+            article = { model.storage.rememberArticle(it.article); nav.navigate(ReaderRoute(WanRoutes.encodeReader(it))) },
+            route = { value ->
+                when {
+                    value == "home" -> nav.reset(MainRoute)
+                    value == "search" -> nav.navigate(SearchRoute())
+                    value.startsWith("search/") -> nav.navigate(SearchRoute(value.removePrefix("search/").toIntOrNull() ?: 0))
+                    value == "settings" -> nav.navigate(SettingsRoute)
+                    value == "about" -> nav.navigate(AboutRoute)
+                }
+            },
             login = { login = true },
         )
     }
@@ -120,6 +143,17 @@ fun WanApp(model: WanViewModel, width: WindowWidthSizeClass, modifier: Modifier 
             if (!interruptedUndo.remove(pending.id)) model.acknowledgeEffect(pending.id)
         }
     }
+    // 导航宿主在组合期挂载控制器，等首帧后再把深链交给统一入口，避免 DeepLinkUnattached。
+    LaunchedEffect(nav, deepLink) {
+        val uri = deepLink ?: return@LaunchedEffect
+        repeat(3) {
+            if (DuskNavigation.handleDeepLink(uri)) {
+                onDeepLinkHandled()
+                return@LaunchedEffect
+            }
+            withFrameNanos { }
+        }
+    }
     val connected by Dusk.isConnected.collectAsStateWithLifecycle()
     Scaffold(modifier = modifier, snackbarHost = { SnackbarHost(snackbar, Modifier.navigationBarsPadding()) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
@@ -128,37 +162,51 @@ fun WanApp(model: WanViewModel, width: WindowWidthSizeClass, modifier: Modifier 
             }
             SharedTransitionLayout {
                 val shared = this
-                NavHost(nav, "main", modifier = Modifier.weight(1f),
-                    enterTransition = { fadeIn(tween(280)) + slideInHorizontally(tween(350)) { it / 8 } },
-                    exitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(300)) { -it / 12 } },
-                    popEnterTransition = { fadeIn() + slideInHorizontally { -it / 8 } }, popExitTransition = { fadeOut() + slideOutHorizontally { it / 8 } }) {
-                    composable("main") { CompositionLocalProvider(LocalShared provides shared, LocalTransition provides this) { RootScreen(model, width, navigator) } }
-                    composable("feed/{value}", arguments = listOf(navArgument("value") { type = NavType.StringType })) { entry ->
-                        val destination = remember(entry) { WanRoutes.decodeFeed(entry.arguments!!.getString("value")) ?: FeedDestination(PageKey(Feed.HOME), Feed.HOME.title) }
+                DuskNavHost(nav, modifier = Modifier.weight(1f)) {
+                    // 主界面作为列表目的地，阅读页与深链文章页作为详情目的地：
+                    // 平板同屏双栏，手机单栏，返回语义与返回栈一致。
+                    entry<MainRoute>(metadata = ListDetailSceneStrategy.listPane(sceneKey = READER_SCENE)) {
+                        CompositionLocalProvider(LocalShared provides shared) { RootScreen(model, width, navigator) }
+                    }
+                    entry<FeedRoute> { route ->
+                        val destination = remember(route) { WanRoutes.decodeFeed(route.value) ?: FeedDestination(PageKey(Feed.HOME), Feed.HOME.title) }
                         var displayedKey by remember(destination) { mutableStateOf(destination.key) }
-                        CompositionLocalProvider(LocalShared provides shared, LocalTransition provides this) {
-                            SecondaryPage(destination.title, { nav.popBackStack() }, actions = { IconButton({ model.refresh(displayedKey) }, Modifier.testTag(WanTestTags.REFRESH)) { Icon(Icons.Rounded.Refresh, "刷新") } }) {
+                        CompositionLocalProvider(LocalShared provides shared) {
+                            SecondaryPage(destination.title, { nav.pop() }, actions = { IconButton({ model.refresh(displayedKey) }, Modifier.testTag(WanTestTags.REFRESH)) { Icon(Icons.Rounded.Refresh, "刷新") } }) {
                                 AccountFeedScreen(model, destination, navigator, onActive = { displayedKey = it })
                             }
                         }
                     }
-                    composable("reader/{value}", arguments = listOf(navArgument("value") { type = NavType.StringType })) { entry ->
-                        val value = remember(entry) { WanRoutes.decodeReader(entry.arguments!!.getString("value")) }
-                        if (value != null) ReaderScreen(model, value, { nav.popBackStack() }, navigator)
+                    entry<ReaderRoute>(metadata = ListDetailSceneStrategy.detailPane(sceneKey = READER_SCENE)) { route ->
+                        val value = remember(route) { WanRoutes.decodeReader(route.value) }
+                        if (value != null) ReaderScreen(model, value, { nav.pop() }, navigator)
                     }
-                    composable("search") { SearchScreen(model, navigator, { nav.popBackStack() }) }
-                    composable("settings") { SecondaryPage("设置", { nav.popBackStack() }) { SettingsScreen(model) } }
-                    composable("search/{wx}") { entry -> SearchScreen(model, navigator, { nav.popBackStack() }, entry.arguments?.getString("wx")?.toIntOrNull() ?: 0) }
-                    composable("about") { SecondaryPage("关于暮光", { nav.popBackStack() }) {
-                        // 只读取公开应用与设备信息，不读取受限标识。
-                        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text("关于暮光", style = MaterialTheme.typography.headlineMedium)
-                            Text("暮光阅读 " + appVersionName() + "\nDuskMVX 公开依赖 2.0.0\n内容来自玩安卓开放接口", style = MaterialTheme.typography.bodyLarge)
-                            Text("当前设备：" + deviceLabel(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("开源许可：AndroidX 与 Compose 遵循 Apache 2.0；Coil 遵循 Apache 2.0。", style = MaterialTheme.typography.bodyMedium)
-                            TextButton({ openBrowser(context, "https://www.wanandroid.com/", model) }) { Text("查看接口来源") }
+                    entry<ArticleRoute>(metadata = ListDetailSceneStrategy.detailPane(sceneKey = READER_SCENE)) { route ->
+                        ArticleRouteScreen(model, route.id, { nav.pop() }, navigator)
+                    }
+                    entry<SearchRoute> { route -> SearchScreen(model, navigator, { nav.pop() }, route.wx ?: 0) }
+                    entry<SettingsRoute> {
+                        SecondaryPage("设置", { nav.pop() }) {
+                            SettingsScreen(
+                                model,
+                                onOpenHelp = { WanLinks.helpUrl?.let { nav.navigate(DuskH5Route(it)) } },
+                                onOpenExternal = { nav.navigate(DuskH5Route(WanLinks.EXTERNAL_HELP_URL)) },
+                            )
                         }
-                    } }
+                    }
+                    entry<AboutRoute> {
+                        SecondaryPage("关于暮光", { nav.pop() }) {
+                            // 只读取公开应用与设备信息，不读取受限标识。
+                            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Text("关于暮光", style = MaterialTheme.typography.headlineMedium)
+                                Text("暮光阅读 " + appVersionName() + "\nDuskMVX 演示依赖 2.2.0\n内容来自玩安卓开放接口", style = MaterialTheme.typography.bodyLarge)
+                                Text("当前设备：" + deviceLabel(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("开源许可：AndroidX 与 Compose 遵循 Apache 2.0；Coil 遵循 Apache 2.0。", style = MaterialTheme.typography.bodyMedium)
+                                TextButton({ openBrowser(context, "https://www.wanandroid.com/", model) }) { Text("查看接口来源") }
+                            }
+                        }
+                    }
+                    entry<DuskH5Route> { route -> DuskH5Destination(route, nav) }
                 }
             }
         }

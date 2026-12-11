@@ -9,6 +9,13 @@
         <meta-data android:name="sample.channel" android:value="公开坐标示例" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <!-- 2.2 深链：dusk://article/{id} 冷启动直达文章详情。 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dusk" android:host="article" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

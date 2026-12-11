@@ -1,0 +1,174 @@
+/**
+ * @projectName com.example.duskmvx.wanandroid
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/12
+ * @version 2.2.0
+ * @description: Navigation 3 路由、深链与后端页面指令接线
+ *
+ * 示例把单 Activity 的主导航交给框架的 `DuskNavHost`：主界面是列表目的地，
+ * 阅读页与深链文章页是详情目的地，由 `ListDetailSceneStrategy` 在平板双栏、手机单栏之间自适应。
+ * 后端下发的「页面 + 参数」通过页面注册表映射到同一组路由，未知页面回落到主界面。
+ */
+package com.example.duskmvx.wanandroid
+
+import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.duskmvx.wanandroid.core.Article
+import com.example.duskmvx.wanandroid.core.Feed
+import com.example.duskmvx.wanandroid.core.PageKey
+import com.example.duskmvx.wanandroid.core.WanViewModel
+import com.lzq.dusk.core.plugin.DuskConfiguration
+import com.lzq.dusk.navigation.DuskDeepLink
+import com.lzq.dusk.navigation.DuskRoute
+import com.lzq.dusk.navigation.DuskRouteConfigSource
+import com.lzq.dusk.navigation.DuskRouteRegistry
+import com.lzq.dusk.navigation.NavigationPlugin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/** 主界面：五个一级页与宽屏列表-详情左栏。 */
+@Serializable
+data object MainRoute : DuskRoute
+
+/** 二级列表页，值仍是示例既有的 Base64 编码。 */
+@Serializable
+data class FeedRoute(val value: String) : DuskRoute
+
+/** 阅读页，值仍是示例既有的 Base64 编码。 */
+@Serializable
+data class ReaderRoute(val value: String) : DuskRoute
+
+/** 深链直达的文章页：按编号在浏览记录或首页数据里解析文章。 */
+@Serializable
+data class ArticleRoute(val id: Int) : DuskRoute
+
+/** 搜索页，`wx` 非空表示公众号内搜索。 */
+@Serializable
+data class SearchRoute(val wx: Int? = null) : DuskRoute
+
+/** 设置页。 */
+@Serializable
+data object SettingsRoute : DuskRoute
+
+/** 关于页。 */
+@Serializable
+data object AboutRoute : DuskRoute
+
+/** 示例内的深链、H5 与调试入口常量。 */
+object WanLinks {
+    /** 帮助页 H5 固定端口：白名单在插件安装期冻结，设备用例据此启动本地服务。 */
+    const val HELP_PORT: Int = 18080
+
+    /** H5 白名单只放开本机回环上的帮助页端口。 */
+    val H5_WHITELIST: Set<String> = setOf("127.0.0.1:$HELP_PORT", "localhost:$HELP_PORT")
+
+    /** 调试启动参数注入的帮助页地址；空值时不展示入口。 */
+    @Volatile
+    var helpUrl: String? = null
+
+    /** 站外页面示例地址，用于验证白名单拒绝。 */
+    const val EXTERNAL_HELP_URL: String = "https://example.com/help"
+}
+
+/** 列表-详情场景键：主界面与阅读页共享同一个场景。 */
+const val READER_SCENE: String = "wan-reader"
+
+/** 深链声明：`dusk://article/{id}`。 */
+fun wanDeepLinks(): List<DuskDeepLink> = listOf(
+    DuskDeepLink("dusk", "article", "/{id}") { params ->
+        params["id"]?.toIntOrNull()?.let(::ArticleRoute)
+    },
+)
+
+/** 页面注册表：后端 payload 的 `article`（有参）与 `settings`（无参）映射到示例路由。 */
+fun wanRouteRegistry(): DuskRouteRegistry = DuskRouteRegistry().apply {
+    register("article") { params ->
+        val id = (params?.get("id") as? JsonPrimitive)?.jsonPrimitive?.content?.toIntOrNull()
+            ?: throw IllegalArgumentException("article 页面缺少 id 参数")
+        ArticleRoute(id)
+    }
+    register("settings") { SettingsRoute }
+}
+
+/**
+ * 后端路由配置源。
+ *
+ * 地址由设备用例写入示例私有偏好，运行期读取；没有配置地址时返回 null，
+ * 导航插件会保持默认配置并跳过远端刷新。
+ */
+class WanRouteConfigSource(private val context: Context) : DuskRouteConfigSource {
+    private val client by lazy { OkHttpClient() }
+
+    override suspend fun fetch(): String? = withContext(Dispatchers.IO) {
+        val url = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_ROUTE_CONFIG_URL, null)
+            ?.takeIf { it.isNotBlank() }
+            ?: return@withContext null
+        runCatching {
+            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                response.body?.string()
+            }
+        }.getOrNull()
+    }
+
+    companion object {
+        /** 示例私有偏好文件名。 */
+        const val PREFS: String = "wan_platform"
+
+        /** 后端路由配置地址键。 */
+        const val KEY_ROUTE_CONFIG_URL: String = "route_config_url"
+    }
+}
+
+/** 把示例的导航配置并入宿主插件配置。 */
+internal fun DuskConfiguration.Builder.installWanNavigation(context: Context) {
+    install(NavigationPlugin) {
+        deepLinks = wanDeepLinks()
+        h5Whitelist = WanLinks.H5_WHITELIST
+        fallbackRoute = MainRoute
+        registry = wanRouteRegistry()
+        routeConfigSource = WanRouteConfigSource(context.applicationContext)
+    }
+}
+
+/**
+ * 深链文章页。
+ *
+ * 先查浏览记录，再等首页数据到达后按编号匹配；两处都没有时展示可返回的占位。
+ */
+@Composable
+fun ArticleRouteScreen(model: WanViewModel, id: Int, back: () -> Unit, navigator: WanNavigator) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val cached = remember(id) { model.storage.history().firstOrNull { it.id == id } }
+    // 首页缓存保存的是原始 JSON 行，按公共模型解析后再匹配编号。
+    val fromFeed = remember(id, state) {
+        state.pages[PageKey(Feed.HOME)]?.items
+            ?.mapNotNull { runCatching { model.client.article(it) }.getOrNull() }
+            ?.firstOrNull { it.id == id }
+    }
+    val article: Article? = cached ?: fromFeed
+    LaunchedEffect(id) { if (cached == null) model.enter(PageKey(Feed.HOME)) }
+    if (article != null) {
+        LaunchedEffect(article) { model.storage.rememberArticle(article) }
+        ReaderScreen(model, ReaderDestination(article), back, navigator)
+    } else {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("正在打开文章 $id", Modifier.testTag("article-loading"))
+        }
+    }
+}

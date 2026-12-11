@@ -10,11 +10,15 @@
  */
 package com.example.duskmvx.wanandroid
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,7 +35,12 @@ class MainActivity : DuskComposeActivity() {
     lateinit var model: WanViewModel
         private set
 
+    /** 待处理的深链；导航宿主挂载后交给 `DuskNavigation.handleDeepLink`。 */
+    var pendingDeepLink by mutableStateOf<Uri?>(null)
+        private set
+
     override fun beforeSetContent(savedInstanceState: Bundle?) {
+        acceptIntent(intent)
         (application as WanApplication).configureBaseUrl(intent.getStringExtra("wan_base_url"))
         val app = application as WanApplication
         val factory = object : ViewModelProvider.Factory {
@@ -45,11 +54,31 @@ class MainActivity : DuskComposeActivity() {
         model.watchFavoriteSync()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        acceptIntent(intent)
+    }
+
+    /** 深链与调试帮助页地址都从启动意图读取；发布构建忽略帮助页参数。 */
+    private fun acceptIntent(intent: Intent?) {
+        if (intent == null) return
+        pendingDeepLink = intent.data?.takeIf { it.scheme.equals("dusk", ignoreCase = true) }
+        if (BuildConfig.DEBUG) WanLinks.helpUrl = intent.getStringExtra("wan_h5_url")?.takeIf { it.isNotBlank() }
+    }
+
+    /** 深链已交给导航宿主，清空避免配置变更后重复跳转。 */
+    fun consumeDeepLink() {
+        pendingDeepLink = null
+    }
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     @Composable
     override fun content() {
         val app = application as WanApplication
         val settings by app.storage.settings.collectAsStateWithLifecycle()
-        WanTheme(settings) { WanApp(model, calculateWindowSizeClass(this).widthSizeClass) }
+        WanTheme(settings) {
+            WanApp(model, calculateWindowSizeClass(this).widthSizeClass, pendingDeepLink, ::consumeDeepLink)
+        }
     }
 }
