@@ -178,7 +178,8 @@ def main(arguments):
                                                            'examples/wanandroid/core/build/',
                                                            'scripts/api-metadata/build/',
                                                            'scripts/fixtures/consumer-2.0/build/',
-                                                           'scripts/fixtures/consumer-2.1/build/')))):
+                                                           'scripts/fixtures/consumer-2.1/build/',
+                                                           'scripts/fixtures/consumer-2.2/build/')))):
                         code = code or 1
                         raise ValueError('报告包含不安全路径或文件类型')
                 source.extractall(artifact)
