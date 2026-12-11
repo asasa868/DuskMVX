@@ -1,0 +1,395 @@
+/**
+ * @projectName com.lzq.dusk
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/11 19:05
+ * @version 2.1.0
+ * @description: 应用内更新编排器测试
+ *
+ * 覆盖 SHA-256 校验、失败清理、进度单调化、下载取消、https 校验、
+ * 包名与版本核对、FileProvider 清单配置与系统安装 Intent 构造。
+ */
+package com.lzq.dusk.core.update
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.testing.fakes.FakeDuskClock
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.xmlpull.v1.XmlPullParser
+import java.io.File
+import java.security.MessageDigest
+
+/** 记录调用参数的假下载器，可控制写入内容与进度序列。 */
+private class RecordingDownloader(
+    private val body: ByteArray = ByteArray(0),
+    private val progress: List<Pair<Long, Long?>> = emptyList(),
+    private val afterWrite: (suspend (File) -> Unit)? = null,
+) : DuskUpdateDownloader {
+    var requestedUrl: String? = null
+
+    override suspend fun download(url: String, target: File, onProgress: (Long, Long?) -> Unit) {
+        requestedUrl = url
+        target.parentFile?.mkdirs()
+        if (body.isNotEmpty()) target.writeBytes(body)
+        progress.forEach { (downloaded, total) -> onProgress(downloaded, total) }
+        afterWrite?.invoke(target)
+    }
+}
+
+/** 记录调用参数的假 Uri 工厂，默认返回与 FileProvider 同形的 content Uri。 */
+private class RecordingUriFactory : DuskUpdateUriFactory {
+    var context: Context? = null
+    var authority: String? = null
+    var file: File? = null
+    var failure: Throwable? = null
+
+    override fun create(context: Context, authority: String, file: File): Uri {
+        this.context = context
+        this.authority = authority
+        this.file = file
+        failure?.let { throw it }
+        return Uri.parse("content://$authority/dusk_update/${file.name}")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+class DuskUpdaterTest {
+    private lateinit var application: Application
+    private lateinit var directory: File
+    private lateinit var clock: FakeDuskClock
+
+    @Before
+    fun setUp() {
+        application = ApplicationProvider.getApplicationContext()
+        directory = File(application.cacheDir, "dusk-update")
+        directory.deleteRecursively()
+        clock = FakeDuskClock(1_000L)
+    }
+
+    @After
+    fun tearDown() {
+        directory.deleteRecursively()
+    }
+
+    @Test
+    fun downloadVerifiesShaAndReturnsFinalFile() = runTest {
+        val body = "dusk-update-body".toByteArray()
+        val updater = updater(downloader = RecordingDownloader(body = body))
+
+        val file = updater.download(info(body))
+
+        assertTrue("下载结果应为存在的文件", file.isFile)
+        assertTrue("文件名应以 apk 结尾", file.name.endsWith(".apk"))
+        assertEquals("下载内容应与来源一致", body.toList(), file.readBytes().toList())
+        assertEquals("不应残留 .part 暂存文件", 0, fileCount { it.name.endsWith(".part") })
+        assertEquals("应记录下载时间", 1_000L, updater.lastDownloadAtMillis())
+    }
+
+    @Test
+    fun downloadRejectsShaMismatchAndCleansUp() = runTest {
+        val body = "mismatched".toByteArray()
+        val updater = updater(downloader = RecordingDownloader(body = body))
+
+        val error = runCatching { updater.download(info(body).copy(sha256 = "0".repeat(64))) }.exceptionOrNull()
+
+        assertTrue("应抛出更新异常", error is DuskUpdateException)
+        assertEquals("摘要不符属于校验失败", DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+        assertTrue("校验失败后目录必须清空", isEmptyDirectory())
+    }
+
+    @Test
+    fun downloadRejectsSizeMismatchAndCleansUp() = runTest {
+        val body = "short".toByteArray()
+        val updater = updater(downloader = RecordingDownloader(body = body))
+
+        val error = runCatching { updater.download(info(body).copy(sizeBytes = 999L)) }.exceptionOrNull()
+
+        assertTrue("应抛出更新异常", error is DuskUpdateException)
+        assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+        assertTrue("大小不符后目录必须清空", isEmptyDirectory())
+    }
+
+    @Test
+    fun downloadForwardsMonotonicProgressOnly() = runTest {
+        val body = "0123456789".toByteArray()
+        val emitted = mutableListOf<Pair<Long, Long?>>()
+        val downloader = RecordingDownloader(
+            body = body,
+            progress = listOf(3L to 10L, 1L to 10L, 7L to 10L, 7L to 10L, 10L to 10L),
+        )
+
+        updater(downloader = downloader).download(info(body)) { downloaded, total ->
+            emitted += downloaded to total
+        }
+
+        assertEquals(
+            "回退与重复进度必须被丢弃",
+            listOf(3L to 10L, 7L to 10L, 10L to 10L),
+            emitted,
+        )
+    }
+
+    @Test
+    fun downloadCancellationCleansPartialFile() = runTest {
+        val downloader = DuskUpdateDownloader { _, target, onProgress ->
+            target.parentFile?.mkdirs()
+            target.writeBytes(ByteArray(16))
+            onProgress(16, 64)
+            awaitCancellation()
+        }
+        val updater = updater(downloader = downloader)
+        val updateInfo = info(ByteArray(64), versionCode = 42L)
+
+        val job = launch { updater.download(updateInfo) }
+        runCurrent()
+        assertEquals("下载中应存在 .part 暂存文件", 1, fileCount { it.name.endsWith(".part") })
+
+        job.cancelAndJoin()
+
+        assertTrue("取消后必须清空暂存文件", isEmptyDirectory())
+        assertNull("取消不应记录下载时间", updater.lastDownloadAtMillis())
+    }
+
+    @Test
+    fun checkRejectsNonHttpsUrl() = runTest {
+        val updater = updater(
+            source = DuskUpdateSource {
+                DuskUpdateInfo(2L, "2.1.0", "http://example.com/app.apk", "a".repeat(64))
+            },
+        )
+
+        val error = runCatching { updater.check(1L) }.exceptionOrNull()
+
+        assertTrue("应抛出更新异常", error is DuskUpdateException)
+        assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+    }
+
+    @Test
+    fun checkRejectsInvalidSha() = runTest {
+        val updater = updater(
+            source = DuskUpdateSource {
+                DuskUpdateInfo(2L, "2.1.0", "https://example.com/app.apk", "not-a-sha")
+            },
+        )
+
+        val error = runCatching { updater.check(1L) }.exceptionOrNull()
+
+        assertTrue("应抛出更新异常", error is DuskUpdateException)
+        assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+    }
+
+    @Test
+    fun checkReturnsNullWhenSourceHasNoUpdate() = runTest {
+        assertNull("来源返回空表示无更新", updater().check(1L))
+    }
+
+    @Test
+    fun checkDropsVersionNotNewerThanCurrent() = runTest {
+        val updater = updater(
+            source = DuskUpdateSource {
+                DuskUpdateInfo(3L, "2.1.0", "https://example.com/app.apk", "a".repeat(64))
+            },
+        )
+
+        assertNull("同版本不应视为更新", updater.check(3L))
+        assertNull("旧版本不应视为更新", updater.check(4L))
+        assertNotNull("更高版本应返回更新", updater.check(2L))
+    }
+
+    @Test
+    fun manifestDeclaresUpdateFileProviderWithCachePath() {
+        val authority = "${application.packageName}.dusk.update"
+
+        val provider = application.packageManager.resolveContentProvider(authority, PackageManager.GET_META_DATA)
+
+        assertNotNull("库清单必须合并出更新 FileProvider", provider)
+        assertFalse("更新 Provider 不得导出", provider!!.exported)
+        assertTrue("更新 Provider 必须允许临时授予 Uri 权限", provider.grantUriPermissions)
+        val resourceId = provider.metaData?.getInt("android.support.FILE_PROVIDER_PATHS") ?: 0
+        assertTrue("Provider 必须声明 paths meta-data", resourceId != 0)
+
+        val parser = application.resources.getXml(resourceId)
+        val roots = mutableListOf<Pair<String?, String?>>()
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG && parser.name == "cache-path") {
+                roots += parser.getAttributeValue(null, "name") to parser.getAttributeValue(null, "path")
+            }
+            event = parser.next()
+        }
+
+        assertEquals("只应声明一个更新缓存根", listOf("dusk_update" to "dusk-update/"), roots)
+    }
+
+    @Test
+    fun contentUriUsesUpdateAuthorityAndInstallerFile() {
+        val uriFactory = RecordingUriFactory()
+        val file = writeApk("uri.apk")
+
+        val uri = updater(uriFactory = uriFactory).contentUriFor(file)
+
+        assertEquals("必须以 applicationId 为前缀构造 authority", "${application.packageName}.dusk.update", uriFactory.authority)
+        assertEquals("必须传入安装包自身", file, uriFactory.file)
+        assertEquals("content", uri.scheme)
+        assertEquals("${application.packageName}.dusk.update", uri.authority)
+    }
+
+    @Test
+    fun installLaunchesSystemInstallerIntent() {
+        val uriFactory = RecordingUriFactory()
+        val file = writeApk("install.apk")
+
+        updater(
+            inspector = DuskArchiveInspector { DuskArchiveInfo(application.packageName, 42L) },
+            uriFactory = uriFactory,
+        ).install(file, info(ByteArray(0), versionCode = 42L))
+
+        val intent = shadowOf(application).nextStartedActivity
+        assertNotNull("必须发起安装 Intent", intent)
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("application/vnd.android.package-archive", intent.type)
+        assertTrue("必须授予读 Uri 权限", intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertTrue("必须使用新任务栈", intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertEquals(
+            "content://${application.packageName}.dusk.update/dusk_update/install.apk",
+            intent.data.toString(),
+        )
+    }
+
+    @Test
+    fun installUsesRecordedInfoAfterDownload() = runTest {
+        val body = "apk-bytes".toByteArray()
+        val updater = updater(
+            downloader = RecordingDownloader(body = body),
+            inspector = DuskArchiveInspector { DuskArchiveInfo(application.packageName, 42L) },
+        )
+
+        val file = updater.download(info(body, versionCode = 42L))
+        updater.install(file)
+
+        assertNotNull("下载记录应可直接用于安装", shadowOf(application).nextStartedActivity)
+    }
+
+    @Test
+    fun installRejectsFileOutsideProviderRoots() {
+        val uriFactory = RecordingUriFactory().apply { failure = IllegalArgumentException("不在共享目录") }
+        val file = writeApk("outside.apk")
+
+        val error = runCatching {
+            updater(
+                inspector = DuskArchiveInspector { DuskArchiveInfo(application.packageName, 42L) },
+                uriFactory = uriFactory,
+            ).install(file, info(ByteArray(0), versionCode = 42L))
+        }.exceptionOrNull()
+
+        assertTrue("应抛出更新异常", error is DuskUpdateException)
+        assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+        assertTrue("Uri 构造失败不应删除已校验文件", file.exists())
+    }
+
+    @Test
+    fun installWithoutDownloadRecordKeepsFile() {
+        val file = writeApk("orphan.apk")
+
+        val error = runCatching { updater().install(file) }.exceptionOrNull()
+
+        assertTrue("应抛出更新异常", error is DuskUpdateException)
+        assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+        assertTrue("无下载记录时不应删除宿主文件", file.exists())
+    }
+
+    @Test
+    fun installRejectsPackageMismatchAndDeletesFile() {
+        val file = writeApk("mismatch.apk")
+        val updater = updater(inspector = DuskArchiveInspector { DuskArchiveInfo("com.other.app", 42L) })
+
+        val error = runCatching { updater.install(file, info(ByteArray(0))) }.exceptionOrNull()
+
+        assertTrue("应抛出更新异常", error is DuskUpdateException)
+        assertEquals(DuskUpdateError.PACKAGE_MISMATCH, (error as DuskUpdateException).reason)
+        assertFalse("包名不符必须删除文件", file.exists())
+    }
+
+    @Test
+    fun installRejectsLowerVersionAndDeletesFile() {
+        val file = writeApk("old-version.apk")
+        val updater = updater(inspector = DuskArchiveInspector { DuskArchiveInfo(application.packageName, 41L) })
+
+        val error = runCatching { updater.install(file, info(ByteArray(0), versionCode = 42L)) }.exceptionOrNull()
+
+        assertTrue("应抛出更新异常", error is DuskUpdateException)
+        assertEquals(DuskUpdateError.VERSION_TOO_LOW, (error as DuskUpdateException).reason)
+        assertFalse("版本过低必须删除文件", file.exists())
+    }
+
+    @Test
+    fun installThrowsWhenNoInstallerAvailable() {
+        val file = writeApk("no-installer.apk")
+        shadowOf(application).checkActivities(true)
+        val updater = updater(inspector = DuskArchiveInspector { DuskArchiveInfo(application.packageName, 42L) })
+
+        val error = runCatching { updater.install(file, info(ByteArray(0), versionCode = 42L)) }.exceptionOrNull()
+
+        assertTrue("应抛出更新异常", error is DuskUpdateException)
+        assertEquals(DuskUpdateError.INSTALLER_MISSING, (error as DuskUpdateException).reason)
+        assertTrue("安装器缺失时不应删除已校验文件", file.exists())
+    }
+
+    private fun updater(
+        source: DuskUpdateSource = DuskUpdateSource { null },
+        downloader: DuskUpdateDownloader = RecordingDownloader(),
+        inspector: DuskArchiveInspector = DuskArchiveInspector { null },
+        uriFactory: DuskUpdateUriFactory = RecordingUriFactory(),
+    ): DuskUpdater = DuskUpdater(
+        context = application,
+        source = source,
+        downloader = downloader,
+        directory = directory,
+        clock = clock,
+        archiveInspector = inspector,
+        checksum = ::computeSha256Hex,
+        uriFactory = uriFactory,
+    )
+
+    private fun info(
+        body: ByteArray,
+        versionCode: Long = 42L,
+        url: String = "https://example.com/app.apk",
+    ): DuskUpdateInfo = DuskUpdateInfo(
+        versionCode = versionCode,
+        versionName = "2.1.0",
+        apkUrl = url,
+        sha256 = sha256(body),
+        sizeBytes = body.size.toLong(),
+    )
+
+    private fun writeApk(name: String): File {
+        directory.mkdirs()
+        return File(directory, name).apply { writeBytes("apk-placeholder".toByteArray()) }
+    }
+
+    private fun fileCount(predicate: (File) -> Boolean): Int = directory.listFiles()?.count(predicate) ?: 0
+
+    private fun isEmptyDirectory(): Boolean = directory.listFiles().isNullOrEmpty()
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+}

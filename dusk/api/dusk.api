@@ -949,6 +949,81 @@ public final class com/lzq/dusk/core/ui/SystemBarInsets$Companion {
 	public final fun from (Landroidx/core/view/WindowInsetsCompat;)Lcom/lzq/dusk/core/ui/SystemBarInsets;
 }
 
+public abstract interface class com/lzq/dusk/core/update/DuskUpdateDownloader {
+	public abstract fun download (Ljava/lang/String;Ljava/io/File;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/core/update/DuskUpdateError : java/lang/Enum {
+	public static final field DOWNLOAD_FAILED Lcom/lzq/dusk/core/update/DuskUpdateError;
+	public static final field INSTALLER_MISSING Lcom/lzq/dusk/core/update/DuskUpdateError;
+	public static final field PACKAGE_MISMATCH Lcom/lzq/dusk/core/update/DuskUpdateError;
+	public static final field VERIFICATION_FAILED Lcom/lzq/dusk/core/update/DuskUpdateError;
+	public static final field VERSION_TOO_LOW Lcom/lzq/dusk/core/update/DuskUpdateError;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/core/update/DuskUpdateError;
+	public static fun values ()[Lcom/lzq/dusk/core/update/DuskUpdateError;
+}
+
+public final class com/lzq/dusk/core/update/DuskUpdateException : java/lang/Exception {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/core/update/DuskUpdateError;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/core/update/DuskUpdateError;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getReason ()Lcom/lzq/dusk/core/update/DuskUpdateError;
+}
+
+public final class com/lzq/dusk/core/update/DuskUpdateInfo {
+	public static final field $stable I
+	public fun <init> (JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
+	public synthetic fun <init> (JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/Long;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)Lcom/lzq/dusk/core/update/DuskUpdateInfo;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/core/update/DuskUpdateInfo;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/core/update/DuskUpdateInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getApkUrl ()Ljava/lang/String;
+	public final fun getChangelog ()Ljava/lang/String;
+	public final fun getSha256 ()Ljava/lang/String;
+	public final fun getSizeBytes ()Ljava/lang/Long;
+	public final fun getVersionCode ()J
+	public final fun getVersionName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/lzq/dusk/core/update/DuskUpdateSource {
+	public abstract fun check (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/core/update/DuskUpdater {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/core/update/DuskUpdater$Companion;
+	public fun <init> (Landroid/content/Context;Lcom/lzq/dusk/core/update/DuskUpdateSource;Lcom/lzq/dusk/core/update/DuskUpdateDownloader;Ljava/io/File;Lcom/lzq/dusk/core/util/DuskClock;)V
+	public synthetic fun <init> (Landroid/content/Context;Lcom/lzq/dusk/core/update/DuskUpdateSource;Lcom/lzq/dusk/core/update/DuskUpdateDownloader;Ljava/io/File;Lcom/lzq/dusk/core/util/DuskClock;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun check (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun download (Lcom/lzq/dusk/core/update/DuskUpdateInfo;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun download$default (Lcom/lzq/dusk/core/update/DuskUpdater;Lcom/lzq/dusk/core/update/DuskUpdateInfo;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun install (Ljava/io/File;)V
+	public final fun install (Ljava/io/File;Lcom/lzq/dusk/core/update/DuskUpdateInfo;)V
+	public final fun lastCheckAtMillis ()Ljava/lang/Long;
+	public final fun lastDownloadAtMillis ()Ljava/lang/Long;
+}
+
+public final class com/lzq/dusk/core/update/DuskUpdater$Companion {
+	public final fun defaultDirectory (Landroid/content/Context;)Ljava/io/File;
+}
+
+public final class com/lzq/dusk/core/update/HttpUrlConnectionUpdateDownloader : com/lzq/dusk/core/update/DuskUpdateDownloader {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (II)V
+	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun download (Ljava/lang/String;Ljava/io/File;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/lzq/dusk/core/util/DefaultDuskDispatchers : com/lzq/dusk/core/util/DuskDispatchers {
 	public static final field $stable I
 	public fun <init> ()V

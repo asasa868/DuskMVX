@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 应用内更新只共享缓存目录下的 dusk-update/，不暴露其他任何路径。 -->
+<paths>
+    <cache-path
+        name="dusk_update"
+        path="dusk-update/" />
+</paths>

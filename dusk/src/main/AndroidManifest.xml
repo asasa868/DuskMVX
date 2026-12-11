@@ -2,4 +2,21 @@
 
     <!-- 网络状态监视依赖网络能力查询，该权限为普通权限，安装时即授予。 -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application>
+        <!--
+            应用内更新通过 FileProvider 把缓存目录中的安装包以 content:// 形式交给系统安装器；
+            authority 以宿主 applicationId 为前缀避免多应用冲突。
+            REQUEST_INSTALL_PACKAGES 属于宿主职责，库清单刻意不声明。
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.dusk.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/dusk_update_paths" />
+        </provider>
+    </application>
 </manifest>
