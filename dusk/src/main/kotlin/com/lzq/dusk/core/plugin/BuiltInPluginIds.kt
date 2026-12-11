@@ -18,4 +18,5 @@ object BuiltInPluginIds {
     const val STORAGE: String = "storage"
     const val WEBVIEW: String = "webview"
     const val WORK: String = "work"
+    const val NAVIGATION: String = "dusk.navigation"
 }

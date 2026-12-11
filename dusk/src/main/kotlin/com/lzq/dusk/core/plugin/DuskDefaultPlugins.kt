@@ -6,7 +6,7 @@
  * @description: 默认内置插件线程安全注册表
  *
  * 注册表持有「默认全装」所需的插件实例：内核自身只登记 `Core`、`Logging`、`Crash`，
- * `Network`、`Storage`、`WebView` 由根包在初始化前通过 [register] 追加，
+ * `Network`、`Storage`、`WebView`、`Work`、`Navigation` 由根包在初始化前通过 [register] 追加，
  * 因此内核包永远不会反向导入任何上层能力包。
  */
 package com.lzq.dusk.core.plugin
@@ -33,6 +33,7 @@ object DuskDefaultPlugins {
         BuiltInPluginIds.STORAGE,
         BuiltInPluginIds.WEBVIEW,
         BuiltInPluginIds.WORK,
+        BuiltInPluginIds.NAVIGATION,
     ))
 
     /** 返回当前已注册的内置插件实例，顺序稳定且不可修改。 */

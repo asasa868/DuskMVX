@@ -17,6 +17,7 @@ import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
 import com.lzq.dusk.core.ui.DuskSnackbarDuration
 import com.lzq.dusk.core.ui.DuskToast
 import com.lzq.dusk.core.ui.DuskThemeMode
+import com.lzq.dusk.navigation.DuskNavigation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -139,6 +140,9 @@ object Dusk {
     /** 当前是否存在可用网络。 */
     val isConnected: StateFlow<Boolean>
         get() = DuskContainer.current().networkMonitor.isConnected
+
+    /** 导航能力入口：控制器创建、深链解析与分发。 */
+    fun navigation(): DuskNavigation = DuskNavigation
 
     /** 内存压力事件流。 */
     val memoryTrimEvents: SharedFlow<Int>

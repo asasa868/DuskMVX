@@ -42,6 +42,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import com.lzq.dusk.DuskMVX
+import com.lzq.dusk.navigation.DuskNavigationRuntime
 
 @RunWith(RobolectricTestRunner::class)
 class DuskInitializationEngineTest {
@@ -51,6 +52,7 @@ class DuskInitializationEngineTest {
     @Before
     fun setUp() {
         DuskContainer.reset()
+        DuskNavigationRuntime.reset()
         previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         application = ApplicationProvider.getApplicationContext()
     }
@@ -58,6 +60,7 @@ class DuskInitializationEngineTest {
     @After
     fun tearDown() {
         DuskContainer.reset()
+        DuskNavigationRuntime.reset()
         Thread.setDefaultUncaughtExceptionHandler(previousHandler)
     }
 
@@ -75,6 +78,7 @@ class DuskInitializationEngineTest {
             BuiltInPluginIds.STORAGE,
             BuiltInPluginIds.WEBVIEW,
             BuiltInPluginIds.WORK,
+            BuiltInPluginIds.NAVIGATION,
         )
         builtIns.forEach { id ->
             val plugin = snapshot.plugins.getValue(id)
@@ -83,7 +87,7 @@ class DuskInitializationEngineTest {
             assertEquals(InitStage.STARTUP, plugin.stage)
             assertTrue("耗时必须非负：$id", plugin.durationMs >= 0L)
         }
-        assertEquals(7, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+        assertEquals(8, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
         assertRedacted(snapshot)
     }
 
