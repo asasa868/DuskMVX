@@ -15,6 +15,7 @@ import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.testing.WorkManagerTestInitHelper
+import okhttp3.OkHttpClient
 import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
@@ -24,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -119,6 +121,15 @@ class DuskWorkPluginTest {
 
         assertNotNull("宿主必须能基于门面配置构建自己的 Configuration", derived)
         assertEquals("读取配置不得创建 WorkManager", 0, DuskWorkRuntime.workManagerCreations)
+    }
+
+    @Test
+    fun clientProviderIsFrozenIntoSettings() {
+        val provider = { OkHttpClient() }
+
+        val options = WorkConfig().apply { clientProvider = provider }.snapshot()
+
+        assertSame("配置冻结后必须保留宿主提供的客户端工厂", provider, options.clientProvider)
     }
 
     @Test

@@ -6,7 +6,7 @@
  * @description: 断点续传下载实现测试
  *
  * 通过真实 MockWebServer 覆盖 206 续传、200 回退、416 重下、SHA-256 校验失败清理、
- * 普通失败保留半成品、协程取消清理与进度单调递增。
+ * 普通失败保留半成品、协程取消清理、进度单调递增与宿主自定义客户端生效。
  */
 package com.lzq.dusk.work
 
@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -155,6 +156,26 @@ class DuskDownloadEngineTest {
         assertTrue(error is DuskWorkException)
         assertTrue("异常信息应包含响应码", error?.message?.contains("503") == true)
         assertEquals("普通失败必须保留半成品供下次续传", "already-downloaded", part.readText())
+    }
+
+    @Test
+    fun usesHostProvidedClientForDownload() = runBlocking {
+        server.enqueue(MockResponse().setBody("custom-client"))
+        val part = File(temporaryFolder.newFolder("custom-client"), "payload.part")
+        val custom = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                chain.proceed(chain.request().newBuilder().header("X-Dusk-Test", "custom").build())
+            }
+            .build()
+        val customEngine = DuskDownloadEngine(
+            clientProvider = { custom },
+            connectTimeoutMillis = 5_000,
+            readTimeoutMillis = 5_000,
+        )
+
+        customEngine.download(server.url("/file").toString(), part, emptyMap(), resume = true, expectedSha256 = null) { _, _ -> }
+
+        assertEquals("必须使用宿主提供的客户端", "custom", server.takeRequest().getHeader("X-Dusk-Test"))
     }
 
     @Test

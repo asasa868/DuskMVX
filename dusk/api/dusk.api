@@ -2238,6 +2238,7 @@ public final class com/lzq/dusk/work/DuskWorkState : java/lang/Enum {
 public final class com/lzq/dusk/work/WorkConfig {
 	public static final field $stable I
 	public fun <init> ()V
+	public final fun getClientProvider ()Lkotlin/jvm/functions/Function0;
 	public final fun getEnabled ()Z
 	public final fun getForegroundServiceType ()Lcom/lzq/dusk/work/DuskForegroundServiceType;
 	public final fun getMaxDownloadRetries ()I
@@ -2246,6 +2247,7 @@ public final class com/lzq/dusk/work/WorkConfig {
 	public final fun getOperationMaxAttempts ()I
 	public final fun getProgressNotificationEnabled ()Z
 	public final fun getSmallIcon ()I
+	public final fun setClientProvider (Lkotlin/jvm/functions/Function0;)V
 	public final fun setEnabled (Z)V
 	public final fun setForegroundServiceType (Lcom/lzq/dusk/work/DuskForegroundServiceType;)V
 	public final fun setMaxDownloadRetries (I)V

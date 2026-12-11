@@ -5,24 +5,27 @@
  * @version 2.1.0
  * @description: 断点续传下载实现
  *
- * 先写应用缓存目录下的 `.part` 文件，再用 `Range` 头向服务端续传：
- * 206 追加写入、200 从头重写、416 丢弃半成品重下一次；
+ * 基于 OkHttp 实现，复用网络插件的客户端配置；先写应用缓存目录下的 `.part` 文件，
+ * 再用 `Range` 头向服务端续传：206 追加写入、200 从头重写、416 丢弃半成品重下一次；
  * 完成后校验可选 SHA-256，失败或取消时按语义清理临时文件。
  */
 package com.lzq.dusk.work
 
 import android.content.Context
+import com.lzq.dusk.network.http.DuskNetworkRuntime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.InputStream
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 /**
  * 断点续传下载实现。
@@ -30,10 +33,13 @@ import java.security.MessageDigest
  * 只负责「把远端字节安全落到本地 `.part` 文件」，不感知 `WorkManager` 与通知；
  * 取消时删除半截文件，普通失败保留文件供下一次续传。
  *
+ * @param clientProvider 客户端工厂，为空时复用网络插件登记的单例客户端；
+ * 工厂只在真正开始下载时调用，框架用 `newBuilder()` 覆盖下载专用超时并复用连接池。
  * @param connectTimeoutMillis 建立连接超时毫秒数。
  * @param readTimeoutMillis 单次读取超时毫秒数。
  */
 internal class DuskDownloadEngine(
+    private val clientProvider: (() -> OkHttpClient)? = null,
     private val connectTimeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS,
     private val readTimeoutMillis: Int = DEFAULT_READ_TIMEOUT_MILLIS,
 ) {
@@ -73,7 +79,7 @@ internal class DuskDownloadEngine(
         partFile
     }
 
-    /** 发起一次请求并按响应码决定续传、重写还是失败。 */
+    /** 发起请求并按响应码决定续传、重写还是失败；416 时丢掉半成品再下一次。 */
     private suspend fun fetch(
         url: String,
         partFile: File,
@@ -82,56 +88,87 @@ internal class DuskDownloadEngine(
         onProgress: suspend (downloaded: Long, total: Long?) -> Unit,
         allowRestart: Boolean,
     ) {
-        val connection = openConnection(url)
-        // 取消时主动断开连接，唤醒阻塞在 read 上的线程。
-        val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
-            if (cause != null) connection.disconnect()
-        }
-        try {
-            headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
-            if (existing > 0L) {
-                connection.setRequestProperty(HEADER_RANGE, "$RANGE_UNIT$existing-")
+        var attemptExisting = existing
+        var canRestart = allowRestart
+        while (true) {
+            val request = buildRequest(url, headers, attemptExisting)
+            val call = client().newCall(request)
+            // 取消时主动断开连接，唤醒阻塞在 read 上的线程。
+            val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+                if (cause != null) call.cancel()
             }
-            when (val code = connection.responseCode) {
-                HTTP_RANGE_NOT_SATISFIABLE -> {
-                    check(allowRestart) { "服务端拒绝续传区间（HTTP $code）" }
-                    partFile.delete()
-                    fetch(url, partFile, headers, 0L, onProgress, allowRestart = false)
+            val restart = try {
+                call.execute().use { response ->
+                    when (val code = response.code) {
+                        HTTP_RANGE_NOT_SATISFIABLE -> {
+                            if (!canRestart) throw DuskWorkException("服务端拒绝续传区间（HTTP $code）")
+                            // 已下载长度超过服务端文件时区间不可满足，丢掉半成品从头再来。
+                            partFile.delete()
+                            true
+                        }
+
+                        HTTP_PARTIAL_CONTENT -> {
+                            writeBody(response.body.byteStream(), response.body.contentLength(), partFile, attemptExisting, onProgress)
+                            false
+                        }
+
+                        in HTTP_OK..HTTP_LAST_SUCCESS -> {
+                            // 服务端忽略 Range 时按完整响应重写，避免旧内容拼接出错误文件。
+                            partFile.delete()
+                            writeBody(response.body.byteStream(), response.body.contentLength(), partFile, 0L, onProgress)
+                            false
+                        }
+
+                        else -> throw DuskWorkException("下载失败：HTTP $code")
+                    }
                 }
-
-                HTTP_PARTIAL_CONTENT -> writeBody(connection, partFile, existing, onProgress)
-
-                in HTTP_OK..HTTP_LAST_SUCCESS -> {
-                    // 服务端忽略 Range 时按完整响应重写，避免旧内容拼接出错误文件。
-                    partFile.delete()
-                    writeBody(connection, partFile, 0L, onProgress)
-                }
-
-                else -> throw DuskWorkException("下载失败：HTTP $code")
+            } finally {
+                cancelHandle?.dispose()
             }
-        } finally {
-            cancelHandle?.dispose()
-            connection.disconnect()
+            if (!restart) return
+            attemptExisting = 0L
+            canRestart = false
         }
     }
 
+    /** 组装下载请求：附加请求头，并在已有内容时带上续传区间。 */
+    private fun buildRequest(url: String, headers: Map<String, String>, existing: Long): Request {
+        val builder = Request.Builder().url(url).get()
+        headers.forEach { (name, value) -> builder.header(name, value) }
+        if (existing > 0L) {
+            builder.header(HEADER_RANGE, "$RANGE_UNIT$existing-")
+        }
+        return builder.build()
+    }
+
+    /**
+     * 按下载专用超时派生客户端。
+     *
+     * `newBuilder()` 复用原客户端的连接池、调度器与拦截器，超时只影响本次下载。
+     */
+    private fun client(): OkHttpClient =
+        (clientProvider ?: { DuskNetworkRuntime.network().client })().newBuilder()
+            .connectTimeout(connectTimeoutMillis.toLong(), TimeUnit.MILLISECONDS)
+            .readTimeout(readTimeoutMillis.toLong(), TimeUnit.MILLISECONDS)
+            .build()
+
     /** 把响应体写入 `.part` 文件，进度从已有长度开始单调递增。 */
     private suspend fun writeBody(
-        connection: HttpURLConnection,
+        input: InputStream,
+        contentLength: Long,
         partFile: File,
         start: Long,
         onProgress: suspend (downloaded: Long, total: Long?) -> Unit,
     ) {
-        val contentLength = connection.contentLengthLong
         val total = if (contentLength >= 0L) start + contentLength else null
         var downloaded = start
         onProgress(downloaded, total)
         FileOutputStream(partFile, start > 0L).use { output ->
-            connection.inputStream.use { input ->
+            input.use { stream ->
                 val buffer = ByteArray(BUFFER_SIZE)
                 while (true) {
                     currentCoroutineContext().ensureActive()
-                    val read = input.read(buffer)
+                    val read = stream.read(buffer)
                     if (read < 0) break
                     output.write(buffer, 0, read)
                     downloaded += read
@@ -154,16 +191,6 @@ internal class DuskDownloadEngine(
             throw DuskWorkException("SHA-256 校验失败：期望 $expectedSha256，实际 $actual")
         }
     }
-
-    /** 建立下载连接，沿用系统默认的重定向与缓存策略。 */
-    private fun openConnection(url: String): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = connectTimeoutMillis
-            readTimeout = readTimeoutMillis
-            instanceFollowRedirects = true
-            requestMethod = "GET"
-            useCaches = false
-        }
 
     companion object {
         /** 下载临时目录，位于应用缓存目录下，系统可在空间紧张时回收。 */

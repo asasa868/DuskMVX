@@ -52,7 +52,8 @@ class DuskDownloadWorker(
                     DuskWorkNotifications.foregroundInfo(applicationContext, options, title, summary),
                 )
             }
-            val file = DuskDownloadEngine().download(url, partFile, headers, resume, expectedSha256) { done, total ->
+            val file = DuskDownloadEngine(clientProvider = options.clientProvider)
+                .download(url, partFile, headers, resume, expectedSha256) { done, total ->
                 setProgress(progressData(done, total))
                 if (options.progressNotificationEnabled) {
                     val percent = percentOf(done, total)

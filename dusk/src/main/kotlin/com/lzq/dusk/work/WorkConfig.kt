@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.work
 
+import okhttp3.OkHttpClient
+
 /**
  * 后台能力配置。
  *
@@ -41,6 +43,14 @@ class WorkConfig {
     /** 前台服务类型，当前只支持数据同步。 */
     var foregroundServiceType: DuskForegroundServiceType = DuskForegroundServiceType.DATA_SYNC
 
+    /**
+     * 下载使用的 OkHttp 客户端工厂，为空时复用网络插件登记的单例客户端。
+     *
+     * 工厂只在真正开始下载时调用一次，安装期不创建连接池或线程；
+     * 框架会在此基础上用 `newBuilder()` 覆盖下载专用超时。
+     */
+    var clientProvider: (() -> OkHttpClient)? = null
+
     /** 冻结为不可变选项，参数非法时在安装期直接失败。 */
     internal fun snapshot(): DuskWorkOptions {
         require(notificationChannelId.isNotBlank()) { "通知渠道标识不得为空" }
@@ -60,6 +70,7 @@ class WorkConfig {
             maxDownloadRetries = maxDownloadRetries,
             operationMaxAttempts = operationMaxAttempts,
             foregroundServiceType = foregroundServiceType,
+            clientProvider = clientProvider,
         )
     }
 }
@@ -78,6 +89,7 @@ internal class DuskWorkOptions(
     val maxDownloadRetries: Int,
     val operationMaxAttempts: Int,
     val foregroundServiceType: DuskForegroundServiceType,
+    val clientProvider: (() -> OkHttpClient)?,
 )
 
 /** 默认通知渠道标识。 */

@@ -341,8 +341,8 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             // WebView 包自包含，不反向依赖网络、存储、界面包与测试基座。
             "com.lzq.dusk.webview" to listOf("com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore"),
             "com.lzq.dusk.testing" to listOf("org.junit", "junit", "kotlinx.coroutines.test", "org.robolectric", "com.lzq.dusk.compose"),
-            // 后台能力包只允许依赖内核与 AndroidX，不得反向依赖网络、存储、界面、WebView 或测试基座。
-            "com.lzq.dusk.work" to listOf("com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.testing", "androidx.compose", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit", "androidx.browser"),
+            // 后台能力包可复用网络客户端（下载与网络插件共用 OkHttp 配置），但不得反向依赖存储、界面、WebView 或测试基座。
+            "com.lzq.dusk.work" to listOf("com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.testing", "androidx.compose", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit", "androidx.browser"),
         )
         val violations = mutableListOf<String>()
         sources.sortedBy { it.path }.forEach { source ->
