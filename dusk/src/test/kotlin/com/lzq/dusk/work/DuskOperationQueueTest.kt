@@ -1,0 +1,141 @@
+/**
+ * @projectName com.lzq.dusk.work
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/11 20:26
+ * @version 2.1.0
+ * @description: 离线队列行为测试
+ *
+ * 基于真实 `WorkManager` 与测试初始化器，覆盖幂等键去重、队列快照映射、
+ * 失败状态可查询以及按标签取消。
+ */
+package com.lzq.dusk.work
+
+import android.app.Application
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
+import com.lzq.dusk.DuskMVX
+import com.lzq.dusk.core.di.DuskContainer
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+class DuskOperationQueueTest {
+    private lateinit var application: Application
+
+    @Before
+    fun setUp() {
+        DuskContainer.reset()
+        DuskWorkRuntime.reset()
+        application = ApplicationProvider.getApplicationContext()
+        WorkManagerTestInitHelper.initializeTestWorkManager(application)
+    }
+
+    @After
+    fun tearDown() {
+        DuskContainer.reset()
+        DuskWorkRuntime.reset()
+    }
+
+    @Test
+    fun sameIdempotencyKeyIsKeptOnce() {
+        DuskMVX.initialize(application)
+
+        val first = DuskWork.enqueueOperation(DuskOperationRequest("favorite-7", "favorite", "{}"))
+        val second = DuskWork.enqueueOperation(DuskOperationRequest("favorite-7", "favorite", "{}"))
+
+        assertNotEquals("每次入队都会生成新的请求标识", first, second)
+        val infos = manager().getWorkInfosByTag(TAG_OPERATION).get(5, TimeUnit.SECONDS)
+        assertEquals("同幂等键只能保留一条记录", 1, infos.size)
+        assertEquals("保留的必须是首次入队的请求", first, infos.single().id)
+    }
+
+    @Test
+    fun pendingOperationsExposesIdempotencyKeyStateAndAttempts() = runBlocking {
+        DuskMVX.initialize(application)
+        val id = DuskWork.enqueueOperation(DuskOperationRequest("favorite-7", "favorite", "{}"))
+
+        val operations = withTimeout(5_000) { DuskWork.pendingOperations.first { it.isNotEmpty() } }
+
+        assertEquals(1, operations.size)
+        val operation = operations.single()
+        assertEquals(id, operation.id)
+        assertEquals("favorite-7", operation.idempotencyKey)
+        assertEquals(DuskWorkState.ENQUEUED, operation.state)
+        assertEquals(0, operation.attemptCount)
+    }
+
+    @Test
+    fun failedOperationBecomesQueryable() {
+        DuskMVX.initialize(application)
+        val id = DuskWork.enqueueOperation(DuskOperationRequest("favorite-fail", "missing-handler", "{}"))
+
+        val driver = requireNotNull(WorkManagerTestInitHelper.getTestDriver(application))
+        driver.setAllConstraintsMet(id)
+
+        awaitState(id, WorkInfo.State.FAILED)
+        val operations = runBlocking {
+            withTimeout(5_000) {
+                DuskWork.pendingOperations.first { list -> list.any { it.id == id && it.state == DuskWorkState.FAILED } }
+            }
+        }
+        assertEquals("favorite-fail", operations.single { it.id == id }.idempotencyKey)
+    }
+
+    @Test
+    fun cancelAllCancelsDownloadsAndOperations() {
+        DuskMVX.initialize(application)
+        val download = DuskWork.enqueueDownload(
+            DuskDownloadRequest("https://example.com/a.bin", Uri.parse("content://dusk/target")),
+        )
+        val operation = DuskWork.enqueueOperation(DuskOperationRequest("favorite-9", "favorite", "{}"))
+
+        DuskWork.cancelAll()
+
+        assertEquals(WorkInfo.State.CANCELLED, awaitState(download, WorkInfo.State.CANCELLED).state)
+        assertEquals(WorkInfo.State.CANCELLED, awaitState(operation, WorkInfo.State.CANCELLED).state)
+    }
+
+    @Test
+    fun cancelByIdOnlyAffectsTargetWork() {
+        DuskMVX.initialize(application)
+        val first = DuskWork.enqueueOperation(DuskOperationRequest("favorite-a", "favorite", "{}"))
+        val second = DuskWork.enqueueOperation(DuskOperationRequest("favorite-b", "favorite", "{}"))
+
+        DuskWork.cancel(first)
+
+        assertEquals(WorkInfo.State.CANCELLED, awaitState(first, WorkInfo.State.CANCELLED).state)
+        assertTrue(
+            "未取消的任务必须保持入队",
+            awaitState(second, WorkInfo.State.ENQUEUED).state == WorkInfo.State.ENQUEUED,
+        )
+    }
+
+    /** 轮询等待指定状态，避免依赖测试调度器的同步语义。 */
+    private fun awaitState(id: UUID, expected: WorkInfo.State): WorkInfo {
+        val deadline = System.currentTimeMillis() + 5_000
+        var latest = requireNotNull(manager().getWorkInfoById(id).get(5, TimeUnit.SECONDS))
+        while (latest.state != expected && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+            latest = requireNotNull(manager().getWorkInfoById(id).get(5, TimeUnit.SECONDS))
+        }
+        assertEquals("任务未进入预期状态：$id", expected, latest.state)
+        return latest
+    }
+
+    /** 返回框架按需创建的 WorkManager。 */
+    private fun manager(): WorkManager = DuskWorkRuntime.workManager()
+}

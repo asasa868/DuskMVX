@@ -1,0 +1,118 @@
+/**
+ * @projectName com.lzq.dusk.work
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/11 20:14
+ * @version 2.1.0
+ * @description: 离线操作 Worker 测试
+ *
+ * 覆盖处理器分发、未知处理器直接失败、失败重试与尝试次数超限后的 FAILED 语义。
+ */
+package com.lzq.dusk.work
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.ListenableWorker
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.workDataOf
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class DuskOperationWorkerTest {
+    private lateinit var application: Application
+
+    @Before
+    fun setUp() {
+        DuskWorkRuntime.reset()
+        application = ApplicationProvider.getApplicationContext()
+        DuskWorkRuntime.install(WorkConfig().snapshot(), application)
+    }
+
+    @After
+    fun tearDown() {
+        DuskWorkRuntime.reset()
+    }
+
+    @Test
+    fun registeredHandlerReceivesPayloadAndSucceeds() = runBlocking {
+        val received = mutableListOf<String>()
+        DuskWorkRuntime.registerHandler(
+            "favorite",
+            object : DuskOperationHandler {
+                override suspend fun execute(payload: String): Result<Unit> {
+                    received += payload
+                    return Result.success(Unit)
+                }
+            },
+        )
+
+        val result = worker("favorite", "{\"articleId\":7}").doWork()
+
+        assertTrue("处理器成功时任务应成功", result is ListenableWorker.Result.Success)
+        assertEquals(listOf("{\"articleId\":7}"), received)
+    }
+
+    @Test
+    fun unknownHandlerFailsWithExplicitMessage() = runBlocking {
+        val result = worker("missing", "").doWork()
+
+        assertTrue("未知处理器应直接失败而不是重试", result is ListenableWorker.Result.Failure)
+        val message = result.outputData.getString(DuskOperationWorker.ERROR_KEY).orEmpty()
+        assertTrue("失败信息应说明处理器缺失：$message", message.contains("未注册的处理器"))
+    }
+
+    @Test
+    fun failedHandlerRetriesUntilAttemptsExhausted() = runBlocking {
+        DuskWorkRuntime.registerHandler(
+            "favorite",
+            object : DuskOperationHandler {
+                override suspend fun execute(payload: String): Result<Unit> =
+                    Result.failure(IllegalStateException("网络不可用"))
+            },
+        )
+
+        val first = worker("favorite", "{}", attempt = 0).doWork()
+        val second = worker("favorite", "{}", attempt = 1).doWork()
+        val last = worker("favorite", "{}", attempt = 2).doWork()
+
+        assertTrue("首次失败应要求重试", first is ListenableWorker.Result.Retry)
+        assertTrue("第二次失败仍应重试", second is ListenableWorker.Result.Retry)
+        assertTrue("达到尝试上限后应置为失败", last is ListenableWorker.Result.Failure)
+        assertTrue(
+            last.outputData.getString(DuskOperationWorker.ERROR_KEY).orEmpty().contains("网络不可用"),
+        )
+    }
+
+    @Test
+    fun handlerThrowingExceptionIsTreatedAsFailure() = runBlocking {
+        DuskWorkRuntime.registerHandler(
+            "favorite",
+            object : DuskOperationHandler {
+                override suspend fun execute(payload: String): Result<Unit> = throw IllegalStateException("崩溃")
+            },
+        )
+
+        val result = worker("favorite", "{}", attempt = 2).doWork()
+
+        assertTrue(result is ListenableWorker.Result.Failure)
+        assertTrue(result.outputData.getString(DuskOperationWorker.ERROR_KEY).orEmpty().contains("崩溃"))
+    }
+
+    /** 用测试构造器直接驱动 Worker，避免依赖真实调度。 */
+    private fun worker(handlerId: String, payload: String, attempt: Int = 0): DuskOperationWorker =
+        TestListenableWorkerBuilder<DuskOperationWorker>(application)
+            .setInputData(
+                workDataOf(
+                    DuskOperationWorker.INPUT_HANDLER to handlerId,
+                    DuskOperationWorker.INPUT_PAYLOAD to payload,
+                ),
+            )
+            .setRunAttemptCount(attempt)
+            .build()
+}

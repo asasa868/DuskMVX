@@ -22,10 +22,11 @@ import java.util.concurrent.TimeUnit
 class DuskContractsTest {
     @Test fun defaultPluginsContainAllIdsInStableOrderWithoutDuplicates() {
         val expected = listOf(BuiltInPluginIds.CORE, BuiltInPluginIds.LOGGING, BuiltInPluginIds.CRASH,
-            BuiltInPluginIds.NETWORK, BuiltInPluginIds.STORAGE, BuiltInPluginIds.WEBVIEW)
+            BuiltInPluginIds.NETWORK, BuiltInPluginIds.STORAGE, BuiltInPluginIds.WEBVIEW,
+            BuiltInPluginIds.WORK)
 
         assertEquals(expected, DuskDefaultPlugins.ids)
-        assertEquals(6, DuskDefaultPlugins.ids.toSet().size)
+        assertEquals(7, DuskDefaultPlugins.ids.toSet().size)
         expected.forEach { assertTrue(DuskDefaultPlugins.contains(it)) }
         assertFalse(DuskDefaultPlugins.contains("unknown"))
     }

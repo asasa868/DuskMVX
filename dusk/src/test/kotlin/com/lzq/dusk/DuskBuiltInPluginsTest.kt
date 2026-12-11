@@ -5,7 +5,7 @@
  * @version 2.0.0
  * @description: 根包内置插件装配测试
  *
- * 验证 `Network` / `Storage` / `WebView` 三个能力插件随默认全装登记，
+ * 验证 `Network` / `Storage` / `WebView` / `Work` 四个能力插件随默认全装登记，
  * 安装阶段只冻结配置且冷启动零客户端、零磁盘、零内核触碰。
  */
 package com.lzq.dusk
@@ -23,6 +23,7 @@ import com.lzq.dusk.storage.plugin.DuskStorageRuntime
 import com.lzq.dusk.storage.plugin.StoragePlugin
 import com.lzq.dusk.webview.core.DuskWebViewRuntime
 import com.lzq.dusk.webview.core.WebViewPlugin
+import com.lzq.dusk.work.DuskWorkRuntime
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,6 +43,7 @@ class DuskBuiltInPluginsTest {
         DuskNetworkRuntime.reset()
         DuskStorageRuntime.reset()
         DuskWebViewRuntime.reset()
+        DuskWorkRuntime.reset()
         application = ApplicationProvider.getApplicationContext()
     }
 
@@ -51,30 +53,34 @@ class DuskBuiltInPluginsTest {
         DuskNetworkRuntime.reset()
         DuskStorageRuntime.reset()
         DuskWebViewRuntime.reset()
+        DuskWorkRuntime.reset()
     }
 
     @Test
-    fun zeroConfigInitializationInstallsAllSixCapabilityPlugins() {
+    fun zeroConfigInitializationInstallsAllSevenCapabilityPlugins() {
         val snapshot = DuskMVX.initialize(application)
 
         listOf(
             BuiltInPluginIds.NETWORK,
             BuiltInPluginIds.STORAGE,
             BuiltInPluginIds.WEBVIEW,
+            BuiltInPluginIds.WORK,
         ).forEach { id ->
             val plugin = snapshot.plugins.getValue(id)
             assertEquals(PluginSource.DEFAULT, plugin.source)
             assertEquals(PluginInstallState.INSTALLED, plugin.state)
         }
-        assertEquals(6, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+        assertEquals(7, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
 
         assertTrue(DuskNetworkRuntime.isInstalled)
         assertTrue(DuskStorageRuntime.isInstalled)
         assertTrue(DuskWebViewRuntime.isInstalled)
+        assertTrue(DuskWorkRuntime.isInstalled)
 
         assertEquals(0, DuskNetworkRuntime.clientInitializations)
         assertEquals(0, DuskStorageRuntime.storeCreations)
         assertEquals(0, DuskWebViewRuntime.kernelInitializations)
+        assertEquals("安装后台能力插件不得创建 WorkManager", 0, DuskWorkRuntime.workManagerCreations)
     }
 
     @Test
@@ -120,9 +126,10 @@ class DuskBuiltInPluginsTest {
         DuskNetworkRuntime.reset()
         DuskStorageRuntime.reset()
         DuskWebViewRuntime.reset()
+        DuskWorkRuntime.reset()
 
         val snapshot = DuskMVX.initialize(application)
 
-        assertEquals(6, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+        assertEquals(7, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
     }
 }
