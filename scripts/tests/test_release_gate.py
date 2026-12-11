@@ -14,7 +14,7 @@ SPEC = importlib.util.spec_from_file_location("release_gate", Path(__file__).par
 gate = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(gate)
 COMMIT = "a" * 40
-VERSION = "2.0.0-rc01"
+VERSION = "2.0.0"
 COORDINATE = "com.github.asasa868:DuskMVX:" + VERSION
 CHECKS = dict.fromkeys(gate.REQUIRED_CHECKS, "passed")
 
@@ -502,8 +502,9 @@ class ReleaseGateTest(unittest.TestCase):
     def test_manifest_version_must_match_release_version(self):
         self.record()
 
+        # 用 rc 候选的清单去核对正式版，版本不一致必须被拒绝。
         with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.root, self.manifest, COMMIT, "2.0.0")
+            gate.verify_candidate(self.root, self.manifest, COMMIT, "2.0.0-rc01")
 
     @patch.object(gate, "probe_url", return_value=True)
     @patch.object(gate, "urlopen")
