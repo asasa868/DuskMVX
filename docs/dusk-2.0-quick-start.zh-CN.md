@@ -1,15 +1,17 @@
 # DuskMVX 2.0 快速入门与迁移配方
 
-> **适用范围**：`io.github.asasa868:dusk-local:2.0.0-rc01`（2.0 单一制品，命名空间 `com.lzq.dusk`）。`2.0.0-rc01` **尚未发布**；示例默认通过复合构建直接引用仓库内 `:dusk`，发布后只改一个坐标开关。本文所有代码块都同源绑定到仓库内可编译文件。
+> **适用版本**：2.0 单一制品，公开坐标 `com.github.asasa868:DuskMVX:2.0.0`（JitPack），命名空间 `com.lzq.dusk`。示例默认通过复合构建直接引用仓库内 `:dusk`，切到公开制品只改一个坐标开关。本文所有代码块都同源绑定到仓库内可编译文件。
 
 ## 0. 依赖只有一处开关
 
-2.0 只有一个制品，1.x 的 `com.github.asasa868:DuskMVX`、`DawnBridge`、KSP 分类器与插件别名全部移除。示例的唯一切换点在 `examples/wanandroid/gradle.properties`：
+2.0 只有一个制品，公开坐标 `com.github.asasa868:DuskMVX:2.0.0` 与 1.x 共用仓库级坐标，只变版本号；移除的是 `DawnBridge`、`ksp` 分类器、子模块坐标与插件别名。示例的唯一切换点在 `examples/wanandroid/gradle.properties`：
 
-- `duskPublicCoordinate=` 留空：`settings.gradle.kts` 用 `includeBuild("../..")` 把本地坐标替换为 `:dusk` 工程，改框架代码立即生效。
-- 填入公开坐标（M5 发布后为 `io.github.asasa868:dusk-local:2.0.0-rc01`）：示例改为消费固定公开制品，复合构建自动停用。
+- `duskPublicCoordinate=` 留空：`settings.gradle.kts` 用 `includeBuild("../..")` 把替换坐标换成 `:dusk` 工程，改框架代码立即生效；仓库的持续集成验证的就是这一模式。
+- 填入公开坐标 `com.github.asasa868:DuskMVX:2.0.0`：示例改为消费固定公开制品，复合构建自动停用。该模式不在持续集成覆盖范围内，切换后先运行 `:core:verifyPublishedCoordinate` 与一次 Debug 构建，确认解析到的依赖身份。
 
-两个模块都只声明 `duskCoordinate = duskPublicCoordinate.ifBlank { duskLocalCoordinate }`，因此切回本地只需要清空这一行；`:core:verifyPublishedCoordinate` 会分别校验两种模式解析到的真实依赖身份。
+`duskLocalCoordinate=io.github.asasa868:dusk-local:2.0.0` 只是示例本地复合构建的替换坐标，仅出现在 `settings.gradle.kts` 的 `includeBuild` 替换里，任何仓库都不提供这个制品；宿主接入请直接使用公开坐标。
+
+两个模块都只声明 `duskCoordinate = duskPublicCoordinate.ifBlank { duskLocalCoordinate }`，因此切回本地只需要清空这一行；`:core:verifyPublishedCoordinate` 会校验当前模式解析到的依赖身份。
 
 ## 1. 零配置最小启动
 
@@ -164,19 +166,9 @@ class SessionViewModel @Inject constructor(
 ```
 <!-- The following fence is intentionally unbound and compile-fail-exempt. -->
 
-## 6. 从 1.x 迁移对照
+## 6. 从 1.x 升级
 
-| 1.x | 2.0 | 迁移要点 |
-| --- | --- | --- |
-| `DawnBridge.init` / `DawnApplication` | `DuskApplication` + `Dusk` 门面 | 只覆写需要调整的插件，其余保留默认值 |
-| `PageController` 独立使用 | `DuskViewModel` + 组合式 `PageController` | 状态、效果、任务与进程恢复在同一个模型内 |
-| `PageListController` / `RefreshPolicy` | 统一 `FeedState` + 最新获胜/忽略/并行策略 | 取消后在写回前调用 `ensureActive()` |
-| `DawnNetWork` / `IResponseCode` | `DuskNetwork` + `DuskEnvelopeFields` | 信封字段、成功码与空数据由宿主配置 |
-| `PersistentCookieJar` / SharedPreferences | `KeyValueStore` + `EncryptedKeyValueStore`（Tink） | Cookie 与会话走加密存储，设置/历史走 DataStore |
-| Gson 适配器 | kotlinx.serialization | 动态行用 `JsonObject`，模型用 `@Serializable` |
-| `DawnWebView` | `DuskSafeWebView` / `DuskWebViews` | 安全策略、加载回调、字号与图片开关由策略统一控制 |
-| ViewBinding 页面 | `DuskComposeActivity` + `DuskOverlayHost` | 全局提示走 `Dusk.snackbar` / `dialog` / `loading` |
-| `examples/wanandroid/usage` | 已移除 | 可执行用法收敛为唯一示例工程 + 本文配方 |
+1.x 已封版于 1.7.0，与 2.0 不兼容且没有兼容壳；两者包名不同，可以在同一进程内共存并逐项替换。坐标、应用入口、页面模型、网络、存储、Compose、WebView、工具类与测试的逐项映射见[1.7 → 2.0 迁移对照表](dusk-2.0-migration-from-1.7.zh-CN.md)，暂时回退见[回退 1.7.0 指南](dusk-2.0-rollback-to-1.7.zh-CN.md)。
 
 ## 7. JUnit 4 / JUnit 5 测试基座
 
@@ -216,11 +208,11 @@ class DuskTestExtension : BeforeEachCallback, AfterEachCallback {
 ```
 <!-- snippet:end id=recipe.junit5-extension -->
 
-## 8. 验证范围与已知限制
+## 8. 验证范围
 
-- 示例 `:core` 单元测试覆盖信封解析、存储迁移、会话过期、分页并发、进程恢复与上述配方；`:dusk` 五条验证命令全绿。
-- 示例 Debug 与 R8 Release 均在构建机隔离目录完成，Debug 包在 API 26 / API 34 模拟器执行设备回归。
-- `2.0.0-rc01` 尚未发布，公开坐标模式由 `:core:verifyPublishedCoordinate` 做静态身份校验；真正解析公开制品要等 M5 发布。
-- API 37 的 CI 回归需要先推送分支并由负责人授权后触发，本地结果不能替代。
+- 示例 `:core` 单元测试覆盖信封解析、存储迁移、会话过期、分页并发、进程恢复与上述配方；`:dusk` 的单测、Lint、包边界与接口基线在持续集成执行。
+- 示例默认的复合构建模式由持续集成验证；公开坐标模式不在持续集成覆盖范围内，切换后先运行 `:core:verifyPublishedCoordinate` 与一次 Debug 构建确认依赖身份。
+- Android 17（API 37.2）设备回归由发布工作流在持续集成上执行。
+- API 26 是最低声明版本，但未在所有系统版本与厂商 ROM 上做完整设备回归，跨版本单测不能替代真实设备验证。
 
 迁移与回退入口：[1.7 → 2.0 逐项迁移对照表](dusk-2.0-migration-from-1.7.zh-CN.md)｜[从 2.0 回退到 1.7.0](dusk-2.0-rollback-to-1.7.zh-CN.md)｜外部消费夹具 `scripts/fixtures/consumer-2.0`。

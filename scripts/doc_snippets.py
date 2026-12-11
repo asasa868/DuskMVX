@@ -11,17 +11,11 @@ import sys
 import textwrap
 from urllib.parse import unquote
 
-# 1.7 新增且强制全代码块绑定同源锚点的受管文档清单（既有 1.0.1/1.5.0 指南保留原样）
+# 强制全代码块绑定同源锚点的受管文档清单；1.x 用法指南已随 2.0 移除
 DEFAULT_MANAGED_DOCS = [
     "docs/dusk-2.0-quick-start.zh-CN.md",
     "docs/dusk-2.0-migration-from-1.7.zh-CN.md",
     "docs/dusk-2.0-rollback-to-1.7.zh-CN.md",
-    "docs/api/usage/network-envelope-converters.zh-CN.md",
-    "docs/api/usage/room-multidb-migration.zh-CN.md",
-    "docs/api/usage/page-state-task-policy.zh-CN.md",
-    "docs/api/usage/mvvm-mvi-migration.zh-CN.md",
-    "docs/api/usage/page-base-lifecycle.zh-CN.md",
-    "docs/api/usage/high-frequency-utils.zh-CN.md",
 ]
 
 REGION_START_RE = re.compile(r"^\s*//\s*region\s+snippet:([A-Za-z0-9._-]+)\s*$")

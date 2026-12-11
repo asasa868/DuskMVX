@@ -1,14 +1,15 @@
 # 暮光阅读：玩安卓完整业务示例（DuskMVX 2.0）
 
-唯一保留的独立消费者工程，用来验证 2.0 单一制品 `io.github.asasa868:dusk-local:2.0.0-rc01` 的真实业务接入。2.0 尚未发布，默认通过复合构建直接引用仓库内 `:dusk`；切换公开坐标只需改 `gradle.properties` 的一个开关：
+唯一保留的独立消费者工程，用来验证 2.0 单一制品（公开坐标 `com.github.asasa868:DuskMVX:2.0.0`）的真实业务接入。默认通过复合构建直接引用仓库内 `:dusk`；切换公开坐标只需改 `gradle.properties` 的一个开关，其中的 `duskLocalCoordinate` 是复合构建用来替换成 `:dusk` 工程的占位坐标，不是公开制品：
 
 ```properties
-# 留空 = 本地复合构建；填入公开坐标 = 消费固定制品（M5 发布后）
-duskLocalCoordinate=io.github.asasa868:dusk-local:2.0.0-rc01
+# 留空 = 本地复合构建；填入公开坐标（com.github.asasa868:DuskMVX:2.0.0）= 消费固定制品
+# duskLocalCoordinate 只是复合构建的替换坐标，任何仓库都不提供这个制品
+duskLocalCoordinate=io.github.asasa868:dusk-local:2.0.0
 duskPublicCoordinate=
 ```
 
-`settings.gradle.kts` 在开关为空时启用 `includeBuild("../..")`，把本地坐标替换为 `:dusk` 工程；`:core:verifyPublishedCoordinate` 会校验当前模式解析到的真实依赖身份，并禁止混入 1.x 的 `com.github.asasa868:DuskMVX`。
+`settings.gradle.kts` 在开关为空时启用 `includeBuild("../..")`，把替换坐标换成 `:dusk` 工程；`:core:verifyPublishedCoordinate` 会校验当前模式解析到的依赖身份：复合模式不得解析到任何已发布的 `com.github.asasa868:DuskMVX` 归档，公开模式解析到的 `com.github.asasa868:DuskMVX` 模块必须恰好是开关指定的那一条（含版本），其它版本（包括 1.x）都会失败。
 
 ## 功能入口
 
@@ -37,12 +38,11 @@ duskPublicCoordinate=
 
 ## 构建和验证
 
-这是可以单独构建的安卓工程，自带 Gradle 包装器；仓库根也可用 `bash gradlew -p examples/wanandroid ...` 统一走构建机快照。工具链：JDK 21、Gradle 9.9.2、安卓插件 9.5.3、Kotlin 2.4.21、编译平台 37.2、最低平台 26。
+这是可以单独构建的安卓工程，自带 Gradle 包装器；也可以从仓库根用 `bash gradlew -p examples/wanandroid ...` 统一调用。工具链：JDK 21、Gradle 9.9.2、安卓插件 9.5.3、Kotlin 2.4.21、编译平台 37.2、最低平台 26。
 
 ```bash
-# 在仓库根执行，构建机隔离目录与日志由 WBUILD_ROOT / WBUILD_LOG 指定
-WBUILD_ROOT=C:/dev/DuskMVX-v2 WBUILD_LOG="$HOME/.wbuild/session.log" \
-  bash gradlew -p examples/wanandroid \
+# 在仓库根执行
+bash gradlew -p examples/wanandroid \
   :core:verifyPublishedCoordinate :core:testDebugUnitTest \
   :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
 ```

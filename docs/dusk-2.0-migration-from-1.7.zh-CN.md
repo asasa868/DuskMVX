@@ -1,9 +1,9 @@
 # DuskMVX 1.7 → 2.0 逐项迁移对照表
 
-> **适用版本**：公开 `1.7.0`（`com.github.asasa868:DuskMVX:1.7.0`）升级到 2.0 单制品 `com.github.asasa868:DuskMVX:2.0.0-rc01`（本仓库 `PUBLISH_VERSION=2.0.0-rc01`，命名空间 `com.lzq.dusk`）。
+> **适用版本**：公开 `1.7.0`（`com.github.asasa868:DuskMVX:1.7.0`）升级到 2.0 单制品 `com.github.asasa868:DuskMVX:2.0.0`（本仓库 `PUBLISH_VERSION=2.0.0`，命名空间 `com.lzq.dusk`）。
 > **迁移方式**：1.x 已封版于 `1.7.0` 并由 `release/1.x` 冻结维护，负责人已确认豁免 1.8 / 1.9 过渡窗口，因此 2.0 是**破坏性大版本**：没有兼容壳，按下表逐项替换。
 > **同源保证**：本文所有 2.0 代码块都通过 `snippet:begin source=...` 绑定到仓库内真实可编译源码；
-> 迁移示例就是外部消费夹具 `scripts/fixtures/consumer-2.0`，它只声明一条 `com.github.asasa868:DuskMVX:2.0.0-rc01` 依赖，
+> 迁移示例就是外部消费夹具 `scripts/fixtures/consumer-2.0`，它只声明一条 `com.github.asasa868:DuskMVX:2.0.0` 依赖，
 > 由 `python3 scripts/doc_snippets.py --check` 在持续集成中校验 0 漂移。1.x 代码块仅以行内代码出现，不再作为可执行示例。
 
 ## 0. 迁移前检查清单
@@ -18,7 +18,7 @@
 
 | 项目 | 1.7.0 用法 | 2.0 用法 | 差异原因 |
 | --- | --- | --- | --- |
-| 发布坐标 | `implementation("com.github.asasa868:DuskMVX:1.7.0")` | `implementation("com.github.asasa868:DuskMVX:2.0.0-rc01")` | 2.0 全程只发布唯一制品 `:dusk`，不再有模块坐标与 BOM |
+| 发布坐标 | `implementation("com.github.asasa868:DuskMVX:1.7.0")` | `implementation("com.github.asasa868:DuskMVX:2.0.0")` | 仓库级坐标不变，只变版本号；2.0 全程只发布唯一制品 `:dusk`，不再有模块坐标与 BOM |
 | 注解处理 | `ksp("com.github.asasa868:DuskMVX:1.7.0:ksp")` | 无需任何 KSP 依赖 | 删除 `:auto-service-ksp`、`@AutoService` 与 `ServiceLoader` 模块发现，改由 `DuskPlugin` 注册 |
 | 包名 | `com.lzq.dawn.*` | `com.lzq.dusk.*` | 与 1.x 彻底隔离，允许迁移期同进程短时共存、逐项替换 |
 | 最低系统 | `minSdk 26` | `minSdk 26` | 沿用既有 API 26 验证基线，不抬升系统要求 |
@@ -40,7 +40,7 @@ val duskCoordinate = "com.github.asasa868:DuskMVX:${providers.gradleProperty("du
 | 初始化入口 | `DawnBridge.init(application, isDebug)` | `DuskApplication` 自动初始化，或显式 `DuskMVX.initialize(context)` | 去除 674 行全局静态桥与隐式 `FileProvider` 抢跑，初始化幂等且可重置 |
 | 模块装配 | `ModuleApplicationProxy` + `BaseApplicationLifecycle` + `@AutoService` + `ksp` 分类器 | `DuskConfiguration.Builder.install / replace / disable`，宿主实现 `DuskPlugin` | 编译期确定的插件注册表取代运行时 `ServiceLoader`，与 Hilt 无冲突 |
 | 配置粒度 | 全局开关 + 子类覆写 | 「默认全装 + 宿主优先」：不写 `install` 即全部安全默认值，只覆写关心的插件 | 降低接入成本，同时保留 `autoInstallDefaults = false` 全手动模式 |
-| 初始化时机 | 首次 `DawnBridge.init` 立即执行全部初始化 | `InitStage` 两阶段 + `ProcessPolicy`；隐私类插件默认 `DEFERRED`，宿主调用 `Dusk.activateDeferred()` 激活 | 满足隐私合规与冷启动零重 I/O 要求 |
+| 初始化时机 | 首次 `DawnBridge.init` 立即执行全部初始化 | `InitStage` 两阶段 + `ProcessPolicy`；插件默认在启动阶段安装，声明为 `DEFERRED` 的隐私敏感插件由宿主调用 `Dusk.activateDeferred()` 激活 | 隐私敏感能力可推迟到合规时机再初始化，冷启动零重 I/O |
 | 快照诊断 | 无统一入口 | `Dusk.snapshot()` 返回脱敏快照（含 `PluginSource` 与 `durationMs`） | 初始化过程可观测、可在测试中断言 |
 
 <!-- snippet:begin id=migration.application source=scripts/fixtures/consumer-2.0/src/main/java/com/example/dusk/consumer2/ConsumerApplication.kt -->
@@ -236,7 +236,7 @@ fun ArticleReader(url: String) {
 
 ## 9. 测试（testing）
 
-`com.lzq.dusk.testing` 是纯 Kotlin 实现，**不进入生产 POM**：`junit`、`kotlinx-coroutines-test`、Robolectric 都不会被 `:dusk` 传递给宿主，Release 未引用即被 R8 0 字节裁剪。
+`com.lzq.dusk.testing` 是纯 Kotlin 实现，随同一制品发布：生产 POM 不携带 `junit`、`kotlinx-coroutines-test`、Robolectric 等测试库依赖，宿主未引用该包时 R8 会整包裁掉（外部消费夹具实测 `mapping.txt` 中 0 条）。
 
 | 项目 | 1.7.0 用法 | 2.0 用法 | 差异原因 |
 | --- | --- | --- | --- |
@@ -279,7 +279,8 @@ R8 裁剪实测（夹具 Release，`isMinifyEnabled = true`）：
 | `mapping.txt` 中 `com.lzq.dusk.testing` 条目 | 0 |
 | `usage.txt` 中被移除的 `DuskTestHarness` | 出现（已裁剪） |
 | 未引用能力 `DuskSseClient` / `DuskWebSocketClient` / `DuskCustomTabs` | 全部裁剪 |
-| 已使用的 `com.lzq.dusk.Dusk` 门面 | 保留 |
+| 已使用的 `com.lzq.dusk.Dusk` 门面 | 被 R8 内联进调用方后移除，映射里只剩 `R8$$REMOVED$$CLASS` 标记，不作为对照 |
+| 映射到真实类名的 `com.lzq.dusk.` 框架类（裁剪报告可信的对照项） | 保留 63 个 |
 
 ## 11. 硬砍清单与替代路径
 
