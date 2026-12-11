@@ -9,7 +9,7 @@
  */
 package com.lzq.dusk.core
 
-/** 提供当前候选版本，供宿主诊断与版本核对使用。 */
+/** 提供当前版本，供宿主诊断与版本核对使用。 */
 object DuskVersion {
-    const val CURRENT: String = "2.0.0-rc01"
+    const val CURRENT: String = "2.0.0"
 }

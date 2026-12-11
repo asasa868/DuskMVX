@@ -12,7 +12,7 @@ object ProjectConfigs {
     const val compileSdkMinor = 2
     const val targetSdk = 37
     const val versionCode = 4
-    const val versionName = "2.0.0-rc01"
+    const val versionName = "2.0.0"
     const val applicationId = "com.lzq.dusk"
     const val namespace = "com.lzq.dusk"
     const val resourcePrefix = "dusk_"
