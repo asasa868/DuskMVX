@@ -32,6 +32,7 @@ object DuskDefaultPlugins {
         BuiltInPluginIds.NETWORK,
         BuiltInPluginIds.STORAGE,
         BuiltInPluginIds.WEBVIEW,
+        BuiltInPluginIds.WORK,
     ))
 
     /** 返回当前已注册的内置插件实例，顺序稳定且不可修改。 */

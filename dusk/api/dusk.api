@@ -215,6 +215,7 @@ public final class com/lzq/dusk/core/plugin/BuiltInPluginIds {
 	public static final field NETWORK Ljava/lang/String;
 	public static final field STORAGE Ljava/lang/String;
 	public static final field WEBVIEW Ljava/lang/String;
+	public static final field WORK Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/core/plugin/DuskConfiguration {
@@ -2091,5 +2092,170 @@ public final class com/lzq/dusk/webview/tabs/DuskCustomTabs {
 	public static final field INSTANCE Lcom/lzq/dusk/webview/tabs/DuskCustomTabs;
 	public final fun open (Landroid/content/Context;Landroid/net/Uri;Lcom/lzq/dusk/webview/core/DuskWebViewPolicy;)Z
 	public static synthetic fun open$default (Lcom/lzq/dusk/webview/tabs/DuskCustomTabs;Landroid/content/Context;Landroid/net/Uri;Lcom/lzq/dusk/webview/core/DuskWebViewPolicy;ILjava/lang/Object;)Z
+}
+
+public final class com/lzq/dusk/work/DuskDownloadRequest {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Landroid/net/Uri;Ljava/util/Map;Ljava/lang/String;ZZ)V
+	public synthetic fun <init> (Ljava/lang/String;Landroid/net/Uri;Ljava/util/Map;Ljava/lang/String;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Landroid/net/Uri;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Z
+	public final fun component6 ()Z
+	public final fun copy (Ljava/lang/String;Landroid/net/Uri;Ljava/util/Map;Ljava/lang/String;ZZ)Lcom/lzq/dusk/work/DuskDownloadRequest;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/work/DuskDownloadRequest;Ljava/lang/String;Landroid/net/Uri;Ljava/util/Map;Ljava/lang/String;ZZILjava/lang/Object;)Lcom/lzq/dusk/work/DuskDownloadRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowedOverMetered ()Z
+	public final fun getExpectedSha256 ()Ljava/lang/String;
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getResume ()Z
+	public final fun getTarget ()Landroid/net/Uri;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/work/DuskDownloadWorker : androidx/work/CoroutineWorker {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/work/DuskDownloadWorker$Companion;
+	public static final field ERROR_KEY Ljava/lang/String;
+	public static final field PROGRESS_KEY Ljava/lang/String;
+	public static final field TOTAL_KEY Ljava/lang/String;
+	public fun <init> (Landroid/content/Context;Landroidx/work/WorkerParameters;)V
+	public fun doWork (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/work/DuskDownloadWorker$Companion {
+}
+
+public final class com/lzq/dusk/work/DuskForegroundServiceType : java/lang/Enum {
+	public static final field DATA_SYNC Lcom/lzq/dusk/work/DuskForegroundServiceType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/work/DuskForegroundServiceType;
+	public static fun values ()[Lcom/lzq/dusk/work/DuskForegroundServiceType;
+}
+
+public abstract interface class com/lzq/dusk/work/DuskOperationHandler {
+	public abstract fun execute-gIAlu-s (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/work/DuskOperationRequest {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/work/DuskOperationRequest;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/work/DuskOperationRequest;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/work/DuskOperationRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHandlerId ()Ljava/lang/String;
+	public final fun getIdempotencyKey ()Ljava/lang/String;
+	public final fun getPayload ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/work/DuskOperationWorker : androidx/work/CoroutineWorker {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/work/DuskOperationWorker$Companion;
+	public static final field ERROR_KEY Ljava/lang/String;
+	public fun <init> (Landroid/content/Context;Landroidx/work/WorkerParameters;)V
+	public fun doWork (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/work/DuskOperationWorker$Companion {
+}
+
+public final class com/lzq/dusk/work/DuskPendingOperation {
+	public static final field $stable I
+	public fun <init> (Ljava/util/UUID;Ljava/lang/String;Lcom/lzq/dusk/work/DuskWorkState;I)V
+	public final fun component1 ()Ljava/util/UUID;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/lzq/dusk/work/DuskWorkState;
+	public final fun component4 ()I
+	public final fun copy (Ljava/util/UUID;Ljava/lang/String;Lcom/lzq/dusk/work/DuskWorkState;I)Lcom/lzq/dusk/work/DuskPendingOperation;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/work/DuskPendingOperation;Ljava/util/UUID;Ljava/lang/String;Lcom/lzq/dusk/work/DuskWorkState;IILjava/lang/Object;)Lcom/lzq/dusk/work/DuskPendingOperation;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAttemptCount ()I
+	public final fun getId ()Ljava/util/UUID;
+	public final fun getIdempotencyKey ()Ljava/lang/String;
+	public final fun getState ()Lcom/lzq/dusk/work/DuskWorkState;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/work/DuskWork {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/work/DuskWork;
+	public final fun cancel (Ljava/util/UUID;)V
+	public final fun cancelAll ()V
+	public final fun enqueueDownload (Lcom/lzq/dusk/work/DuskDownloadRequest;)Ljava/util/UUID;
+	public final fun enqueueOperation (Lcom/lzq/dusk/work/DuskOperationRequest;)Ljava/util/UUID;
+	public final fun getConfiguration ()Landroidx/work/Configuration;
+	public final fun getPendingOperations ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun registerHandler (Ljava/lang/String;Lcom/lzq/dusk/work/DuskOperationHandler;)V
+}
+
+public final class com/lzq/dusk/work/DuskWorkException : java/lang/IllegalStateException {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class com/lzq/dusk/work/DuskWorkRuntime {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/work/DuskWorkRuntime;
+	public final fun getWorkManagerCreations ()I
+	public final fun isInstalled ()Z
+	public final fun reset ()V
+}
+
+public final class com/lzq/dusk/work/DuskWorkState : java/lang/Enum {
+	public static final field BLOCKED Lcom/lzq/dusk/work/DuskWorkState;
+	public static final field CANCELLED Lcom/lzq/dusk/work/DuskWorkState;
+	public static final field ENQUEUED Lcom/lzq/dusk/work/DuskWorkState;
+	public static final field FAILED Lcom/lzq/dusk/work/DuskWorkState;
+	public static final field RUNNING Lcom/lzq/dusk/work/DuskWorkState;
+	public static final field SUCCEEDED Lcom/lzq/dusk/work/DuskWorkState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/work/DuskWorkState;
+	public static fun values ()[Lcom/lzq/dusk/work/DuskWorkState;
+}
+
+public final class com/lzq/dusk/work/WorkConfig {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun getEnabled ()Z
+	public final fun getForegroundServiceType ()Lcom/lzq/dusk/work/DuskForegroundServiceType;
+	public final fun getMaxDownloadRetries ()I
+	public final fun getNotificationChannelId ()Ljava/lang/String;
+	public final fun getNotificationChannelName ()Ljava/lang/String;
+	public final fun getOperationMaxAttempts ()I
+	public final fun getProgressNotificationEnabled ()Z
+	public final fun getSmallIcon ()I
+	public final fun setEnabled (Z)V
+	public final fun setForegroundServiceType (Lcom/lzq/dusk/work/DuskForegroundServiceType;)V
+	public final fun setMaxDownloadRetries (I)V
+	public final fun setNotificationChannelId (Ljava/lang/String;)V
+	public final fun setNotificationChannelName (Ljava/lang/String;)V
+	public final fun setOperationMaxAttempts (I)V
+	public final fun setProgressNotificationEnabled (Z)V
+	public final fun setSmallIcon (I)V
+}
+
+public final class com/lzq/dusk/work/WorkPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/work/WorkPlugin;
+	public fun createConfig ()Lcom/lzq/dusk/work/WorkConfig;
+	public synthetic fun createConfig ()Ljava/lang/Object;
+	public fun getDependencies ()Ljava/util/Set;
+	public fun getId ()Ljava/lang/String;
+	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
+	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
+	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/work/WorkConfig;)V
+	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
 }
 

@@ -17,4 +17,5 @@ object BuiltInPluginIds {
     const val NETWORK: String = "network"
     const val STORAGE: String = "storage"
     const val WEBVIEW: String = "webview"
+    const val WORK: String = "work"
 }
