@@ -1,0 +1,128 @@
+/**
+ * @projectName com.lzq.dusk
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/11 03:36
+ * @version 2.0.0
+ * @description: 根包内置插件装配测试
+ *
+ * 验证 `Network` / `Storage` / `WebView` 三个能力插件随默认全装登记，
+ * 安装阶段只冻结配置且冷启动零客户端、零磁盘、零内核触碰。
+ */
+package com.lzq.dusk
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.core.BuiltInPluginIds
+import com.lzq.dusk.core.CorePlugin
+import com.lzq.dusk.core.DuskContainer
+import com.lzq.dusk.core.PluginInstallState
+import com.lzq.dusk.core.PluginSource
+import com.lzq.dusk.network.DuskNetworkRuntime
+import com.lzq.dusk.network.NetworkPlugin
+import com.lzq.dusk.storage.DuskStorageRuntime
+import com.lzq.dusk.storage.StoragePlugin
+import com.lzq.dusk.webview.DuskWebViewRuntime
+import com.lzq.dusk.webview.WebViewPlugin
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class DuskBuiltInPluginsTest {
+    private lateinit var application: Application
+
+    @Before
+    fun setUp() {
+        DuskContainer.reset()
+        DuskNetworkRuntime.reset()
+        DuskStorageRuntime.reset()
+        DuskWebViewRuntime.reset()
+        application = ApplicationProvider.getApplicationContext()
+    }
+
+    @After
+    fun tearDown() {
+        DuskContainer.reset()
+        DuskNetworkRuntime.reset()
+        DuskStorageRuntime.reset()
+        DuskWebViewRuntime.reset()
+    }
+
+    @Test
+    fun zeroConfigInitializationInstallsAllSixCapabilityPlugins() {
+        val snapshot = DuskMVX.initialize(application)
+
+        listOf(
+            BuiltInPluginIds.NETWORK,
+            BuiltInPluginIds.STORAGE,
+            BuiltInPluginIds.WEBVIEW,
+        ).forEach { id ->
+            val plugin = snapshot.plugins.getValue(id)
+            assertEquals(PluginSource.DEFAULT, plugin.source)
+            assertEquals(PluginInstallState.INSTALLED, plugin.state)
+        }
+        assertEquals(6, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+
+        assertTrue(DuskNetworkRuntime.isInstalled)
+        assertTrue(DuskStorageRuntime.isInstalled)
+        assertTrue(DuskWebViewRuntime.isInstalled)
+
+        assertEquals(0, DuskNetworkRuntime.clientInitializations)
+        assertEquals(0, DuskStorageRuntime.storeCreations)
+        assertEquals(0, DuskWebViewRuntime.kernelInitializations)
+    }
+
+    @Test
+    fun hostCanOverrideNetworkConfiguration() {
+        val snapshot = DuskMVX.initialize(application) {
+            install(NetworkPlugin) { baseUrl = "https://api.example.com" }
+        }
+
+        assertEquals(PluginSource.HOST_OVERRIDE, snapshot.plugins.getValue(BuiltInPluginIds.NETWORK).source)
+        assertEquals("https://api.example.com", DuskNetworkRuntime.network().configuration.baseUrl)
+        assertEquals(0, DuskNetworkRuntime.clientInitializations)
+        DuskNetworkRuntime.network().client
+        assertEquals(1, DuskNetworkRuntime.clientInitializations)
+    }
+
+    @Test
+    fun hostCanDisableCapabilityPlugin() {
+        val snapshot = DuskMVX.initialize(application) { disable(WebViewPlugin) }
+
+        assertEquals(PluginInstallState.DISABLED, snapshot.plugins.getValue(BuiltInPluginIds.WEBVIEW).state)
+        assertFalse(DuskWebViewRuntime.isInstalled)
+        assertTrue(DuskNetworkRuntime.isInstalled)
+    }
+
+    @Test
+    fun manualModeInstallsOnlyExplicitPlugins() {
+        val snapshot = DuskMVX.initialize(application) {
+            autoInstallDefaults = false
+            install(CorePlugin)
+            install(StoragePlugin)
+        }
+
+        assertEquals(listOf(BuiltInPluginIds.CORE, BuiltInPluginIds.STORAGE), snapshot.plugins.keys.toList())
+        assertEquals(PluginSource.HOST_CUSTOM, snapshot.plugins.getValue(BuiltInPluginIds.STORAGE).source)
+        assertTrue(DuskStorageRuntime.isInstalled)
+        assertFalse(DuskNetworkRuntime.isInstalled)
+    }
+
+    @Test
+    fun registrationSurvivesContainerResetAndReinitialization() {
+        DuskMVX.initialize(application)
+        DuskContainer.reset()
+        DuskNetworkRuntime.reset()
+        DuskStorageRuntime.reset()
+        DuskWebViewRuntime.reset()
+
+        val snapshot = DuskMVX.initialize(application)
+
+        assertEquals(6, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+    }
+}

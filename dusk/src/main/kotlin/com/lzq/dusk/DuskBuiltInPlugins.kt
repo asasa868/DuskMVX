@@ -1,0 +1,31 @@
+/**
+ * @projectName com.lzq.dusk
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/11 03:26
+ * @version 2.0.0
+ * @description: 根包内置插件装配
+ *
+ * 内核包不能反向导入上层能力包，因此由根包在初始化前把 `Network`、`Storage`、
+ * `WebView` 三个懒插件登记进内核默认注册表；登记只追加实例，不执行安装动作。
+ */
+package com.lzq.dusk
+
+import com.lzq.dusk.core.DuskDefaultPlugins
+import com.lzq.dusk.core.DuskPlugin
+import com.lzq.dusk.network.NetworkPlugin
+import com.lzq.dusk.storage.StoragePlugin
+import com.lzq.dusk.webview.WebViewPlugin
+
+/** 根包内置插件登记器。 */
+internal object DuskBuiltInPlugins {
+    private val capabilityPlugins: List<DuskPlugin<*>> = listOf(NetworkPlugin, StoragePlugin, WebViewPlugin)
+
+    /** 幂等登记上层能力包插件；已存在的同 id 插件不会被重复追加。 */
+    fun ensureRegistered() {
+        capabilityPlugins.forEach { plugin ->
+            if (DuskDefaultPlugins.find(plugin.id) == null) {
+                DuskDefaultPlugins.register(plugin)
+            }
+        }
+    }
+}
