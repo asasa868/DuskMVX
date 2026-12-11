@@ -78,26 +78,36 @@ jobs:
       - name: 安装项目固定 Android 工具
         run: |
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
-      - name: 发布 2.0 单坐标到 mavenLocal
+      - name: 发布单坐标到 mavenLocal（版本取自 PUBLISH_VERSION）
         run: |
           set -euo pipefail
           version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
           bash gradlew :dusk:publishReleasePublicationToMavenLocal \
             -PPUBLISH_GROUP_ID=com.github.asasa868 -PPUBLISH_ARTIFACT_ID=DuskMVX -PPUBLISH_VERSION="$version" \
             --no-daemon --stacktrace
-      - name: 外部消费夹具 Debug、R8 与裁剪取证
+      - name: 外部消费夹具 2.0 Debug、R8 与裁剪取证
         run: |
           set -euo pipefail
           version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
           bash gradlew --project-dir scripts/fixtures/consumer-2.0 -PduskVersion="$version" \
             testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
             verifyConsumerProguard verifyR8Trimming --no-daemon --stacktrace
+      - name: 外部消费夹具 2.1 Debug、R8 与裁剪取证
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
+          bash gradlew --project-dir scripts/fixtures/consumer-2.1 -PduskVersion="$version" \
+            testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
+            verifyConsumerProguard verifyR8Trimming --no-daemon --stacktrace
       - name: 保存消费者证据
         uses: actions/upload-artifact@v4
         with:
-          name: consumer-2.0-evidence
+          name: consumer-evidence
           path: |
             scripts/fixtures/consumer-2.0/build/reports/
             scripts/fixtures/consumer-2.0/build/test-results/
             scripts/fixtures/consumer-2.0/build/outputs/mapping/release/
+            scripts/fixtures/consumer-2.1/build/reports/
+            scripts/fixtures/consumer-2.1/build/test-results/
+            scripts/fixtures/consumer-2.1/build/outputs/mapping/release/
           if-no-files-found: error
