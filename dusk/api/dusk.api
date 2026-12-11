@@ -64,6 +64,12 @@ public final class com/lzq/dusk/DuskMVX {
 	public final fun snapshot ()Lcom/lzq/dusk/core/plugin/DuskInitializationSnapshot;
 }
 
+public final class com/lzq/dusk/DuskUpdate {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/DuskUpdate;
+	public final fun updater (Lcom/lzq/dusk/core/update/DuskUpdateSource;)Lcom/lzq/dusk/core/update/DuskUpdater;
+}
+
 public abstract class com/lzq/dusk/compose/activity/DuskComposeActivity : androidx/activity/ComponentActivity, androidx/activity/result/ActivityResultCaller {
 	public static final field $stable I
 	public fun <init> ()V
@@ -1017,14 +1023,6 @@ public final class com/lzq/dusk/core/update/DuskUpdater$Companion {
 	public final fun defaultDirectory (Landroid/content/Context;)Ljava/io/File;
 }
 
-public final class com/lzq/dusk/core/update/HttpUrlConnectionUpdateDownloader : com/lzq/dusk/core/update/DuskUpdateDownloader {
-	public static final field $stable I
-	public fun <init> ()V
-	public fun <init> (II)V
-	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun download (Ljava/lang/String;Ljava/io/File;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
 public final class com/lzq/dusk/core/util/DefaultDuskDispatchers : com/lzq/dusk/core/util/DuskDispatchers {
 	public static final field $stable I
 	public fun <init> ()V
@@ -1299,6 +1297,18 @@ public final class com/lzq/dusk/network/http/DuskNetworkTimeouts {
 	public final fun getWrite-UwyO8pc ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/network/http/DuskOkHttpUpdateDownloader : com/lzq/dusk/core/update/DuskUpdateDownloader {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/network/http/DuskOkHttpUpdateDownloader$Companion;
+	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function0;II)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun download (Ljava/lang/String;Ljava/io/File;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/network/http/DuskOkHttpUpdateDownloader$Companion {
 }
 
 public final class com/lzq/dusk/network/http/DuskTokenAuthenticator {

@@ -73,7 +73,8 @@ internal class AndroidDuskArchiveInspector(
  *
  * @param context 任意上下文，内部只保留应用上下文，不持有页面。
  * @param source 更新来源。
- * @param downloader 下载实现，默认使用 JDK `HttpURLConnection`。
+ * @param downloader 下载实现；框架默认实现见 `network` 包的 `DuskOkHttpUpdateDownloader`，
+ * 根包便捷入口为 `DuskUpdate.updater(source)`。
  * @param directory 安装包暂存目录，默认 `cacheDir/dusk-update`。
  * @param clock 时间读取实现，用于记录最近一次查询与下载时间。
  */
@@ -98,18 +99,18 @@ class DuskUpdater internal constructor(
     private var lastDownload: Long? = null
 
     /**
-     * 创建使用默认下载器、默认暂存目录与容器时钟的更新编排器。
+     * 创建使用指定下载器、默认暂存目录与容器时钟的更新编排器。
      *
      * @param context 任意上下文，内部转为应用上下文。
      * @param source 更新来源。
-     * @param downloader 下载实现，默认使用 [HttpUrlConnectionUpdateDownloader]。
+     * @param downloader 下载实现，必填；框架默认实现为 `network` 包的 `DuskOkHttpUpdateDownloader`。
      * @param directory 安装包暂存目录，默认 [defaultDirectory]。
      * @param clock 时间读取实现，默认取当前容器配置。
      */
     constructor(
         context: Context,
         source: DuskUpdateSource,
-        downloader: DuskUpdateDownloader = HttpUrlConnectionUpdateDownloader(),
+        downloader: DuskUpdateDownloader,
         directory: File = defaultDirectory(context),
         clock: DuskClock = DuskContainer.current().clock,
     ) : this(

@@ -1,19 +1,22 @@
 /**
- * @projectName com.lzq.dusk
+ * @projectName com.lzq.dusk.network
  * @author Lzq
- * @date : Created by Lzq on 2026/12/11 19:00
+ * @date : Created by Lzq on 2026/12/11 22:35
  * @version 2.1.0
- * @description: HttpURLConnection 默认下载实现测试
+ * @description: OkHttp 安装包下载实现测试
  *
- * 通过真实 MockWebServer 覆盖完整写入、HTTP 失败清理、进度单调递增、
- * 回调异常清理与协程取消时断开连接并删除半截文件。
+ * 通过真实 MockWebServer 覆盖完整写入与进度单调、总长度上报、非 2xx 抛错并清理、
+ * 回调异常清理、协程取消时取消请求并删除半截文件、非法地址校验。
  */
-package com.lzq.dusk.core.update
+package com.lzq.dusk.network.http
 
+import com.lzq.dusk.core.update.DuskUpdateError
+import com.lzq.dusk.core.update.DuskUpdateException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -28,12 +31,13 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-class DuskUpdateDownloaderTest {
+class DuskOkHttpUpdateDownloaderTest {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
 
     private lateinit var server: MockWebServer
-    private val downloader = HttpUrlConnectionUpdateDownloader(
+    private val downloader = DuskOkHttpUpdateDownloader(
+        clientProvider = { OkHttpClient() },
         connectTimeoutMillis = 5_000,
         readTimeoutMillis = 5_000,
     )
@@ -67,6 +71,22 @@ class DuskUpdateDownloaderTest {
     }
 
     @Test
+    fun reportsNullTotalWhenServerOmitsContentLength() = runBlocking {
+        val body = "chunked-update-payload"
+        server.enqueue(MockResponse().setChunkedBody(body, 4))
+        val target = File(temporaryFolder.newFolder("chunked"), "app.apk")
+        val totals = mutableListOf<Long?>()
+
+        downloader.download(server.url("/app.apk").toString(), target) { _, total ->
+            totals += total
+        }
+
+        assertTrue("必须上报过进度", totals.isNotEmpty())
+        assertTrue("长度未知时总量必须为空", totals.all { it == null })
+        assertEquals(body, target.readText())
+    }
+
+    @Test
     fun httpErrorFailsWithDownloadReasonAndDeletesTarget() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(503))
         val target = File(temporaryFolder.newFolder("http-error"), "app.apk")
@@ -77,6 +97,19 @@ class DuskUpdateDownloaderTest {
 
         assertTrue("应抛出更新异常", error is DuskUpdateException)
         assertEquals("HTTP 错误应归类为下载失败", DuskUpdateError.DOWNLOAD_FAILED, (error as DuskUpdateException).reason)
+        assertFalse("失败后不得留下文件", target.exists())
+    }
+
+    @Test
+    fun invalidUrlFailsWithDownloadReason() = runBlocking {
+        val target = File(temporaryFolder.newFolder("invalid-url"), "app.apk")
+
+        val error = runCatching {
+            downloader.download("not-a-valid-url", target) { _, _ -> }
+        }.exceptionOrNull()
+
+        assertTrue("地址非法应抛出更新异常", error is DuskUpdateException)
+        assertEquals(DuskUpdateError.DOWNLOAD_FAILED, (error as DuskUpdateException).reason)
         assertFalse("失败后不得留下文件", target.exists())
     }
 
@@ -95,7 +128,7 @@ class DuskUpdateDownloaderTest {
     }
 
     @Test
-    fun cancellationDisconnectsAndDeletesPartialFile() = runBlocking {
+    fun cancellationCancelsCallAndDeletesPartialFile() = runBlocking {
         server.enqueue(
             MockResponse()
                 .setBody("z".repeat(128 * 1024))
