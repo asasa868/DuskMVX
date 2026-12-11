@@ -2,7 +2,7 @@
 
 [![](https://jitpack.io/v/asasa868/DuskMVX.svg)](https://jitpack.io/#asasa868/DuskMVX)
 
-DuskMVX 2.1 是面向 Android 的 Compose + Kotlin + 协程开发框架（**2.1.0 开发中**，当前公开版本仍为 2.0.0）。整个框架只发布一个制品 `com.github.asasa868:DuskMVX`，页面以多 Activity + Compose 组织，初始化采用插件式装配：内置插件默认全部添加并使用安全默认值，宿主只覆写需要调整的部分。2.1 新增离线优先资源、指数退避重试、多来源功能开关、应用内安全更新与后台下载 / 离线队列，公开包按能力子域重排。
+DuskMVX 2.1 是面向 Android 的 Compose + Kotlin + 协程开发框架（**2.1.0 已发布**，公开坐标 `com.github.asasa868:DuskMVX:2.1.0`）。整个框架只发布一个制品 `com.github.asasa868:DuskMVX`，页面以多 Activity + Compose 组织，初始化采用插件式装配：内置插件默认全部添加并使用安全默认值，宿主只覆写需要调整的部分。2.1 新增离线优先资源、指数退避重试、多来源功能开关、应用内安全更新与后台下载 / 离线队列，公开包按能力子域重排。
 
 - 包名 `com.lzq.dusk.*`，最低系统 API 26。
 - 一次接入即获得初始化、日志、崩溃、网络、存储、WebView 六类内置能力，不需要 KSP、注解处理器或模块代理。
@@ -56,7 +56,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.github.asasa868:DuskMVX:2.0.0")
+    implementation("com.github.asasa868:DuskMVX:2.1.0")
 }
 ```
 

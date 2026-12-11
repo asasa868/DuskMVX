@@ -126,13 +126,13 @@ python3 scripts/release_gate.py central \
 - 公开 AAR SHA-256：`9b8e782f6c2117d7fb48d46c324b703e58d28c84d9d7fb3765bf056ea114c78c`（567949 字节）；`-sources.jar` 120938 字节，二者与 JitPack 逐字节一致；JitPack 不提供 `.module`（HTTP 404），消费端回退到 POM；POM 27 条直接依赖与候选一致。
 - 暮光阅读默认依赖已切至公开 `2.0.0`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
-### 2.1.0 — 待发布（rc01 验证中）
+### 2.1.0 — 2026-12-12
 
-- 状态：**待发布（rc01 验证中）**（占位记录，发布时补全；在正式发布前不得把本段当作已发布事实）。
-- 目标坐标：`com.github.asasa868:DuskMVX:2.1.0`（JitPack），待发布。
-- 发布前须完成：2.1.0 已升为正式版本号，`PUBLISH_VERSION` 与 `DuskVersion.CURRENT` 均为 `2.1.0`；`scripts/fixtures/consumer-2.0` 与 `scripts/fixtures/consumer-2.1` 两个夹具全部通过；`verifyCandidate` 的 Maven 与 JitPack 两种形态通过；Android 17（API 37.2）设备回归通过。
-- 发布后待填：标签与提交 SHA、公开 AAR SHA-256 与字节数、`-sources.jar` 字节数、JitPack 产物校验结果。
-- 发布后必须回填：`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate=com.github.asasa868:DuskMVX:2.1.0`。
+- 公开坐标 `com.github.asasa868:DuskMVX:2.1.0`（JitPack）；发布于 2026-12-11T16:46:44Z（北京时间 2026-12-12 00:46），标签 `2.1.0` 指向提交 `5574108`。
+- 发布前以同提交候选通过全部门禁：持续集成（library / examples / consumer）与发布工作流的候选作业均通过，含 Android 17（API 37.2）设备回归。
+- 公开 AAR SHA-256：`781ddd0f9f338404bc97de4f963d0d84172cdc2c33a183c8b099d85a4a3d7f80`（733418 字节）；`-sources.jar` 174008 字节，SHA-256 `1c5f73e514094011c723b63c77e922a5ef7e620e81f04cee653380ac66860653`；二者与 JitPack 逐字节一致；JitPack 不提供 `.module`（HTTP 404），消费端回退到 POM；POM 28 条直接依赖与候选一致。
+- 本轮为标签规则集新形态（保护删除 / 更新、不拦截创建）下的首次发布，标签创建一次通过，未走恢复流程。
+- 暮光阅读默认依赖已回填公开 `2.1.0`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
 ### 2.0.0-rc01 — 2026-12-11
 

@@ -1,6 +1,6 @@
 # DuskMVX 2.1 离线优先、应用内更新与后台任务
 
-> **适用版本**：2.1（开发中）。制品与 2.0 相同，仍为唯一坐标 `com.github.asasa868:DuskMVX`，命名空间 `com.lzq.dusk`。当前 `PUBLISH_VERSION` 为 `2.1.0`；示例工程通过 `includeBuild` 消费仓库内 `:dusk`。
+> **适用版本**：2.1（已发布）。制品与 2.0 相同，仍为唯一坐标 `com.github.asasa868:DuskMVX`，命名空间 `com.lzq.dusk`。当前 `PUBLISH_VERSION` 为 `2.1.0`；示例工程默认解析公开 `2.1.0`，本地源码开发时清空 `duskPublicCoordinate` 即回到 `includeBuild` 复合构建。
 >
 > 本文所有 Kotlin 代码块都同源绑定到可编译的[外部消费夹具](../scripts/fixtures/consumer-2.1/)，由 `python3 scripts/doc_snippets.py --check` 在持续集成中校验；手动修改文档代码块会直接失败。
 
