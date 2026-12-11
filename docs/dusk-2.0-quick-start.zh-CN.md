@@ -1,13 +1,13 @@
 # DuskMVX 2.0 快速入门与迁移配方
 
-> **适用版本**：2.0 单一制品，公开坐标 `com.github.asasa868:DuskMVX:2.0.0`（JitPack），命名空间 `com.lzq.dusk`。示例默认通过复合构建直接引用仓库内 `:dusk`，切到公开制品只改一个坐标开关。本文所有代码块都同源绑定到仓库内可编译文件。
+> **适用版本**：2.0 单一制品，公开坐标 `com.github.asasa868:DuskMVX:2.0.0`（JitPack），命名空间 `com.lzq.dusk`。示例默认消费公开制品；把 `duskPublicCoordinate` 留空可切回仓库内 `:dusk` 的复合构建。本文所有代码块都同源绑定到仓库内可编译文件。
 
 ## 0. 依赖只有一处开关
 
 2.0 只有一个制品，公开坐标 `com.github.asasa868:DuskMVX:2.0.0` 与 1.x 共用仓库级坐标，只变版本号；移除的是 `DawnBridge`、`ksp` 分类器、子模块坐标与插件别名。示例的唯一切换点在 `examples/wanandroid/gradle.properties`：
 
-- `duskPublicCoordinate=` 留空：`settings.gradle.kts` 用 `includeBuild("../..")` 把替换坐标换成 `:dusk` 工程，改框架代码立即生效；仓库的持续集成验证的就是这一模式。
-- 填入公开坐标 `com.github.asasa868:DuskMVX:2.0.0`：示例改为消费固定公开制品，复合构建自动停用。该模式不在持续集成覆盖范围内，切换后先运行 `:core:verifyPublishedCoordinate` 与一次 Debug 构建，确认解析到的依赖身份。
+- `duskPublicCoordinate=com.github.asasa868:DuskMVX:2.0.0`（示例默认值）：示例消费固定公开制品，复合构建自动停用；仓库的持续集成验证的就是这一模式。
+- 留空 `duskPublicCoordinate=`：`settings.gradle.kts` 用 `includeBuild("../..")` 把替换坐标换成 `:dusk` 工程，改框架代码立即生效，供修改框架代码时使用。
 
 `duskLocalCoordinate=io.github.asasa868:dusk-local:2.0.0` 只是示例本地复合构建的替换坐标，仅出现在 `settings.gradle.kts` 的 `includeBuild` 替换里，任何仓库都不提供这个制品；宿主接入请直接使用公开坐标。
 
@@ -211,7 +211,7 @@ class DuskTestExtension : BeforeEachCallback, AfterEachCallback {
 ## 8. 验证范围
 
 - 示例 `:core` 单元测试覆盖信封解析、存储迁移、会话过期、分页并发、进程恢复与上述配方；`:dusk` 的单测、Lint、包边界与接口基线在持续集成执行。
-- 示例默认的复合构建模式由持续集成验证；公开坐标模式不在持续集成覆盖范围内，切换后先运行 `:core:verifyPublishedCoordinate` 与一次 Debug 构建确认依赖身份。
+- 示例默认的公开坐标模式由持续集成验证；改框架代码时把 `duskPublicCoordinate` 留空切到复合构建，该模式不在持续集成覆盖范围内，切换后先运行 `:core:verifyPublishedCoordinate` 与一次 Debug 构建确认依赖身份。
 - Android 17（API 37.2）设备回归由发布工作流在持续集成上执行。
 - API 26 是最低声明版本，但未在所有系统版本与厂商 ROM 上做完整设备回归，跨版本单测不能替代真实设备验证。
 

@@ -142,7 +142,7 @@ override fun content() {
 
 它同时是 2.0 配方的可执行来源：单层 `DuskApplication`、`DuskComposeActivity` 与自适应 Compose 布局、`DuskNetwork` 执行接口、Coil 3 复用宿主 `OkHttpClient`、`DuskSafeWebView` 阅读页与 JUnit 4/5 测试基座。
 
-示例默认通过复合构建引用仓库内 `:dusk`；在 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 填入 `com.github.asasa868:DuskMVX:2.0.0` 后改为消费公开制品。构建与验证：
+示例默认消费公开 `2.0.0` 制品，持续集成的 examples 任务按这一模式验证；把 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 留空则切回仓库内 `:dusk` 的复合构建，供修改框架代码时使用。构建与验证：
 
 ```bash
 bash gradlew -p examples/wanandroid \
@@ -159,7 +159,7 @@ bash gradlew -p examples/wanandroid \
 | 任务 | 内容 |
 | --- | --- |
 | library | `:dusk` 单测、Lint、Release 组装、包边界、二进制接口基线、`buildSrc` 单测；候选制品的 Maven 与 JitPack 两种形态校验；脚本单测与文档同源校验 |
-| examples | 暮光阅读复合构建模式下的依赖身份校验、`:core` 单测与 Debug / Release 组装 |
+| examples | 暮光阅读公开坐标模式（示例默认）下的依赖身份校验、`:core` 单测与 Debug / Release 组装 |
 | consumer | 把单坐标发布到本地仓库，外部消费夹具执行单测、Debug、R8 Release、单坐标、POM 依赖树、消费者混淆规则与 R8 裁剪取证 |
 
 发布走受控工作流：先完成候选制品、设备回归与外部消费验证，经 `release` 环境人工审核后才创建同提交标签，并校验 JitPack 的 `.pom` / `.aar` / `-sources.jar` 可下载，随后创建 GitHub Release。发布步骤与渠道记录见[发布执行手册](docs/release.md)。

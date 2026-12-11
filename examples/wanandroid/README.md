@@ -1,12 +1,12 @@
 # 暮光阅读：玩安卓完整业务示例（DuskMVX 2.0）
 
-唯一保留的独立消费者工程，用来验证 2.0 单一制品（公开坐标 `com.github.asasa868:DuskMVX:2.0.0`）的真实业务接入。默认通过复合构建直接引用仓库内 `:dusk`；切换公开坐标只需改 `gradle.properties` 的一个开关，其中的 `duskLocalCoordinate` 是复合构建用来替换成 `:dusk` 工程的占位坐标，不是公开制品：
+唯一保留的独立消费者工程，用来验证 2.0 单一制品（公开坐标 `com.github.asasa868:DuskMVX:2.0.0`）的真实业务接入。默认消费公开制品；把 `gradle.properties` 的 `duskPublicCoordinate` 留空则改为复合构建直接引用仓库内 `:dusk`（改框架代码时用），其中的 `duskLocalCoordinate` 是复合构建用来替换成 `:dusk` 工程的占位坐标，不是公开制品：
 
 ```properties
-# 留空 = 本地复合构建；填入公开坐标（com.github.asasa868:DuskMVX:2.0.0）= 消费固定制品
+# 默认消费公开坐标（com.github.asasa868:DuskMVX:2.0.0）；留空 = 本地复合构建
 # duskLocalCoordinate 只是复合构建的替换坐标，任何仓库都不提供这个制品
 duskLocalCoordinate=io.github.asasa868:dusk-local:2.0.0
-duskPublicCoordinate=
+duskPublicCoordinate=com.github.asasa868:DuskMVX:2.0.0
 ```
 
 `settings.gradle.kts` 在开关为空时启用 `includeBuild("../..")`，把替换坐标换成 `:dusk` 工程；`:core:verifyPublishedCoordinate` 会校验当前模式解析到的依赖身份：复合模式不得解析到任何已发布的 `com.github.asasa868:DuskMVX` 归档，公开模式解析到的 `com.github.asasa868:DuskMVX` 模块必须恰好是开关指定的那一条（含版本），其它版本（包括 1.x）都会失败。

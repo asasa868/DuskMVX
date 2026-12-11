@@ -115,8 +115,10 @@ python3 scripts/release_gate.py central \
 
 ### 2.0.0 — 2026-12-11
 
-- 公开坐标 `com.github.asasa868:DuskMVX:2.0.0`（JitPack）。
-- 正式版随 2.0.0 发布提交发布；发布前以同提交候选通过全部门禁。
+- 公开坐标 `com.github.asasa868:DuskMVX:2.0.0`（JitPack）；发布于 2026-12-11T09:00:41Z，标签 `2.0.0` 指向提交 `ecce463`。
+- 发布前以同提交候选通过全部门禁：持续集成（library / examples / consumer）与发布工作流的候选作业均通过，含 Android 17（API 37.2）设备回归。
+- 公开 AAR SHA-256：`9b8e782f6c2117d7fb48d46c324b703e58d28c84d9d7fb3765bf056ea114c78c`（567949 字节）；`-sources.jar` 120938 字节，二者与 JitPack 逐字节一致；JitPack 不提供 `.module`（HTTP 404），消费端回退到 POM；POM 27 条直接依赖与候选一致。
+- 暮光阅读默认依赖已切至公开 `2.0.0`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
 ### 2.0.0-rc01 — 2026-12-11
 
