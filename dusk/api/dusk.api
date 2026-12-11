@@ -628,6 +628,31 @@ public class com/lzq/dusk/core/DuskViewModel : androidx/lifecycle/ViewModel {
 	public final fun updateState (Lkotlin/jvm/functions/Function1;)V
 }
 
+public abstract interface class com/lzq/dusk/core/FeatureFlagSource {
+	public abstract fun fetch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/lzq/dusk/core/FeatureFlagStore {
+	public abstract fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun write (Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/core/FeatureFlags {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Ljava/util/Map;Lcom/lzq/dusk/core/FeatureFlagStore;Lcom/lzq/dusk/core/FeatureFlagSource;Lcom/lzq/dusk/core/DuskClock;)V
+	public synthetic fun <init> (Ljava/util/Map;Lcom/lzq/dusk/core/FeatureFlagStore;Lcom/lzq/dusk/core/FeatureFlagSource;Lcom/lzq/dusk/core/DuskClock;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun boolean (Ljava/lang/String;Z)Z
+	public static synthetic fun boolean$default (Lcom/lzq/dusk/core/FeatureFlags;Ljava/lang/String;ZILjava/lang/Object;)Z
+	public final fun getValues ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun lastRefreshAtMillis ()Ljava/lang/Long;
+	public final fun load (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun override (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun refresh-IoAF18A (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun string (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public static synthetic fun string$default (Lcom/lzq/dusk/core/FeatureFlags;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
+}
+
 public final class com/lzq/dusk/core/FileLogConfig {
 	public static final field $stable I
 	public fun <init> ()V
@@ -711,6 +736,76 @@ public abstract interface class com/lzq/dusk/core/NetworkMonitor {
 	public abstract fun isConnected ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun start ()V
 	public abstract fun stop ()V
+}
+
+public abstract interface class com/lzq/dusk/core/OfflineCache {
+	public abstract fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun write (Ljava/lang/Object;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/core/OfflineCacheEntry {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/Object;J)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun component2 ()J
+	public final fun copy (Ljava/lang/Object;J)Lcom/lzq/dusk/core/OfflineCacheEntry;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/core/OfflineCacheEntry;Ljava/lang/Object;JILjava/lang/Object;)Lcom/lzq/dusk/core/OfflineCacheEntry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()Ljava/lang/Object;
+	public final fun getStoredAtMillis ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/core/OfflineDataSource : java/lang/Enum {
+	public static final field CACHE Lcom/lzq/dusk/core/OfflineDataSource;
+	public static final field NETWORK Lcom/lzq/dusk/core/OfflineDataSource;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/core/OfflineDataSource;
+	public static fun values ()[Lcom/lzq/dusk/core/OfflineDataSource;
+}
+
+public final class com/lzq/dusk/core/OfflineFirstResource {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/core/OfflineFirstResource$Companion;
+	public static final field DEFAULT_TTL_MILLIS J
+	public fun <init> (Lcom/lzq/dusk/core/OfflineCache;Lkotlin/jvm/functions/Function1;Lcom/lzq/dusk/core/OfflineStrategy;JLcom/lzq/dusk/core/DuskClock;Lcom/lzq/dusk/core/RetryPolicy;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/core/OfflineCache;Lkotlin/jvm/functions/Function1;Lcom/lzq/dusk/core/OfflineStrategy;JLcom/lzq/dusk/core/DuskClock;Lcom/lzq/dusk/core/RetryPolicy;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun refresh (Lkotlinx/coroutines/CoroutineScope;)Lkotlinx/coroutines/Job;
+	public final fun start (Lkotlinx/coroutines/CoroutineScope;)Lkotlinx/coroutines/Job;
+}
+
+public final class com/lzq/dusk/core/OfflineFirstResource$Companion {
+}
+
+public final class com/lzq/dusk/core/OfflineState {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/Object;Lcom/lzq/dusk/core/OfflineDataSource;Ljava/lang/Long;ZLjava/lang/Throwable;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun component2 ()Lcom/lzq/dusk/core/OfflineDataSource;
+	public final fun component3 ()Ljava/lang/Long;
+	public final fun component4 ()Z
+	public final fun component5 ()Ljava/lang/Throwable;
+	public final fun copy (Ljava/lang/Object;Lcom/lzq/dusk/core/OfflineDataSource;Ljava/lang/Long;ZLjava/lang/Throwable;)Lcom/lzq/dusk/core/OfflineState;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/core/OfflineState;Ljava/lang/Object;Lcom/lzq/dusk/core/OfflineDataSource;Ljava/lang/Long;ZLjava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/core/OfflineState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()Ljava/lang/Object;
+	public final fun getError ()Ljava/lang/Throwable;
+	public final fun getSource ()Lcom/lzq/dusk/core/OfflineDataSource;
+	public final fun getUpdatedAtMillis ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public final fun isRefreshing ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/core/OfflineStrategy : java/lang/Enum {
+	public static final field CACHE_FIRST Lcom/lzq/dusk/core/OfflineStrategy;
+	public static final field NETWORK_FIRST Lcom/lzq/dusk/core/OfflineStrategy;
+	public static final field STALE_WHILE_REVALIDATE Lcom/lzq/dusk/core/OfflineStrategy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/core/OfflineStrategy;
+	public static fun values ()[Lcom/lzq/dusk/core/OfflineStrategy;
 }
 
 public final class com/lzq/dusk/core/PageController {
@@ -826,6 +921,21 @@ public final class com/lzq/dusk/core/ProcessPolicy : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/core/ProcessPolicy;
 	public static fun values ()[Lcom/lzq/dusk/core/ProcessPolicy;
+}
+
+public final class com/lzq/dusk/core/RetryPolicy {
+	public static final field $stable I
+	public static final field MAX_EXPONENT I
+	public fun <init> ()V
+	public fun <init> (IJJDDLkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (IJJDDLkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun execute (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getInitialDelayMillis ()J
+	public final fun getJitterRatio ()D
+	public final fun getMaxAttempts ()I
+	public final fun getMaxDelayMillis ()J
+	public final fun getMultiplier ()D
+	public final fun isRetryable ()Lkotlin/jvm/functions/Function1;
 }
 
 public final class com/lzq/dusk/core/ScopedStorageUriHelper {
@@ -1489,6 +1599,19 @@ public abstract interface class com/lzq/dusk/storage/KeyValueStore {
 public final class com/lzq/dusk/storage/KeyValueStore$DefaultImpls {
 	public static fun observe (Lcom/lzq/dusk/storage/KeyValueStore;Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
 	public static fun writeAll (Lcom/lzq/dusk/storage/KeyValueStore;Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/storage/KeyValueStoreFeatureFlagStore : com/lzq/dusk/core/FeatureFlagStore {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/storage/KeyValueStoreFeatureFlagStore$Companion;
+	public static final field DEFAULT_KEY Ljava/lang/String;
+	public fun <init> (Lcom/lzq/dusk/storage/KeyValueStore;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/storage/KeyValueStore;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun write (Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/storage/KeyValueStoreFeatureFlagStore$Companion {
 }
 
 public final class com/lzq/dusk/storage/MemoryKeyValueStore : com/lzq/dusk/storage/KeyValueStore {
