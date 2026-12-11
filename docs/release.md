@@ -42,16 +42,20 @@ bash gradlew :dusk:publishReleasePublicationToMavenLocal \
 bash gradlew --project-dir scripts/fixtures/consumer-2.0 \
   testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
   verifyConsumerProguard verifyR8Trimming
+bash gradlew --project-dir scripts/fixtures/consumer-2.1 \
+  testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
+  verifyConsumerProguard verifyR8Trimming
 ```
 
-证据固定在 `scripts/fixtures/consumer-2.0/build/`：
+证据固定在 `scripts/fixtures/consumer-2.0/build/` 与 `scripts/fixtures/consumer-2.1/build/`：
 
 | 证据 | 路径 | 校验内容 |
 | --- | --- | --- |
 | 单坐标依赖报告 | `reports/consumer-dependencies.txt` | 只有一条 Dusk 坐标，无 1.x 归档、KSP 分类器、处理器或测试库；含实际 AAR 的 SHA-256 |
 | POM 依赖树 | `reports/pom-dependencies.txt` | POM 声明依赖与宿主实际运行依赖树 |
 | R8 裁剪 | `outputs/mapping/release/mapping.txt`、`usage.txt` | `com.lzq.dusk.testing` 0 条，未引用能力（SSE / WebSocket / CustomTabs）被裁剪；`Dusk` 门面被 R8 内联后移除，不作为对照；对照项是映射到真实类名的 `com.lzq.dusk.` 框架类 |
-| 消费者混淆规则 | `proguard-rules.pro` | 无新增指令，AAR 自带 `DuskPlugin` 契约 |
+| 消费者混淆规则 | `proguard-rules.pro` | 无新增指令，AAR 自带 `DuskPlugin` 契约与 `work` Worker 保留 |
+| 2.1 新增依赖 | `consumer-2.1/build/reports/pom-dependencies.txt` | POM 声明 `androidx.work:work-runtime-ktx`，消费端可见 |
 
 发布门禁 `scripts/release_gate.py` 会在候选清单中绑定这些证据；篡改报告、映射或规则会直接失败。
 
@@ -119,6 +123,14 @@ python3 scripts/release_gate.py central \
 - 发布前以同提交候选通过全部门禁：持续集成（library / examples / consumer）与发布工作流的候选作业均通过，含 Android 17（API 37.2）设备回归。
 - 公开 AAR SHA-256：`9b8e782f6c2117d7fb48d46c324b703e58d28c84d9d7fb3765bf056ea114c78c`（567949 字节）；`-sources.jar` 120938 字节，二者与 JitPack 逐字节一致；JitPack 不提供 `.module`（HTTP 404），消费端回退到 POM；POM 27 条直接依赖与候选一致。
 - 暮光阅读默认依赖已切至公开 `2.0.0`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
+
+### 2.1.0 — 待发布
+
+- 状态：**待发布**（占位记录，发布时补全；在正式发布前不得把本段当作已发布事实）。
+- 目标坐标：`com.github.asasa868:DuskMVX:2.1.0`（JitPack），待发布。
+- 发布前须完成：`PUBLISH_VERSION` 与 `DuskVersion.CURRENT` 同步升为 `2.1.0`；`scripts/fixtures/consumer-2.0` 与 `scripts/fixtures/consumer-2.1` 两个夹具全部通过；`verifyCandidate` 的 Maven 与 JitPack 两种形态通过；Android 17（API 37.2）设备回归通过。
+- 发布后待填：标签与提交 SHA、公开 AAR SHA-256 与字节数、`-sources.jar` 字节数、JitPack 产物校验结果。
+- 发布后必须回填：`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate=com.github.asasa868:DuskMVX:2.1.0`。
 
 ### 2.0.0-rc01 — 2026-12-11
 
