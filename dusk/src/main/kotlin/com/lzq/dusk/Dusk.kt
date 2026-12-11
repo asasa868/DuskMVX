@@ -1,0 +1,131 @@
+/**
+ * @projectName com.lzq.dusk
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/10 22:35
+ * @version 2.0.0
+ * @description: 全局快捷门面
+ *
+ * 所有能力都委托给当前 `DuskContainer`，因此测试可整体替换容器获得 100% 隔离；
+ * 门面本身不持有任何 `Activity`、`View` 或客户端实例。
+ */
+package com.lzq.dusk
+
+import com.lzq.dusk.core.DuskActivityContract
+import com.lzq.dusk.core.DuskContainer
+import com.lzq.dusk.core.DuskDI
+import com.lzq.dusk.core.DuskInitializationSnapshot
+import com.lzq.dusk.core.DuskSnackbarDuration
+import com.lzq.dusk.core.DuskThemeMode
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlin.reflect.KClass
+
+/** 一行式全局门面。 */
+object Dusk {
+    /** 返回当前运行时容器，供高级场景直接使用。 */
+    fun container(): DuskContainer = DuskContainer.current()
+
+    /** 返回当前依赖容器。 */
+    fun di(): DuskDI = DuskContainer.current().di
+
+    /** 注册一个已经创建好的实例。 */
+    fun <T : Any> put(type: KClass<T>, instance: T, tag: String? = null) =
+        DuskContainer.current().di.put(type, instance, tag)
+
+    /** 注册懒单例。 */
+    fun <T : Any> lazyPut(type: KClass<T>, tag: String? = null, factory: () -> T) =
+        DuskContainer.current().di.lazyPut(type, tag, factory)
+
+    /** 注册工厂绑定。 */
+    fun <T : Any> factory(type: KClass<T>, tag: String? = null, factory: () -> T) =
+        DuskContainer.current().di.factory(type, tag, factory)
+
+    /** 读取依赖，缺失时抛出明确异常。 */
+    fun <T : Any> find(type: KClass<T>, tag: String? = null): T = DuskContainer.current().di.find(type, tag)
+
+    /** 读取依赖，缺失时返回空值。 */
+    fun <T : Any> findOrNull(type: KClass<T>, tag: String? = null): T? = DuskContainer.current().di.findOrNull(type, tag)
+
+    /** 移除依赖绑定。 */
+    fun <T : Any> remove(type: KClass<T>, tag: String? = null): Boolean = DuskContainer.current().di.remove(type, tag)
+
+    /** 激活延迟阶段插件。 */
+    fun activateDeferred(): DuskInitializationSnapshot = DuskMVX.activateDeferred()
+
+    /** 返回当前初始化快照。 */
+    fun snapshot(): DuskInitializationSnapshot = DuskMVX.snapshot()
+
+    /** 投递一条全局提示条。 */
+    fun snackbar(
+        message: String,
+        actionLabel: String? = null,
+        duration: DuskSnackbarDuration = DuskSnackbarDuration.SHORT,
+    ) = DuskContainer.current().overlayController.showSnackbar(message, actionLabel, duration)
+
+    /** 投递一条全局对话框。 */
+    fun dialog(
+        message: String,
+        title: String? = null,
+        confirmLabel: String? = null,
+        dismissLabel: String? = null,
+        cancellable: Boolean = true,
+    ) = DuskContainer.current().overlayController.showDialog(message, title, confirmLabel, dismissLabel, cancellable)
+
+    /** 显示全局加载遮罩。 */
+    fun showLoading(message: String? = null) = DuskContainer.current().overlayController.showLoading(message)
+
+    /** 隐藏全局加载遮罩。 */
+    fun dismissLoading() = DuskContainer.current().overlayController.dismissLoading()
+
+    /** 以强类型契约启动目标页面，返回是否成功发起跳转。 */
+    fun <I : Any, O : Any> to(contract: DuskActivityContract<I, O>, input: I): Boolean =
+        DuskContainer.current().activityTracker.start(contract, input)
+
+    /** 关闭全部页面后启动目标页面，返回是否成功发起跳转。 */
+    fun <I : Any, O : Any> offAll(contract: DuskActivityContract<I, O>, input: I): Boolean =
+        DuskContainer.current().activityTracker.startAndClearStack(contract, input)
+
+    /** 关闭栈顶页面，返回是否确实关闭了某个页面。 */
+    fun back(): Boolean = DuskContainer.current().activityTracker.finishTop()
+
+    /** 宿主期望的主题模式。 */
+    val themeMode: StateFlow<DuskThemeMode>
+        get() = DuskContainer.current().appearanceController.themeMode
+
+    /** 设置宿主期望的主题模式。 */
+    fun setThemeMode(mode: DuskThemeMode) = DuskContainer.current().appearanceController.setThemeMode(mode)
+
+    /** 宿主期望的语言标签，空值表示跟随系统。 */
+    val localeTag: StateFlow<String?>
+        get() = DuskContainer.current().appearanceController.localeTag
+
+    /** 设置逐应用语言，传空值恢复跟随系统。 */
+    fun setLocale(tag: String?) = DuskContainer.current().appearanceController.setLocale(tag)
+
+    /** 应用当前是否处于前台。 */
+    val isAppForeground: StateFlow<Boolean>
+        get() = DuskContainer.current().activityTracker.isAppForeground
+
+    /** 当前是否存在可用网络。 */
+    val isConnected: StateFlow<Boolean>
+        get() = DuskContainer.current().networkMonitor.isConnected
+
+    /** 内存压力事件流。 */
+    val memoryTrimEvents: SharedFlow<Int>
+        get() = DuskContainer.current().memoryTrimEvents
+}
+
+/** 以具体类型注册实例的便捷扩展。 */
+inline fun <reified T : Any> Dusk.put(instance: T, tag: String? = null) = put(T::class, instance, tag)
+
+/** 以具体类型注册懒单例的便捷扩展。 */
+inline fun <reified T : Any> Dusk.lazyPut(tag: String? = null, noinline factory: () -> T) = lazyPut(T::class, tag, factory)
+
+/** 以具体类型注册工厂绑定的便捷扩展。 */
+inline fun <reified T : Any> Dusk.factory(tag: String? = null, noinline factory: () -> T) = factory(T::class, tag, factory)
+
+/** 以具体类型读取依赖的便捷扩展。 */
+inline fun <reified T : Any> Dusk.find(tag: String? = null): T = find(T::class, tag)
+
+/** 以具体类型读取依赖、缺失返回空值的便捷扩展。 */
+inline fun <reified T : Any> Dusk.findOrNull(tag: String? = null): T? = findOrNull(T::class, tag)
