@@ -17,7 +17,7 @@
 ### 1.1 MVVM 回调模型
 `BaseMvvmViewModel` 内部持有单一 `MutableLiveData<BaseViewState>`；调用 `launchCallBackFlow` 或 `launchCallBackRxjava` 时由框架驱动加载弹窗与错误提示。注意状态扩展函数不包含 `doOnDefault`，需通过 `state === BaseViewState.Default` 判定。
 
-<!-- snippet:begin id=migration.mvvm.legacy source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/MvvmMviMigrationSnippets.kt -->
+<!-- snippet:begin id=migration.mvvm.legacy source=docs/api/usage/snippets-1.x/MvvmMviMigrationSnippets.kt -->
 ```kotlin
 class LegacyMvvmRepo : BaseMvvmRepository() {
     fun loadFlow() = flowOf("mvvm-ok")
@@ -60,7 +60,7 @@ fun renderViewState(state: BaseViewState): String {
 ### 1.2 MVI 意图模型
 `BaseMviViewModel` 接收子类意图并在 `flowResult` 中依次发出 `Loading -> Result(data) -> Success`。
 
-<!-- snippet:begin id=migration.mvi.legacy source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/MvvmMviMigrationSnippets.kt -->
+<!-- snippet:begin id=migration.mvi.legacy source=docs/api/usage/snippets-1.x/MvvmMviMigrationSnippets.kt -->
 ```kotlin
 sealed class LegacyMviIntent : BaseMviIntent() {
     data object LoadBanner : LegacyMviIntent()
@@ -101,7 +101,7 @@ suspend fun collectMviOutputs(vm: LegacyMviVm, onData: (Any?) -> Unit) {
 
 无需一次性改写 Activity/Fragment 继承体系：可在保留的 `BaseMvvmViewModel` 或独立 `ViewModel` 内组合 `PageController`（详见 [页面状态与任务策略](page-state-task-policy.zh-CN.md)），优先把搜索、分页刷新等易并发错乱的接口逐个迁出。
 
-<!-- snippet:begin id=migration.coexist.page-controller source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/MvvmMviMigrationSnippets.kt -->
+<!-- snippet:begin id=migration.coexist.page-controller source=docs/api/usage/snippets-1.x/MvvmMviMigrationSnippets.kt -->
 ```kotlin
 data class MigratedUiState(val items: List<String> = emptyList(), val error: String? = null)
 
@@ -130,7 +130,7 @@ class MigratingBannerVm : BaseMvvmViewModel<LegacyMvvmRepo>() {
 
 ## 3. 失败边界与历史语义陷阱（对照 G1–G6）
 
-<!-- snippet:begin id=migration.failure-boundaries source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/MvvmMviMigrationSnippets.kt -->
+<!-- snippet:begin id=migration.failure-boundaries source=docs/api/usage/snippets-1.x/MvvmMviMigrationSnippets.kt -->
 ```kotlin
 /** 失败边界：ViewStateException 与可变单例覆盖演示。 */
 fun verifyMigrationBoundaries(): Pair<String, Any?> {

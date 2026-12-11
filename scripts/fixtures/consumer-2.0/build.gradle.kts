@@ -1,0 +1,218 @@
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+import javax.xml.parsers.DocumentBuilderFactory
+
+buildscript {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+    dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21") }
+}
+
+plugins {
+    id("com.android.application") version "9.5.3"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21"
+}
+
+// 单制品：整个夹具只声明这一条 Dusk 依赖，2.0 没有 KSP 分类器或处理器实现。
+// region snippet:migration.coordinate
+val duskCoordinate = "com.github.asasa868:DuskMVX:${providers.gradleProperty("duskVersion").get()}"
+// endregion
+
+android {
+    namespace = "com.example.dusk.consumer2"
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    buildToolsVersion = "37.0.0"
+    defaultConfig {
+        applicationId = "com.example.dusk.consumer2"
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 1
+        versionName = "1.0"
+    }
+    buildFeatures { compose = true }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    testOptions.unitTests.all {
+        it.systemProperty("duskVersion", providers.gradleProperty("duskVersion").get())
+        it.systemProperty("duskCoordinate", duskCoordinate)
+    }
+}
+
+dependencies {
+    implementation(duskCoordinate)
+    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    implementation("androidx.compose.material3:material3:1.5.0")
+    implementation("io.coil-kt.coil3:coil-compose:3.6.3")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("androidx.test:core:1.7.0")
+}
+
+// 直接解析单坐标的归档与 POM，取证不依赖工程内部模块或手工补充的处理器依赖。
+val duskArchive by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+val duskPom by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+dependencies {
+    add(duskArchive.name, "$duskCoordinate@aar")
+    add(duskPom.name, "$duskCoordinate@pom")
+}
+
+/** 计算文件 SHA-256，用于把实际消费的归档与候选记录绑定。 */
+fun sha256(file: File): String =
+    MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+
+tasks.register("verifySingleCoordinate") {
+    group = "verification"
+    description = "校验消费端只解析到唯一 Dusk 坐标，且不携带 1.x 归档、处理器或测试库"
+    dependsOn("assembleDebug")
+    doLast {
+        val report = layout.buildDirectory.file("reports/consumer-dependencies.txt").get().asFile
+        report.parentFile.mkdirs()
+        val lines = mutableListOf<String>()
+        lines += "version=${providers.gradleProperty("duskVersion").get()}"
+        lines += "coordinate=$duskCoordinate"
+        val forbidden = listOf(
+            "com.lzq.dawn", "auto-service-ksp", "com.google.devtools.ksp",
+            "com.google.auto.service", "org.junit", "kotlinx-coroutines-test", "robolectric",
+        )
+        val resolved = mutableSetOf<String>()
+        for (name in listOf("debugCompileClasspath", "debugRuntimeClasspath", "releaseRuntimeClasspath")) {
+            val ids = configurations.getByName(name).incoming.resolutionResult.allComponents
+                .mapNotNull { it.moduleVersion?.toString() }
+                .sorted()
+            lines += "[$name]"
+            lines += ids
+            resolved += ids
+        }
+        val duskCoordinates = resolved.filter { it.startsWith("com.github.asasa868:DuskMVX") }
+        check(duskCoordinates == listOf(duskCoordinate)) {
+            "消费端必须只解析唯一 Dusk 坐标 $duskCoordinate，实际：$duskCoordinates"
+        }
+        check(resolved.none { id -> forbidden.any { id.startsWith(it) } }) {
+            "消费端混入 1.x 归档、处理器或测试库：${resolved.filter { id -> forbidden.any { id.startsWith(it) } }}"
+        }
+        check(resolved.none { it.endsWith("-ksp") }) { "消费端不得携带 KSP 分类器" }
+        val aar = duskArchive.singleFile
+        check(aar.isFile && aar.length() > 0L) { "未解析到唯一 Dusk 归档" }
+        lines += "sha256=" + sha256(aar)
+        ZipFile(aar).use { zip ->
+            check(zip.getEntry("classes.jar") != null) { "Dusk 归档缺少类文件包" }
+            check(zip.getEntry("proguard.txt") != null) { "Dusk 归档缺少消费者混淆规则" }
+        }
+        report.writeText(lines.joinToString("\n") + "\n")
+        println("单坐标依赖报告：" + report.absolutePath)
+    }
+}
+
+tasks.register("reportPomDependencies") {
+    group = "verification"
+    description = "记录 Dusk 单坐标 POM 声明依赖与宿主实际运行依赖树"
+    dependsOn("verifySingleCoordinate")
+    doLast {
+        val report = layout.buildDirectory.file("reports/pom-dependencies.txt").get().asFile
+        report.parentFile.mkdirs()
+        val lines = mutableListOf<String>()
+        lines += "coordinate=$duskCoordinate"
+        val pom = duskPom.singleFile
+        val document = DocumentBuilderFactory.newInstance().apply {
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        }.newDocumentBuilder().parse(pom)
+        val dependencies = document.getElementsByTagName("dependency")
+        lines += "pomDependencies=${dependencies.length}"
+        for (index in 0 until dependencies.length) {
+            val dependency = dependencies.item(index)
+            val fields = (0 until dependency.childNodes.length).map { dependency.childNodes.item(it) }
+            fun value(name: String) = fields.singleOrNull { it.nodeName == name }?.textContent?.trim().orEmpty()
+            lines += value("groupId") + ":" + value("artifactId") + ":" + value("version")
+        }
+        lines += "runtimeClasspath="
+        lines += configurations.getByName("releaseRuntimeClasspath").incoming.resolutionResult.allComponents
+            .mapNotNull { it.moduleVersion?.toString() }
+            .sorted()
+        report.writeText(lines.joinToString("\n") + "\n")
+        println("POM 依赖报告：" + report.absolutePath)
+    }
+}
+
+tasks.register("verifyConsumerProguard") {
+    group = "verification"
+    description = "校验消费者无需新增混淆规则，且 AAR 消费者规则不含 1.x 污染"
+    dependsOn("verifySingleCoordinate")
+    doLast {
+        val rules = layout.projectDirectory.file("proguard-rules.pro").asFile
+        val directives = rules.readLines()
+            .map { it.substringBefore('#').trim() }
+            .filter { it.isNotEmpty() }
+        check(directives.isEmpty()) { "消费者不应新增混淆指令：$directives" }
+        ZipFile(duskArchive.singleFile).use { zip ->
+            val entry = zip.getEntry("proguard.txt") ?: error("Dusk 归档缺少消费者混淆规则")
+            val text = zip.getInputStream(entry).bufferedReader().use { it.readText() }
+            check(text.contains("com.lzq.dusk.core.DuskPlugin")) { "消费者规则缺少插件契约" }
+            check(listOf("com.lzq.dawn", "eventbus", "BaseApplicationLifecycle", "-dontwarn").none {
+                text.contains(it, ignoreCase = true)
+            }) { "消费者规则包含 1.x 污染" }
+        }
+        val report = layout.buildDirectory.file("reports/consumer-proguard.txt").get().asFile
+        report.parentFile.mkdirs()
+        report.writeText("consumerDirectives=0\npluginContract=present\nlegacyPollution=none\n")
+        println("消费者规则报告：" + report.absolutePath)
+    }
+}
+
+tasks.register("verifyR8Trimming") {
+    group = "verification"
+    description = "校验 R8 裁剪：未引用能力与 testing 包必须从 release 归档中移除"
+    dependsOn("assembleRelease", "verifyConsumerProguard")
+    doLast {
+        val mapping = layout.buildDirectory.file("outputs/mapping/release/mapping.txt").get().asFile
+        val usage = layout.buildDirectory.file("outputs/mapping/release/usage.txt").get().asFile
+        check(mapping.isFile && mapping.length() > 0L) { "R8 未生成 mapping.txt" }
+        check(usage.isFile && usage.length() > 0L) { "R8 未生成 usage.txt" }
+        val mappingText = mapping.readText()
+        val usageText = usage.readText()
+        val trimmed = listOf(
+            "com.lzq.dusk.testing",
+            "com.lzq.dusk.network.DuskSseClient",
+            "com.lzq.dusk.network.DuskWebSocketClient",
+            "com.lzq.dusk.webview.DuskCustomTabs",
+        )
+        trimmed.forEach { name ->
+            check(!mappingText.contains(name + ".") && !mappingText.contains(name + " ->")) {
+                "R8 未裁剪未引用能力：$name"
+            }
+        }
+        check(!mappingText.contains("com.lzq.dusk.testing")) { "testing 包不得保留在 release 归档" }
+        check(usageText.contains("com.lzq.dusk.testing.DuskTestHarness")) {
+            "usage.txt 未记录 testing 包被裁剪"
+        }
+        check(mappingText.contains("com.lzq.dusk.Dusk ->") || mappingText.contains("com.lzq.dusk.Dusk ")) {
+            "mapping.txt 不含已保留的 Dusk 门面，裁剪报告不可信"
+        }
+        val report = layout.buildDirectory.file("reports/r8-trimming.txt").get().asFile
+        report.parentFile.mkdirs()
+        report.writeText(
+            buildString {
+                appendLine("testingMappingEntries=" + mappingText.lineSequence().count { it.contains("com.lzq.dusk.testing") })
+                appendLine("retainedFacade=com.lzq.dusk.Dusk")
+                trimmed.forEach { appendLine("trimmed=$it") }
+            },
+        )
+        println("R8 裁剪报告：" + report.absolutePath)
+    }
+}

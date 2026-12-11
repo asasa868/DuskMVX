@@ -1,8 +1,89 @@
-# 1.x 发布执行手册
+# 发布执行手册
 
 > 后续版本兼容与演进规则见[版本演进策略（已确认规划草案）](versioning-strategy.md)。
 
-本文只描述维护者发布 1.x 的操作顺序，不代替候选门禁。所有远端发布、标签和 Central 交接都需要单独授权。
+## 2.0 单制品发布（当前）
+
+> 2.0–2.4 全程只发布唯一制品 `:dusk`，公开坐标为 `com.github.asasa868:DuskMVX:<版本>`（Maven Central 配置目标为 `io.github.asasa868:Dusk:<版本>`）。下面所有远端操作——提交、推送、打标签、JitPack 构建与 GitHub Release——都必须由负责人逐项授权；未授权前只允许本地候选与 mavenLocal 演练。
+
+### 0. 前置检查
+
+- 版本唯一来源是根 `gradle.properties` 的 `PUBLISH_VERSION`，必须与 `buildSrc/src/main/java/ProjectConfigs.kt` 的 `versionName` 一致；`verifyCandidate` 会拒绝不一致。
+- 发布前必须在拟发布提交上通过：
+
+      bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease :dusk:verifyPackageBoundaries :dusk:duskApiCheck :buildSrc:test
+      bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+      python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+      python3 scripts/doc_snippets.py --check
+
+### 1. 候选制品校验
+
+      bash gradlew :dusk:verifyCandidate
+      JITPACK=true bash gradlew :dusk:verifyCandidate
+
+候选仓库为 `dusk/build/candidate-repository`，校验报告为 `dusk/build/reports/candidate-validation.txt`。两条命令都必须通过：前者覆盖 Maven 形态（含 `.module`），后者覆盖 JitPack 形态（无 `.module`、无 KSP 分类器）。
+
+### 2. 外部消费夹具与本地演练
+
+先发布到本地 mavenLocal（单一坐标），再用夹具解析该坐标并构建 Debug 与 R8 Release：
+
+      bash gradlew :dusk:publishReleasePublicationToMavenLocal \
+        -PPUBLISH_GROUP_ID=com.github.asasa868 -PPUBLISH_ARTIFACT_ID=DuskMVX
+      bash gradlew --project-dir scripts/fixtures/consumer-2.0 \
+        testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
+        verifyConsumerProguard verifyR8Trimming
+
+证据固定在 `scripts/fixtures/consumer-2.0/build/`：
+
+| 证据 | 路径 | 校验内容 |
+| --- | --- | --- |
+| 单坐标依赖报告 | `reports/consumer-dependencies.txt` | 只有一条 Dusk 坐标，无 1.x 归档、KSP 分类器、处理器或测试库；含实际 AAR 的 SHA-256 |
+| POM 依赖树 | `reports/pom-dependencies.txt` | POM 声明依赖与宿主实际运行依赖树 |
+| R8 裁剪 | `outputs/mapping/release/mapping.txt`、`usage.txt` | `com.lzq.dusk.testing` 0 条，未引用能力（SSE / WebSocket / CustomTabs）被裁剪，`Dusk` 门面保留 |
+| 消费者混淆规则 | `proguard-rules.pro` | 无新增指令，AAR 自带 `DuskPlugin` 契约 |
+
+发布门禁 `scripts/release_gate.py` 会在候选清单中绑定这些证据；篡改报告、映射或规则会直接失败。
+
+### 3. 受控发布（待授权后执行）
+
+1. 负责人授权后提交并推送拟发布提交。
+2. 在 GitHub Actions 手动运行 `.github/workflows/release.yml`，`release_tag` 留空，仅验证候选。
+3. 候选通过后再次运行，`release_tag` 填写与 `PUBLISH_VERSION` 匹配的标签（`2.0.0-rc01` 或 `v2.0.0-rc01`），经 `release` 环境人工审核。
+4. 工作流校验候选、提交、版本、发布环境人工审核与标签保护规则后，创建同提交标签并触发 JitPack。
+5. 门禁轮询 JitPack，确认版本、提交与单坐标 `.pom` / `.aar` / `-sources.jar` 均可下载后才创建 GitHub Release。
+6. 记录公开 AAR 的 SHA-256，切换 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 与文档入口。
+7. `2.0.0-rc01` 公开消费实测通过后，再按同样步骤发布正式 `2.0.0`；不要把 rc 与正式版混用同一标签。
+
+### 4. 发布后校验
+
+    release_version="$(sed -n 's/^PUBLISH_VERSION=//p' gradle.properties)"
+    python3 scripts/release_gate.py jitpack \
+      --url "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/$release_version" \
+      --commit "<同提交 SHA>" --tag "$release_version" \
+      --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom' \
+      --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.aar' \
+      --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}-sources.jar'
+
+外部消费夹具可用 `-PduskRepository=https://jitpack.io` 指向公开渠道复验同一单坐标；记录公开 AAR 的 SHA-256 后再更新文档与示例。
+
+### 5. Maven Central（配置目标，未核验）
+
+    bash gradlew :dusk:publishReleasePublicationToCentralRepository \
+      -PallowRemotePublish=true -PsignRelease=true
+    bash gradlew :dusk:centralManualUpload -PallowCentralStaging=true
+    python3 scripts/release_gate.py central \
+      --group io.github.asasa868 --artifact Dusk --version "$release_version" \
+      --timeout 1800 --interval 30
+
+2.0 的 Central 产物为 `.pom` / `.aar` / `-sources.jar` / `.module`，不再包含 `-ksp.jar`。凭据只从环境或本机 Gradle 属性读取，不写进仓库、不打印到日志。
+
+### 6. 回退
+
+迁移与回退步骤见 [1.7 → 2.0 迁移对照表](dusk-2.0-migration-from-1.7.zh-CN.md) 与 [回退 1.7.0 指南](dusk-2.0-rollback-to-1.7.zh-CN.md)。已发布版本不可覆盖，需要修复时发布新的补丁版本。
+
+## 1.x 历史发布手册（已封版）
+
+以下内容只描述 1.x（至 1.7.0 封版）的历史发布顺序，不代替 2.0 候选门禁；所有远端发布、标签和 Central 交接都需要单独授权。
 
 ## 当前渠道状态
 
@@ -85,16 +166,8 @@ JitPack 镜像会归一化版本号，命令使用 `{version}` 占位符由 API 
 
 ## 5. KSP 与 R8 复验
 
-消费者夹具会同时验证 KSP 服务注册和 release 混淆保留：
-
-    powershell -File scripts/Test-Consumer.ps1 \
-      -SourceRoot <仓库根> \
-      -CandidateRepository <仓库根>/dawn/build/candidate-repository \
-      -WorkRoot <新的隔离目录>
-
-脚本默认从 `SourceRoot/gradle.properties` 读取 `PUBLISH_VERSION`，无需另行硬编码候选版本。
-
-`verifyR8Retention` 检查 release 的 `mapping.txt` 仍包含 `FixtureLifecycle`，属于静态保留检查；还须在启用压缩的实际发布包中执行服务发现和回调断言，才能证明该包的运行行为。夹具中的本地候选证据必须与公开坐标证据分列。
+1.x 的 KSP 服务注册夹具已随 `:auto-service-ksp` 在 2.0 移除。2.0 的单坐标消费、R8 裁剪与消费者混淆规则验证统一走本文第 2 节的 `scripts/fixtures/consumer-2.0`，也可在 Windows 构建机用
+`powershell -File scripts/Test-Consumer.ps1 -SourceRoot <仓库根>` 复跑；脚本默认从 `gradle.properties` 读取 `PUBLISH_VERSION`。夹具中的本地候选证据必须与公开坐标证据分列。
 
 ## 6. 使用方仓库提醒
 

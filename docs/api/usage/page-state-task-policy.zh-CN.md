@@ -18,7 +18,7 @@
 
 建议只把 `PageStateSource`、`PageEffectSource` 与 `tasks` 暴露给 UI 层，`PageController` 本身保留在 ViewModel 或页面持有者内部，由宿主 `viewModelScope` 自动取消并回收。
 
-<!-- snippet:begin id=page.controller.basic source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/PageStateTaskSnippets.kt -->
+<!-- snippet:begin id=page.controller.basic source=docs/api/usage/snippets-1.x/PageStateTaskSnippets.kt -->
 ```kotlin
 /** 主线程构造控制器并暴露只读状态/效果/任务快照流。 */
 class SearchPageModel(parentScope: CoroutineScope) {
@@ -69,7 +69,7 @@ class SearchPageModel(parentScope: CoroutineScope) {
 
 ## 2. 失败边界与并发语义陷阱
 
-<!-- snippet:begin id=page.controller.failure-boundaries source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/PageStateTaskSnippets.kt -->
+<!-- snippet:begin id=page.controller.failure-boundaries source=docs/api/usage/snippets-1.x/PageStateTaskSnippets.kt -->
 ```kotlin
 /** 失败边界：空白键、同键混用策略、运行期重复触发拒收与关闭后拒收。 */
 fun verifyPageControllerBoundaries(parentScope: CoroutineScope): String {

@@ -18,7 +18,7 @@
 
 继承 `DawnRoomDatabase` 即可获得 `version()`、`clear()` 与 `inTransaction<T>`；业务 DAO 继承 `BaseDao<T>` 默认拥有挂起增删改方法（默认冲突策略 `OnConflictStrategy.ABORT`，可在子接口中覆盖）。
 
-<!-- snippet:begin id=room.multidb.entity-dao source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/RoomMultidbSnippets.kt -->
+<!-- snippet:begin id=room.multidb.entity-dao source=docs/api/usage/snippets-1.x/RoomMultidbSnippets.kt -->
 ```kotlin
 @Entity
 data class SnippetNote(
@@ -44,7 +44,7 @@ abstract class SnippetNoteDatabase : DawnRoomDatabase() {
 
 `DawnDatabaseManager` 以 `(dbClass, name)` 为复合缓存键，支持为同一 `DawnRoomDatabase` 子类注册多个隔离名称（例如登录态独立库与访客内存库）；完整生命周期需在关闭/退出账号时调用 `DawnRoom.clear`。
 
-<!-- snippet:begin id=room.multidb.register-and-use source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/RoomMultidbSnippets.kt -->
+<!-- snippet:begin id=room.multidb.register-and-use source=docs/api/usage/snippets-1.x/RoomMultidbSnippets.kt -->
 ```kotlin
 /** 注册同名类的多个隔离实例（磁盘库与内存库共存），并演示事务与状态查询。 */
 suspend fun registerAndOperateMultiDb(): String {
@@ -93,7 +93,7 @@ suspend fun registerAndOperateMultiDb(): String {
 
 ## 3. 进阶执行器、查询回调与底层管理器
 
-<!-- snippet:begin id=room.multidb.advanced-config source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/RoomMultidbSnippets.kt -->
+<!-- snippet:begin id=room.multidb.advanced-config source=docs/api/usage/snippets-1.x/RoomMultidbSnippets.kt -->
 ```kotlin
 /** 进阶调优配置：查询回调与自动关闭时间均需成对设置。 */
 fun buildAdvancedRoomConfig(): DatabaseConfig {
@@ -126,7 +126,7 @@ fun directManagerExample(config: DatabaseConfig) {
 
 ## 4. 失败边界与加密接入边界
 
-<!-- snippet:begin id=room.multidb.failure-boundaries source=examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/snippets/RoomMultidbSnippets.kt -->
+<!-- snippet:begin id=room.multidb.failure-boundaries source=docs/api/usage/snippets-1.x/RoomMultidbSnippets.kt -->
 ```kotlin
 /** 失败边界：多实例无参歧义异常、安全守卫覆盖开关与列级加密替代方案。 */
 fun verifyRoomBoundaries(aesKey16Bytes: ByteArray): Boolean {

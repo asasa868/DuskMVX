@@ -1,4 +1,4 @@
-name: 候选验证与发布门禁
+name: 单制品候选验证与发布门禁
 on:
   workflow_dispatch:
     inputs:
@@ -38,12 +38,14 @@ jobs:
           bash gradlew --version
           python3 -m unittest discover -s scripts/tests -p 'test_*.py'
           python3 scripts/doc_snippets.py --check
-      - name: 编译与回归
+      - name: 唯一制品编译、单测、Lint、包边界与接口基线
         run: |
           set -euo pipefail
-          bash gradlew :auto-service-ksp:test :dawn:testDebugUnitTest :examples:modules:app:testDebugUnitTest :examples:modules:app:assembleDebug :dawn:assembleRelease :dawn:dawnApiCheck :auto-service-ksp:checkKotlinAbi --stacktrace
-      - name: 静态检查
-        run: bash gradlew :dawn:lintDebug :examples:modules:app:lintDebug :examples:modules:login:lintDebug :examples:modules:main-compose:lintDebug --stacktrace
+          bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease :dusk:verifyPackageBoundaries :dusk:duskApiCheck :buildSrc:test --stacktrace
+      - name: 暮光阅读示例 Debug、R8 与单测
+        run: |
+          set -euo pipefail
+          bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug --stacktrace
       - name: 开启模拟器硬件加速
         run: |
           set -euo pipefail
@@ -62,51 +64,48 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: dawn-device-test-results
+          name: wanandroid-device-test-results
           path: |
-            dawn/build/outputs/androidTest-results/connected/
-            dawn/build/reports/androidTests/connected/
-            device-permission-baseline.txt
-            device-permission-test-output.txt
+            examples/wanandroid/app/build/outputs/androidTest-results/connected/
+            examples/wanandroid/app/build/reports/androidTests/connected/
             device-logcat.txt
           if-no-files-found: ignore
       - name: 候选产物检查
-        run: bash gradlew :dawn:verifyCandidate -PpublishPassword="$CANDIDATE_SENTINEL" -PcredentialSentinel="$CANDIDATE_SENTINEL" --stacktrace
-      - name: 独立消费者验证
+        run: bash gradlew :dusk:verifyCandidate -PpublishPassword="$CANDIDATE_SENTINEL" -PcredentialSentinel="$CANDIDATE_SENTINEL" --stacktrace
+      - name: 发布单坐标到 mavenLocal 并验证外部消费者
         run: |
           set -euo pipefail
-          consumer="$RUNNER_TEMP/duskmvx-consumer-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          test ! -e "$consumer"
-          cp -R scripts/fixtures/consumer "$consumer"
-          repository="$GITHUB_WORKSPACE/dawn/build/candidate-repository"
           version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
-          aar="$repository/io/github/asasa868/Dusk/$version/Dusk-$version.aar"
-          test -f "$aar"
-          CI=true bash gradlew.local --project-dir "$consumer" -PcandidateVersion="$version" -PcandidateRepository="$repository" -PcandidateAar="$aar" testDebugUnitTest assembleDebug assembleRelease lintDebug verifyConsumerDependencies verifyKspRegistration verifyR8Retention --stacktrace
+          bash gradlew :dusk:publishReleasePublicationToMavenLocal \
+            -PPUBLISH_GROUP_ID=com.github.asasa868 -PPUBLISH_ARTIFACT_ID=DuskMVX -PPUBLISH_VERSION="$version" --stacktrace
+          bash gradlew --project-dir scripts/fixtures/consumer-2.0 -PduskVersion="$version" \
+            testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
+            verifyConsumerProguard verifyR8Trimming --stacktrace
           mkdir -p candidate-evidence/reports/consumer
-          cp -R "$consumer/build/test-results" candidate-evidence/reports/consumer/
-          cp "$consumer/build/reports/consumer-dependencies.txt" candidate-evidence/reports/consumer/
-          cp "$consumer/build/outputs/mapping/release/mapping.txt" candidate-evidence/reports/consumer/
+          cp -R scripts/fixtures/consumer-2.0/build/test-results candidate-evidence/reports/consumer/
+          cp scripts/fixtures/consumer-2.0/build/reports/consumer-dependencies.txt candidate-evidence/reports/consumer/
+          cp scripts/fixtures/consumer-2.0/build/reports/pom-dependencies.txt candidate-evidence/reports/consumer/
+          cp scripts/fixtures/consumer-2.0/build/outputs/mapping/release/mapping.txt candidate-evidence/reports/consumer/r8-mapping.txt
+          cp scripts/fixtures/consumer-2.0/build/outputs/mapping/release/usage.txt candidate-evidence/reports/consumer/r8-usage.txt
+          cp scripts/fixtures/consumer-2.0/proguard-rules.pro candidate-evidence/reports/consumer/proguard-rules.pro
       - name: 绑定候选提交与产物
         run: |
           set -euo pipefail
+          version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
           mkdir -p candidate-evidence/repository candidate-evidence/reports
-          cp -R dawn/build/candidate-repository/. candidate-evidence/repository/
-          for module in dawn auto-service-ksp; do
-            mkdir -p "candidate-evidence/reports/$module"
-            test -d "$module/build/test-results"
-            cp -R "$module/build/test-results" "candidate-evidence/reports/$module/"
-          done
-          mkdir -p candidate-evidence/reports/app
-          if test -d examples/modules/app/build/test-results; then
-            cp -R examples/modules/app/build/test-results candidate-evidence/reports/app/
-          fi
-          test -d dawn/build/outputs/androidTest-results/connected
-          mkdir -p candidate-evidence/reports/dawn-device/test-results
-          cp -R dawn/build/outputs/androidTest-results/connected/. candidate-evidence/reports/dawn-device/test-results/
-          cp -R dawn/build/reports/lint-results-debug.* candidate-evidence/reports/
-          cp dawn/build/reports/candidate-validation.txt candidate-evidence/reports/
-          python3 scripts/release_gate.py record --root candidate-evidence --manifest candidate-evidence/manifest.json --commit "$GITHUB_SHA" --check build=passed --check tests=passed --check lint=passed --check candidate=passed --check consumer=passed
+          cp -R dusk/build/candidate-repository/. candidate-evidence/repository/
+          mkdir -p candidate-evidence/reports/dusk
+          test -d dusk/build/test-results
+          cp -R dusk/build/test-results candidate-evidence/reports/dusk/
+          mkdir -p candidate-evidence/reports/buildSrc
+          test -d buildSrc/build/test-results
+          cp -R buildSrc/build/test-results candidate-evidence/reports/buildSrc/
+          test -d examples/wanandroid/app/build/outputs/androidTest-results/connected
+          mkdir -p candidate-evidence/reports/dusk-device/test-results
+          cp -R examples/wanandroid/app/build/outputs/androidTest-results/connected/. candidate-evidence/reports/dusk-device/test-results/
+          cp -R dusk/build/reports/lint-results-debug.* candidate-evidence/reports/
+          cp dusk/build/reports/candidate-validation.txt candidate-evidence/reports/
+          python3 scripts/release_gate.py record --root candidate-evidence --manifest candidate-evidence/manifest.json --commit "$GITHUB_SHA" --version "$version" --check build=passed --check tests=passed --check lint=passed --check candidate=passed --check consumer=passed
       - uses: actions/upload-artifact@v7
         with:
           name: release-candidate-${{ github.sha }}
@@ -202,7 +201,7 @@ jobs:
             --tag "$RELEASE_TAG" \
             --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom' \
             --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.aar' \
-            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}-ksp.jar' \
+            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}-sources.jar' \
             --timeout 1800 --interval 30
       - name: 创建正式发布
         uses: ncipollo/release-action@v1
@@ -213,7 +212,6 @@ jobs:
           allowUpdates: true
           artifacts: |
             candidate-evidence/repository/**/*.aar
-            candidate-evidence/repository/**/*-ksp.jar
             candidate-evidence/repository/**/*-sources.jar
             candidate-evidence/repository/**/*.pom
             candidate-evidence/repository/**/*.module

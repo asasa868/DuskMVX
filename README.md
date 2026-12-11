@@ -15,17 +15,24 @@
 
 ## 按项目阶段选择接入路径
 
-- **真实阅读应用与可点击用法：** 查看 [暮光阅读独立示例](examples/wanandroid/)，五个一级页面接入玩安卓全部 53 个开放接口，包含登录、服务端收藏、待办、消息、搜索和原文阅读，以及 [63 个可执行的公开能力条目](examples/wanandroid/usage/)，服务器事件流与双向消息默认使用内置回环服务。界面采用 Material 3 Expressive 风格主题与自适应组合布局，视图绑定承载组合入口；固定公开 1.7.0 并验证归档摘要。
-- **新建 Android 项目：** 可参考 [模块化应用入口](examples/modules/app/src/main/java/com/lzq/dusk/App.kt) 以 BaseApplication 启动；读取初始化结果可参考[暮光阅读用法条目 init.snapshot](examples/wanandroid/usage/src/main/java/com/example/duskmvx/wanandroid/usage/UsageCatalog.kt#L56)。
-- **既有项目：** 可参考[暮光阅读的宿主 Application](examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt)，保留普通 `Application` 并调用 `DuskMVX.initialize`；`DawnBridge.init` 路线已无可运行示例。
+- **真实阅读应用与 2.0 配方：** 查看 [暮光阅读独立示例](examples/wanandroid/)：单层 `DuskApplication`、`DuskComposeActivity` 与 Compose 自适应布局，五个一级页面接入玩安卓全部 53 个开放接口，覆盖登录、服务端收藏、待办、消息、搜索与 WebView 原文阅读；会话走 Tink 加密存储，列表与设置在进程重启后恢复。零配置启动、App Startup 协作、Coil 3 复用宿主客户端、单飞刷新与进程恢复、JUnit 4/5 测试规则等可编译配方见 [2.0 快速入门](docs/dusk-2.0-quick-start.zh-CN.md)。
+- **新建 Android 项目：** 2.0 只需一个 `DuskApplication` 子类即可获得全部内置插件的安全默认值，页面从 `DuskComposeActivity` 起步；最小可编译入口见 [零配置启动配方](docs/dusk-2.0-quick-start.zh-CN.md#1-零配置最小启动)。
+- **既有项目：** 可参考[暮光阅读的宿主 Application](examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt)，在保留全部默认插件的前提下只增量覆盖日志、崩溃与网络；1.x 到 2.0 的迁移映射见 [2.0 快速入门](docs/dusk-2.0-quick-start.zh-CN.md#6-从-1x-迁移对照)。
 - **查询完整公开面与中文用法：** 查看 [接入路径与能力目录](docs/integration.md)、[文件工具中文用法](docs/api/usage/file-remaining.zh-CN.md) 与 [加密/时间中文用法](docs/api/usage/public-encrypt-time.zh-CN.md) 与 [DawnBridge 余量 API 中文用法](docs/api/usage/bridge-extras.zh-CN.md) 与 [中文用法指南索引](docs/api/usage/README.md)；机器清单与历史审计资料仅保留在本地维护环境，不随仓库交付。
-- **查看仓库示例：** Gradle 示例模块位于 `examples/modules`（`app`、`login`、`main-compose`）；唯一保留的独立消费者工程是 `examples/wanandroid`。
+- **查看仓库示例：** 2.0 只保留唯一消费者工程 `examples/wanandroid`（`app` + `core` 两个模块），它同时作为迁移与配方的事实来源。
+
+## 2.0.0 迁移与回退
+
+- **从 1.7 升级：** [1.7 → 2.0 逐项迁移对照表](docs/dusk-2.0-migration-from-1.7.zh-CN.md) 按核心、网络、存储、Compose、WebView、工具类、插件初始化与测试逐项列出 1.x 用法、2.0 用法与差异原因，代码块全部绑定仓库内可编译源码。
+- **迁移示例：** 外部消费夹具 [`scripts/fixtures/consumer-2.0`](scripts/fixtures/consumer-2.0) 只声明 `com.github.asasa868:DuskMVX:2.0.0-rc01` 一条依赖，覆盖 `DuskApplication`、`DuskComposeActivity`、`DuskOverlayHost`、`Dusk.*` / `DuskDI`、`DuskNetwork` + `kotlinx.serialization`、DataStore + Tink、Coil 3 复用宿主客户端、`DuskSafeWebView` 与 `DuskTestHarness`。
+- **暂时回退：** [从 2.0 回退到 1.7.0 指南](docs/dusk-2.0-rollback-to-1.7.zh-CN.md) 给出坐标切换、依赖与 API 回退、2.0 残留清理与回退后验证；`release/1.x` 为冻结维护分支，只接受严重缺陷修复。
+- **2.0 配方：** [2.0 快速入门](docs/dusk-2.0-quick-start.zh-CN.md) 保留零配置启动、App Startup 协作、Coil 3、单飞刷新、进程恢复、DuskDI 与 JUnit 4/5 测试基座。
 
 在仓库根目录运行暮光阅读的公开坐标与摘要校验、单元测试，以及调试与发布两种组装：
 
     bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
 
-暮光阅读固定校验公开坐标与 AAR 摘要，不接受本地候选参数。本地候选由发布流程的夹具消费者 `scripts/fixtures/consumer` 验证；工作流传入 `candidateVersion`、`candidateRepository`、`candidateAar`，夹具比对实际消费的归档并记录算出的摘要。
+暮光阅读固定校验公开坐标与 AAR 摘要，不接受本地候选参数。2.0 的单坐标候选由外部消费夹具 `scripts/fixtures/consumer-2.0` 验证：它只声明 `com.github.asasa868:DuskMVX:<版本>` 一条 Dusk 依赖，从本地演练仓库解析并记录归档 SHA-256、POM 依赖树与 R8 裁剪结果。
 
 ## Kotlin 插件初始化（公开 1.5.0）
 
@@ -49,7 +56,7 @@
 
 ## 1.5.0 暮光阅读版
 
-1.5.0 交付[暮光阅读独立示例](examples/wanandroid/)及其[可点击用法模块](examples/wanandroid/usage/)，并移除四个独立消费者工程，examples 只保留模块示例与暮光阅读。Dawn 框架源码与公开接口相对 1.4.0 零改动，没有新增框架 API。
+1.5.0 交付暮光阅读独立示例及其可点击用法模块（1.x 用法模块已在 2.0 迁移中移除），并移除四个独立消费者工程，examples 只保留模块示例与暮光阅读。Dawn 框架源码与公开接口相对 1.4.0 零改动，没有新增框架 API。
 
 1.5.0 已于 2026-12-08 发布。暮光阅读在构建机隔离目录用公开坐标完成单测与 Debug、R8 构建，调试包在 API 34 模拟器上的 73 项受控设备测试完整重跑通过（第一次运行有一项挂起，经过见接入说明的 1.5.0 验证记录），默认依赖与固定摘要已切至 1.5.0。
 

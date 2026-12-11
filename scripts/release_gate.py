@@ -12,9 +12,22 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 REQUIRED_CHECKS = {"build", "tests", "lint", "candidate", "consumer"}
-REQUIRED_TEST_MODULES = ("dawn", "auto-service-ksp", "dawn-device")
+REQUIRED_TEST_MODULES = ("dusk", "dusk-device")
 COMMIT_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 VERSION_PATTERN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z][0-9A-Za-z.-]*)?$")
+SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
+SINGLE_GROUP = "com.github.asasa868"
+SINGLE_ARTIFACT = "DuskMVX"
+FORBIDDEN_CONSUMER_MARKERS = (
+    "com.lzq.dawn", "auto-service-ksp", "com.google.devtools.ksp", "com.google.auto.service",
+    "junit", "kotlinx-coroutines-test", "robolectric", "mockwebserver",
+)
+TRIM_REQUIRED_ABSENT = (
+    "com.lzq.dusk.testing",
+    "com.lzq.dusk.network.DuskSseClient",
+    "com.lzq.dusk.network.DuskWebSocketClient",
+    "com.lzq.dusk.webview.DuskCustomTabs",
+)
 
 
 class GateError(ValueError):
@@ -85,19 +98,21 @@ def count_module_tests(root):
             for module in REQUIRED_TEST_MODULES}
 
 
-def record_candidate(root, output, commit, checks):
+def record_candidate(root, output, commit, checks, version):
     check_commit(commit)
     if set(checks) != REQUIRED_CHECKS or any(value != "passed" for value in checks.values()):
         raise GateError("构建、测试、静态检查、产物和消费者检查必须全部通过")
-    manifest = {"schema": 1, "commit": commit, "checks": dict(checks),
+    manifest = {"schema": 1, "commit": commit, "version": validate_version(version),
+                "checks": dict(checks),
                 "tests": count_tests(root), "consumerTests": count_consumer_tests(root),
                 "moduleTests": count_module_tests(root),
+                "consumer": consumer_evidence(root, version),
                 "sha256": file_hashes(root, output)}
     Path(output).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return manifest
 
 
-def verify_candidate(root, manifest_path, commit):
+def verify_candidate(root, manifest_path, commit, version):
     check_commit(commit)
     try:
         manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
@@ -105,6 +120,8 @@ def verify_candidate(root, manifest_path, commit):
         raise GateError("候选清单不可读取") from error
     if not isinstance(manifest, dict) or manifest.get("schema") != 1 or manifest.get("commit") != commit:
         raise GateError("候选提交与标签提交不一致")
+    if manifest.get("version") != version:
+        raise GateError("候选清单版本与本次发布版本不一致")
     checks = manifest.get("checks")
     if not isinstance(checks, dict) or set(checks) != REQUIRED_CHECKS or any(v != "passed" for v in checks.values()):
         raise GateError("候选存在未通过门禁")
@@ -116,6 +133,8 @@ def verify_candidate(root, manifest_path, commit):
         raise GateError("消费者报告与候选清单不一致")
     if manifest.get("moduleTests") != count_module_tests(root):
         raise GateError("必要模块报告与候选清单不一致")
+    if manifest.get("consumer") != consumer_evidence(root, version):
+        raise GateError("消费者单坐标或裁剪证据与候选清单不一致")
     return manifest
 
 
@@ -128,6 +147,121 @@ def count_consumer_tests(root):
     if not report.is_file() or not report.read_text(encoding="utf-8").strip():
         raise GateError("消费者依赖验证报告缺失")
     return count
+
+
+def validate_version(version):
+    """发布版本必须是完整语义化版本，非法值在写入门禁清单前拒绝。"""
+    if not isinstance(version, str) or not VERSION_PATTERN.fullmatch(version):
+        raise GateError("发布版本格式非法")
+    return version
+
+
+def read_text_evidence(path):
+    """读取消费者证据文本，缺失或为空时拒绝继续。"""
+    path = Path(path)
+    if not path.is_file():
+        raise GateError("消费者证据缺失：" + path.name)
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        raise GateError("消费者证据为空：" + path.name)
+    return text
+
+
+def verify_single_coordinate(text, version):
+    """确认消费者只解析单制品坐标，且不携带 1.x 归档、处理器或任何测试库。"""
+    validate_version(version)
+    expected = SINGLE_GROUP + ":" + SINGLE_ARTIFACT + ":" + version
+    headers = {}
+    coordinates = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("["):
+            continue
+        key, separator, value = line.partition("=")
+        if separator and key in {"version", "coordinate", "sha256"}:
+            if key in headers:
+                raise GateError("消费者报告字段重复：" + key)
+            headers[key] = value.strip()
+            continue
+        if separator:
+            raise GateError("消费者报告包含未知字段：" + key)
+        if line.startswith(":"):
+            continue
+        coordinates.append(line)
+    if headers.get("version") != version:
+        raise GateError("消费者报告版本与发布版本不一致")
+    if headers.get("coordinate") != expected:
+        raise GateError("消费者报告坐标不是单制品坐标")
+    if not SHA256_PATTERN.fullmatch(headers.get("sha256", "")):
+        raise GateError("消费者报告缺少归档 SHA-256")
+    dusk = sorted({item for item in coordinates if item.startswith(SINGLE_GROUP + ":" + SINGLE_ARTIFACT)})
+    if dusk != [expected]:
+        raise GateError("消费者必须只解析唯一 Dusk 坐标")
+    leaks = [item for item in coordinates
+             if any(marker in item for marker in FORBIDDEN_CONSUMER_MARKERS)]
+    if leaks:
+        raise GateError("消费者混入 1.x 归档、处理器或测试库：" + ", ".join(leaks))
+    if any(item.endswith("-ksp") or ":ksp:" in item for item in coordinates):
+        raise GateError("消费者不得携带 KSP 分类器")
+    return {"coordinate": expected, "sha256": headers["sha256"], "dependencyCount": len(set(coordinates))}
+
+
+def verify_r8_trimming(mapping, usage):
+    """确认 R8 映射中未引用能力与 testing 包全部被裁剪，且门面仍然保留。"""
+    if " -> " not in mapping:
+        raise GateError("R8 映射报告不可信")
+    for name in TRIM_REQUIRED_ABSENT:
+        if name + " ->" in mapping or name + "." in mapping or name + "$" in mapping:
+            raise GateError("R8 未裁剪未引用能力：" + name)
+    if "com.lzq.dusk.testing.DuskTestHarness" not in usage:
+        raise GateError("R8 使用报告缺少 testing 包裁剪证据")
+    if "com.lzq.dusk.Dusk ->" not in mapping:
+        raise GateError("R8 映射缺少已保留的 Dusk 门面")
+    return {"trimmed": list(TRIM_REQUIRED_ABSENT)}
+
+
+def verify_consumer_proguard(text):
+    """确认消费者没有新增混淆指令，也没有重新引入 1.x 规则。"""
+    directives = [line.split("#", 1)[0].strip() for line in text.splitlines()]
+    directives = [line for line in directives if line]
+    if directives:
+        raise GateError("消费者不得新增混淆指令：" + "；".join(directives))
+    lowered = text.lower()
+    if any(marker in lowered for marker in ("com.lzq.dawn", "eventbus", "baseapplicationlifecycle")):
+        raise GateError("消费者规则包含 1.x 污染")
+    return {"directives": 0}
+
+
+def verify_consumer_artifact(root, sha256):
+    """确认夹具实际消费的归档与候选包内唯一 AAR 逐字节一致。"""
+    root = Path(root)
+    artifacts = [path for path in root.rglob("*.aar")
+                 if "reports" not in path.relative_to(root).parts]
+    if len(artifacts) != 1:
+        raise GateError("候选包必须包含唯一 AAR 才能绑定消费者摘要")
+    digest = hashlib.sha256(artifacts[0].read_bytes()).hexdigest()
+    if digest != sha256:
+        raise GateError("消费者实际消费的归档与候选 AAR 摘要不一致")
+    return digest
+
+
+def consumer_evidence(root, version):
+    """汇总消费者单坐标、R8 裁剪与混淆规则证据，供候选清单绑定与复核。"""
+    consumer = Path(root) / "reports" / "consumer"
+    single = verify_single_coordinate(read_text_evidence(consumer / "consumer-dependencies.txt"), version)
+    verify_consumer_artifact(root, single["sha256"])
+    trimming = verify_r8_trimming(
+        read_text_evidence(consumer / "r8-mapping.txt"),
+        read_text_evidence(consumer / "r8-usage.txt"),
+    )
+    proguard = verify_consumer_proguard(read_text_evidence(consumer / "proguard-rules.pro"))
+    return {
+        "coordinate": single["coordinate"],
+        "sha256": single["sha256"],
+        "dependencies": single["dependencyCount"],
+        "trimmed": trimming["trimmed"],
+        "proguardDirectives": proguard["directives"],
+    }
 
 
 def validate_release_tag(tag, version):
@@ -184,7 +318,7 @@ def read_release_policy(path):
 
 def authorize_tag_creation(root, manifest, commit, policy, tag, version):
     """候选、提交、远端策略及版本均符合约束时返回可创建标签，否则抛出门禁异常。"""
-    verify_candidate(root, manifest, commit)
+    verify_candidate(root, manifest, commit, version)
     validate_release_policy(policy)
     return validate_release_tag(tag, version)
 
@@ -264,7 +398,7 @@ def fetch_jitpack(url, commit, tag, module=None, artifacts=(), timeout=0, interv
 def central_artifact_urls(base_url, group, artifact, version):
     path = group.replace(".", "/")
     prefix = base_url.rstrip("/") + "/" + path + "/" + artifact + "/" + version + "/" + artifact + "-" + version
-    return [prefix + suffix for suffix in (".pom", ".aar", "-ksp.jar", "-sources.jar", ".module")]
+    return [prefix + suffix for suffix in (".pom", ".aar", "-sources.jar", ".module")]
 
 
 def verify_central(base_url, group, artifact, version, timeout=0, interval=0):
@@ -298,10 +432,12 @@ def main(argv=None):
     record.add_argument("--manifest", required=True)
     record.add_argument("--commit", required=True)
     record.add_argument("--check", action="append", default=[])
+    record.add_argument("--version", required=True)
     verify = commands.add_parser("verify")
     verify.add_argument("--root", required=True)
     verify.add_argument("--manifest", required=True)
     verify.add_argument("--commit", required=True)
+    verify.add_argument("--version", required=True)
     channel = commands.add_parser("jitpack")
     channel.add_argument("--url", required=True)
     channel.add_argument("--commit", required=True)
@@ -338,9 +474,9 @@ def main(argv=None):
                 if not separator or name in checks:
                     raise GateError("检查参数重复或格式错误")
                 checks[name] = value
-            record_candidate(args.root, args.manifest, args.commit, checks)
+            record_candidate(args.root, args.manifest, args.commit, checks, args.version)
         elif args.command == "verify":
-            verify_candidate(args.root, args.manifest, args.commit)
+            verify_candidate(args.root, args.manifest, args.commit, args.version)
         elif args.command == "tag":
             validate_release_tag(args.tag, args.version)
         elif args.command == "policy":
