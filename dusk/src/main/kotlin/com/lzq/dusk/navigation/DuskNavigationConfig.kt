@@ -56,6 +56,12 @@ class DuskNavigationConfig {
     /** 页面注册表，宿主可在安装前后继续注册页面。 */
     var registry: DuskRouteRegistry = DuskRouteRegistry()
 
+    /** H5 允许加载的主机白名单，与 WebView 策略取交集。 */
+    var h5Whitelist: Set<String> = emptySet()
+
+    /** H5 域外跳转策略，默认拒绝。 */
+    var h5ExternalPolicy: DuskH5ExternalPolicy = DuskH5ExternalPolicy.DENY
+
     /** 冻结为不可变快照，后续宿主修改配置字段不会影响运行时。 */
     internal fun snapshot(): DuskNavigationOptions = DuskNavigationOptions(
         deepLinks = deepLinks.toList(),
@@ -68,6 +74,8 @@ class DuskNavigationConfig {
         routeConfigSource = routeConfigSource,
         routeConfigCache = routeConfigCache,
         registry = registry,
+        h5Whitelist = h5Whitelist.toSet(),
+        h5ExternalPolicy = h5ExternalPolicy,
     )
 }
 
@@ -83,6 +91,8 @@ internal class DuskNavigationOptions(
     val routeConfigSource: DuskRouteConfigSource? = null,
     val routeConfigCache: KeyValueStore? = null,
     val registry: DuskRouteRegistry = DuskRouteRegistry(),
+    val h5Whitelist: Set<String> = emptySet(),
+    val h5ExternalPolicy: DuskH5ExternalPolicy = DuskH5ExternalPolicy.DENY,
 )
 
 /**

@@ -20,4 +20,13 @@ sealed interface DuskNavEvent {
 
     /** 深链已匹配到路由，但当前没有可用的导航控制器接管。 */
     data class DeepLinkUnattached(val uri: String) : DuskNavEvent
+
+    /** H5 地址不在白名单内，已拒绝加载。 */
+    data class H5UrlRejected(val url: String) : DuskNavEvent
+
+    /** H5 域外地址按配置转交系统浏览器。 */
+    data class H5ExternalOpened(val url: String, val opened: Boolean) : DuskNavEvent
+
+    /** H5 页面发来无法处理的消息，已回执失败。 */
+    data class H5MessageIgnored(val type: String, val payload: String?) : DuskNavEvent
 }

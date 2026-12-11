@@ -1076,6 +1076,141 @@ public final class com/lzq/dusk/navigation/DuskDeepLink {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/lzq/dusk/navigation/DuskDeepLinkRule {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/navigation/DuskDeepLinkRule$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskDeepLinkRule;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskDeepLinkRule;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskDeepLinkRule;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getScheme ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/lzq/dusk/navigation/DuskDeepLinkRule$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskDeepLinkRule$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskDeepLinkRule;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskDeepLinkRule;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/DuskDeepLinkRule$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class com/lzq/dusk/navigation/DuskFallback {
+	public static final field Companion Lcom/lzq/dusk/navigation/DuskFallback$Companion;
+}
+
+public final class com/lzq/dusk/navigation/DuskFallback$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/DuskFallback$H5 : com/lzq/dusk/navigation/DuskFallback {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/navigation/DuskFallback$H5$Companion;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskFallback$H5;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskFallback$H5;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskFallback$H5;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/lzq/dusk/navigation/DuskFallback$H5$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskFallback$H5$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskFallback$H5;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskFallback$H5;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/DuskFallback$H5$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/DuskFallback$Home : com/lzq/dusk/navigation/DuskFallback {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskFallback$Home;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/DuskFallback$Ignore : com/lzq/dusk/navigation/DuskFallback {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskFallback$Ignore;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/DuskH5DestinationKt {
+	public static final fun DuskH5Destination (Lcom/lzq/dusk/navigation/DuskH5Route;Lcom/lzq/dusk/navigation/DuskNavController;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/lzq/dusk/navigation/DuskH5ExternalPolicy : java/lang/Enum {
+	public static final field DENY Lcom/lzq/dusk/navigation/DuskH5ExternalPolicy;
+	public static final field OPEN_EXTERNAL Lcom/lzq/dusk/navigation/DuskH5ExternalPolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskH5ExternalPolicy;
+	public static fun values ()[Lcom/lzq/dusk/navigation/DuskH5ExternalPolicy;
+}
+
+public final class com/lzq/dusk/navigation/DuskH5Route : com/lzq/dusk/navigation/DuskRoute {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/navigation/DuskH5Route$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/lzq/dusk/navigation/DuskH5Route;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskH5Route;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskH5Route;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getParams ()Ljava/util/Map;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/lzq/dusk/navigation/DuskH5Route$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskH5Route$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskH5Route;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskH5Route;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/DuskH5Route$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class com/lzq/dusk/navigation/DuskNavController {
 	public static final field $stable I
 	public final fun finish (Lcom/lzq/dusk/navigation/DuskRouteResult;)V
@@ -1116,6 +1251,46 @@ public final class com/lzq/dusk/navigation/DuskNavEvent$GuardFailed : com/lzq/du
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCause ()Ljava/lang/Throwable;
 	public final fun getTarget ()Lcom/lzq/dusk/navigation/DuskRoute;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/DuskNavEvent$H5ExternalOpened : com/lzq/dusk/navigation/DuskNavEvent {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/lang/String;Z)Lcom/lzq/dusk/navigation/DuskNavEvent$H5ExternalOpened;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskNavEvent$H5ExternalOpened;Ljava/lang/String;ZILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskNavEvent$H5ExternalOpened;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOpened ()Z
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/DuskNavEvent$H5MessageIgnored : com/lzq/dusk/navigation/DuskNavEvent {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskNavEvent$H5MessageIgnored;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskNavEvent$H5MessageIgnored;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskNavEvent$H5MessageIgnored;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPayload ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/DuskNavEvent$H5UrlRejected : com/lzq/dusk/navigation/DuskNavEvent {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskNavEvent$H5UrlRejected;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskNavEvent$H5UrlRejected;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskNavEvent$H5UrlRejected;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUrl ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -1180,21 +1355,207 @@ public final class com/lzq/dusk/navigation/DuskNavigation {
 	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskNavigation;
 	public final fun controller (Landroidx/navigation3/runtime/NavBackStack;)Lcom/lzq/dusk/navigation/DuskNavController;
 	public final fun handleDeepLink (Landroid/net/Uri;)Z
+	public final fun navigateByPayload (Ljava/lang/String;)Z
 	public final fun parseDeepLink (Landroid/net/Uri;)Lcom/lzq/dusk/navigation/DuskRoute;
+	public final fun refreshRouteConfig ()V
+	public final fun registry ()Lcom/lzq/dusk/navigation/DuskRouteRegistry;
+	public final fun resolve (Lcom/lzq/dusk/navigation/DuskRoutePayload;)Lcom/lzq/dusk/navigation/DuskRouteResolution;
+	public final fun resolve (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRouteResolution;
+	public final fun routeConfigState ()Lkotlinx/coroutines/flow/StateFlow;
 }
 
 public final class com/lzq/dusk/navigation/DuskNavigationConfig {
 	public static final field $stable I
 	public fun <init> ()V
 	public final fun getDeepLinks ()Ljava/util/List;
+	public final fun getFallbackRoute ()Lcom/lzq/dusk/navigation/DuskRoute;
 	public final fun getGuards ()Ljava/util/List;
+	public final fun getH5ExternalPolicy ()Lcom/lzq/dusk/navigation/DuskH5ExternalPolicy;
+	public final fun getH5Whitelist ()Ljava/util/Set;
+	public final fun getOnDecodeError ()Lkotlin/jvm/functions/Function2;
 	public final fun getOnEvent ()Lkotlin/jvm/functions/Function1;
+	public final fun getOnUnknownPage ()Lkotlin/jvm/functions/Function2;
+	public final fun getPayloadDecoder ()Lcom/lzq/dusk/navigation/DuskRoutePayloadDecoder;
+	public final fun getRegistry ()Lcom/lzq/dusk/navigation/DuskRouteRegistry;
+	public final fun getRouteConfigCache ()Lcom/lzq/dusk/storage/keyvalue/KeyValueStore;
+	public final fun getRouteConfigSource ()Lcom/lzq/dusk/navigation/DuskRouteConfigSource;
 	public final fun setDeepLinks (Ljava/util/List;)V
+	public final fun setFallbackRoute (Lcom/lzq/dusk/navigation/DuskRoute;)V
 	public final fun setGuards (Ljava/util/List;)V
+	public final fun setH5ExternalPolicy (Lcom/lzq/dusk/navigation/DuskH5ExternalPolicy;)V
+	public final fun setH5Whitelist (Ljava/util/Set;)V
+	public final fun setOnDecodeError (Lkotlin/jvm/functions/Function2;)V
 	public final fun setOnEvent (Lkotlin/jvm/functions/Function1;)V
+	public final fun setOnUnknownPage (Lkotlin/jvm/functions/Function2;)V
+	public final fun setPayloadDecoder (Lcom/lzq/dusk/navigation/DuskRoutePayloadDecoder;)V
+	public final fun setRegistry (Lcom/lzq/dusk/navigation/DuskRouteRegistry;)V
+	public final fun setRouteConfigCache (Lcom/lzq/dusk/storage/keyvalue/KeyValueStore;)V
+	public final fun setRouteConfigSource (Lcom/lzq/dusk/navigation/DuskRouteConfigSource;)V
 }
 
 public abstract interface class com/lzq/dusk/navigation/DuskRoute : androidx/navigation3/runtime/NavKey {
+}
+
+public final class com/lzq/dusk/navigation/DuskRouteConfig {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/navigation/DuskRouteConfig$Companion;
+	public fun <init> (ILjava/util/List;Lcom/lzq/dusk/navigation/DuskFallback;)V
+	public synthetic fun <init> (ILjava/util/List;Lcom/lzq/dusk/navigation/DuskFallback;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Lcom/lzq/dusk/navigation/DuskFallback;
+	public final fun copy (ILjava/util/List;Lcom/lzq/dusk/navigation/DuskFallback;)Lcom/lzq/dusk/navigation/DuskRouteConfig;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteConfig;ILjava/util/List;Lcom/lzq/dusk/navigation/DuskFallback;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteConfig;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFallback ()Lcom/lzq/dusk/navigation/DuskFallback;
+	public final fun getRoutes ()Ljava/util/List;
+	public final fun getVersion ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/lzq/dusk/navigation/DuskRouteConfig$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskRouteConfig$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskRouteConfig;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskRouteConfig;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/DuskRouteConfig$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/DuskRouteConfigOrigin : java/lang/Enum {
+	public static final field CACHE Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
+	public static final field DEFAULT Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
+	public static final field REMOTE Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
+	public static fun values ()[Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
+}
+
+public abstract interface class com/lzq/dusk/navigation/DuskRouteConfigSource {
+	public abstract fun fetch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/navigation/DuskRouteConfigState {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;JLjava/lang/String;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;JLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;JLjava/lang/String;)Lcom/lzq/dusk/navigation/DuskRouteConfigState;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteConfigState;Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;JLjava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteConfigState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Ljava/lang/String;
+	public final fun getOrigin ()Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
+	public final fun getUpdatedAt ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/DuskRoutePayload {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/navigation/DuskRoutePayload$Companion;
+	public fun <init> (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lkotlinx/serialization/json/JsonObject;
+	public final fun copy (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)Lcom/lzq/dusk/navigation/DuskRoutePayload;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRoutePayload;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRoutePayload;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPage ()Ljava/lang/String;
+	public final fun getParams ()Lkotlinx/serialization/json/JsonObject;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/lzq/dusk/navigation/DuskRoutePayload$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskRoutePayload$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskRoutePayload;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskRoutePayload;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/DuskRoutePayload$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class com/lzq/dusk/navigation/DuskRoutePayloadDecoder {
+	public abstract fun decode (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRoutePayload;
+}
+
+public final class com/lzq/dusk/navigation/DuskRouteRegistry {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun contains (Ljava/lang/String;)Z
+	public final fun register (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public final fun register (Ljava/lang/String;Lkotlinx/serialization/KSerializer;)V
+	public final fun unregister (Ljava/lang/String;)Z
+}
+
+public abstract interface class com/lzq/dusk/navigation/DuskRouteResolution {
+}
+
+public final class com/lzq/dusk/navigation/DuskRouteResolution$Ignored : com/lzq/dusk/navigation/DuskRouteResolution {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRouteResolution$Ignored;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteResolution$Ignored;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteResolution$Ignored;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/DuskRouteResolution$InvalidParams : com/lzq/dusk/navigation/DuskRouteResolution {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Throwable;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Throwable;)Lcom/lzq/dusk/navigation/DuskRouteResolution$InvalidParams;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteResolution$InvalidParams;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteResolution$InvalidParams;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Throwable;
+	public final fun getPage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/DuskRouteResolution$Resolved : com/lzq/dusk/navigation/DuskRouteResolution {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/navigation/DuskRoute;)V
+	public final fun component1 ()Lcom/lzq/dusk/navigation/DuskRoute;
+	public final fun copy (Lcom/lzq/dusk/navigation/DuskRoute;)Lcom/lzq/dusk/navigation/DuskRouteResolution$Resolved;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteResolution$Resolved;Lcom/lzq/dusk/navigation/DuskRoute;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteResolution$Resolved;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRoute ()Lcom/lzq/dusk/navigation/DuskRoute;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/DuskRouteResolution$UnknownPage : com/lzq/dusk/navigation/DuskRouteResolution {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRouteResolution$UnknownPage;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteResolution$UnknownPage;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteResolution$UnknownPage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/navigation/DuskRouteResult {
@@ -1227,6 +1588,50 @@ public final synthetic class com/lzq/dusk/navigation/DuskRouteResult$$serializer
 
 public final class com/lzq/dusk/navigation/DuskRouteResult$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/DuskRouteRule {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/navigation/DuskRouteRule$Companion;
+	public fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;Ljava/util/List;)Lcom/lzq/dusk/navigation/DuskRouteRule;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteRule;Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteRule;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDeepLinks ()Ljava/util/List;
+	public final fun getEnabled ()Z
+	public final fun getH5Hosts ()Ljava/util/List;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getMinAppVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/lzq/dusk/navigation/DuskRouteRule$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskRouteRule$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskRouteRule;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskRouteRule;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/DuskRouteRule$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/JsonDuskRoutePayloadDecoder : com/lzq/dusk/navigation/DuskRoutePayloadDecoder {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun decode (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRoutePayload;
 }
 
 public final class com/lzq/dusk/navigation/NavigationPlugin : com/lzq/dusk/core/plugin/DuskPlugin {

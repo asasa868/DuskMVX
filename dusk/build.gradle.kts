@@ -350,7 +350,8 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             "com.lzq.dusk.webview" to listOf("com.lzq.dusk.navigation", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore"),
             "com.lzq.dusk.testing" to listOf("org.junit", "junit", "kotlinx.coroutines.test", "org.robolectric", "com.lzq.dusk.compose"),
             // 导航包可复用 core、Compose、WebView、network 与 storage，但不得反向依赖后台、测试基座或数据库实现。
-            "com.lzq.dusk.navigation" to listOf("com.lzq.dusk.work", "com.lzq.dusk.testing", "androidx.room", "androidx.datastore", "androidx.work", "okhttp3", "retrofit2", "android.webkit", "androidx.webkit", "androidx.browser"),
+            // H5 目的地需要接收 DuskSafeWebView 回调里的真实 WebView 实例（停止加载与回退空白页），因此允许 android.webkit；仍禁止 androidx.webkit 与 Custom Tabs。
+            "com.lzq.dusk.navigation" to listOf("com.lzq.dusk.work", "com.lzq.dusk.testing", "androidx.room", "androidx.datastore", "androidx.work", "okhttp3", "retrofit2", "androidx.webkit", "androidx.browser"),
             // 后台能力包可复用网络客户端（下载与网络插件共用 OkHttp 配置），但不得反向依赖存储、界面、WebView 或测试基座。
             "com.lzq.dusk.work" to listOf("com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.testing", "androidx.compose", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit", "androidx.browser"),
         )
