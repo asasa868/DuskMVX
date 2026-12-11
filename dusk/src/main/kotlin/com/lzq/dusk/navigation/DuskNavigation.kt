@@ -11,6 +11,7 @@ package com.lzq.dusk.navigation
 
 import android.net.Uri
 import androidx.navigation3.runtime.NavBackStack
+import kotlinx.coroutines.flow.StateFlow
 
 /** 深链解析与分发入口。 */
 object DuskNavigation {
@@ -23,7 +24,8 @@ object DuskNavigation {
      */
     fun parseDeepLink(uri: Uri): DuskRoute? {
         val options = DuskNavigationRuntime.options()
-        options.deepLinks.forEach { link ->
+        val candidates = options.deepLinks + DuskNavigationRuntime.resolver().configDeepLinks()
+        candidates.forEach { link ->
             val params = runCatching { link.match(uri) }.getOrNull() ?: return@forEach
             val route = runCatching { link.build(params) }.getOrNull() ?: return@forEach
             return route
@@ -48,6 +50,38 @@ object DuskNavigation {
         controller.navigate(route)
         return true
     }
+
+    /** 解析一条后端页面指令，不执行导航。 */
+    fun resolve(raw: String): DuskRouteResolution = DuskNavigationRuntime.resolver().resolve(raw)
+
+    /** 解析一条已解码的页面指令，不执行导航。 */
+    fun resolve(payload: DuskRoutePayload): DuskRouteResolution = DuskNavigationRuntime.resolver().resolve(payload)
+
+    /**
+     * 解析页面指令并经守卫链导航。
+     *
+     * @return 是否解析成功且已发起导航。
+     */
+    fun navigateByPayload(raw: String): Boolean =
+        navigateByPayload(raw, DuskNavigationRuntime.activeController)
+
+    /** 供 H5 桥等已持有控制器的场景使用，避免依赖全局挂载状态。 */
+    internal fun navigateByPayload(raw: String, controller: DuskNavController?): Boolean {
+        val resolution = resolve(raw)
+        val route = (resolution as? DuskRouteResolution.Resolved)?.route ?: return false
+        if (controller == null) return false
+        controller.navigate(route)
+        return true
+    }
+
+    /** 在后台刷新一次远端路由配置，失败自动回退缓存或默认值。 */
+    fun refreshRouteConfig() = DuskNavigationRuntime.refresh()
+
+    /** 观察当前路由配置来源、刷新时间与最近错误。 */
+    fun routeConfigState(): StateFlow<DuskRouteConfigState> = DuskNavigationRuntime.routeConfigState()
+
+    /** 返回页面注册表，宿主可随时追加或覆盖页面解码器。 */
+    fun registry(): DuskRouteRegistry = DuskNavigationRuntime.registry()
 
     /** 用已安装的配置创建控制器；插件未安装时使用空配置。 */
     fun controller(backStack: NavBackStack<DuskRoute>): DuskNavController {
