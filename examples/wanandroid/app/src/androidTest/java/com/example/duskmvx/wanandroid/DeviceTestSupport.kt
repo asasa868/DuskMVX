@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -116,6 +117,16 @@ internal fun ComposeTestRule.clickUntilEffect(node:SemanticsMatcher,timeoutMilli
         }
         done
     }
+}
+
+/** 行、弹层这些界面结果是应用自己的异步流程产出的，后端状态就绪不等于语义树就绪：点击下一步之前先等目标标签出现。 */
+internal fun ComposeTestRule.awaitTag(tag:String,timeoutMillis:Long=10000,description:String="等待节点进入语义树") {
+    waitUntilEvidence(timeoutMillis,description) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+}
+
+/** 与 awaitTag 对称：弹层关闭、行被移除这类「必须先消失」的界面变化，同样不能只等后端。 */
+internal fun ComposeTestRule.awaitNoTag(tag:String,timeoutMillis:Long=10000,description:String="等待节点离开语义树") {
+    waitUntilEvidence(timeoutMillis,description) { onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
 }
 
 /** 收尾第一步推进的虚拟时间上限：只用来让挂起的有限动画跑完，与等待时限无关。 */

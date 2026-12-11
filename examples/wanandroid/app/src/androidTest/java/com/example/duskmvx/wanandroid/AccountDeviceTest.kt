@@ -26,15 +26,23 @@ class AccountDeviceTest {
     private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     private fun login(){compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag(WanTestTags.LOGIN).performClick();compose.onNodeWithTag(WanTestTags.USERNAME).performTextInput("fixture");compose.onNodeWithTag(WanTestTags.PASSWORD).performTextInput("fixture-only");val attempts=backend.loginAttempts();compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT),15000){backend.loginAttempts()>attempts};requested("/user/login");compose.waitUntilEvidence(10000){app.storage.user.value.id==99};compose.waitForIdle()}
     private fun menu(feed:Feed){compose.onNodeWithTag("profile-list").performScrollToNode(hasTestTag(WanTestTags.MENU+feed.name));compose.onNodeWithTag(WanTestTags.MENU+feed.name).performClick();compose.waitForIdle()}
-    private fun add(title:String,link:String?=null,effect:()->Boolean){if(compose.onAllNodesWithTag("todo-fab").fetchSemanticsNodes().isNotEmpty())compose.onNodeWithTag("todo-fab").performClick();compose.onNodeWithTag(WanTestTags.ADD).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextInput(title);if(link!=null)compose.onNodeWithTag(WanTestTags.LINK).performTextInput(link);compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT),effect=effect);compose.waitForIdle()}
+
+    /** 新增提交后先等弹层真正关闭，避免下一条用例在退场动画里点空。 */
+    private fun add(title:String,link:String?=null,effect:()->Boolean){if(compose.onAllNodesWithTag("todo-fab").fetchSemanticsNodes().isNotEmpty())compose.onNodeWithTag("todo-fab").performClick();compose.onNodeWithTag(WanTestTags.ADD).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextInput(title);if(link!=null)compose.onNodeWithTag(WanTestTags.LINK).performTextInput(link);compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT),effect=effect);compose.awaitNoTag(WanTestTags.TITLE,description="等待新增弹层关闭");compose.waitForIdle()}
+
+    /** 页面刷新与写操作都是应用自己的协程，Compose 的空闲判定不覆盖它们：点击下一步之前先等页面真正加载完。 */
+    private fun awaitIdle(feed:Feed){compose.waitUntilEvidence(15000,"等待页面刷新结束"){var busy=true;scenario!!.withActivity{activity->val state=activity.model.state.value;busy=state.actionRunning||state.pages[PageKey(feed)]?.loading==true};!busy}}
+
     @Test fun officialArticleCollectAndUncollectUseResponseId(){
         backend.internalArticles.set(true);login();compose.onNodeWithTag(WanTestTags.NAV+0).performClick()
         compose.onNodeWithContentDescription("更多").performClick();compose.onNodeWithTag(WanTestTags.REFRESH).performClick()
         compose.waitUntilEvidence(15000){var official=false;scenario!!.withActivity{official=it.model.state.value.pages[PageKey(Feed.HOME)]?.items?.firstOrNull()?.text("link")?.startsWith("https://wanandroid.com/")==true};official}
         compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1))
-        compose.onNodeWithTag(WanTestTags.FAVORITE+1).performClick();requested("/lg/collect/1/json")
+        // 列表还在重建时点击会落空，重试到请求真的到达受控服务为止。
+        compose.clickUntilEffect(hasTestTag(WanTestTags.FAVORITE+1)){backend.paths.any{it.startsWith("/lg/collect/1/json")}}
         compose.waitUntilEvidence(10000){backend.collectionRows.any{it["originId"]==1}}
-        compose.onNodeWithTag(WanTestTags.FAVORITE+1).performClick();requested("/lg/uncollect_originId/1/json")
+        compose.clickUntilEffect(hasTestTag(WanTestTags.FAVORITE+1)){backend.paths.any{it.startsWith("/lg/uncollect_originId/1/json")}}
+        compose.waitUntilEvidence(10000){backend.collectionRows.isEmpty()}
         assertTrue(backend.collectionRows.isEmpty());assertFalse(backend.paths.contains("/lg/collect/add/json"))
     }
     @Test fun emptyLoginAndRegisterMismatchNeverReachServer(){
@@ -47,34 +55,43 @@ class AccountDeviceTest {
     }
     @Test fun todoCreateEditCompleteDeleteAndUndo(){
         login();menu(Feed.TODOS);add("待办初稿"){backend.todoRows.size==1};val id=backend.todoRows.first()["id"] as Int
+        compose.awaitTag(WanTestTags.EDIT+id,description="新增待办行进入语义树");awaitIdle(Feed.TODOS)
         compose.onNodeWithTag(WanTestTags.EDIT+id).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextReplacement("待办已修改");compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){backend.todoRows.first()["title"]=="待办已修改"}
-        compose.onNodeWithTag(WanTestTags.DONE+id).performClick();compose.waitUntilEvidence(10000){backend.todoRows.first()["status"]==1};capture("T6-todo-completed")
-        compose.onNodeWithTag(WanTestTags.DELETE+id).performClick();compose.waitUntilEvidence(10000){backend.todoRows.isEmpty()};compose.waitUntilEvidence(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.todoRows.size==1};capture("T6-todo-undo")
+        compose.awaitNoTag(WanTestTags.TITLE,description="等待编辑弹层关闭");awaitIdle(Feed.TODOS)
+        compose.onNodeWithTag(WanTestTags.DONE+id).performClick();compose.waitUntilEvidence(10000){backend.todoRows.first()["status"]==1};awaitIdle(Feed.TODOS);capture("T6-todo-completed")
+        compose.clickUntilEffect(hasTestTag(WanTestTags.DELETE+id)){backend.todoRows.isEmpty()};compose.awaitNoTag(WanTestTags.DELETE+id,description="删除后待办行离开语义树");compose.waitUntilEvidence(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.todoRows.size==1};capture("T6-todo-undo")
     }
     @Test fun websitesCanCreateEditAndDelete(){
         login();menu(Feed.USER_TOOLS);add("测试网站","https://example.com"){backend.toolRows.size==1};val id=backend.toolRows.first()["id"] as Int
+        compose.awaitTag(WanTestTags.EDIT+id,description="新增网站行进入语义树");awaitIdle(Feed.USER_TOOLS)
         compose.onNodeWithTag(WanTestTags.EDIT+id).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextReplacement("修改网站");compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){backend.toolRows.first()["name"]=="修改网站"}
-        compose.onNodeWithTag(WanTestTags.DELETE+id).performClick();compose.waitUntilEvidence(10000){backend.toolRows.isEmpty()};capture("T6-websites")
+        compose.awaitNoTag(WanTestTags.TITLE,description="等待编辑弹层关闭");awaitIdle(Feed.USER_TOOLS)
+        compose.clickUntilEffect(hasTestTag(WanTestTags.DELETE+id)){backend.toolRows.isEmpty()};compose.awaitNoTag(WanTestTags.DELETE+id,description="删除后网站行离开语义树");capture("T6-websites")
     }
     @Test fun externalFavoriteUsesReturnedCollectionIdAndUndo(){
         login();compose.onNodeWithTag(WanTestTags.NAV+0).performClick()
         compose.waitUntilEvidence(10000){compose.onAllNodesWithText("发现值得读的好内容",substring=true).fetchSemanticsNodes().isNotEmpty()}
         compose.onAllNodesWithText("发现值得读的好内容",substring=true).onFirst().performClick()
         compose.waitUntilEvidence(10000){compose.onAllNodesWithContentDescription("收藏文章").fetchSemanticsNodes().isNotEmpty()}
-        compose.onNodeWithContentDescription("收藏文章").performClick();compose.waitUntilEvidence(10000){backend.collectionRows.size==1};val id=backend.collectionRows.first()["id"] as Int
+        compose.clickUntilEffect(hasContentDescription("收藏文章")){backend.collectionRows.isNotEmpty()};val id=backend.collectionRows.first()["id"] as Int
         // 先处理第一次收藏的撤销提示，再单独验证取消收藏的撤销。
         compose.waitUntilEvidence(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithContentDescription("Dismiss").performClick()
         // 后端行已删除不等于取消收藏的可撤销提示已出现；等该提示独有的文案进入语义树再点撤销，避免响应尚未处理完时取到还没有撤销入口的树。
-        compose.onNodeWithContentDescription("收藏文章").performClick();requested("/lg/uncollect/$id/json");compose.waitUntilEvidence(10000){backend.collectionRows.isEmpty()};compose.waitUntilEvidence(10000){compose.onAllNodesWithText("已取消收藏").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.collectionRows.size==1};capture("T6-favorite-undo")
+        compose.clickUntilEffect(hasContentDescription("收藏文章")){backend.paths.any{it.startsWith("/lg/uncollect/$id/json")}}
+        compose.waitUntilEvidence(10000){backend.collectionRows.isEmpty()};compose.waitUntilEvidence(10000){compose.onAllNodesWithText("已取消收藏").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.collectionRows.size==1};capture("T6-favorite-undo")
     }
     @Test fun manualCollectionCanBeAddedEditedAndRemoved(){
         login();menu(Feed.COLLECTIONS);add("自添收藏","https://example.com/collection"){backend.collectionRows.size==1};val id=backend.collectionRows.first()["id"] as Int
+        // 后端有行不等于界面有行：先等这一行进入语义树，再点它的编辑与删除。
+        compose.awaitTag(WanTestTags.EDIT+id,description="新增收藏行进入语义树");awaitIdle(Feed.COLLECTIONS)
         compose.onNodeWithTag(WanTestTags.EDIT+id).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextReplacement("收藏已修改");compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){backend.collectionRows.first()["title"]=="收藏已修改"}
-        compose.onNodeWithTag(WanTestTags.DELETE+id).performClick();compose.waitUntilEvidence(10000){backend.collectionRows.isEmpty()};capture("T6-manual-collection")
+        compose.awaitNoTag(WanTestTags.TITLE,description="等待编辑弹层关闭");awaitIdle(Feed.COLLECTIONS)
+        compose.clickUntilEffect(hasTestTag(WanTestTags.DELETE+id)){backend.collectionRows.isEmpty()};compose.awaitNoTag(WanTestTags.DELETE+id,description="删除后收藏行离开语义树");capture("T6-manual-collection")
     }
     @Test fun shareCanBePublishedAndDeletedFromOwnPage(){
         login();menu(Feed.SHARES);add("公开分享","https://example.com/share"){backend.shareRows.size==1};val id=backend.shareRows.first()["id"] as Int
-        compose.onNodeWithTag(WanTestTags.DELETE+id).performClick();compose.waitUntilEvidence(10000){backend.shareRows.isEmpty()};capture("T6-share-deleted")
+        compose.awaitTag(WanTestTags.DELETE+id,description="新增分享行进入语义树");awaitIdle(Feed.SHARES)
+        compose.clickUntilEffect(hasTestTag(WanTestTags.DELETE+id)){backend.shareRows.isEmpty()};compose.awaitNoTag(WanTestTags.DELETE+id,description="删除后分享行离开语义树");capture("T6-share-deleted")
     }
     @Test fun unreadAndReadTabsBothHaveRoutes(){
         login();menu(Feed.UNREAD);requested("/message/lg/unread_list/1/json");compose.onNodeWithText("已读消息").performClick();requested("/message/lg/readed_list/1/json");capture("T6-read-messages")
