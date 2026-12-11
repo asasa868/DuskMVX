@@ -158,7 +158,10 @@ def main(arguments):
         if code:
             return code
         encoded_args = base64.b64encode(json.dumps(arguments, ensure_ascii=True).encode()).decode()
-        command = ('$env:JITPACK=' + ps_string(environment.get('JITPACK', '')) + '; ') + '& ' + ps_string(snapshot + '/scripts/Invoke-Wbuild.ps1') + ' -Snapshot ' + ps_string(snapshot) + ' -ArgumentsBase64 ' + ps_string(encoded_args)
+        # 设备用例必须锁定单台设备：ANDROID_SERIAL 随命令下发，未设置时行为不变。
+        serial = environment.get('ANDROID_SERIAL', '').strip()
+        serial_prefix = ('$env:ANDROID_SERIAL=' + ps_string(serial) + '; ') if serial else ''
+        command = serial_prefix + ('$env:JITPACK=' + ps_string(environment.get('JITPACK', '')) + '; ') + '& ' + ps_string(snapshot + '/scripts/Invoke-Wbuild.ps1') + ' -Snapshot ' + ps_string(snapshot) + ' -ArgumentsBase64 ' + ps_string(encoded_args)
         execute = '$ErrorActionPreference="Stop"; $p=' + ps_string(snapshot) + '; Write-Output ([IO.Path]::GetFullPath($p)); Set-Location -LiteralPath $p; if((Get-FileHash -LiteralPath source.tgz -Algorithm SHA256).Hash -ne ' + ps_string(archive_hash) + '){throw "源码归档校验失败"}; tar -xzf source.tgz; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}; ' + command
         code = run([str(win), execute], log, environment)
         part = artifact / 'reports.tgz.part'
