@@ -196,6 +196,8 @@ class DeviceGuardRule(private val timeoutMs:Long=300000):TestRule {
                 Thread({SystemClock.sleep(10000);android.os.Process.killProcess(android.os.Process.myPid())},"device-guard-exit").apply{isDaemon=true;start()}
                 InstrumentationRegistry.getInstrumentation().finish(Activity.RESULT_CANCELED,Bundle().apply{putString("stream","\n$message\n");putString("shortMsg",message);putString("longMsg",message)})
             }
+            // 每个用例开始前清空离线收藏队列，避免上一轮任务在本轮的服务地址上重放。
+            runCatching{(InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as? WanApplication)?.resetFavoriteQueueForTest()}
             try{base.evaluate()}finally{guard.close();DeviceEvidence.armed=false;DeviceEvidence.testThread=null}
         }
     }
