@@ -1,0 +1,211 @@
+/**
+ * @projectName com.lzq.dusk.core
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/10 21:25
+ * @version 2.0.0
+ * @description: 插件初始化运行时
+ *
+ * 负责按阶段执行已冻结的插件清单：启动阶段与延迟阶段各自维护一条事务回滚栈，
+ * 任一插件抛异常时按 LIFO 逆序全额回滚本阶段已登记动作，并把运行时复位到未初始化状态。
+ */
+package com.lzq.dusk.core.plugin
+
+import android.app.Application
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.di.find
+import com.lzq.dusk.core.plugin.builtin.CoreConfig
+import com.lzq.dusk.core.plugin.builtin.CorePlugin
+
+/**
+ * 单次初始化流程的运行时。
+ *
+ * 全局只允许存在一个生效实例，通过 [Companion] 的静态入口访问；
+ * 实例本身不对外暴露，外部只能拿到脱敏快照。
+ */
+class DuskInitializationRuntime private constructor(
+    private val application: Application,
+    private val container: DuskContainer,
+    private val configuration: DuskConfiguration,
+) {
+    private val lock = ReentrantLock()
+    private val snapshots = LinkedHashMap<String, DuskPluginSnapshot>()
+    private var startupDone = false
+    private var deferredDone = false
+
+    private val coreConfig: CoreConfig? =
+        configuration.entries.firstOrNull { it.plugin.id == BuiltInPluginIds.CORE }?.config as? CoreConfig
+
+    /** 生效的默认进程策略。 */
+    private val coreProcessPolicy: ProcessPolicy = coreConfig?.processPolicy ?: ProcessPolicy.MAIN_ONLY
+
+    /** 当前进程是否为主进程。 */
+    private val mainProcess: Boolean by lazy {
+        val processName = CorePlugin.resolveProcessName(application, coreConfig)
+        processName == application.packageName
+    }
+
+    /** 执行启动阶段，已执行过时直接返回当前快照。 */
+    internal fun initialize(): DuskInitializationSnapshot = lock.withLock {
+        if (startupDone) return snapshot()
+        container.isDebug = coreConfig?.let { CorePlugin.resolveDebug(application, it) }
+            ?: CorePlugin.isDebuggable(application)
+        configuration.entries.forEach { entry ->
+            val policy = entry.plugin.processPolicy ?: coreProcessPolicy
+            snapshots[entry.plugin.id] = DuskPluginSnapshot(
+                id = entry.plugin.id,
+                stage = entry.stage,
+                source = entry.source,
+                state = if (policy == ProcessPolicy.MAIN_ONLY && !mainProcess) {
+                    PluginInstallState.SKIPPED_PROCESS
+                } else {
+                    PluginInstallState.PENDING_DEFERRED
+                },
+                durationMs = 0L,
+            )
+        }
+        runStage(
+            configuration.entries.filter {
+                it.stage == InitStage.STARTUP && snapshots[it.plugin.id]?.state != PluginInstallState.SKIPPED_PROCESS
+            },
+        )
+        configuration.disabledIds.forEach { id ->
+            snapshots[id] = DuskPluginSnapshot(
+                id = id,
+                stage = DuskDefaultPlugins.find(id)?.stage ?: InitStage.STARTUP,
+                source = PluginSource.DEFAULT,
+                state = PluginInstallState.DISABLED,
+                durationMs = 0L,
+            )
+        }
+        startupDone = true
+        return snapshot()
+    }
+
+    /** 激活延迟阶段，幂等可重入。 */
+    internal fun activateDeferred(): DuskInitializationSnapshot = lock.withLock {
+        if (!startupDone) throw IllegalStateException("初始化尚未完成，不能激活延迟阶段插件")
+        if (deferredDone) return snapshot()
+        val deferred = configuration.entries.filter {
+            it.stage == InitStage.DEFERRED && snapshots[it.plugin.id]?.state == PluginInstallState.PENDING_DEFERRED
+        }
+        runStage(deferred)
+        deferredDone = true
+        return snapshot()
+    }
+
+    /** 返回当前脱敏快照。 */
+    internal fun snapshot(): DuskInitializationSnapshot =
+        DuskInitializationSnapshot(startupDone, deferredDone, snapshots.toMap())
+
+    private fun runStage(entries: List<DuskPluginEntry>) {
+        val rollbacks = mutableListOf<() -> Unit>()
+        val installed = mutableListOf<String>()
+        try {
+            entries.forEach { entry ->
+                val begin = container.clock.nowMillis()
+                installEntry(entry, rollbacks)
+                val duration = (container.clock.nowMillis() - begin).coerceAtLeast(0L)
+                snapshots[entry.plugin.id] = DuskPluginSnapshot(
+                    id = entry.plugin.id,
+                    stage = entry.stage,
+                    source = entry.source,
+                    state = PluginInstallState.INSTALLED,
+                    durationMs = duration,
+                )
+                installed += entry.plugin.id
+            }
+        } catch (error: Throwable) {
+            rollback(rollbacks, error)
+            installed.forEach { id ->
+                snapshots[id]?.let { snapshots[id] = it.copy(state = PluginInstallState.ROLLED_BACK) }
+            }
+            throw error
+        }
+    }
+
+    private fun rollback(rollbacks: MutableList<() -> Unit>, error: Throwable) {
+        while (rollbacks.isNotEmpty()) {
+            val action = rollbacks.removeAt(rollbacks.lastIndex)
+            try {
+                action()
+            } catch (rollbackError: Throwable) {
+                error.addSuppressed(rollbackError)
+            }
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun installEntry(entry: DuskPluginEntry, rollbacks: MutableList<() -> Unit>) {
+        val hostApplication = application
+        val runtimeContainer = container
+        val context = object : DuskPluginContext {
+            override val application: Application = hostApplication
+            override val container: DuskContainer = runtimeContainer
+            override val source: PluginSource = entry.source
+            override val isMainProcess: Boolean = mainProcess
+            override fun onRollback(action: () -> Unit) {
+                rollbacks += action
+            }
+        }
+        (entry.plugin as DuskPlugin<Any>).install(context, entry.config)
+    }
+
+    companion object {
+        private val globalLock = Any()
+
+        @Volatile
+        private var active: DuskInitializationRuntime? = null
+
+        /** 返回当前生效的运行时，未初始化时为空。 */
+        internal fun current(): DuskInitializationRuntime? = active
+
+        /**
+         * 执行初始化。
+         *
+         * 并发调用只会真正执行一次，后续调用直接返回当前快照；
+         * 初始化失败时复位全局状态并原样抛出异常，宿主可以修复配置后重试。
+         */
+        fun initialize(
+            application: Application,
+            block: DuskConfiguration.Builder.() -> Unit = {},
+        ): DuskInitializationSnapshot = synchronized(globalLock) {
+            active?.let { return it.snapshot() }
+            val configuration = DuskConfiguration.Builder().apply(block).build()
+            val container = DuskContainer()
+            DuskContainer.installCurrent(container)
+            val runtime = DuskInitializationRuntime(application, container, configuration)
+            try {
+                val snapshot = runtime.initialize()
+                active = runtime
+                snapshot
+            } catch (error: Throwable) {
+                runtime.releaseAfterFailure()
+                DuskContainer.installCurrent(DuskContainer())
+                throw error
+            }
+        }
+
+        /** 激活延迟阶段插件，未初始化时返回空快照。 */
+        fun activateDeferred(): DuskInitializationSnapshot = synchronized(globalLock) {
+            active?.activateDeferred() ?: DuskInitializationSnapshot.EMPTY
+        }
+
+        /** 返回当前快照，未初始化时返回空快照。 */
+        fun snapshot(): DuskInitializationSnapshot = active?.snapshot() ?: DuskInitializationSnapshot.EMPTY
+
+        /** 复位全局初始化状态，供容器重置与测试隔离使用。 */
+        internal fun resetGlobal() {
+            synchronized(globalLock) { active = null }
+        }
+    }
+
+    /** 初始化失败后的兜底释放：停止网络监听并清空依赖绑定。 */
+    private fun releaseAfterFailure() {
+        container.networkMonitor.stop()
+        container.activityTracker.detach(application)
+        container.appearanceController.detach()
+        container.di.clearAll()
+    }
+}

@@ -1,0 +1,135 @@
+/**
+ * @projectName com.lzq.dusk.testing
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/11 03:02
+ * @version 2.0.0
+ * @description: 框架测试基座
+ *
+ * 一键重置容器、依赖注入、初始化运行时、能力包登记表与全局浮层事件源，
+ * 并在内部作用域订阅浮层三类事件，供测试直接断言投递与退订行为；
+ * 纯 Kotlin 实现，不引入 JUnit、协程测试库或 Robolectric，Release 未引用即 0 字节裁剪。
+ */
+package com.lzq.dusk.testing.harness
+
+import com.lzq.dusk.core.util.DuskClock
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.ui.DuskDialogRequest
+import com.lzq.dusk.core.plugin.DuskInitializationRuntime
+import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
+import com.lzq.dusk.core.ui.DuskLoadingState
+import com.lzq.dusk.core.ui.DuskOverlayController
+import com.lzq.dusk.core.ui.DuskSnackbarRequest
+import com.lzq.dusk.network.http.DuskNetworkRuntime
+import com.lzq.dusk.storage.plugin.DuskStorageRuntime
+import com.lzq.dusk.webview.core.DuskWebViewRuntime
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * 测试基座。
+ *
+ * @param dispatcher 内部订阅使用的调度器，测试可传入确定性调度器。
+ * @param resetCapabilityRuntimes 是否同时重置网络、存储与 WebView 能力登记表。
+ */
+class DuskTestHarness(
+    val dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+    private val resetCapabilityRuntimes: Boolean = true,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val snackbarRecorder = DuskEventRecorder<DuskSnackbarRequest>()
+    private val dialogRecorder = DuskEventRecorder<DuskDialogRequest>()
+    private val loadingRecorder = DuskEventRecorder<DuskLoadingState>()
+    private val loadingFlow = MutableStateFlow(DuskLoadingState())
+
+    private var subscription: Job? = null
+
+    /** 已投递的提示条事件。 */
+    val snackbars: DuskEventRecorder<DuskSnackbarRequest>
+        get() = snackbarRecorder
+
+    /** 已投递的对话框事件。 */
+    val dialogs: DuskEventRecorder<DuskDialogRequest>
+        get() = dialogRecorder
+
+    /** 已投递的加载态序列。 */
+    val loadingStates: DuskEventRecorder<DuskLoadingState>
+        get() = loadingRecorder
+
+    /** 当前加载态。 */
+    val loading: StateFlow<DuskLoadingState> = loadingFlow.asStateFlow()
+
+    init {
+        reset()
+    }
+
+    /** 重置全部框架状态并重新订阅当前浮层事件源。 */
+    fun reset(): DuskTestHarness {
+        subscription?.cancel()
+        subscription = null
+        DuskContainer.reset()
+        if (resetCapabilityRuntimes) {
+            DuskNetworkRuntime.reset()
+            DuskStorageRuntime.reset()
+            DuskWebViewRuntime.reset()
+        }
+        snackbarRecorder.clear()
+        dialogRecorder.clear()
+        loadingRecorder.clear()
+        loadingFlow.value = DuskLoadingState()
+        subscribe()
+        return this
+    }
+
+    /** 返回当前运行时容器。 */
+    fun container(): DuskContainer = DuskContainer.current()
+
+    /** 返回当前全局反馈事件源。 */
+    fun overlay(): DuskOverlayController = container().overlayController
+
+    /** 返回当前时钟。 */
+    fun clock(): DuskClock = container().clock
+
+    /** 返回基座内部作用域。 */
+    fun scope(): CoroutineScope = scope
+
+    /** 返回当前初始化快照。 */
+    fun snapshot(): DuskInitializationSnapshot = DuskInitializationRuntime.snapshot()
+
+    /** 取消订阅并重置全部状态；调用后该基座不再复用。 */
+    fun close() {
+        subscription?.cancel()
+        subscription = null
+        scope.cancel()
+        DuskContainer.reset()
+        if (resetCapabilityRuntimes) {
+            DuskNetworkRuntime.reset()
+            DuskStorageRuntime.reset()
+            DuskWebViewRuntime.reset()
+        }
+    }
+
+    private fun subscribe() {
+        val controller = DuskContainer.current().overlayController
+        subscription = scope.launch {
+            coroutineScope {
+                launch { controller.snackbarEvents.collect { snackbarRecorder.record(it) } }
+                launch { controller.dialogEvents.collect { dialogRecorder.record(it) } }
+                launch {
+                    controller.loadingState.collect {
+                        loadingFlow.value = it
+                        loadingRecorder.record(it)
+                    }
+                }
+            }
+        }
+    }
+}

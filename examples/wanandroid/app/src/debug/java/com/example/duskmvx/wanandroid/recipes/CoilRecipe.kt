@@ -12,7 +12,7 @@ package com.example.duskmvx.wanandroid.recipes
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-import com.lzq.dusk.network.DuskNetworkRuntime
+import com.lzq.dusk.network.http.DuskNetworkRuntime
 
 // region snippet:recipe.coil-host-reuse
 /** 复用网络插件冻结的客户端，图片请求不再另建连接池或丢失会话。 */

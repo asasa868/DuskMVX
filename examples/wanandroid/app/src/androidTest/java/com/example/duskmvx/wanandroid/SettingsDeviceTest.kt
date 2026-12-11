@@ -8,7 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
-import com.lzq.dusk.storage.DuskStorageRuntime
+import com.lzq.dusk.storage.plugin.DuskStorageRuntime
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromString
 import org.junit.*

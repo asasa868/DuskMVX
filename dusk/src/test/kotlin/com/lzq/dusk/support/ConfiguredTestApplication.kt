@@ -10,8 +10,8 @@
 package com.lzq.dusk.support
 
 import com.lzq.dusk.DuskApplication
-import com.lzq.dusk.core.DuskConfiguration
-import com.lzq.dusk.core.LoggingPlugin
+import com.lzq.dusk.core.plugin.DuskConfiguration
+import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
 
 /** 仅覆写日志插件的宿主应用。 */
 class ConfiguredTestApplication : DuskApplication() {

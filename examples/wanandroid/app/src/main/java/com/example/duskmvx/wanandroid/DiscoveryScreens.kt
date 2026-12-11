@@ -27,7 +27,7 @@ import coil3.compose.AsyncImage
 import coil3.request.crossfade
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
-import com.lzq.dusk.core.DuskLog
+import com.lzq.dusk.core.plugin.builtin.DuskLog
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.JsonObject

@@ -10,8 +10,8 @@
  */
 package com.example.dusk.consumer2
 
-import com.lzq.dusk.network.DuskHttpResult
-import com.lzq.dusk.network.DuskNetworkRuntime
+import com.lzq.dusk.network.http.DuskHttpResult
+import com.lzq.dusk.network.http.DuskNetworkRuntime
 import kotlinx.serialization.Serializable
 import okhttp3.Request
 

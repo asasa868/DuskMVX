@@ -11,9 +11,9 @@
 package com.lzq.dusk
 
 import android.app.Application
-import com.lzq.dusk.core.DuskConfiguration
-import com.lzq.dusk.core.DuskInitializationRuntime
-import com.lzq.dusk.core.DuskInitializationSnapshot
+import com.lzq.dusk.core.plugin.DuskConfiguration
+import com.lzq.dusk.core.plugin.DuskInitializationRuntime
+import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
 
 /** 框架初始化门面。 */
 object DuskMVX {

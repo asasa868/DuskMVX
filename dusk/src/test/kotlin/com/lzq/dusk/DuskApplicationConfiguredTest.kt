@@ -10,10 +10,10 @@
 package com.lzq.dusk
 
 import androidx.test.core.app.ApplicationProvider
-import com.lzq.dusk.core.BuiltInPluginIds
-import com.lzq.dusk.core.DuskContainer
-import com.lzq.dusk.core.DuskLog
-import com.lzq.dusk.core.PluginSource
+import com.lzq.dusk.core.plugin.BuiltInPluginIds
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.plugin.builtin.DuskLog
+import com.lzq.dusk.core.plugin.PluginSource
 import com.lzq.dusk.support.ConfiguredTestApplication
 import org.junit.After
 import org.junit.Assert.assertEquals

@@ -11,7 +11,7 @@ package com.lzq.dusk
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import com.lzq.dusk.core.DuskContainer
+import com.lzq.dusk.core.di.DuskContainer
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before

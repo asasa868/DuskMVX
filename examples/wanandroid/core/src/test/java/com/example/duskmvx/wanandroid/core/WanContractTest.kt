@@ -171,7 +171,7 @@ class WanContractTest {
 
     @Test
     fun persistedCookiesSurviveRestartRespectHostAndExpire() {
-        val store = com.lzq.dusk.testing.FakeKeyValueStore()
+        val store = com.lzq.dusk.testing.fakes.FakeKeyValueStore()
         val url = "https://wanandroid.com/".toHttpUrl()
         val cookie = Cookie.Builder().name("LOGINUserName").value("fixture").hostOnlyDomain(url.host).path("/").expiresAt(9000).secure().build()
         testCookies(store) { 1000 }.saveFromResponse(url, listOf(cookie))
@@ -186,7 +186,7 @@ class WanContractTest {
 
     @Test
     fun settingsAndHistoryPersistDeduplicateAndRespectLimits() {
-        val store = com.lzq.dusk.testing.FakeKeyValueStore()
+        val store = com.lzq.dusk.testing.fakes.FakeKeyValueStore()
         val storage = testStorage(store)
         storage.updateSettings { it.copy(darkMode = "dark", noImages = true, textZoom = 145) }
         repeat(25) { storage.rememberSearch("搜索$it") }

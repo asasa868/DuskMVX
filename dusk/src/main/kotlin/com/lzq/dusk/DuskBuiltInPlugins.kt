@@ -10,11 +10,11 @@
  */
 package com.lzq.dusk
 
-import com.lzq.dusk.core.DuskDefaultPlugins
-import com.lzq.dusk.core.DuskPlugin
-import com.lzq.dusk.network.NetworkPlugin
-import com.lzq.dusk.storage.StoragePlugin
-import com.lzq.dusk.webview.WebViewPlugin
+import com.lzq.dusk.core.plugin.DuskDefaultPlugins
+import com.lzq.dusk.core.plugin.DuskPlugin
+import com.lzq.dusk.network.http.NetworkPlugin
+import com.lzq.dusk.storage.plugin.StoragePlugin
+import com.lzq.dusk.webview.core.WebViewPlugin
 
 /** 根包内置插件登记器。 */
 internal object DuskBuiltInPlugins {

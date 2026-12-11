@@ -9,10 +9,10 @@
  */
 package com.lzq.dusk
 
-import com.lzq.dusk.core.DuskContainer
-import com.lzq.dusk.core.DuskNetworkType
-import com.lzq.dusk.core.DuskSnackbarDuration
-import com.lzq.dusk.core.DuskThemeMode
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.system.DuskNetworkType
+import com.lzq.dusk.core.ui.DuskSnackbarDuration
+import com.lzq.dusk.core.ui.DuskThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -65,8 +65,8 @@ class DuskFacadeTest {
 
     @Test
     fun snackbarAndDialogAreDeliveredAsDataEvents() {
-        val snackbar = AtomicReference<com.lzq.dusk.core.DuskSnackbarRequest>()
-        val dialog = AtomicReference<com.lzq.dusk.core.DuskDialogRequest>()
+        val snackbar = AtomicReference<com.lzq.dusk.core.ui.DuskSnackbarRequest>()
+        val dialog = AtomicReference<com.lzq.dusk.core.ui.DuskDialogRequest>()
         val scope = CoroutineScope(Dispatchers.Unconfined)
         val snackbarJob: Job = scope.launch { snackbar.set(Dusk.container().overlayController.snackbarEvents.first()) }
         val dialogJob: Job = scope.launch { dialog.set(Dusk.container().overlayController.dialogEvents.first()) }

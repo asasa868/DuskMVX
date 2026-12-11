@@ -20,7 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.Dusk
-import com.lzq.dusk.compose.DuskComposeActivity
+import com.lzq.dusk.compose.activity.DuskComposeActivity
 
 /** 迁移后的首页：不再有布局 XML 与 ViewBinding。 */
 class ConsumerActivity : DuskComposeActivity() {

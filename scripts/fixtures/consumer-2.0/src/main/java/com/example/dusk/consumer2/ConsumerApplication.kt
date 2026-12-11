@@ -12,14 +12,14 @@ package com.example.dusk.consumer2
 
 import com.lzq.dusk.Dusk
 import com.lzq.dusk.DuskApplication
-import com.lzq.dusk.core.DuskConfiguration
-import com.lzq.dusk.core.LogLevel
-import com.lzq.dusk.core.LoggingPlugin
+import com.lzq.dusk.core.plugin.DuskConfiguration
+import com.lzq.dusk.core.plugin.builtin.LogLevel
+import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
 import com.lzq.dusk.put
-import com.lzq.dusk.storage.DuskStorageRuntime
-import com.lzq.dusk.storage.DuskTink
-import com.lzq.dusk.storage.EncryptedKeyValueStore
-import com.lzq.dusk.storage.KeyValueStore
+import com.lzq.dusk.storage.plugin.DuskStorageRuntime
+import com.lzq.dusk.storage.crypto.DuskTink
+import com.lzq.dusk.storage.keyvalue.EncryptedKeyValueStore
+import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import kotlinx.coroutines.runBlocking
 
 /** 单层应用入口：不写任何 `install` 也会装载全部内置插件。 */

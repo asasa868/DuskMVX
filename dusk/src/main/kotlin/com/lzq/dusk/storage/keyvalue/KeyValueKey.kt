@@ -1,0 +1,107 @@
+/**
+ * @projectName com.lzq.dusk.storage
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/10 21:42
+ * @version 2.0.0
+ * @description: 类型化键与编解码器
+ *
+ * 键值存储只保存文本，类型化键把编解码责任收敛到调用点，
+ * 避免各处自行 `toString()` / `toInt()` 造成读写不一致。
+ */
+package com.lzq.dusk.storage.keyvalue
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/** 类型化值的编解码器。 */
+interface KeyValueCodec<T> {
+    /** 把类型值编码为文本。 */
+    fun encode(value: T): String
+
+    /** 把文本解码为类型值，非法文本应抛出异常。 */
+    fun decode(raw: String): T
+}
+
+/** 类型化键。 */
+class KeyValueKey<T>(
+    /** 存储层实际使用的键名。 */
+    val name: String,
+    /** 值编解码器。 */
+    val codec: KeyValueCodec<T>,
+) {
+    init {
+        require(name.isNotBlank()) { "键名不得为空" }
+    }
+}
+
+/** 常用编解码器。 */
+object KeyValueCodecs {
+    /** 文本原样存取。 */
+    val string: KeyValueCodec<String> = object : KeyValueCodec<String> {
+        override fun encode(value: String): String = value
+        override fun decode(raw: String): String = raw
+    }
+
+    /** 整数编解码。 */
+    val int: KeyValueCodec<Int> = object : KeyValueCodec<Int> {
+        override fun encode(value: Int): String = value.toString()
+        override fun decode(raw: String): Int = raw.toInt()
+    }
+
+    /** 长整数编解码。 */
+    val long: KeyValueCodec<Long> = object : KeyValueCodec<Long> {
+        override fun encode(value: Long): String = value.toString()
+        override fun decode(raw: String): Long = raw.toLong()
+    }
+
+    /** 布尔编解码。 */
+    val boolean: KeyValueCodec<Boolean> = object : KeyValueCodec<Boolean> {
+        override fun encode(value: Boolean): String = value.toString()
+        override fun decode(raw: String): Boolean = raw.toBooleanStrict()
+    }
+
+    /** 单精度浮点编解码。 */
+    val float: KeyValueCodec<Float> = object : KeyValueCodec<Float> {
+        override fun encode(value: Float): String = value.toString()
+        override fun decode(raw: String): Float = raw.toFloat()
+    }
+
+    /** 双精度浮点编解码。 */
+    val double: KeyValueCodec<Double> = object : KeyValueCodec<Double> {
+        override fun encode(value: Double): String = value.toString()
+        override fun decode(raw: String): Double = raw.toDouble()
+    }
+}
+
+/** 按类型化键读取。 */
+suspend fun <T> KeyValueStore.read(key: KeyValueKey<T>): T? =
+    read(key.name)?.let { raw -> decodeOrThrow(key, raw) }
+
+/** 按类型化键写入。 */
+suspend fun <T> KeyValueStore.write(key: KeyValueKey<T>, value: T) {
+    write(key.name, key.codec.encode(value))
+}
+
+/** 按类型化键移除。 */
+suspend fun <T> KeyValueStore.remove(key: KeyValueKey<T>) {
+    remove(key.name)
+}
+
+/** 按类型化键观察。 */
+fun <T> KeyValueStore.observe(key: KeyValueKey<T>): Flow<T?> =
+    observe(key.name).map { raw -> raw?.let { decodeOrThrow(key, it) } }
+
+private fun <T> decodeOrThrow(key: KeyValueKey<T>, raw: String): T = try {
+    key.codec.decode(raw)
+} catch (error: RuntimeException) {
+    throw KeyValueDecodeException(key.name, raw, error)
+}
+
+/** 解码失败，保留键名与原始文本便于定位。 */
+class KeyValueDecodeException(
+    /** 出错的键名。 */
+    val key: String,
+    /** 无法解码的原始文本。 */
+    val raw: String,
+    cause: Throwable,
+) : IllegalStateException("键 $key 的值无法解码：$raw", cause)

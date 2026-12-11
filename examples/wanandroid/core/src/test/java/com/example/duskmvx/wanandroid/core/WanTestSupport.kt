@@ -10,8 +10,8 @@
  */
 package com.example.duskmvx.wanandroid.core
 
-import com.lzq.dusk.storage.KeyValueStore
-import com.lzq.dusk.testing.FakeKeyValueStore
+import com.lzq.dusk.storage.keyvalue.KeyValueStore
+import com.lzq.dusk.testing.fakes.FakeKeyValueStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

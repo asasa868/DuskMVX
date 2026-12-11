@@ -11,8 +11,8 @@
 package com.example.duskmvx.wanandroid.core
 
 import com.lzq.dusk.Dusk
-import com.lzq.dusk.testing.DuskTestHarness
-import com.lzq.dusk.testing.FakeKeyValueStore
+import com.lzq.dusk.testing.harness.DuskTestHarness
+import com.lzq.dusk.testing.fakes.FakeKeyValueStore
 import kotlinx.coroutines.runBlocking
 import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl

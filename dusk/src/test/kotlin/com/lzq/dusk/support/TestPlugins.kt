@@ -10,12 +10,12 @@
 package com.lzq.dusk.support
 
 import android.app.Application
-import com.lzq.dusk.core.DuskContainer
-import com.lzq.dusk.core.DuskPlugin
-import com.lzq.dusk.core.DuskPluginContext
-import com.lzq.dusk.core.InitStage
-import com.lzq.dusk.core.PluginSource
-import com.lzq.dusk.core.ProcessPolicy
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.plugin.DuskPlugin
+import com.lzq.dusk.core.plugin.DuskPluginContext
+import com.lzq.dusk.core.plugin.InitStage
+import com.lzq.dusk.core.plugin.PluginSource
+import com.lzq.dusk.core.plugin.ProcessPolicy
 
 /** 测试插件配置。 */
 class TestConfig {

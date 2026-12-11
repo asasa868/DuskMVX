@@ -12,7 +12,7 @@ package com.example.dusk.consumer2
 import com.lzq.dusk.Dusk
 import com.lzq.dusk.find
 import com.lzq.dusk.put
-import com.lzq.dusk.storage.KeyValueStore
+import com.lzq.dusk.storage.keyvalue.KeyValueStore
 
 /** 会话仓库：构造函数注入存储接口，不感知容器实现。 */
 class SessionRepository(private val store: KeyValueStore) {

@@ -10,7 +10,7 @@
 package com.example.duskmvx.wanandroid.core.recipes
 
 import androidx.lifecycle.SavedStateHandle
-import com.lzq.dusk.core.DuskViewModel
+import com.lzq.dusk.core.state.DuskViewModel
 import kotlinx.serialization.Serializable
 
 // region snippet:recipe.process-restore

@@ -11,8 +11,8 @@
  */
 package com.example.duskmvx.wanandroid.core
 
-import com.lzq.dusk.core.DuskViewModel
-import com.lzq.dusk.core.DuskLog
+import com.lzq.dusk.core.state.DuskViewModel
+import com.lzq.dusk.core.plugin.builtin.DuskLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext

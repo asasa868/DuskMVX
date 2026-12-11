@@ -11,9 +11,9 @@
  */
 package com.example.duskmvx.wanandroid.core
 
-import com.lzq.dusk.network.DuskEnvelopeFields
-import com.lzq.dusk.network.DuskHttpResult
-import com.lzq.dusk.network.DuskNetwork
+import com.lzq.dusk.network.http.DuskEnvelopeFields
+import com.lzq.dusk.network.http.DuskHttpResult
+import com.lzq.dusk.network.http.DuskNetwork
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.Json

@@ -10,7 +10,7 @@
  */
 package com.example.duskmvx.wanandroid.core
 
-import com.lzq.dusk.testing.FakeKeyValueStore
+import com.lzq.dusk.testing.fakes.FakeKeyValueStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

@@ -23,7 +23,7 @@ import com.example.duskmvx.wanandroid.core.WanClient
 import com.example.duskmvx.wanandroid.core.WanViewModel
 import com.example.duskmvx.wanandroid.core.ui.WanTheme
 import com.lzq.dusk.Dusk
-import com.lzq.dusk.compose.DuskComposeActivity
+import com.lzq.dusk.compose.activity.DuskComposeActivity
 import com.lzq.dusk.find
 
 /** 暮光阅读首页。 */

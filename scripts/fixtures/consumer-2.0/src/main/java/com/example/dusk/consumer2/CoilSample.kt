@@ -14,7 +14,7 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
-import com.lzq.dusk.network.DuskNetworkRuntime
+import com.lzq.dusk.network.http.DuskNetworkRuntime
 
 // region snippet:migration.coil3
 /** Coil 3 复用网络插件冻结的客户端；迁移时只替换图片加载器工厂，不重建网络栈。 */

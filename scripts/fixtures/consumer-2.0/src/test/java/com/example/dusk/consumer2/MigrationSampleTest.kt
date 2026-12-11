@@ -10,11 +10,11 @@
 package com.example.dusk.consumer2
 
 import com.lzq.dusk.Dusk
-import com.lzq.dusk.core.DuskVersion
+import com.lzq.dusk.core.util.DuskVersion
 import com.lzq.dusk.find
 import com.lzq.dusk.findOrNull
 import com.lzq.dusk.put
-import com.lzq.dusk.testing.DuskTestHarness
+import com.lzq.dusk.testing.harness.DuskTestHarness
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

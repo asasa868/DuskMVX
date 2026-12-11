@@ -60,7 +60,7 @@ class ReleaseGateTest(unittest.TestCase):
             "com.example.Consumer -> com.example.a:\n",
             encoding="utf-8")
         (consumer / "r8-usage.txt").write_text(
-            "com.lzq.dusk.testing.DuskTestHarness\ncom.lzq.dusk.testing.FakeKeyValueStore\n",
+            "com.lzq.dusk.testing.harness.DuskTestHarness\ncom.lzq.dusk.testing.fakes.FakeKeyValueStore\n",
             encoding="utf-8")
         (consumer / "proguard-rules.pro").write_text("# 消费者不新增规则\n", encoding="utf-8")
 
@@ -438,12 +438,12 @@ class ReleaseGateTest(unittest.TestCase):
     def test_r8_usage_must_prove_testing_was_removed(self):
         usage = self.consumer_file("r8-usage.txt")
         try:
-            usage.write_text("com.lzq.dusk.network.DuskSseClient\n", encoding="utf-8")
+            usage.write_text("com.lzq.dusk.network.stream.DuskSseClient\n", encoding="utf-8")
             with self.assertRaises(gate.GateError):
                 self.record()
         finally:
             usage.write_text(
-                "com.lzq.dusk.testing.DuskTestHarness\ncom.lzq.dusk.testing.FakeKeyValueStore\n",
+                "com.lzq.dusk.testing.harness.DuskTestHarness\ncom.lzq.dusk.testing.fakes.FakeKeyValueStore\n",
                 encoding="utf-8")
 
     def test_r8_control_counts_retained_framework_classes_and_quotes_facade_line(self):
@@ -493,7 +493,7 @@ class ReleaseGateTest(unittest.TestCase):
     def test_tampered_consumer_evidence_blocks_verification(self):
         self.record()
         self.consumer_file("r8-mapping.txt").write_text(
-            "com.lzq.dusk.Dusk -> a.a:\ncom.lzq.dusk.testing.DuskTestHarness -> a.b:\n",
+            "com.lzq.dusk.Dusk -> a.a:\ncom.lzq.dusk.testing.harness.DuskTestHarness -> a.b:\n",
             encoding="utf-8")
 
         with self.assertRaises(gate.GateError):

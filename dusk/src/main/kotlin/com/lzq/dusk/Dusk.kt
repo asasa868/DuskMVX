@@ -10,12 +10,12 @@
  */
 package com.lzq.dusk
 
-import com.lzq.dusk.core.DuskActivityContract
-import com.lzq.dusk.core.DuskContainer
-import com.lzq.dusk.core.DuskDI
-import com.lzq.dusk.core.DuskInitializationSnapshot
-import com.lzq.dusk.core.DuskSnackbarDuration
-import com.lzq.dusk.core.DuskThemeMode
+import com.lzq.dusk.core.system.DuskActivityContract
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.di.DuskDI
+import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
+import com.lzq.dusk.core.ui.DuskSnackbarDuration
+import com.lzq.dusk.core.ui.DuskThemeMode
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.reflect.KClass

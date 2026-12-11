@@ -10,7 +10,7 @@
  */
 package com.example.duskmvx.wanandroid.core
 
-import com.lzq.dusk.storage.KeyValueStore
+import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.asStateFlow

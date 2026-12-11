@@ -418,7 +418,7 @@ val verifyCandidate = tasks.register("verifyCandidate") {
         ZipFile(files.single { it.extension == "aar" }).use { zip ->
             val rules = zip.getEntry("proguard.txt")?.let { zip.getInputStream(it).bufferedReader().use { reader -> reader.readText() } }.orEmpty()
             check(listOf("-optimizationpasses", "BaseApplicationLifecycle", "eventbus", "com.lzq.dawn").none { rules.contains(it, ignoreCase = true) }) { "消费者规则包含禁用内容" }
-            check(rules.contains("com.lzq.dusk.core.DuskPlugin")) { "消费者规则缺少插件契约" }
+            check(rules.contains("com.lzq.dusk.core.plugin.DuskPlugin")) { "消费者规则缺少插件契约" }
         }
         if (providers.gradleProperty("signRelease").orNull == "true") {
             requiredSuffixes.forEach { suffix ->

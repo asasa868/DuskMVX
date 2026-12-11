@@ -19,8 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.Dusk
-import com.lzq.dusk.compose.DuskOverlayHost
-import com.lzq.dusk.webview.DuskSafeWebView
+import com.lzq.dusk.compose.overlay.DuskOverlayHost
+import com.lzq.dusk.webview.core.DuskSafeWebView
 
 // region snippet:migration.overlay-host
 /** 非 `DuskComposeActivity` 的页面显式挂载浮层宿主，弹窗与提示条同样不持有视图句柄。 */

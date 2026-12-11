@@ -163,7 +163,7 @@ tasks.register("verifyConsumerProguard") {
         ZipFile(duskArchive.singleFile).use { zip ->
             val entry = zip.getEntry("proguard.txt") ?: error("Dusk 归档缺少消费者混淆规则")
             val text = zip.getInputStream(entry).bufferedReader().use { it.readText() }
-            check(text.contains("com.lzq.dusk.core.DuskPlugin")) { "消费者规则缺少插件契约" }
+            check(text.contains("com.lzq.dusk.core.plugin.DuskPlugin")) { "消费者规则缺少插件契约" }
             check(listOf("com.lzq.dawn", "eventbus", "BaseApplicationLifecycle", "-dontwarn").none {
                 text.contains(it, ignoreCase = true)
             }) { "消费者规则包含 1.x 污染" }
@@ -188,9 +188,9 @@ tasks.register("verifyR8Trimming") {
         val usageText = usage.readText()
         val trimmed = listOf(
             "com.lzq.dusk.testing",
-            "com.lzq.dusk.network.DuskSseClient",
-            "com.lzq.dusk.network.DuskWebSocketClient",
-            "com.lzq.dusk.webview.DuskCustomTabs",
+            "com.lzq.dusk.network.stream.DuskSseClient",
+            "com.lzq.dusk.network.stream.DuskWebSocketClient",
+            "com.lzq.dusk.webview.tabs.DuskCustomTabs",
         )
         trimmed.forEach { name ->
             check(!mappingText.contains(name + ".") && !mappingText.contains(name + " ->")) {
@@ -198,7 +198,7 @@ tasks.register("verifyR8Trimming") {
             }
         }
         check(!mappingText.contains("com.lzq.dusk.testing")) { "testing 包不得保留在 release 归档" }
-        check(usageText.contains("com.lzq.dusk.testing.DuskTestHarness")) {
+        check(usageText.contains("com.lzq.dusk.testing.harness.DuskTestHarness")) {
             "usage.txt 未记录 testing 包被裁剪"
         }
         // 门面 com.lzq.dusk.Dusk 的方法被 R8 内联进调用方后，类本身会被移除，

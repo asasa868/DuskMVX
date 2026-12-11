@@ -16,9 +16,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
-import com.lzq.dusk.webview.DuskSafeWebView
-import com.lzq.dusk.webview.DuskWebViewPolicy
-import com.lzq.dusk.webview.DuskWebViewSettings
+import com.lzq.dusk.webview.core.DuskSafeWebView
+import com.lzq.dusk.webview.core.DuskWebViewPolicy
+import com.lzq.dusk.webview.core.DuskWebViewSettings
 
 /** 同一阅读器用于全屏路由和宽屏详情栏，离开时框架自动停止加载并销毁网页。 */
 @Composable

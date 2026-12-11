@@ -24,9 +24,9 @@ FORBIDDEN_CONSUMER_MARKERS = (
 )
 TRIM_REQUIRED_ABSENT = (
     "com.lzq.dusk.testing",
-    "com.lzq.dusk.network.DuskSseClient",
-    "com.lzq.dusk.network.DuskWebSocketClient",
-    "com.lzq.dusk.webview.DuskCustomTabs",
+    "com.lzq.dusk.network.stream.DuskSseClient",
+    "com.lzq.dusk.network.stream.DuskWebSocketClient",
+    "com.lzq.dusk.webview.tabs.DuskCustomTabs",
 )
 FRAMEWORK_PACKAGE_PREFIX = "com.lzq.dusk."
 FRAMEWORK_FACADE_CLASS = "com.lzq.dusk.Dusk"
@@ -235,7 +235,7 @@ def verify_r8_trimming(mapping, usage):
     for name in TRIM_REQUIRED_ABSENT:
         if name + " ->" in mapping or name + "." in mapping or name + "$" in mapping:
             raise GateError("R8 未裁剪未引用能力：" + name)
-    if "com.lzq.dusk.testing.DuskTestHarness" not in usage:
+    if "com.lzq.dusk.testing.harness.DuskTestHarness" not in usage:
         raise GateError("R8 使用报告缺少 testing 包裁剪证据")
     retained = retained_framework_classes(mapping)
     if not retained:

@@ -12,10 +12,10 @@ package com.lzq.dusk
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
-import com.lzq.dusk.core.BuiltInPluginIds
-import com.lzq.dusk.core.DuskContainer
-import com.lzq.dusk.core.DuskThemeMode
-import com.lzq.dusk.core.PluginSource
+import com.lzq.dusk.core.plugin.BuiltInPluginIds
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.ui.DuskThemeMode
+import com.lzq.dusk.core.plugin.PluginSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first

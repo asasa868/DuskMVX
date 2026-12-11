@@ -9,7 +9,7 @@
  */
 package com.example.duskmvx.wanandroid.core.recipes
 
-import com.lzq.dusk.testing.DuskTestHarness
+import com.lzq.dusk.testing.harness.DuskTestHarness
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement

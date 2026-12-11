@@ -13,9 +13,9 @@ package com.lzq.dusk
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
-import com.lzq.dusk.core.DuskConfiguration
-import com.lzq.dusk.core.DuskContainer
-import com.lzq.dusk.core.DuskInitializationSnapshot
+import com.lzq.dusk.core.plugin.DuskConfiguration
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
 import java.util.concurrent.ConcurrentHashMap
 
 /** 应用托管观察者。 */
