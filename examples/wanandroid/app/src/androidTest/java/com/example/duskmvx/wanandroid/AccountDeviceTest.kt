@@ -24,9 +24,9 @@ class AccountDeviceTest {
     @After fun cleanup(){closeScenario(compose,scenario);backend.close()}
     private fun requested(path:String){compose.waitUntilEvidence(15000){backend.paths.any{it.startsWith(path)}};compose.waitForIdle()}
     private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
-    private fun login(){compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag(WanTestTags.LOGIN).performClick();compose.onNodeWithTag(WanTestTags.USERNAME).performTextInput("fixture");compose.onNodeWithTag(WanTestTags.PASSWORD).performTextInput("fixture-only");compose.onNodeWithTag(WanTestTags.SUBMIT).performClick();requested("/user/login");compose.waitUntilEvidence(10000){app.storage.user.value.id==99};compose.waitForIdle()}
+    private fun login(){compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag(WanTestTags.LOGIN).performClick();compose.onNodeWithTag(WanTestTags.USERNAME).performTextInput("fixture");compose.onNodeWithTag(WanTestTags.PASSWORD).performTextInput("fixture-only");val attempts=backend.loginAttempts();compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT),15000){backend.loginAttempts()>attempts};requested("/user/login");compose.waitUntilEvidence(10000){app.storage.user.value.id==99};compose.waitForIdle()}
     private fun menu(feed:Feed){compose.onNodeWithTag("profile-list").performScrollToNode(hasTestTag(WanTestTags.MENU+feed.name));compose.onNodeWithTag(WanTestTags.MENU+feed.name).performClick();compose.waitForIdle()}
-    private fun add(title:String,link:String?=null){if(compose.onAllNodesWithTag("todo-fab").fetchSemanticsNodes().isNotEmpty())compose.onNodeWithTag("todo-fab").performClick();compose.onNodeWithTag(WanTestTags.ADD).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextInput(title);if(link!=null)compose.onNodeWithTag(WanTestTags.LINK).performTextInput(link);compose.onNodeWithTag(WanTestTags.SUBMIT).performClick();compose.waitForIdle()}
+    private fun add(title:String,link:String?=null,effect:()->Boolean){if(compose.onAllNodesWithTag("todo-fab").fetchSemanticsNodes().isNotEmpty())compose.onNodeWithTag("todo-fab").performClick();compose.onNodeWithTag(WanTestTags.ADD).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextInput(title);if(link!=null)compose.onNodeWithTag(WanTestTags.LINK).performTextInput(link);compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT),effect=effect);compose.waitForIdle()}
     @Test fun officialArticleCollectAndUncollectUseResponseId(){
         backend.internalArticles.set(true);login();compose.onNodeWithTag(WanTestTags.NAV+0).performClick()
         compose.onNodeWithContentDescription("更多").performClick();compose.onNodeWithTag(WanTestTags.REFRESH).performClick()
@@ -39,21 +39,21 @@ class AccountDeviceTest {
     }
     @Test fun emptyLoginAndRegisterMismatchNeverReachServer(){
         compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag(WanTestTags.LOGIN).performClick();compose.onNodeWithTag(WanTestTags.SUBMIT).performClick();compose.onNodeWithTag("form-error").assertIsDisplayed();assertFalse(backend.paths.contains("/user/login"))
-        compose.onNodeWithTag("login-mode").performClick();compose.onNodeWithTag(WanTestTags.USERNAME).performTextInput("fixture");compose.onNodeWithTag(WanTestTags.PASSWORD).performTextInput("first");compose.onNodeWithTag(WanTestTags.REPEATED).performTextInput("second");compose.onNodeWithTag(WanTestTags.SUBMIT).performClick();compose.waitForIdle();compose.onNodeWithTag("form-error").assertTextEquals("两次密码不一致");assertFalse(backend.paths.contains("/user/register"));capture("T6-register-validation")
+        compose.onNodeWithTag("login-mode").performClick();compose.onNodeWithTag(WanTestTags.USERNAME).performTextInput("fixture");compose.onNodeWithTag(WanTestTags.PASSWORD).performTextInput("first");compose.onNodeWithTag(WanTestTags.REPEATED).performTextInput("second");compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){compose.onAllNodesWithTag("form-error").fetchSemanticsNodes().isNotEmpty()};compose.waitForIdle();compose.onNodeWithTag("form-error").assertTextEquals("两次密码不一致");assertFalse(backend.paths.contains("/user/register"));capture("T6-register-validation")
     }
     @Test fun loginAndAccountReadDestinationsUseAuthenticatedService(){
         login();requested("/user/lg/userinfo/json");requested("/lg/coin/userinfo/json");capture("T6-profile-light")
         for((feed,path) in listOf(Feed.COINS to "/lg/coin/list/1/json",Feed.RANKING to "/coin/rank/1/json",Feed.UNREAD to "/message/lg/unread_list/1/json",Feed.PRIVATE to "/user/lg/private_articles/1/json")){menu(feed);requested(path);capture("T6-"+feed.name);compose.onNodeWithTag(WanTestTags.BACK).performClick()}
     }
     @Test fun todoCreateEditCompleteDeleteAndUndo(){
-        login();menu(Feed.TODOS);add("待办初稿");compose.waitUntilEvidence(10000){backend.todoRows.size==1};val id=backend.todoRows.first()["id"] as Int
-        compose.onNodeWithTag(WanTestTags.EDIT+id).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextReplacement("待办已修改");compose.onNodeWithTag(WanTestTags.SUBMIT).performClick();compose.waitUntilEvidence(10000){backend.todoRows.first()["title"]=="待办已修改"}
+        login();menu(Feed.TODOS);add("待办初稿"){backend.todoRows.size==1};val id=backend.todoRows.first()["id"] as Int
+        compose.onNodeWithTag(WanTestTags.EDIT+id).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextReplacement("待办已修改");compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){backend.todoRows.first()["title"]=="待办已修改"}
         compose.onNodeWithTag(WanTestTags.DONE+id).performClick();compose.waitUntilEvidence(10000){backend.todoRows.first()["status"]==1};capture("T6-todo-completed")
         compose.onNodeWithTag(WanTestTags.DELETE+id).performClick();compose.waitUntilEvidence(10000){backend.todoRows.isEmpty()};compose.waitUntilEvidence(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.todoRows.size==1};capture("T6-todo-undo")
     }
     @Test fun websitesCanCreateEditAndDelete(){
-        login();menu(Feed.USER_TOOLS);add("测试网站","https://example.com");compose.waitUntilEvidence(10000){backend.toolRows.size==1};val id=backend.toolRows.first()["id"] as Int
-        compose.onNodeWithTag(WanTestTags.EDIT+id).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextReplacement("修改网站");compose.onNodeWithTag(WanTestTags.SUBMIT).performClick();compose.waitUntilEvidence(10000){backend.toolRows.first()["name"]=="修改网站"}
+        login();menu(Feed.USER_TOOLS);add("测试网站","https://example.com"){backend.toolRows.size==1};val id=backend.toolRows.first()["id"] as Int
+        compose.onNodeWithTag(WanTestTags.EDIT+id).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextReplacement("修改网站");compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){backend.toolRows.first()["name"]=="修改网站"}
         compose.onNodeWithTag(WanTestTags.DELETE+id).performClick();compose.waitUntilEvidence(10000){backend.toolRows.isEmpty()};capture("T6-websites")
     }
     @Test fun externalFavoriteUsesReturnedCollectionIdAndUndo(){
@@ -68,12 +68,12 @@ class AccountDeviceTest {
         compose.onNodeWithContentDescription("收藏文章").performClick();requested("/lg/uncollect/$id/json");compose.waitUntilEvidence(10000){backend.collectionRows.isEmpty()};compose.waitUntilEvidence(10000){compose.onAllNodesWithText("已取消收藏").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.collectionRows.size==1};capture("T6-favorite-undo")
     }
     @Test fun manualCollectionCanBeAddedEditedAndRemoved(){
-        login();menu(Feed.COLLECTIONS);add("自添收藏","https://example.com/collection");compose.waitUntilEvidence(10000){backend.collectionRows.size==1};val id=backend.collectionRows.first()["id"] as Int
-        compose.onNodeWithTag(WanTestTags.EDIT+id).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextReplacement("收藏已修改");compose.onNodeWithTag(WanTestTags.SUBMIT).performClick();compose.waitUntilEvidence(10000){backend.collectionRows.first()["title"]=="收藏已修改"}
+        login();menu(Feed.COLLECTIONS);add("自添收藏","https://example.com/collection"){backend.collectionRows.size==1};val id=backend.collectionRows.first()["id"] as Int
+        compose.onNodeWithTag(WanTestTags.EDIT+id).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextReplacement("收藏已修改");compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){backend.collectionRows.first()["title"]=="收藏已修改"}
         compose.onNodeWithTag(WanTestTags.DELETE+id).performClick();compose.waitUntilEvidence(10000){backend.collectionRows.isEmpty()};capture("T6-manual-collection")
     }
     @Test fun shareCanBePublishedAndDeletedFromOwnPage(){
-        login();menu(Feed.SHARES);add("公开分享","https://example.com/share");compose.waitUntilEvidence(10000){backend.shareRows.size==1};val id=backend.shareRows.first()["id"] as Int
+        login();menu(Feed.SHARES);add("公开分享","https://example.com/share"){backend.shareRows.size==1};val id=backend.shareRows.first()["id"] as Int
         compose.onNodeWithTag(WanTestTags.DELETE+id).performClick();compose.waitUntilEvidence(10000){backend.shareRows.isEmpty()};capture("T6-share-deleted")
     }
     @Test fun unreadAndReadTabsBothHaveRoutes(){

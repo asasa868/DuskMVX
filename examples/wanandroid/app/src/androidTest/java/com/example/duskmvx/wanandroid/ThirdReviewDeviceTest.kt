@@ -40,7 +40,8 @@ class ThirdReviewDeviceTest {
     private fun submitLogin(){
         compose.onNodeWithTag(WanTestTags.USERNAME).performTextInput("fixture")
         compose.onNodeWithTag(WanTestTags.PASSWORD).performTextInput("fixture-only")
-        compose.onNodeWithTag(WanTestTags.SUBMIT).performClick()
+        val attempts=backend.loginAttempts()
+        compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){backend.loginAttempts()>attempts}
     }
     @Test fun bannerCollectionCanBeCancelledFromCollectionsByRecordId(){
         compose.onAllNodesWithText("发现值得读的好内容",substring=true).onFirst().performClick()
@@ -111,7 +112,7 @@ class ThirdReviewDeviceTest {
         compose.onNodeWithTag("form-error").performScrollTo().assertIsDisplayed();captures("login-error")
         compose.onNodeWithTag(WanTestTags.PASSWORD).performTextReplacement("corrected")
         compose.onNodeWithTag("form-error").assertDoesNotExist()
-        backend.failures.clear();compose.onNodeWithTag(WanTestTags.SUBMIT).performClick()
+        backend.failures.clear();val attempts=backend.loginAttempts();compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){backend.loginAttempts()>attempts}
         compose.waitUntilEvidence(10000){compose.onAllNodesWithTag(WanTestTags.USERNAME).fetchSemanticsNodes().isEmpty()}
         assertEquals(99,app.storage.user.value.id)
     }
@@ -125,7 +126,7 @@ class ThirdReviewDeviceTest {
         compose.waitUntilEvidence(5000){compose.onAllNodesWithTag(WanTestTags.TITLE).fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithTag(WanTestTags.TITLE).performTextReplacement("提交会失败的待办")
         backend.failures["/lg/todo/update/724/json"]=-1 to "待办提交失败"
-        compose.onNodeWithTag(WanTestTags.SUBMIT).performClick()
+        compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT),5000){backend.paths.contains("/lg/todo/update/724/json")}
         compose.waitUntilEvidence(5000){compose.onAllNodesWithTag("form-error").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithTag("form-error").assertTextEquals("待办提交失败")
         val device=UiDevice.getInstance(instrumentation);device.pressBack();compose.waitForIdle()
