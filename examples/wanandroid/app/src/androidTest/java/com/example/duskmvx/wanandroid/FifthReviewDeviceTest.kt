@@ -53,7 +53,8 @@ class FifthReviewDeviceTest {
     private fun login(){
         compose.onNodeWithTag(WanTestTags.USERNAME).performTextInput("fixture")
         compose.onNodeWithTag(WanTestTags.PASSWORD).performTextInput("fixture-only")
-        compose.onNodeWithTag(WanTestTags.SUBMIT).performClick()
+        val attempts=backend.loginAttempts()
+        compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){backend.loginAttempts()>attempts}
         compose.waitUntilEvidence(10000){app.storage.user.value.id>0 && compose.onAllNodesWithTag(WanTestTags.USERNAME).fetchSemanticsNodes().isEmpty()};settle()
     }
     private fun share(){
@@ -110,13 +111,13 @@ class FifthReviewDeviceTest {
     }
     @Test fun failedShareSubmissionKeepsDraftWithinSameSession(){
         backend.failures["/lg/user_article/add/json"]=-1 to "分享暂时失败"
-        share();draft();compose.onNodeWithTag(WanTestTags.SUBMIT).performClick()
+        share();draft();compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT),5000){count("/lg/user_article/add/json")>0}
         compose.waitUntilEvidence(5000){compose.onAllNodesWithText("分享暂时失败").fetchSemanticsNodes().isNotEmpty()}
         title("旧会话文章草稿");assertEquals(1,count("/lg/user_article/add/json"));assertEquals(99,app.storage.user.value.id)
     }
     @Test fun failedCollectionSubmissionKeepsDraftWithinSameSession(){
         backend.failures["/lg/collect/add/json"]=-1 to "收藏暂时失败"
-        collection();draft();compose.onNodeWithTag(WanTestTags.SUBMIT).performClick()
+        collection();draft();compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT),5000){count("/lg/collect/add/json")>0}
         compose.waitUntilEvidence(5000){compose.onAllNodesWithText("收藏暂时失败").fetchSemanticsNodes().isNotEmpty()}
         title("旧会话文章草稿");assertEquals(1,count("/lg/collect/add/json"));assertEquals(99,app.storage.user.value.id)
     }

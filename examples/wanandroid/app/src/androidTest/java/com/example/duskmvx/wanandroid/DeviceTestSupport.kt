@@ -6,7 +6,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -92,6 +95,26 @@ internal fun ComposeTestRule.waitUntilEvidence(timeoutMillis:Long=1000,descripti
         val enriched=runCatching{error.javaClass.getConstructor(String::class.java).newInstance(message).also{it.initCause(error)}}.getOrNull()
             ?:if(error.javaClass==AssertionError::class.java)AssertionError(message,error)else error.also{it.addSuppressed(AssertionError(message))}
         throw enriched
+    }
+}
+
+/** 登录与注册共用同一个提交按钮，任一请求到达受控服务即算一次提交。 */
+internal fun MockWanServer.loginAttempts()=paths.count{it.startsWith("/user/login")||it.startsWith("/user/register")}
+
+/** 点击提交以后端结果为准：输入法顶起底部弹层时，按下与抬起之间按钮移位会让这一次点击落空，未生效时节流重点。
+ *  提交节点随弹层关闭已经不存在时不再点击，只继续等结果；按钮在请求在途时禁用，重点不会重复发请求；超时仍由 waitUntilEvidence 抛出并留下线程证据。 */
+internal fun ComposeTestRule.clickUntilEffect(node:SemanticsMatcher,timeoutMillis:Long=10000,throttleMillis:Long=500,effect:()->Boolean) {
+    var nextClickAt=0L
+    waitUntilEvidence(timeoutMillis,"提交生效") {
+        val done=effect()
+        val now=SystemClock.elapsedRealtime()
+        val matches=if(done)emptyList()else onAllNodes(node).fetchSemanticsNodes()
+        if(!done && now>=nextClickAt && matches.isNotEmpty() && !matches.last().config.contains(SemanticsProperties.Disabled)) {
+            // 取到节点后弹层恰好关闭时会找不到节点；结果若已生效下一轮即返回，否则照常超时，所以只放过这一种断言错误。
+            try{onNode(node).performClick()}catch(error:AssertionError){if(!error.message.orEmpty().let{it.startsWith("Failed to inject touch input.")&&it.contains("could not find any node")})throw error}
+            nextClickAt=now+throttleMillis
+        }
+        done
     }
 }
 

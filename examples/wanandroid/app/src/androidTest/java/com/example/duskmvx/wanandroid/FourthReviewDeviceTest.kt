@@ -49,7 +49,8 @@ class FourthReviewDeviceTest {
     private fun submitLogin(){
         compose.onNodeWithTag(WanTestTags.USERNAME).performTextInput("fixture")
         compose.onNodeWithTag(WanTestTags.PASSWORD).performTextInput("fixture-only")
-        compose.onNodeWithTag(WanTestTags.SUBMIT).performClick()
+        val attempts=backend.loginAttempts()
+        compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){backend.loginAttempts()>attempts}
     }
     private fun captures(name:String){
         for(theme in listOf("light","dark")){
