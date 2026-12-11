@@ -19,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.ui.DuskThemeMode
@@ -57,16 +58,25 @@ fun DuskAppTheme(
     val dark = resolveDuskDark(themeMode, systemDark)
     val context = LocalContext.current
     val currentConfiguration = LocalConfiguration.current
-    val localizedContext = remember(context, currentConfiguration, localeTag) {
-        if (localeTag.isNullOrBlank()) {
-            context
-        } else {
-            val configuration = Configuration(currentConfiguration)
-            configuration.setLocale(Locale.forLanguageTag(localeTag))
-            context.createConfigurationContext(configuration)
-        }
+    val locale = localeTag?.takeIf { it.isNotBlank() }?.let(Locale::forLanguageTag)
+    val localizedConfiguration = remember(currentConfiguration, locale) {
+        if (locale == null) null else Configuration(currentConfiguration).apply { setLocale(locale) }
     }
-    CompositionLocalProvider(LocalContext provides localizedContext) {
-        MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme(), content = content)
+    val localizedResources = remember(context, localizedConfiguration) {
+        localizedConfiguration?.let { context.createConfigurationContext(it).resources } ?: context.resources
     }
+    // 只替换资源与配置值，不动 LocalContext：配置上下文不再包装 Activity，
+    // 覆盖 LocalContext 会让 ActivityResult 注册表等活动级 owner 查不到。
+    CompositionLocalProvider(
+        LocalResources provides localizedResources,
+        LocalConfiguration provides (localizedConfiguration ?: currentConfiguration),
+    ) {
+        DuskThemeColors(dark, content)
+    }
+}
+
+/** 只负责配色，语言上下文由调用处决定。 */
+@Composable
+private fun DuskThemeColors(dark: Boolean, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme(), content = content)
 }
