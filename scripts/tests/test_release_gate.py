@@ -49,8 +49,15 @@ class ReleaseGateTest(unittest.TestCase):
         (consumer / "test-results" / "TEST-consumer.xml").write_text(
             '<testsuite tests="2" failures="0" errors="0" skipped="0"/>', encoding="utf-8")
         self.write_consumer_report(consumer)
+        # 形态取自外部消费夹具的实测映射：门面被 R8 内联后只剩移除标记，
+        # 映射到真实类名的框架类才是裁剪报告可信的正对照。
         (consumer / "r8-mapping.txt").write_text(
-            "com.lzq.dusk.Dusk -> com.lzq.dusk.a:\ncom.example.Consumer -> com.example.a:\n",
+            "# compiler: R8\n"
+            "com.lzq.dusk.Dusk -> R8$$REMOVED$$CLASS$$331:\n"
+            "# {\"id\":\"sourceFile\",\"fileName\":\"Dusk.kt\"}\n"
+            "com.lzq.dusk.DuskBuiltInPlugins -> fp:\n"
+            "    java.util.List capabilityPlugins -> a\n"
+            "com.example.Consumer -> com.example.a:\n",
             encoding="utf-8")
         (consumer / "r8-usage.txt").write_text(
             "com.lzq.dusk.testing.DuskTestHarness\ncom.lzq.dusk.testing.FakeKeyValueStore\n",
@@ -379,6 +386,13 @@ class ReleaseGateTest(unittest.TestCase):
     def consumer_file(self, name):
         return self.root / "reports" / "consumer" / name
 
+    def r8_mapping_text(self):
+        return self.consumer_file("r8-mapping.txt").read_text(encoding="utf-8")
+
+    def r8_usage_text(self):
+        return self.consumer_file("r8-usage.txt").read_text(encoding="utf-8")
+
+
     def test_version_must_be_semantic(self):
         for value in ("", "2.0", "v2.0.0-rc01", "2.0.0/extra", None):
             with self.subTest(value=value), self.assertRaises(gate.GateError):
@@ -431,6 +445,41 @@ class ReleaseGateTest(unittest.TestCase):
             usage.write_text(
                 "com.lzq.dusk.testing.DuskTestHarness\ncom.lzq.dusk.testing.FakeKeyValueStore\n",
                 encoding="utf-8")
+
+    def test_r8_control_counts_retained_framework_classes_and_quotes_facade_line(self):
+        result = gate.verify_r8_trimming(self.r8_mapping_text(), self.r8_usage_text())
+
+        self.assertEqual(1, result["retainedFrameworkClasses"])
+        self.assertEqual("com.lzq.dusk.Dusk -> R8$$REMOVED$$CLASS$$331:", result["facadeMapping"])
+        self.assertEqual(list(gate.TRIM_REQUIRED_ABSENT), result["trimmed"])
+
+    def test_r8_mapping_without_retained_framework_class_is_rejected(self):
+        mapping = self.consumer_file("r8-mapping.txt")
+        original = self.r8_mapping_text()
+        try:
+            # 框架类没有映射到真实类名时，映射与「什么都没裁掉」的报告无法区分，必须拒绝。
+            for replacement in (
+                "com.lzq.dusk.DuskBuiltInPlugins -> R8$$REMOVED$$CLASS$$332:",
+                "com.lzq.dusk.DuskBuiltInPlugins -> :",
+                "    1:3:void com.lzq.dusk.DuskBuiltInPlugins.get():1:1 -> a",
+                "",
+            ):
+                mapping.write_text(original.replace("com.lzq.dusk.DuskBuiltInPlugins -> fp:", replacement), encoding="utf-8")
+                with self.subTest(replacement=replacement), self.assertRaises(gate.GateError) as caught:
+                    self.record()
+                self.assertIn("框架类", str(caught.exception))
+        finally:
+            mapping.write_text(original, encoding="utf-8")
+
+    def test_r8_facade_line_is_none_when_facade_has_no_mapping_line(self):
+        without_facade = "".join(
+            line + "\n" for line in self.r8_mapping_text().splitlines()
+            if not line.startswith("com.lzq.dusk.Dusk -> "))
+
+        result = gate.verify_r8_trimming(without_facade, self.r8_usage_text())
+
+        self.assertEqual("none", result["facadeMapping"])
+        self.assertEqual(1, result["retainedFrameworkClasses"])
 
     def test_consumer_proguard_rules_must_stay_empty(self):
         rules = self.consumer_file("proguard-rules.pro")

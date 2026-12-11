@@ -177,7 +177,7 @@ tasks.register("verifyConsumerProguard") {
 
 tasks.register("verifyR8Trimming") {
     group = "verification"
-    description = "校验 R8 裁剪：未引用能力与 testing 包必须从 release 归档中移除"
+    description = "校验 R8 裁剪：未引用能力与 testing 包必须从 release 归档中移除，且至少保留一个框架类作对照"
     dependsOn("assembleRelease", "verifyConsumerProguard")
     doLast {
         val mapping = layout.buildDirectory.file("outputs/mapping/release/mapping.txt").get().asFile
@@ -201,15 +201,31 @@ tasks.register("verifyR8Trimming") {
         check(usageText.contains("com.lzq.dusk.testing.DuskTestHarness")) {
             "usage.txt 未记录 testing 包被裁剪"
         }
-        check(mappingText.contains("com.lzq.dusk.Dusk ->") || mappingText.contains("com.lzq.dusk.Dusk ")) {
-            "mapping.txt 不含已保留的 Dusk 门面，裁剪报告不可信"
+        // 门面 com.lzq.dusk.Dusk 的方法被 R8 内联进调用方后，类本身会被移除，
+        // 映射里只剩 R8$$REMOVED$$CLASS 标记，不能当作「报告可信」的对照；
+        // 对照改用映射到真实类名的 com.lzq.dusk. 框架类，标记与空目标都不算保留。
+        val frameworkClassLine = Regex("""(com\.lzq\.dusk\.\S+) -> (\S*):""")
+        val frameworkClassLines = mappingText.lineSequence()
+            .mapNotNull { frameworkClassLine.matchEntire(it) }
+            .toList()
+        val retainedFrameworkClasses = frameworkClassLines.filter { match ->
+            val target = match.groupValues[2]
+            target.isNotEmpty() && !target.startsWith("R8$$")
         }
+        check(retainedFrameworkClasses.isNotEmpty()) {
+            "mapping.txt 里没有映射到真实类名的 com.lzq.dusk. 框架类，裁剪报告不可信"
+        }
+        val facadeMapping = frameworkClassLines
+            .firstOrNull { match -> match.groupValues[1] == "com.lzq.dusk.Dusk" }
+            ?.value
+            ?: "none"
         val report = layout.buildDirectory.file("reports/r8-trimming.txt").get().asFile
         report.parentFile.mkdirs()
         report.writeText(
             buildString {
                 appendLine("testingMappingEntries=" + mappingText.lineSequence().count { it.contains("com.lzq.dusk.testing") })
-                appendLine("retainedFacade=com.lzq.dusk.Dusk")
+                appendLine("retainedFrameworkClasses=" + retainedFrameworkClasses.size)
+                appendLine("facadeMapping=" + facadeMapping)
                 trimmed.forEach { appendLine("trimmed=$it") }
             },
         )
