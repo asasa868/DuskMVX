@@ -1,135 +1,56 @@
 # Changelog
 
-当前 JitPack 公开接入版本为 1.7.0，已于 2026-12-10 发布；Maven Central 渠道仍未核验。
+当前公开版本为 2.0.0，于 2026-12-11 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.0.0`（JitPack）。1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
 
-## 1.7.0 — 2026-12-10
+## 2.0.0 — 2026-12-11
 
-### 文档与示例
+> 2.0 是与 1.x 不兼容的大版本。升级按[1.7 → 2.0 迁移对照表](docs/dusk-2.0-migration-from-1.7.zh-CN.md)逐项替换，暂时回退见[回退 1.7.0 指南](docs/dusk-2.0-rollback-to-1.7.zh-CN.md)。
 
-- 新增六篇中文模块用法指南：网络信封与自定义转换器、Room 多库与迁移边界、页面状态与任务策略、页面基类与生命周期、MVVM/MVI 迁移对照、高频工具集。
-- 暮光阅读用法模块可执行条目由 58 增至 63：服务器事件流与双向消息默认使用只绑定 127.0.0.1 的内置回环 TLS 服务，覆盖正常结束、断线续传、错误响应、握手失败重连、服务端关闭与协议错误；自备地址仍可改连外部加密服务端。
-- 运行库公开 API 无变化，ABI 快照不变。
+### 制品与坐标
 
-### 工具与门禁
+- 整个框架只发布唯一制品 `:dusk`，公开坐标为 `com.github.asasa868:DuskMVX:2.0.0`（JitPack）。仓库级坐标与 1.x 相同，只变版本号；移除的是 1.x 的 `ksp` 分类器与子模块坐标，不再需要 KSP 插件、`@AutoService` 服务文件或模块代理链。
+- 包名由 `com.lzq.dawn.*` 改为 `com.lzq.dusk.*`，与 1.x 彻底隔离，迁移期可在同一进程共存并逐项替换；最低系统仍为 `minSdk 26`。
+- 生产 POM 不含 Gson、RxJava、EventBus、MultiDex、AppCompat、Fragment、ViewBinding 与任何测试库；消费者混淆规则由 AAR 自带，宿主无需为框架新增规则。
 
-- 新增 `scripts/coverage_report.py` 公开 API 分级覆盖率统计与 `scripts/doc_snippets.py` 文档片段同源校验；持续集成把文档漂移检查作为硬门禁。
-- 当前示例覆盖 605/1476（41.0%），L1 常用级 439/444；未覆盖的 5 项为 WebSocketClient 内部监听器回调（宿主不可直接引用，行为已由双向消息条目在设备上覆盖）。
+### 初始化引擎
 
-### 验证
+- 新增双槽合并的初始化引擎：内置插件默认全部添加并使用安全默认值，宿主自定义优先——`install` 覆盖同标识的默认配置，`replace` 整件接管内置实现，`disable` 摘除不需要的插件；`autoInstallDefaults = false` 进入全手动模式。
+- 单层 `DuskApplication` 直接继承 `Application`，不覆写任何方法即可使用，只覆写 `configureDusk` 做增量定制；既有 `Application` 可调用 `DuskMVX.initialize`。初始化幂等且线程安全，按 `InitStage`（`STARTUP` / `DEFERRED`）两阶段与 `ProcessPolicy` 装配：插件默认在启动阶段安装，声明为延迟阶段的插件由宿主调用 `Dusk.activateDeferred()` 激活。
+- `Dusk.snapshot()` 返回脱敏初始化快照，可读取每个插件的注册来源与耗时。
 
-- 脚本测试 69 项通过，文档片段校验 25 份文档漂移 0、断链 0。
-- 设备回归在 Android 17（API 37.2）模拟器上执行；权限弹窗用例逐条重装测试包以从未授予状态开始。
+### 能力包
 
-公开验证与切换已完成：JitPack pom/aar/sources/ksp 可下载（`.module` 按修复预期不产出），示例默认依赖与固定摘要已切至 1.7.0。
+- core：`Dusk` 门面与可替换的 `DuskContainer`、零反射依赖容器 `DuskDI`（`put` / `lazyPut` / `factory` / `find`）、`DuskViewModel<S, E>`（不可变状态、一次性效果与 `SavedStateHandle` 进程恢复）、`PageController` / `PageListController`、强类型页面契约 `DuskActivityContract`、`PermissionRequester` 与 `NetworkMonitor`。
+- network：组合式 `DuskNetwork` 取代继承式 `DawnNetWork`；信封字段由 `DuskEnvelopeFields` 声明，结果分为 `Success` / `ApiFailure` / `NetworkFailure` / `SerializationFailure`；JSON 改用 kotlinx.serialization；提供 `DuskSseClient`、`DuskWebSocketClient`、`DuskFileTransfer` 与并发单飞刷新的 `DuskTokenAuthenticator`。
+- storage：`KeyValueStore` 与 `DataStoreKeyValueStore`（DataStore Preferences）、`EncryptedKeyValueStore`（Tink AEAD）与加密 Cookie 会话；Room 经 `DuskStorageRuntime.roomBuilder` / `configureRoom` 注册，Release 禁止主线程查询；存储实例在首次取用时才创建。
+- compose：`DuskComposeActivity` 与全局浮层宿主 `DuskOverlayHost`，`Dusk.snackbar` / `dialog` / `showLoading` 统一投递；主题模式、逐应用语言与多 Activity 跳转走 `Dusk.themeMode` / `Dusk.setLocale` / `Dusk.to` 等门面。
+- webview：`DuskSafeWebView` 由 Compose `AndroidView` 承载，`DuskWebViewPolicy` 默认拒绝混合内容、SSL 错误一律取消；提供 `DuskJsBridge`、渲染进程崩溃恢复与 `DuskCustomTabs` 兜底。
+- testing：`com.lzq.dusk.testing` 是纯 Kotlin 测试基座，`DuskTestHarness` 按用例隔离全局状态，配套 `FakeKeyValueStore`、`FakeNetworkMonitor`、`FakePermissionRequester`、`FakeDuskClock` 与 `DuskEventRecorder`；该包随同一制品发布，但不带任何测试库依赖，宿主未引用时 R8 会整包裁掉（外部消费夹具实测 mapping 里 0 条），JUnit 4 规则与 JUnit 5 扩展的写法见快速入门。
 
-## 1.6.0 — 2026-12-10（未单独发布，随 1.7.0 交付）
+### 移除的 1.x 能力
 
-### Added
-
-- 新增 `com.lzq.dawn.page.PageListController` 分页列表控制器：同时支持页码与游标两种模式，提供刷新、加载更多、重试、取消、重置与关闭，公开 `StateFlow<PageListState>` 状态；刷新采用最新任务获胜策略，追加运行中忽略重复请求，用生成号防止过期结果回写，公开 `PageResult`、`PageLoader`、`IndexedPageLoader` 与 `PageLoadStatus`。
-- 新增权限薄封装：`PermissionRequester` 在注册时绑定结果回调并使用预注册的 `ActivityResultContracts.RequestMultiplePermissions`，覆盖前台阈值、进行中请求忽略与永久拒绝判定；`PermissionSettings` 通过公开 `IntentUtils` 打开应用设置；`LocalNetworkPermission` 在 Android 17 以下委托请求器，不改变旧系统语义。
-- 运行库显式声明 `androidx.activity` 依赖，权限请求所需契约不再依赖传递引入。
-
-### 示例与文档
-
-- 暮光阅读用法模块新增分页列表与权限请求的真实可点击条目（`page.list.indexed`、`page.list.cursor`、`connectivity.permission.request`），设备验收覆盖分页去重、追加失败重试与最新刷新覆盖。
-- 公开 ABI 快照同步至 1.6：新增均为纯增量，既有签名未变。
-
-### 验证
-
-- 单元测试 543/582 通过；API 34 模拟器设备测试全绿；API 26 上的已知失败为示例/测试在旧系统上的环境差异，继续按既有条目跟踪。
-- 持续集成（含示例）在合并提交上通过。
-
-## 1.5.2 — 2026-12-10
-
-> 1.5.1 的标签提交在 JitPack 构建中因候选校验仍要求 `.module` 而失败，未产生公开产物与 Release；本版本取代 1.5.1。
-
-### Fixed
-
-- 修复 JitPack 构建在关闭 Gradle Module Metadata 后仍被候选校验要求 `.module` 导致的构建失败：仅在 `JITPACK=true` 的构建中放宽该后缀必存在检查，本地与持续集成候选仍强制校验 `.module`，发布门禁不变。
-- 修复 JitPack 模块元数据的源码变体指向不存在的 `DuskMVX-<版本>.jar`（HTTP 404）：仅在 JitPack 构建中关闭 Gradle Module Metadata，保留 POM 与 `-sources.jar` classifier；本地与持续集成候选仍生成 GMM，发布门禁不变。运行库与处理器产物不变。
-- 暮光阅读示例补充启动主题（`Theme.SplashScreen` 子主题）：修复 API 26 上 `installSplashScreen` 因主题缺少 `windowSplashScreen*` 属性导致的启动崩溃。
-
-### 验证
-
-- 公开 1.5.0 的五个 Release 资产摘要与固定值一致；API 34 模拟器首页套件 11 项通过；API 26 模拟器完整套件 60/77 通过，17 项为示例/测试在旧系统上的已知失败（页面销毁等待超时、WebView 条件、离线横幅等），详见接入说明。
-- 1.5.2 候选在构建机完成候选发布、ABI 检查、单元测试与隔离消费者验证（AAR/KSP/sources 解析），并以 `JITPACK=true` 复现 JitPack 构建命令校验产物完整。
-- 公开 1.5.2 的 JitPack 产物 pom/aar/sources/ksp 均可下载，`.module` 按修复预期不再产出；GitHub Release 附带 CI 候选的五个资产。暮光阅读已在构建机隔离目录用公开坐标完成依赖解析、实际 AAR 摘要校验与 core 单测、app Debug 构建。
-
-公开验证与切换已完成：示例默认依赖和固定摘要已切至 1.5.2。
-
-## 1.5.0 — 2026-12-08
+- 删除 `DawnBridge`、`RootApplication` / `BaseApplication` / `BaseApplicationLifecycle`、`ModuleApplicationProxy` 与 `:auto-service-ksp`。
+- 删除 XML + ViewBinding 页面基类、Fragment 基类与 `BaseRepository`，页面改为 Compose + 多 Activity。
+- 解除对 Gson、RxJava 3、EventBus、MultiDex、AppCompat / ViewBinding 的绑定；设备指纹、反射、Shell 与通知等工具不再内置，文件工具收敛为 `ScopedStorageUriHelper` 与标准库。逐项替代路径见迁移对照表第 8、11 节。
 
 ### 示例与文档
 
-- 新增暮光阅读独立示例：接入玩安卓全部 53 个开放接口的完整阅读应用，五个一级页面覆盖推荐、体系、公众号、导航和个人中心，支持登录会话、收藏、分享、待办、消息、搜索与网页阅读，视图绑定承载组合界面。
-- 用法模块提供二十九个能力域、五十五个可逐项执行并展开中文代码的公开能力条目。
-- 示例瘦身：移除 gradual-integration、quick-start、plugin-initialization、compose-migration 四个独立消费者工程及三个配套脚本，持续集成的示例任务改为组装暮光阅读；首页与接入文档同步改指向，历史验证记录保留并注明示例已移除。
-- Dawn 框架源码与公开接口相对 1.4.0 零改动，没有新增框架 API。
+- 暮光阅读示例全量迁移到 2.0：单层 `DuskApplication` 只增量覆盖核心调试开关、日志、崩溃与网络，页面基于 `DuskComposeActivity` 与 `DuskOverlayHost`，接口经 `DuskNetwork` 执行，会话写入 Tink 加密存储，图片加载复用网络插件的 `OkHttpClient`。
+- 新增 2.0 中文文档：[快速入门与迁移配方](docs/dusk-2.0-quick-start.zh-CN.md)、[1.7 → 2.0 逐项迁移对照表](docs/dusk-2.0-migration-from-1.7.zh-CN.md)、[从 2.0 回退到 1.7.0 指南](docs/dusk-2.0-rollback-to-1.7.zh-CN.md)；其中的代码块经 `scripts/doc_snippets.py --check` 与仓库内可编译源码同源绑定。
+- 文档按 2.0 重写：README、接入路径与能力目录、发布执行手册与版本策略只描述 2.0；1.x 只保留迁移与回退两座桥，以及本文末尾的一段说明。
 
-仓库内用例按方法清点从 2597 项降到 637 项，减少的是从消费方一侧验证公开制品的用例；保留的示例只触及约 13% 的公开成员。这项取舍已由维护者确认。
+### 发布门禁
 
-暮光阅读已在构建机隔离目录用公开坐标完成单测、Debug 与 R8 构建及 API 34 模拟器受控设备测试（完整重跑通过，第一次运行有一项挂起，经过见接入说明），默认依赖和实际产物摘要已切至公开 1.5.0；真实网络用例与发布压缩包的真实首页冒烟这一轮未重跑，精确范围见接入说明。
+- 新增外部消费夹具 `scripts/fixtures/consumer-2.0` 与发布门禁 `scripts/release_gate.py`：候选清单绑定同提交的制品摘要、各模块测试报告与消费者证据。
+- 受控发布工作流先完成候选校验、Android 17（API 37.2）设备回归与外部消费验证，经 `release` 环境人工审核后才创建同提交标签，并校验 JitPack 产物可下载。
 
-## 1.4.0 — 2026-12-07
+### 验证
 
-### 示例与文档
+- 2.0.0-rc01 已于同日发布，标签指向提交 `128bf70`：JitPack 的 `pom` / `aar` / `-sources.jar` 可下载，不提供 `.module`，消费端回退到 POM；公开 AAR 的 SHA-256 为 `e0a36eccf60f906b1619f415d540a0c055221b6e329f62c8c9b233f4108e6c39`。
+- rc01 的外部消费验证在隔离目录完成：外部消费夹具以 `https://jitpack.io` 为唯一 Dusk 仓库解析 `com.github.asasa868:DuskMVX:2.0.0-rc01`，单元测试、Debug 组装、R8 Release、单坐标、消费者混淆规则与 R8 裁剪校验全部通过，解析到的 AAR 与 JitPack 字节一致；POM 声明 27 条直接依赖，另在 `dependencyManagement` 导入 Compose BOM。
+- R8 裁剪实测：`com.lzq.dusk.testing` 在 `mapping.txt` 中 0 条，未引用的 SSE / WebSocket / CustomTabs 被裁剪，映射到真实类名的 `com.lzq.dusk.` 框架类保留 63 个；`Dusk` 门面被 R8 内联后移除，不作为保留对照。
+- 正式版 2.0.0 随本次提交发布；Android 17（API 37.2）设备回归由发布工作流在持续集成上执行，rc01 提交的候选作业通过。
 
-- 交付真实 Compose 列表页面、ViewBinding 对照页面与共享业务模型，演示生命周期收集、一次性效果、本地搜索、刷新和恢复。
-- 补充 Compose 渐进接入配方与独立对照消费者；Compose 依赖由示例及主动选择它的消费者声明。
-- Dawn 框架源码与公开接口相对 1.3.0 零改动，没有新增框架 API；既有页面状态、效果和任务接口继续适用。
+## 1.x
 
-四条公开消费者已在构建机隔离目录和独立缓存完成单测、Debug 与 R8 构建及 API 34 模拟器验证，默认依赖和实际产物摘要已切至公开 1.4.0；精确范围见接入说明。
-
-## 1.3.0 — 2026-12-04
-
-### Added
-
-- 纳入 1.2 开发周期完成的宿主 OkHttp 客户端复用工厂，支持 SSE 与 WebSocket 显式借用宿主客户端。
-- 新增页面状态、一次性效果与按键任务控制器，补充缓存刷新及旧状态模型对照示例。
-
-三个独立消费者默认依赖切至公开 1.3.0，固定与 Release / JitPack 实际字节一致的 AAR 与 KSP 摘要；快速开始的生命周期断言改用构建变体的真实 applicationId。
-
-## 1.1.0 — 2026-12-03
-
-### Added
-
-- 新增 Kotlin 插件式显式初始化：必需核心与可选日志，配置完整校验及冻结后才安装，两个开关默认关闭且互相独立。
-- 新增不可变结果与只读脱敏快照，区分幂等、配置冲突、宿主冲突、安装失败和补偿失败；保留旧入口契约与既有日志后续设置。
-- 补充[中文用法](docs/api/usage/plugin-initialization.zh-CN.md)与[独立消费者示例](examples/plugin-initialization/)，覆盖仅核心、日志关闭和日志开启三个场景。
-
-### Docs
-
-- 公开坐标隔离构建及真机验收完成后，三个独立消费者默认切到 JitPack 1.1.0，固定实际 AAR 摘要；插件示例同时校验 KSP 分类器摘要，保留显式本地候选模式。
-- 两个普通示例通过 Debug/R8 冷启动，插件六包通过真实服务发现、8 个回调、日志控制台与文件行为、50 次快照零副作用断言；更新中文用法与支持表，不沿用 1.0.1 完整单测数量。
-
-## 1.0.1 — 2026-12-03
-
-### Fixed
-
-- 修复 KSP 对 Java 单类型服务注解的漏注册，保留数组参数及嵌套类的服务注册行为。
-- 补充 Java 简写、显式数组和嵌套类回归测试，并移除 TestKit 不接受的启动参数。
-
-### Docs
-
-- 公开坐标隔离回归通过后，将独立消费者默认依赖与中文用法统一到 JitPack 1.0.1，保留核验一致的 AAR 摘要校验，并说明源码元数据引用的已知限制。
-- 补充版本演进规划，明确源码候选、公开渠道及运行行为验证的边界。
-
-## 1.0.0 — 2026-12-02
-
-### Added
-
-- 新增导航共享元素参数校验，非空数组不再越界。
-- 新增活动生命周期回调注册/移除的公开扩展，并补充回归测试。
-- 新增安装意图提供器、活动启动回退与上下文解包的回归测试。
-
-### Fixed
-
-- 修复 WebSocket 连接入口不可用、关闭与挂起回调不完整的问题。
-- 修复异步任务终态与取消加载的边界行为，补充基础工具边界处理。
-- 修复公开 API 文档中的参数、重载语义与示例映射缺口。
-
-### Docs
-
-- 补充快速开始与渐进接入两条消费者路径，以及公开 API 的中文用法指南。
-- 增加 Apache-2.0 许可证与最小编辑器配置。
+1.x 已封版于 1.7.0：公开坐标 `com.github.asasa868:DuskMVX:1.7.0`，模块注册需要同坐标的 `ksp` 分类器；1.8 / 1.9 不再发布，`release/1.x` 冻结维护，只接受严重缺陷与安全修复。1.0.0 至 1.7.0 的逐版本条目保留在标签 `1.7.0` 处的 CHANGELOG，主线不再维护 1.x 的用法、验证与发布记录。

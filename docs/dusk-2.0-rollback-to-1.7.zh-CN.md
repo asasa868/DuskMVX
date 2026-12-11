@@ -1,6 +1,6 @@
 # 从 2.0 回退到 1.7.0 指南
 
-> **适用场景**：宿主已开始 2.0（`com.github.asasa868:DuskMVX:2.0.0-rc01` / `2.0.0`）迁移，但因阻塞缺陷、排期或线上风险需要暂时回到公开 `1.7.0`。
+> **适用场景**：宿主已开始 2.0（`com.github.asasa868:DuskMVX:2.0.0`）迁移，但因阻塞缺陷、排期或线上风险需要暂时回到公开 `1.7.0`。
 > **前置事实**：1.x 已封版于 `1.7.0`（标签 `1.7.0` 指向提交 `91cab7c`），`release/1.x` 是冻结维护分支，只接受严重缺陷或安全修复，不再承载新功能、新依赖或 API 扩展。
 > 回退是**短期止损手段**，不是长期方案：1.8 / 1.9 不会存在，后续仍须回到 2.x。
 
@@ -36,7 +36,7 @@ dependencies {
 
 | 2.0 依赖 / 配置 | 回退到 1.7.0 的写法 | 说明 |
 | --- | --- | --- |
-| 单制品 `implementation("com.github.asasa868:DuskMVX:2.0.0-rc01")` | `implementation("com.github.asasa868:DuskMVX:1.7.0")` | 仓库级单坐标不变，只改版本 |
+| 单制品 `implementation("com.github.asasa868:DuskMVX:2.0.0")` | `implementation("com.github.asasa868:DuskMVX:1.7.0")` | 仓库级单坐标不变，只改版本 |
 | 无 KSP | `ksp("com.github.asasa868:DuskMVX:1.7.0:ksp")` | 1.x 通过处理器生成 `BaseApplicationLifecycle` 服务注册 |
 | Compose 编译器插件 | 保留（1.x 的 Compose 示例同样需要） | 与框架版本无关 |
 | `kotlinx.serialization` 插件 | 可以保留，但 1.x 网络默认走 Gson | 由宿主自行决定是否继续使用 |
@@ -84,4 +84,4 @@ dependencies {
 - [1.7 → 2.0 逐项迁移对照表](dusk-2.0-migration-from-1.7.zh-CN.md)
 - [2.0 快速入门与迁移配方](dusk-2.0-quick-start.zh-CN.md)
 - [接入路径与能力目录](integration.md)
-- 1.7.0 历史用法指南保留在 [中文用法指南索引](api/usage/README.md)
+- 1.x 的用法、验证与发布记录不再随主线维护；需要时查看标签 `1.7.0` 与分支 `release/1.x` 处的文档
