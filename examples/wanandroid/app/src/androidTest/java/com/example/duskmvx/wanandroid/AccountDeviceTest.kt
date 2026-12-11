@@ -64,7 +64,8 @@ class AccountDeviceTest {
         compose.onNodeWithContentDescription("收藏文章").performClick();compose.waitUntilEvidence(10000){backend.collectionRows.size==1};val id=backend.collectionRows.first()["id"] as Int
         // 先处理第一次收藏的撤销提示，再单独验证取消收藏的撤销。
         compose.waitUntilEvidence(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithContentDescription("Dismiss").performClick()
-        compose.onNodeWithContentDescription("收藏文章").performClick();requested("/lg/uncollect/$id/json");compose.waitUntilEvidence(10000){backend.collectionRows.isEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.collectionRows.size==1};capture("T6-favorite-undo")
+        // 后端行已删除不等于取消收藏的可撤销提示已出现；等该提示独有的文案进入语义树再点撤销，避免响应尚未处理完时取到还没有撤销入口的树。
+        compose.onNodeWithContentDescription("收藏文章").performClick();requested("/lg/uncollect/$id/json");compose.waitUntilEvidence(10000){backend.collectionRows.isEmpty()};compose.waitUntilEvidence(10000){compose.onAllNodesWithText("已取消收藏").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.collectionRows.size==1};capture("T6-favorite-undo")
     }
     @Test fun manualCollectionCanBeAddedEditedAndRemoved(){
         login();menu(Feed.COLLECTIONS);add("自添收藏","https://example.com/collection");compose.waitUntilEvidence(10000){backend.collectionRows.size==1};val id=backend.collectionRows.first()["id"] as Int
