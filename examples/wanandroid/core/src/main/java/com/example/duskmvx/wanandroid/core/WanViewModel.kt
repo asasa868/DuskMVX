@@ -12,6 +12,7 @@
 package com.example.duskmvx.wanandroid.core
 
 import com.lzq.dusk.core.state.DuskViewModel
+import com.lzq.dusk.core.state.OfflineFirstResource
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -92,10 +93,12 @@ private enum class TaskPolicy {
 class WanViewModel(
     val client: WanClient,
     private val cookies: WanCookieJar,
+    private val favorites: FavoriteGateway = ImmediateFavoriteGateway(client.api),
+    private val flags: WanFeatureFlags = WanFeatureFlags.inMemory(),
 ) : DuskViewModel<WanState, WanEffect>(WanState(collected = client.storage.user.value.collectIds.orEmpty().toSet())) {
     private val handles = mutableMapOf<String, Job>()
     private var afterLogin: (() -> Unit)? = null
-    private val externalCollections = mutableMapOf<String, Int>()
+    private var syncWatching = false
     private var sessionRevision = 0L
     private var loggingOut = false
     private val extrasStarted = mutableSetOf<String>()
@@ -113,6 +116,20 @@ class WanViewModel(
 
     /** 本地存储。 */
     val storage: WanStorage get() = client.storage
+
+    /** 待同步的收藏记录，键为幂等键。 */
+    val favoritePending: StateFlow<Map<String, FavoritePending>> get() = favorites.pending
+
+    /** 当前生效的功能开关快照。 */
+    val featureValues: StateFlow<Map<String, String>> get() = flags.values
+
+    /** 离线阅读是否开启；关闭后阅读页回到纯网络模式。 */
+    fun offlineReadingEnabled(snapshot: Map<String, String> = flags.values.value): Boolean = flags.offlineReading(snapshot)
+
+    /** 设置页切换离线阅读开关，写入调试覆盖并立即生效。 */
+    fun setOfflineReading(enabled: Boolean) {
+        flags.setOfflineReading(enabled)
+    }
 
     /** 判断指定页面在当前会话是否尚未启动首次加载。 */
     fun needsEnter(key: PageKey): Boolean = state.value.pages[key] == null
@@ -341,19 +358,37 @@ class WanViewModel(
             ?: (internalArticleId(article)?.let { it in state.value.collected } == true || sessionRevision == 0L && article.collect)
         )
 
-    /** 收藏切换成功后提交界面状态，失败不会留下乐观脏状态。 */
+    /** 收藏切换：本地先乐观生效，再由收藏队列同步到服务端。 */
     fun favorite(article: Article): Unit = setFavorite(article, !isFavorite(article))
 
+    /**
+     * 收藏或取消收藏。
+     *
+     * 本地立即乐观生效并持久化待同步项：在线路径同步完成，断网时由后台队列在恢复网络后重放，
+     * 同步失败会撤销本次乐观值并按框架退避重试。
+     */
     private fun setFavorite(article: Article, desired: Boolean): Unit = authenticated {
         val identity = article.link
         if (identity in state.value.collecting) return@authenticated
         val internalId = internalArticleId(article)
         val session = sessionRevision
         val selected = !desired
-        updateState { it.copy(collecting = it.collecting + identity) }
+        val previous = state.value.favoriteOverrides[identity]
+        updateState {
+            it.copy(
+                collecting = it.collecting + identity,
+                favoriteOverrides = it.favoriteOverrides + (identity to desired),
+            )
+        }
         launchTask("favorite:$identity", TaskPolicy.IGNORE_WHILE_RUNNING, { task, error ->
             if (session != sessionRevision) return@launchTask
-            task.updateState { it.copy(collecting = it.collecting - identity) }
+            // 同步失败时撤销本次乐观值，回到操作前的选中状态。
+            task.updateState {
+                it.copy(
+                    collecting = it.collecting - identity,
+                    favoriteOverrides = if (previous == null) it.favoriteOverrides - identity else it.favoriteOverrides + (identity to previous),
+                )
+            }
             if (wanFailure(error) == WanFailure.LoginRequired) {
                 expireSession()
                 afterLogin = { setFavorite(article, desired) }
@@ -362,65 +397,82 @@ class WanViewModel(
                 emit(WanEffect.Notice(wanFailure(error).message.orEmpty()))
             }
         }) {
-            if (selected) {
-                if (article.collectionEntry || article.originId > 0) client.api.uncollect(article.id, article.originId.takeIf { it > 0 } ?: -1)
-                else if (internalId != null) client.api.uncollectOrigin(internalId)
-                else client.api.uncollect(externalCollectionId(article), -1)
-            } else {
-                if (internalId != null) {
-                    client.api.collect(internalId)
-                } else {
-                    val result = client.api.addCollection(article.title, article.author, article.link)
-                    result?.asObjectOrNull()?.let { externalCollections[identity] = it.int("id") }
-                }
-            }
+            favorites.submit(favoriteRequestOf(article, storage.user.value.id, desired, client.baseUrl)).getOrThrow()
             if (session != sessionRevision) return@launchTask
-            val addedCollectionId = externalCollections[identity]
             updateState {
                 it.copy(
-                    collected = if (internalId == null) it.collected else if (selected) it.collected - internalId else it.collected + internalId,
                     collecting = it.collecting - identity,
                     favoriteOverrides = it.favoriteOverrides + (identity to desired),
+                    collected = if (internalId == null) it.collected else if (selected) it.collected - internalId else it.collected + internalId,
                 )
             }
             if (state.value.pages.containsKey(PageKey(Feed.COLLECTIONS))) refresh(PageKey(Feed.COLLECTIONS))
-            emit(WanEffect.Notice(if (selected) "已取消收藏" else "已加入收藏", undo = undo@{
-                if (session != sessionRevision) throw WanFailure.Business(-1, "账号已切换，无法撤销旧操作")
-                if (selected) {
-                    if (internalId != null) {
-                        client.api.collect(internalId)
-                    } else {
-                        val raw = client.api.addCollection(article.title, article.author, article.link)
-                        if (session == sessionRevision && raw != null && raw.asObjectOrNull() != null) {
-                            externalCollections[identity] = raw.jsonObject.int("id")
+            emit(
+                WanEffect.Notice(
+                    if (selected) "已取消收藏" else "已加入收藏",
+                    undo = undo@{
+                        if (session != sessionRevision) throw WanFailure.Business(-1, "账号已切换，无法撤销旧操作")
+                        favorites.submit(favoriteRequestOf(article, storage.user.value.id, !desired, client.baseUrl)).getOrThrow()
+                        if (session != sessionRevision) return@undo
+                        updateState {
+                            it.copy(
+                                favoriteOverrides = it.favoriteOverrides + (identity to selected),
+                                collected = if (internalId == null) it.collected else if (selected) it.collected + internalId else it.collected - internalId,
+                            )
                         }
-                    }
-                } else {
-                    if (internalId != null) client.api.uncollectOrigin(internalId) else client.api.uncollect(addedCollectionId ?: externalCollectionId(article), -1)
-                }
-                if (session != sessionRevision) return@undo
-                updateState {
-                    it.copy(
-                        favoriteOverrides = it.favoriteOverrides + (identity to selected),
-                        collected = if (internalId == null) it.collected else if (selected) it.collected + internalId else it.collected - internalId,
-                    )
-                }
-                account()
-                refresh(PageKey(Feed.COLLECTIONS))
-            }))
+                        account()
+                        refresh(PageKey(Feed.COLLECTIONS))
+                    },
+                ),
+            )
         }
     }
 
-    /** 站外文章通过收藏夹真实编号取消，不能误用原文章编号。 */
-    private suspend fun externalCollectionId(article: Article): Int {
-        externalCollections[article.link]?.takeIf { it > 0 }?.let { return it }
-        if (article.collectionEntry && article.id > 0) return article.id
-        var page = 0
-        while (true) {
-            val data = client.api.collections(page).jsonObject
-            data.arrayOrNull("datas")?.firstOrNull { it.jsonObject.text("link") == article.link }?.jsonObject?.let { return it.int("id") }
-            if (data.bool("over")) throw WanFailure.Business(-1, "收藏记录已变化，请刷新收藏夹")
-            page++
+    /** 手动重试一条失败的收藏变更。 */
+    fun retryFavorite(article: Article) {
+        val identity = articleIdentity(article)
+        val record = favorites.pending.value.values.lastOrNull { it.request.identity == identity && it.state == FavoriteSyncState.FAILED } ?: return
+        authenticated {
+            launchTask("favorite-retry:$identity", TaskPolicy.IGNORE_WHILE_RUNNING, { _, error ->
+                emit(WanEffect.Notice(wanFailure(error).message.orEmpty()))
+            }) {
+                favorites.submit(record.request).getOrThrow()
+            }
+        }
+    }
+
+    /**
+     * 订阅收藏队列的完成事件。
+     *
+     * 重复调用只注册一次；队列成功同步后刷新收藏夹，失败时提示原因，登录失效则回到登录入口。
+     */
+    fun watchFavoriteSync() {
+        if (syncWatching) return
+        syncWatching = true
+        launchTask(SYNC_TASK, TaskPolicy.PARALLEL) {
+            favorites.events.collect { event ->
+                when (event) {
+                    is FavoriteEvent.Synced -> if (state.value.pages.containsKey(PageKey(Feed.COLLECTIONS))) refresh(PageKey(Feed.COLLECTIONS))
+                    is FavoriteEvent.Failed -> if (event.message == WanFailure.LoginRequired.message) {
+                        expireSession()
+                        emit(WanEffect.Login)
+                    } else {
+                        notice(event.message.ifBlank { "收藏同步失败，联网后会自动重试" })
+                    }
+                }
+            }
+        }
+    }
+
+    /** 取回指定文章的正文离线资源。 */
+    fun articleResource(article: Article): OfflineFirstResource<CachedArticle> = client.articleResource(article)
+
+    /** 按开关启动正文加载；关闭离线阅读时不读缓存也不写缓存。 */
+    fun loadArticle(article: Article) {
+        if (!offlineReadingEnabled()) return
+        launchTask("reader:" + article.link, TaskPolicy.IGNORE_WHILE_RUNNING) {
+            // 资源任务挂在当前页面任务下，页面作用域取消时一并释放。
+            articleResource(article).start(kotlinx.coroutines.CoroutineScope(currentCoroutineContext()))
         }
     }
 
@@ -514,10 +566,11 @@ class WanViewModel(
     /** 新会话不会继承旧账号的任务、收藏映射和服务端快照。 */
     private fun resetSessionState(cancelAction: Boolean = true) {
         sessionRevision++
-        handles.filterKeys { cancelAction || it != "action" }.values.forEach { it.cancel() }
+        // 收藏同步的订阅与页面任务生命周期不同，账号切换后仍需继续接收队列事件。
+        handles.filterKeys { key -> key != SYNC_TASK && (cancelAction || key != "action") }.values.forEach { it.cancel() }
         handles.clear()
         afterLogin = null
-        externalCollections.clear()
+        favorites.resetSession()
         pending.value = emptyList()
         extrasStarted.clear()
         hotkeysStarted = false
@@ -556,9 +609,15 @@ class WanViewModel(
     private fun rowKey(row: JsonObject) = rowIdentity(row)
 
     override fun onCleared() {
-        handles.values.forEach { it.cancel() }
+        // 取消未启动的任务会同步触发完成回调，回调会改写 handles，必须先取快照再取消。
+        handles.values.toList().forEach { it.cancel() }
         handles.clear()
         super.onCleared()
+    }
+
+    private companion object {
+        /** 收藏同步订阅的任务键，账号切换时不取消。 */
+        const val SYNC_TASK = "favorite-sync"
     }
 
     /** 任务上下文：与公开控制器保持同一个状态与效果通道。 */

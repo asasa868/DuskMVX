@@ -125,6 +125,7 @@ data class WanSettings(
     val textZoom: Int = 100,
     val nightStart: Int = 22 * 60,
     val nightEnd: Int = 7 * 60,
+    val offlineReading: Boolean = true,
 ) {
     /** 支持跨午夜和不跨午夜的自动夜间时段。 */
     fun isDark(system: Boolean, minute: Int = LocalTime.now().let { it.hour * 60 + it.minute }): Boolean = when (darkMode) {
@@ -142,7 +143,7 @@ data class WanSettings(
  * [flush] 用于关闭前与测试等待落盘完成。
  */
 class WanStorage(
-    private val store: KeyValueStore,
+    internal val keyValueStore: KeyValueStore,
     private val scope: CoroutineScope,
 ) {
     private val settingsFlow = kotlinx.coroutines.flow.MutableStateFlow(WanSettings())
@@ -242,7 +243,7 @@ class WanStorage(
             val previous = lastWrite
             lastWrite = scope.launch {
                 previous?.join()
-                store.write(key, value)
+                keyValueStore.write(key, value)
             }
         }
     }
@@ -256,7 +257,7 @@ class WanStorage(
     }
 
     private suspend fun <T> decode(key: String, deserializer: kotlinx.serialization.DeserializationStrategy<T>): T? =
-        runCatching { store.read(key) }.getOrNull()?.let { raw ->
+        runCatching { keyValueStore.read(key) }.getOrNull()?.let { raw ->
             runCatching { WanJson.decodeFromString(deserializer, raw) }.getOrNull()
         }
 

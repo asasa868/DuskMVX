@@ -96,6 +96,8 @@ object WanTestTags {
     const val READER_STATUS="reader-status"
     const val READER_RETRY="reader-retry"
     const val READER_ZOOM="reader-zoom"
+    const val READER_OFFLINE="reader-offline"
+    const val FAVORITE_SYNC="favorite-sync"
     const val SETTINGS="settings-"
     const val MENU="menu-"
     const val WIDE="wide-reader"

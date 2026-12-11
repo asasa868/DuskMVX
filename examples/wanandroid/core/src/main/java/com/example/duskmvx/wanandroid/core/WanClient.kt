@@ -10,6 +10,7 @@
  */
 package com.example.duskmvx.wanandroid.core
 
+import com.lzq.dusk.core.util.DuskClock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -66,8 +67,22 @@ data class FeedPage(val items: List<JsonObject>, val next: Int, val over: Boolea
  *
  * @param api 官方接口挂起契约，生产走统一网关，测试可直接注入假实现。
  * @param storage 本地存储，用于浏览记录等离线数据。
+ * @param baseUrl 当前服务地址，随收藏请求入队，调试切换地址后旧任务不会打到新服务。
+ * @param content 正文网络来源，默认复用网络插件的客户端。
+ * @param clock 时间来源，用于正文缓存的 TTL 判定。
  */
-class WanClient(val api: WanApi, val storage: WanStorage) {
+class WanClient(
+    val api: WanApi,
+    val storage: WanStorage,
+    val baseUrl: String = "",
+    content: ArticleContentSource = HttpArticleContentSource { com.lzq.dusk.network.http.DuskNetworkRuntime.network().client },
+    clock: DuskClock = DuskClock { System.currentTimeMillis() },
+) {
+    /** 正文离线读取器，同一篇文章复用同一个资源。 */
+    val articleReader: WanArticleReader = WanArticleReader(storage.keyValueStore, content, clock)
+
+    /** 取回指定文章的正文离线资源。 */
+    fun articleResource(article: Article): com.lzq.dusk.core.state.OfflineFirstResource<CachedArticle> = articleReader.resource(article)
 
     /** 根据显式页面身份读取一页，所有分页终止以服务器标志为准。 */
     suspend fun page(key: PageKey, page: Int): FeedPage {

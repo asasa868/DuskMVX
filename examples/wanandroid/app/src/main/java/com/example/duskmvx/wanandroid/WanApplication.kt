@@ -12,9 +12,15 @@
 package com.example.duskmvx.wanandroid
 
 import com.example.duskmvx.wanandroid.core.ArticleRepository
+import com.example.duskmvx.wanandroid.core.DuskFavoriteGateway
+import com.example.duskmvx.wanandroid.core.FavoriteCollectionIds
+import com.example.duskmvx.wanandroid.core.FavoriteRequest
+import com.example.duskmvx.wanandroid.core.FavoriteSync
 import com.example.duskmvx.wanandroid.core.WanClient
 import com.example.duskmvx.wanandroid.core.WanEndpointApi
 import com.example.duskmvx.wanandroid.core.WanCookieJar
+import com.example.duskmvx.wanandroid.core.WanFailure
+import com.example.duskmvx.wanandroid.core.WanFeatureFlags
 import com.example.duskmvx.wanandroid.core.WanGateway
 import com.example.duskmvx.wanandroid.core.WanRepository
 import com.example.duskmvx.wanandroid.core.WanStorage
@@ -36,6 +42,7 @@ import com.lzq.dusk.network.http.NetworkPlugin
 import com.lzq.dusk.storage.plugin.DuskStorageRuntime
 import com.lzq.dusk.storage.crypto.DuskTink
 import com.lzq.dusk.storage.keyvalue.EncryptedKeyValueStore
+import com.lzq.dusk.work.DuskWork
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -43,6 +50,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -59,12 +67,26 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
     lateinit var cookies: WanCookieJar
         private set
 
+    /** 离线收藏队列：断网收藏先落本地，恢复网络后由 `DuskWork` 自动重放。 */
+    lateinit var favoriteGateway: DuskFavoriteGateway
+        private set
+
+    /** 功能开关：离线阅读默认开启，设置页开关以调试覆盖生效。 */
+    lateinit var featureFlags: WanFeatureFlags
+        private set
+
+    /** 站外收藏返回的记录编号，跨进程保留以支持取消收藏。 */
+    private lateinit var collectionIds: FavoriteCollectionIds
+
+    /** 当前服务地址，收藏请求入队时一并记录。 */
+    val baseUrl: String get() = base
+
     private var base = "https://wanandroid.com/"
     private var currentClient: WanClient? = null
 
     /** 当前进程的请求入口，服务地址变化后重建。 */
     val client: WanClient
-        get() = currentClient ?: WanClient(WanEndpointApi(gateway()), storage).also { currentClient = it }
+        get() = currentClient ?: WanClient(WanEndpointApi(gateway()), storage, baseUrl = base).also { currentClient = it }
 
     /** 调试启动参数只覆盖当前进程服务地址，发布构建完全忽略。 */
     fun configureBaseUrl(value: String?) {
@@ -106,16 +128,60 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
         val secret = EncryptedKeyValueStore(plain, DuskTink.openAndroidKeyset(this))
         storage = WanStorage(plain, appScope)
         cookies = WanCookieJar(secret, appScope)
+        collectionIds = FavoriteCollectionIds(plain, appScope)
+        favoriteGateway = DuskFavoriteGateway(plain, appScope, DuskWork::enqueueOperation, collectionIds)
+        featureFlags = WanFeatureFlags.create(plain)
+        registerFavoriteHandler()
         // 启动时一次性水合，保证首屏读取到的就是上次退出前的快照。
         runBlocking(Dispatchers.IO) {
             storage.hydrate()
             cookies.hydrate()
+            collectionIds.hydrate()
+            favoriteGateway.hydrate()
         }
+        // 设置页的选择是最高优先级的调试覆盖，水合完成后再应用；远端配置随后异步拉取。
+        featureFlags.setOfflineReading(storage.settings.value.offlineReading)
+        appScope.launch { featureFlags.load() }
         Dusk.lazyPut<WanStorage> { storage }
         Dusk.lazyPut<WanCookieJar> { cookies }
         // 请求入口跟随服务地址变化，必须按需创建；缓存单例会在调试地址切换后继续打旧地址。
         Dusk.factory<WanClient> { client }
         Dusk.factory<ArticleRepository> { WanRepository(gateway()) }
+    }
+
+    /**
+     * 注册离线收藏处理器。
+     *
+     * 处理器在 Worker 线程执行，只依赖进程内已有的存储与请求入口；
+     * 账号或服务地址已经切换时直接丢弃旧任务，避免写到错误的服务端。
+     */
+    private fun registerFavoriteHandler() {
+        DuskWork.registerHandler(DuskFavoriteGateway.HANDLER_ID) { payload ->
+            val request = FavoriteRequest.decode(payload)
+            val result = when {
+                request.userId != storage.user.value.id -> Result.success(Unit)
+                request.baseUrl.isNotBlank() && request.baseUrl != base -> Result.success(Unit)
+                else -> FavoriteSync(client.api, collectionIds).execute(request)
+            }
+            result.fold(
+                onSuccess = { favoriteGateway.complete(request.idempotencyKey) },
+                onFailure = { favoriteGateway.fail(request.idempotencyKey, (it as? WanFailure)?.message ?: it.message ?: "收藏同步失败") },
+            )
+            result
+        }
+    }
+
+    /**
+     * 仅设备测试使用：清空离线队列并取消未完成的收藏任务，避免用例之间互相污染。
+     *
+     * `WorkManager` 的初始化与取消都要求在主线程执行，这里统一切到主线程。
+     */
+    fun resetFavoriteQueueForTest() {
+        runBlocking(Dispatchers.Main) {
+            favoriteGateway.clear()
+            collectionIds.clear()
+            runCatching { DuskWork.cancelAll() }
+        }
     }
 
     /** 读取由 Network 插件冻结配置派生的网络客户端，服务地址变化时替换基础地址。 */

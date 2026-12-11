@@ -1,7 +1,9 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.example.duskmvx.wanandroid
 
+import android.view.ViewGroup
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -13,12 +15,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import com.lzq.dusk.Dusk
+import com.lzq.dusk.core.state.OfflineState
 import com.lzq.dusk.webview.core.DuskSafeWebView
 import com.lzq.dusk.webview.core.DuskWebViewPolicy
 import com.lzq.dusk.webview.core.DuskWebViewSettings
+import com.lzq.dusk.webview.core.DuskWebViews
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** 同一阅读器用于全屏路由和宽屏详情栏，离开时框架自动停止加载并销毁网页。 */
 @Composable
@@ -28,6 +38,19 @@ fun ReaderScreen(model: WanViewModel, destination: ReaderDestination, back: () -
     val title = remember(current.title) { plainText(current.title) }
     val state by model.state.collectAsStateWithLifecycle()
     val settings by model.storage.settings.collectAsStateWithLifecycle()
+    val flags by model.featureValues.collectAsStateWithLifecycle()
+    val online by Dusk.isConnected.collectAsStateWithLifecycle()
+    val offlineEnabled = model.offlineReadingEnabled(flags)
+    val fallbackState = remember { MutableStateFlow(OfflineState<CachedArticle>(null, null, null, false, null)) }
+    val resource = remember(current.link, offlineEnabled) { if (offlineEnabled) model.articleResource(current) else null }
+    val cachedState by (resource?.state ?: fallbackState).collectAsStateWithLifecycle()
+    val pendingFavorites by model.favoritePending.collectAsStateWithLifecycle()
+    val pending = pendingFavorites.values.lastOrNull { it.request.identity == articleIdentity(current) }
+    // 开关关闭时回到纯网络模式：不读缓存、不写缓存，也不展示离线标注。
+    LaunchedEffect(current.link, offlineEnabled) { if (offlineEnabled) model.loadArticle(current) }
+    val cached = cachedState.data
+    // 设备离线或本次刷新失败且存在缓存时才回退到缓存正文，在线路径保持原有 URL 加载。
+    val offlineFallback = offlineEnabled && cached != null && (!online || cachedState.error != null)
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     var zoom by remember { mutableStateOf(false) }
@@ -49,7 +72,12 @@ fun ReaderScreen(model: WanViewModel, destination: ReaderDestination, back: () -
                 }
             }
         }, windowInsets = WindowInsets(0))
-        WebArticle(current.link, settings.textZoom, Modifier.weight(1f), noImages = settings.noImages, onWeb = { web = it })
+        if (pending != null) FavoriteSyncBanner(pending) { model.retryFavorite(current) }
+        if (offlineFallback && cached != null) {
+            CachedArticleBody(cached, settings.textZoom, Modifier.weight(1f), noImages = settings.noImages)
+        } else {
+            WebArticle(current.link, settings.textZoom, Modifier.weight(1f), noImages = settings.noImages, onWeb = { web = it })
+        }
         if (destination.siblings.isNotEmpty()) {
             val index = destination.siblings.indexOfFirst { it.id == current.id && it.link == current.link }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -102,3 +130,74 @@ fun WebArticle(url: String, zoom: Int, modifier: Modifier = Modifier, noImages: 
         }
     }
 }
+
+/**
+ * 收藏同步状态条：待同步时说明会自动提交，失败时提供手动重试。
+ */
+@Composable
+fun FavoriteSyncBanner(pending: FavoritePending, retry: () -> Unit) {
+    val failed = pending.state == FavoriteSyncState.FAILED
+    Surface(color = if (failed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag(WanTestTags.FAVORITE_SYNC),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Text(
+                if (failed) "收藏同步失败：" + pending.message.ifBlank { "稍后重试" } else "收藏待同步，联网后自动提交",
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (failed) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            if (failed) TextButton({ retry() }) { Text("重试") }
+        }
+    }
+}
+
+/**
+ * 离线缓存正文。
+ *
+ * 与在线阅读共用同一套安全设置与字号开关，只是数据来自本地缓存而不是网络；
+ * 离开组合时摘掉客户端并销毁网页，避免离线页在后台继续加载。
+ */
+@Composable
+fun CachedArticleBody(cached: CachedArticle, zoom: Int, modifier: Modifier = Modifier, noImages: Boolean = false) {
+    val policy = remember { DuskWebViewPolicy(timeoutSeconds = 60) }
+    var created by remember { mutableStateOf<WebView?>(null) }
+    val settings = remember(zoom, noImages) {
+        DuskWebViewSettings(textZoom = zoom, loadsImagesAutomatically = !noImages, blockNetworkImage = noImages)
+    }
+    Column(modifier.fillMaxWidth().testTag(WanTestTags.READER)) {
+        Text(
+            "离线缓存 · 保存于 " + cachedAt(cached.storedAtMillis),
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(WanTestTags.READER_STATUS),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().weight(1f).testTag(WanTestTags.READER_OFFLINE),
+            factory = { context ->
+                DuskWebViews.create(context, policy = policy, settings = settings).also { view ->
+                    created = view
+                    view.loadDataWithBaseURL(cached.link, cached.html, "text/html", "utf-8", null)
+                }
+            },
+            update = { view -> DuskWebViews.applySettings(view, settings) },
+        )
+        DisposableEffect(Unit) {
+            onDispose {
+                created?.let { view ->
+                    view.webViewClient = WebViewClient()
+                    view.stopLoading()
+                    view.clearHistory()
+                    (view.parent as? ViewGroup)?.removeView(view)
+                    view.destroy()
+                }
+                created = null
+            }
+        }
+    }
+}
+
+/** 缓存时间按本地时区展示，缺少时间戳时明确标注未知。 */
+private fun cachedAt(millis: Long): String =
+    if (millis <= 0L) "未知时间" else SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(millis))

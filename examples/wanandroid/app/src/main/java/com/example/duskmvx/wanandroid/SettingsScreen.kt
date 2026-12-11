@@ -33,6 +33,8 @@ fun SettingsScreen(model: WanViewModel) {
         item {SettingSwitch("动态取色","Android 12 及以上使用壁纸配色",value.dynamic,"dynamic",android.os.Build.VERSION.SDK_INT>=31){enabled->model.storage.updateSettings{it.copy(dynamic=enabled)}}}
         item {HorizontalDivider();Text("阅读",style=MaterialTheme.typography.titleMedium)}
         item {SettingSwitch("无图模式","停止列表图片与轮播图片请求",value.noImages,"images"){enabled->model.storage.updateSettings{it.copy(noImages=enabled)}}}
+        // 离线阅读开关同时写入设置与功能开关覆盖：关闭后阅读页回到纯网络模式，并停止读写正文缓存。
+        item {SettingSwitch("离线阅读","断网时显示上次缓存的正文",model.offlineReadingEnabled(),"offline-reading"){enabled->model.storage.updateSettings{it.copy(offlineReading=enabled)};model.setOfflineReading(enabled)}}
         item {SettingSwitch("首页显示置顶","收起的置顶分组仍可随时展开",value.showTop,"top"){enabled->model.storage.updateSettings{it.copy(showTop=enabled)}}}
         item {Text("正文字号 "+value.textZoom+"%");Slider(value.textZoom.toFloat(),{zoom->model.storage.previewTextZoom(zoom.toInt())},onValueChangeFinished={model.storage.persistSettings()},valueRange=100f..145f,steps=8,modifier=Modifier.testTag(WanTestTags.SETTINGS+"zoom"))}
         item {MenuRow("清除缓存","当前占用 "+(cache/1024)+" KB",{model.action{withContext(Dispatchers.IO){check(cleanInternalCache(context)){ "缓存清理失败，请重试" }};revision++;model.notice("缓存已清除")}},Modifier.testTag(WanTestTags.SETTINGS+"cache"))}

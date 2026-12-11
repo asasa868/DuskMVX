@@ -33,13 +33,16 @@ class MainActivity : DuskComposeActivity() {
 
     override fun beforeSetContent(savedInstanceState: Bundle?) {
         (application as WanApplication).configureBaseUrl(intent.getStringExtra("wan_base_url"))
+        val app = application as WanApplication
         val factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                return WanViewModel(Dusk.find<WanClient>(), Dusk.find<WanCookieJar>()) as T
+                return WanViewModel(Dusk.find<WanClient>(), Dusk.find<WanCookieJar>(), app.favoriteGateway, app.featureFlags) as T
             }
         }
         model = ViewModelProvider(this, factory)[WanViewModel::class.java]
+        // 收藏队列完成事件需要在页面存活期间持续接收，重复调用只注册一次。
+        model.watchFavoriteSync()
     }
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
