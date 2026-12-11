@@ -2,6 +2,44 @@
 
 当前公开版本为 2.1.0，于 2026-12-12 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.1.0`（JitPack）。2.0.0 于 2026-12-11 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
 
+## 2.2.0-rc01 — 候选验证中（2026-12-12）
+
+> 2.2 是源码级兼容的次版本：2.1 公开 API 零删除、零改名，新增 `com.lzq.dusk.navigation`、`com.lzq.dusk.auth` 与 `com.lzq.dusk.compose.media`。升级步骤见[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)，新能力用法见[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)。
+
+### 状态
+
+- **候选，尚未发布**：`PUBLISH_VERSION` 为 `2.2.0-rc01`，公开坐标仍为 `com.github.asasa868:DuskMVX:2.1.0`（JitPack），README 的依赖示例保持 2.1.0。
+- 候选验证：`:dusk:verifyCandidate`（Maven 与 JitPack 两形态）、发布工作流的候选消费作业（夹具 `consumer-2.2`）与持续集成三个作业通过后，由协调端派发 rc01 发布流程；本条目在正式发布前不代表可用版本。
+- 设备回归：Android 8.0 / 14 / 17（API 26 / 34 / 37）三台标准模拟器各 10 个 instrumented 用例全部通过，覆盖深链冷启动、分栏、H5 互跳、后端配置门控、认证降级、无权限选图与语言切换持久化。
+
+### 新增能力
+
+- navigation：基于 Navigation 3 的强类型返回栈 `DuskRoute` / `DuskNavController` / `DuskNavHost`，默认列表-详情分栏；守卫链（`DuskNavGuard`，重定向上限 8、异常按取消处理）、结果回传（`DuskRouteResult` + `results(serializer)`）与进程重建恢复。
+- navigation：零正则深链 `DuskDeepLink` 与 `DuskNavigation.handleDeepLink`，外部入口交给宿主 Activity；H5 一等目的地 `DuskH5Route` / `DuskH5Destination`，白名单与 WebView 策略取交集、域外默认拒绝，JSBridge `dusk.navigate` / `dusk.finish` 与原生互跳。
+- navigation：后端路由配置 `DuskRouteConfigSource` / `DuskRouteConfig` 三级合并（远端 > 缓存 > 默认，每级独立校验、失败静默回退），页面开关与 `minAppVersion` 门控；「页面 + 参数」指令 `DuskRoutePayload` / `DuskRouteRegistry` / `DuskRoutePayloadDecoder`，有参、无参与未知页面收敛到同一解析器。
+- auth：`DuskAuth.signIn` 凭据登录与 `DuskBiometric` 生物识别；公开契约只使用自有模型，`androidx.credentials` / `androidx.biometric` 为内部实现依赖；取消、无凭据、无提供方、锁定与安全更新缺失统一映射为结果，不抛异常。
+- compose：`DuskPhotoPicker` 系统选图配方（单选 / 多选，不申请存储权限）；`Dusk.setAppLocales` / `Dusk.appLocales` 逐应用语言列表。
+
+### 行为变化
+
+- `DuskBuiltInPlugins` 默认集合新增 `NavigationPlugin` 与 `AuthPlugin`；安装期只冻结配置，不创建返回栈、不读磁盘、不发起请求，不需要时可显式 `disable`。
+- `Dusk.setLocale` 语义保持，内部转调 `setAppLocales`；API 33 及以上写入 `LocaleManager`，低版本写进程默认语言并由 `DuskAppTheme` 的本地化资源处理。
+- `DuskAppTheme` 的本地化实现不再替换 `LocalContext`，只提供本地化 `LocalResources` / `LocalConfiguration`，语言切换不再破坏 `ActivityResultRegistryOwner`。
+- POM 新增 `api` 依赖 `androidx.navigation3:navigation3-runtime:1.2.2`、`androidx.navigation3:navigation3-ui:1.2.2`；`lifecycle-viewmodel-navigation3`、`adaptive-navigation3`、`androidx.credentials`、`androidx.biometric` 为内部实现依赖，POM 中为 `runtime` 作用域、不进入消费端编译类路径。
+- 使用分栏 `ListDetailSceneStrategy` 的宿主需自行声明 `androidx.compose.material3.adaptive:adaptive-navigation3:1.3.0`。
+
+### 兼容性
+
+- 2.1 公开 API 零删除、零改名；`duskApiCheck` 二进制兼容基线只增不减。
+- 最低系统仍为 API 26；无新增权限。
+- 回退到 2.1.0 按[升级指南第 5 节](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md#5-回退到-210)执行，无需数据迁移。
+
+### 示例与文档
+
+- 暮光阅读示例落地 Nav 3 分栏、`dusk://article/{id}` 深链、H5 帮助页互跳、后端路由与三种页面指令、无密登录降级、Photo Picker 与语言切换。
+- 新增中文文档：[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)、[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)；代码块同源绑定到新增外部消费夹具 `scripts/fixtures/consumer-2.2`。
+- 发布工作流的候选消费夹具切换到 `consumer-2.2`；`consumer-2.0` 与 `consumer-2.1` 继续保留兼容验证。
+
 ## 2.1.0 — 2026-12-12
 
 > 2.1 是源码级不兼容的次版本：公开包按能力子域重排，168 个公开类型的 FQCN 变化（只移动，不改类名与成员签名）。升级按[2.0 → 2.1 升级指南](docs/dusk-2.1-upgrade-from-2.0.zh-CN.md)批量替换 import；新能力用法见[2.1 离线优先、应用内更新与后台任务](docs/dusk-2.1-offline-first.zh-CN.md)。

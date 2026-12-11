@@ -134,6 +134,26 @@ python3 scripts/release_gate.py central \
 - 本轮为标签规则集新形态（保护删除 / 更新、不拦截创建）下的首次发布，标签创建一次通过，未走恢复流程。
 - 暮光阅读默认依赖已回填公开 `2.1.0`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
+### 2.2.0 — 待发布（rc01 验证中）
+
+- 目标坐标 `com.github.asasa868:DuskMVX:2.2.0`（JitPack，唯一制品不变）；候选版本 `PUBLISH_VERSION=2.2.0-rc01`，截至本节填写时**尚未发布**，公开坐标仍为 2.1.0。
+- 候选范围：Navigation 3 强类型导航与分栏、深链、H5 一等目的地、后端路由配置与页面指令、凭据登录与生物识别、系统 Photo Picker、逐应用语言列表；2.1 公开 API 零删除。
+
+发布前须完成：
+
+- [ ] 持续集成 library / examples / consumer 三个作业在同提交上全绿（`consumer` 作业继续覆盖 `consumer-2.0` 与 `consumer-2.1` 兼容）。
+- [ ] `bash gradlew :dusk:verifyCandidate` 与 `JITPACK=true bash gradlew :dusk:verifyCandidate` 均通过。
+- [ ] 用候选仓库构建 `scripts/fixtures/consumer-2.2`：单测、Debug、R8 Release、`verifySingleCoordinate`、`reportPomDependencies`、`verifyConsumerProguard`、`verifyR8Trimming` 全部通过；POM 新增 `navigation3-runtime` / `navigation3-ui`（`compile` 作用域），`credentials` / `biometric` 仅以 `runtime` 作用域出现。
+- [ ] 发布工作流候选作业（夹具已切到 `consumer-2.2`）通过，候选清单绑定提交与 AAR SHA-256；设备回归覆盖 API 26 / 34 / 37。
+- [ ] `python3 scripts/doc_snippets.py --check` 与脚本单测全绿；两篇 2.2 文档代码块同源绑定到 `consumer-2.2`。
+
+发布后待填：
+
+- [ ] 公开坐标、发布时间（UTC 与北京时间）、标签名与指向提交。
+- [ ] 公开 AAR 字节数与 SHA-256、`-sources.jar` 字节数与 SHA-256、与 JitPack 的逐字节核对结果。
+- [ ] JitPack 是否提供 `.module`；POM 直接依赖条数与候选是否一致。
+- [ ] 示例回填：把 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 切到公开 `2.2.0`，examples 任务按公开坐标重新验证；README 的依赖示例与「当前公开版本」措辞同步更新。
+
 ### 2.0.0-rc01 — 2026-12-11
 
 - 标签指向提交 `128bf70`；JitPack 的 `.pom` / `.aar` / `-sources.jar` 可下载，不提供 `.module`，消费端回退到 POM。
