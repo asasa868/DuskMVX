@@ -1,6 +1,6 @@
 # DuskMVX 2.0 快速入门与迁移配方
 
-> **适用版本**：2.0 单一制品，公开坐标 `com.github.asasa868:DuskMVX:2.0.0`（JitPack），命名空间 `com.lzq.dusk`。示例默认消费公开制品；把 `duskPublicCoordinate` 留空可切回仓库内 `:dusk` 的复合构建。本文所有代码块都同源绑定到仓库内可编译文件。
+> **适用版本**：2.0 单一制品，公开坐标 `com.github.asasa868:DuskMVX:2.0.0`（JitPack），命名空间 `com.lzq.dusk`。2.1 开发期示例通过 `includeBuild` 消费仓库内 `:dusk`；填回 `duskPublicCoordinate` 公开坐标即切回公开制品。本文所有代码块都同源绑定到仓库内可编译文件。
 
 ## 0. 依赖只有一处开关
 

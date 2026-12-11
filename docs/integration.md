@@ -89,7 +89,7 @@ dependencies {
 已验证：
 
 - 2.0.0 已于 2026-12-11 发布并经 JitPack 外部消费验证：单元测试、Debug 组装、R8 Release、单坐标、消费者混淆规则与 R8 裁剪校验全部通过，解析到的 AAR 与渠道字节一致。渠道与版本记录见[发布执行手册](release.md#六渠道记录)。
-- 示例默认以公开坐标 `com.github.asasa868:DuskMVX:2.0.0` 消费制品，持续集成的 examples 任务按这一模式执行依赖身份校验、`:core` 单测与 Debug / Release 组装。
+- 2.1 开发期示例通过 `includeBuild` 消费仓库内 `:dusk`，持续集成的 examples 任务按这一模式执行依赖身份校验、`:core` 单测与 Debug / Release 组装；发布 2.1.0 后填回公开坐标即切回公开制品。
 - 外部消费夹具的 R8 Release 实测：`com.lzq.dusk.testing` 在 `mapping.txt` 中 0 条，未引用的 `DuskSseClient` / `DuskWebSocketClient` / `DuskCustomTabs` 被裁剪，保留的 `com.lzq.dusk.` 框架类 63 个；`Dusk` 门面被 R8 内联后移除，不作为保留对照。
 - POM 声明 27 条直接依赖，另在 `dependencyManagement` 导入 Compose BOM。
 - Android 17（API 37.2）设备回归由发布工作流在持续集成上执行。
