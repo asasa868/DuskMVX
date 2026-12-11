@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 逐应用语言示例文案：切换语言后同一控件必须显示对应语言。 -->
+    <string name="dusk_demo_locale_sample">语言已应用：中文</string>
+</resources>

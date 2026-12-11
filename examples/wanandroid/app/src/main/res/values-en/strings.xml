@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- English sample used by the per-app language demo row. -->
+    <string name="dusk_demo_locale_sample">Language applied: English</string>
+</resources>
