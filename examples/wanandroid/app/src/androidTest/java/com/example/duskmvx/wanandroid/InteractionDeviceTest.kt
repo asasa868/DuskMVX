@@ -23,7 +23,7 @@ class InteractionDeviceTest {
     private val device=UiDevice.getInstance(instrumentation)
     @Before fun setup(){backend=MockWanServer();app.storage.updateSettings{WanSettings(darkMode="light")};app.storage.saveUser(User());app.cookies.clear();scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));compose.waitUntilEvidence(15000){compose.onAllNodesWithTag("banner").fetchSemanticsNodes().isNotEmpty()}}
     @After fun cleanup(){closeScenario(compose,scenario);backend.close()}
-    private fun capture(name:String){compose.waitForIdle();android.os.SystemClock.sleep(400);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};assertTrue(device.takeScreenshot(File(dir,"$name.png")));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
+    private fun capture(name:String){compose.waitForIdle();android.os.SystemClock.sleep(400);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     private fun article(){compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1))}
     @Test fun unauthenticatedFavoriteOpensLoginAndLongPressOpensActions(){
         article();compose.onNodeWithTag(WanTestTags.FAVORITE+1).performClick();compose.onNodeWithTag(WanTestTags.USERNAME).assertIsDisplayed();device.pressBack();compose.waitForIdle()
@@ -48,13 +48,37 @@ class InteractionDeviceTest {
     @Test fun actualOfflineBannerAppearsAndRestoresConnection(){
         val wifi=device.executeShellCommand("settings get global wifi_on").trim();val data=device.executeShellCommand("settings get global mobile_data").trim()
         try {
-            device.executeShellCommand("svc wifi disable");device.executeShellCommand("svc data disable")
+            // API 26 上普通 shell 广播飞行模式会打崩 system_server；有 root 时按系统设置加广播，
+            // 新系统用连通性命令，取不到 root 才退回直接关射频。
+            val rooted=device.executeShellCommand("su 0 id").contains("uid=0")
+            if(android.os.Build.VERSION.SDK_INT>=30) device.executeShellCommand("cmd connectivity airplane-mode enable")
+            else if(rooted) {
+                device.executeShellCommand("su 0 settings put global airplane_mode_on 1")
+                device.executeShellCommand("su 0 am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true")
+            } else {device.executeShellCommand("svc wifi disable");device.executeShellCommand("svc data disable")}
             compose.waitUntilEvidence(15000){compose.onAllNodesWithText("当前离线，浏览记录仍可查看").fetchSemanticsNodes().isNotEmpty()};capture("T10-offline-banner")
-        }finally {if(wifi=="1")device.executeShellCommand("svc wifi enable");if(data=="1")device.executeShellCommand("svc data enable")}
+        }finally {
+            val rooted=device.executeShellCommand("su 0 id").contains("uid=0")
+            if(android.os.Build.VERSION.SDK_INT>=30) device.executeShellCommand("cmd connectivity airplane-mode disable")
+            else if(rooted) {
+                device.executeShellCommand("su 0 settings put global airplane_mode_on 0")
+                device.executeShellCommand("su 0 am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false")
+            } else {device.executeShellCommand("svc wifi enable");device.executeShellCommand("svc data enable")}
+            if(wifi=="1")device.executeShellCommand("svc wifi enable");if(data=="1")device.executeShellCommand("svc data enable")
+        }
         compose.waitUntilEvidence(15000){compose.onAllNodesWithText("当前离线，浏览记录仍可查看").fetchSemanticsNodes().isEmpty()};capture("T10-offline-restored")
     }
     @Test fun swipeTodoDeleteAndUndoPreserveCompletedState(){
         backend.todoRows+=mapOf("id" to 700,"title" to "滑动完成项","content" to "可撤销","dateStr" to "2026-12-07","status" to 1,"type" to 1,"priority" to 2)
-        app.storage.saveUser(User(id=99,username="受控账号"));compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag("profile-list").performScrollToNode(hasTestTag(WanTestTags.MENU+Feed.TODOS.name));compose.onNodeWithTag(WanTestTags.MENU+Feed.TODOS.name).performClick();compose.waitUntilEvidence(10000){compose.onAllNodesWithTag("managed-700").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithTag("managed-700").performTouchInput{swipeLeft()};compose.waitUntilEvidence(10000){backend.todoRows.isEmpty()};compose.waitUntilEvidence(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.todoRows.size==1 && backend.todoRows.first()["status"]==1};assertEquals(2,backend.todoRows.first()["priority"]);capture("T10-swipe-undo")
+        app.storage.saveUser(User(id=99,username="受控账号"));compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag("profile-list").performScrollToNode(hasTestTag(WanTestTags.MENU+Feed.TODOS.name));compose.onNodeWithTag(WanTestTags.MENU+Feed.TODOS.name).performClick();compose.waitUntilEvidence(10000){compose.onAllNodesWithTag("managed-700").fetchSemanticsNodes().isNotEmpty()};// 手势导航下从屏幕边缘起滑会被系统返回拦截，必须从行内起滑。
+        compose.onNodeWithTag("managed-700").performTouchInput{swipeLeft(startX=width*0.9f,endX=width*0.1f,durationMillis=400)};compose.waitUntilEvidence(10000,"滑删未提交"){backend.todoRows.isEmpty()}
+        compose.waitUntilEvidence(10000,"撤销提示未出现"){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("撤销").performClick()
+        try {
+            compose.waitUntilEvidence(10000,"撤销未恢复"){backend.todoRows.size==1 && backend.todoRows.first()["status"]==1}
+        } catch(error:Throwable) {
+            throw AssertionError("撤销未恢复；rows=${backend.todoRows}；paths=${backend.paths}",error)
+        }
+        assertEquals(2,backend.todoRows.first()["priority"]);capture("T10-swipe-undo")
     }
 }

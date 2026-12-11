@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
-import com.google.gson.Gson
-import com.google.gson.JsonObject
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -85,9 +85,9 @@ fun AccountFeedScreen(model: WanViewModel, destination: FeedDestination, navigat
             FeedScreen(model,key,navigator,Modifier.weight(1f),cover=destination.cover,onScrolling={if(it)fab=false},onActive=onActive)
         }
         if(canManage && original.feed==Feed.TODOS) FloatingActionButtonMenu(fab,button={ToggleFloatingActionButton(fab,{fab=it},Modifier.testTag("todo-fab")){Icon(if(fab)Icons.Rounded.Close else Icons.Rounded.Add,"待办菜单")}},modifier=Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(bottom=16.dp)) {
-            FloatingActionButtonMenuItem({fab=false;form=JsonObject()},text={Text("新增待办")},icon={Icon(Icons.Rounded.Edit,null)},modifier=Modifier.testTag(WanTestTags.ADD))
+            FloatingActionButtonMenuItem({fab=false;form=JsonObject(emptyMap())},text={Text("新增待办")},icon={Icon(Icons.Rounded.Edit,null)},modifier=Modifier.testTag(WanTestTags.ADD))
             FloatingActionButtonMenuItem({fab=false;status=0},text={Text("查看待完成")},icon={Icon(Icons.Rounded.Checklist,null)})
-        }else if(canManage && original.feed in setOf(Feed.COLLECTIONS,Feed.USER_TOOLS,Feed.SHARES)) FloatingActionButton({form=JsonObject()},Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(20.dp).testTag(WanTestTags.ADD)){Icon(Icons.Rounded.Add,"新增")}
+        }else if(canManage && original.feed in setOf(Feed.COLLECTIONS,Feed.USER_TOOLS,Feed.SHARES)) FloatingActionButton({form=JsonObject(emptyMap())},Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(20.dp).testTag(WanTestTags.ADD)){Icon(Icons.Rounded.Add,"新增")}
     }
     if(canManage)form?.let {MutationSheet(model,original.feed,it,{form=null},{model.refresh(key)})}
 }
@@ -105,7 +105,7 @@ fun ManagedEntry(model: WanViewModel, key: PageKey, row: JsonObject, navigator: 
         model.action {
             when(key.feed){Feed.TODOS->model.client.api.deleteTodo(id);Feed.USER_TOOLS->model.client.api.deleteTool(id);else->model.client.api.deleteShare(id)}
             model.refresh(key)
-            model.notice("已删除",undo={when(key.feed){Feed.TODOS->{val restored=model.client.api.addTodo(row.text("title"),row.text("content"),row.text("dateStr").ifBlank{LocalDate.now().toString()},row.int("type"),row.int("priority",1));currentCoroutineContext().ensureActive();if(row.int("status")==1)model.client.api.doneTodo(restored.asJsonObject.int("id"),1)};Feed.USER_TOOLS->model.client.api.addTool(row.text("name"),row.text("link"));else->model.client.api.addShare(row.text("title"),row.text("link"))};currentCoroutineContext().ensureActive();model.refresh(key)})
+            model.notice("已删除",undo={when(key.feed){Feed.TODOS->{val restored=model.client.api.addTodo(row.text("title"),row.text("content"),row.text("dateStr").ifBlank{LocalDate.now().toString()},row.int("type"),row.int("priority",1));currentCoroutineContext().ensureActive();if(row.int("status")==1)model.client.api.doneTodo(restored.jsonObject.int("id"),1)};Feed.USER_TOOLS->model.client.api.addTool(row.text("name"),row.text("link"));else->model.client.api.addShare(row.text("title"),row.text("link"))};currentCoroutineContext().ensureActive();model.refresh(key)})
         }
     }
     val dismiss=rememberSwipeToDismissBoxState(confirmValueChange={value->if(value==SwipeToDismissBoxValue.EndToStart){remove()};false})
@@ -124,7 +124,7 @@ fun ManagedEntry(model: WanViewModel, key: PageKey, row: JsonObject, navigator: 
 
 /** 所有写操作由用户提交触发，表单失败保持输入可重试。 */
 @Composable
-fun MutationSheet(model: WanViewModel, feed: Feed, row: JsonObject = JsonObject(), dismiss: ()->Unit, saved: ()->Unit = {}) {
+fun MutationSheet(model: WanViewModel, feed: Feed, row: JsonObject = JsonObject(emptyMap()), dismiss: ()->Unit, saved: ()->Unit = {}) {
     val id=row.int("id")
     var title by rememberSaveable {mutableStateOf(row.text("title").ifBlank{row.text("name")})}
     var link by rememberSaveable {mutableStateOf(row.text("link"))}

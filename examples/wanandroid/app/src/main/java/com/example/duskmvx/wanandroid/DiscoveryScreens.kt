@@ -27,9 +27,10 @@ import coil3.compose.AsyncImage
 import coil3.request.crossfade
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
-import com.google.gson.JsonObject
-import com.lzq.dawn.page.RefreshPolicy
-import com.lzq.dawn.util.clipboard.ClipboardUtils
+import com.lzq.dusk.core.DuskLog
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -86,8 +87,8 @@ fun HomeHeader(model: WanViewModel, navigator: WanNavigator) {
                     Box(Modifier.fillMaxSize()) {
                         if(!settings.noImages && banner.imagePath.isNotBlank()) {
                             key(attempt) {AsyncImage(coil3.request.ImageRequest.Builder(LocalContext.current).data(banner.imagePath).crossfade(true).build(),null,Modifier.fillMaxSize().testTag(if(loaded) "banner-image-loaded-"+banner.id else "banner-image-loading-"+banner.id),contentScale=ContentScale.Crop,
-                                onSuccess={loaded=true;failed=false;com.lzq.dawn.util.log.LogUtils.i("轮播图片加载成功："+banner.imagePath+"；来源："+it.result.dataSource)},
-                                onError={failed=true;com.lzq.dawn.util.log.LogUtils.e("轮播图片加载失败："+banner.imagePath+"；原因："+it.result.throwable.javaClass.simpleName)})}
+                                onSuccess={loaded=true;failed=false;DuskLog.i("轮播图片加载成功："+banner.imagePath+"；来源："+it.result.dataSource)},
+                                onError={failed=true;DuskLog.e("轮播图片加载失败："+banner.imagePath+"；原因："+it.result.throwable.javaClass.simpleName)})}
                             if(!loaded && !failed && index==carousel.currentItem) CircularWavyProgressIndicator(Modifier.align(androidx.compose.ui.Alignment.Center))
                             if(failed && index==carousel.currentItem) TextButton({attempt++;failed=false},Modifier.align(androidx.compose.ui.Alignment.Center)){Text("图片未加载，点此重试")}
                         }
@@ -157,7 +158,7 @@ fun SearchScreen(model: WanViewModel, navigator: WanNavigator, back: ()->Unit, w
     val state by model.state.collectAsStateWithLifecycle()
     val keyboard=LocalSoftwareKeyboardController.current
     val focus=LocalFocusManager.current
-    fun submit(value:String) {val text=value.trim();if(text.isNotEmpty()){query=text;submitted=text;model.storage.rememberSearch(text);revision++;model.refresh(PageKey(if(wx>0) Feed.WX else Feed.SEARCH,id=wx,query=text), policy = RefreshPolicy.LATEST);focus.clearFocus();keyboard?.hide()}}
+    fun submit(value:String) {val text=value.trim();if(text.isNotEmpty()){query=text;submitted=text;model.storage.rememberSearch(text);revision++;model.refresh(PageKey(if(wx>0) Feed.WX else Feed.SEARCH,id=wx,query=text));focus.clearFocus();keyboard?.hide()}}
     LaunchedEffect(Unit){model.hotkeys()}
     LaunchedEffect(bar.currentValue){if(bar.currentValue==SearchBarValue.Collapsed)back()}
     ExpandedFullScreenSearchBar(state=bar,inputField={SearchBarDefaults.InputField(query,{query=it},::submit,true,{},Modifier.testTag(WanTestTags.SEARCH_INPUT),placeholder={Text(if(wx>0) "搜索当前公众号" else "搜索文章、作者与灵感")},leadingIcon={IconButton(back,Modifier.testTag(WanTestTags.BACK)){Icon(Icons.AutoMirrored.Rounded.ArrowBack,"返回")}},trailingIcon={IconButton({submit(query)},Modifier.testTag(WanTestTags.SEARCH_SUBMIT)){Icon(Icons.Rounded.Search,"搜索")}})}) {
@@ -179,20 +180,20 @@ fun CatalogRow(model: WanViewModel, key: PageKey, row: JsonObject, navigator: Wa
     val description=remember(row){plainText(row.text("desc").ifBlank{row.text("lisense").ifBlank{row.text("category")}})}
     fun open(id:Int=row.int("id"),order:Int=0,cover:String=""){navigator.feed(FeedDestination(PageKey(Feed.ARTICLES,id=id,order=order),name,cover))}
     when(key.feed) {
-        Feed.TREE->{val children=remember(row){row.getAsJsonArray("children")?.map{it.asJsonObject.let{item->item to plainText(item.text("name"))}}.orEmpty()};ExpandGroup(name,modifier){ChipFlow(children.map{(item,title)->title to {navigator.feed(FeedDestination(PageKey(Feed.ARTICLES,id=item.int("id")),title))}})}}
-        Feed.NAV->{val articles=remember(row){row.getAsJsonArray("articles")?.map{model.client.article(it.asJsonObject).let{article->article to plainText(article.title)}}.orEmpty()};ExpandGroup(name,modifier){ChipFlow(articles.map{(article,title)->title to {navigator.article(ReaderDestination(article))}})}}
-        Feed.HARMONY->{val articles=remember(row){row.getAsJsonArray("articleList")?.map{model.client.article(it.asJsonObject).let{article->article to plainText(article.title)}}.orEmpty()};ExpandGroup(row.text("section"),modifier){articles.forEach{(article,title)->MenuRow(title,"",{navigator.article(ReaderDestination(article))})};TextButton({open()}){Text("更多$name")}}}
+        Feed.TREE->{val children=remember(row){(row["children"] as? JsonArray)?.map{it.jsonObject.let{item->item to plainText(item.text("name"))}}.orEmpty()};ExpandGroup(name,modifier){ChipFlow(children.map{(item,title)->title to {navigator.feed(FeedDestination(PageKey(Feed.ARTICLES,id=item.int("id")),title))}})}}
+        Feed.NAV->{val articles=remember(row){(row["articles"] as? JsonArray)?.map{model.client.article(it.jsonObject).let{article->article to plainText(article.title)}}.orEmpty()};ExpandGroup(name,modifier){ChipFlow(articles.map{(article,title)->title to {navigator.article(ReaderDestination(article))}})}}
+        Feed.HARMONY->{val articles=remember(row){(row["articleList"] as? JsonArray)?.map{model.client.article(it.jsonObject).let{article->article to plainText(article.title)}}.orEmpty()};ExpandGroup(row.text("section"),modifier){articles.forEach{(article,title)->MenuRow(title,"",{navigator.article(ReaderDestination(article))})};TextButton({open()}){Text("更多$name")}}}
         Feed.TUTORIALS,Feed.COLUMNS,Feed.ROUTES->{
             val cover=row.text("cover")
             Column(modifier) {if(cover.isNotBlank()) {val settings by model.storage.settings.collectAsStateWithLifecycle();if(!settings.noImages) RouteCover(cover,Modifier.fillMaxWidth().height(144.dp))};MenuRow(name,description,{open(row.int("subChapterId").takeIf{it>0}?:row.int("id"),if(key.feed==Feed.TUTORIALS)1 else 0,cover)})}
         }
-        Feed.FRIENDS,Feed.TOOLS->{val detail=remember(row){plainText(row.text("desc").ifBlank{row.text("category")})};Column(modifier) {MenuRow(name,detail,{openBrowser(context,row.text("link"),model)},leading={if(!settings.noImages && row.text("icon").isNotBlank()) AsyncImage(row.text("icon"),null,Modifier.size(32.dp)) else Icon(Icons.Rounded.OpenInNew,null)});TextButton({ClipboardUtils.copyText(row.text("link"));model.notice("链接已复制")}){Text("复制链接")}}}
+        Feed.FRIENDS,Feed.TOOLS->{val detail=remember(row){plainText(row.text("desc").ifBlank{row.text("category")})};Column(modifier) {MenuRow(name,detail,{openBrowser(context,row.text("link"),model)},leading={if(!settings.noImages && row.text("icon").isNotBlank()) AsyncImage(row.text("icon"),null,Modifier.size(32.dp)) else Icon(Icons.Rounded.OpenInNew,null)});TextButton({copyText(context,row.text("link"));model.notice("链接已复制")}){Text("复制链接")}}}
         Feed.MAVEN->MenuRow(name,"查看构件与版本",{navigator.feed(FeedDestination(PageKey(Feed.MAVEN_SEARCH,query=name),name))},modifier)
         Feed.WX_CHAPTERS->MenuRow(name,"查看公众号文章",{navigator.feed(FeedDestination(PageKey(Feed.WX,id=row.int("id")),name))},modifier)
-        Feed.MAVEN_SEARCH->{val coordinate=listOf(row.text("group"),row.text("artifact"),row.text("version")).joinToString(":");MenuRow(coordinate,"点击复制依赖坐标",{ClipboardUtils.copyText(coordinate);model.notice("依赖坐标已复制")},modifier)}
+        Feed.MAVEN_SEARCH->{val coordinate=listOf(row.text("group"),row.text("artifact"),row.text("version")).joinToString(":");MenuRow(coordinate,"点击复制依赖坐标",{copyText(context,coordinate);model.notice("依赖坐标已复制")},modifier)}
         Feed.COMMENTS->{
             val content=remember(row){plainText(row.text("content"))}
-            val replies=remember(row){row.getAsJsonArray("replyComments")?.map{reply->reply.asJsonObject.text("userName")+"："+plainText(reply.asJsonObject.text("content"))}.orEmpty()}
+            val replies=remember(row){(row["replyComments"] as? JsonArray)?.map{reply->reply.jsonObject.text("userName")+"："+plainText(reply.jsonObject.text("content"))}.orEmpty()}
             Column(modifier.padding(12.dp)) {Text(row.text("userName"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelLarge);Text(content);replies.forEach{reply->Text(reply,Modifier.padding(start=16.dp,top=8.dp),style=MaterialTheme.typography.bodyMedium)}}
         }
         else->MenuRow(name,description,{open()},modifier)

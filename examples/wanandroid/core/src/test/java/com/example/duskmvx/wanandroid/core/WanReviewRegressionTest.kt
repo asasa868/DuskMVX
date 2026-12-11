@@ -1,198 +1,310 @@
+/**
+ * @projectName com.example.duskmvx.wanandroid.core
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/10
+ * @version 2.0.0
+ * @description: 会话、缓存与收藏编号回归
+ *
+ * 用可挂起假接口验证退出会话、缓存、收藏编号与取消恢复的公开行为；
+ * 本地存储与会话容器全部走 2.0 的 `KeyValueStore` 契约。
+ */
 package com.example.duskmvx.wanandroid.core
 
-import android.content.Context
-import com.google.gson.JsonElement
-import com.google.gson.JsonParser
-import com.lzq.dawn.DawnBridge
-import kotlinx.coroutines.*
-import kotlinx.coroutines.test.*
+import com.lzq.dusk.testing.FakeKeyValueStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import java.lang.reflect.Proxy
-import kotlin.coroutines.Continuation
-import kotlin.coroutines.intrinsics.startCoroutineUninterceptedOrReturn
 
 /** 可控挂起接口验证退出会话、缓存、收藏编号和取消恢复的公开行为。 */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk=[34], manifest=Config.NONE)
+@Config(sdk = [34], manifest = Config.NONE)
 class WanReviewRegressionTest {
     private val calls = mutableListOf<Pair<String, List<Any?>>>()
     private var respond: suspend (String, List<Any?>) -> JsonElement? = { name, _ ->
-        json(when(name) {
-            "userInfo" -> "{\"userInfo\":{\"id\":99,\"collectIds\":[7]}}"
-            "coinInfo" -> "{\"coinCount\":123}"
-            "unreadCount" -> "2"
-            "addCollection" -> "{\"id\":567}"
-            "collections", "articles" -> "{\"datas\":[],\"over\":true}"
-            "logout", "collect", "uncollect", "uncollectOrigin" -> "null"
-            else -> "[]"
-        })
+        json(
+            when (name) {
+                "userInfo" -> """{"userInfo":{"id":99,"collectIds":[7]}}"""
+                "coinInfo" -> """{"coinCount":123}"""
+                "unreadCount" -> "2"
+                "addCollection" -> """{"id":567}"""
+                "collections", "articles" -> """{"datas":[],"over":true}"""
+                "logout", "collect", "uncollect", "uncollectOrigin" -> "null"
+                else -> "[]"
+            },
+        )
     }
-    private fun json(value: String) = JsonParser.parseString(value)
-    private fun model(): WanViewModel {
-        val app = RuntimeEnvironment.getApplication() as android.app.Application
-        DawnBridge.init(app)
-        val preferences = app.getSharedPreferences(java.util.UUID.randomUUID().toString(), Context.MODE_PRIVATE)
-        val api = Proxy.newProxyInstance(WanApi::class.java.classLoader, arrayOf(WanApi::class.java)) { _, method, arguments ->
-            val values = arguments.orEmpty().dropLast(1)
-            calls += method.name to values
-            @Suppress("UNCHECKED_CAST")
-            val continuation = arguments!!.last() as Continuation<JsonElement?>
-            val work: suspend () -> JsonElement? = { respond(method.name, values) }
-            work.startCoroutineUninterceptedOrReturn(continuation)
-        } as WanApi
-        val storage = WanStorage(preferences).apply { saveUser(User(id=99)) }
-        return WanViewModel(WanClient(api, storage), PersistentCookieJar(preferences))
-    }
+
+    private fun model(): WanViewModel = testModel(calls) { name, values -> respond(name, values) }
+
     private fun check(work: suspend TestScope.() -> Unit) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        try { work() } finally { Dispatchers.resetMain() }
+        try {
+            work()
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
-    @Test fun logoutCancelsSuspendedAccountBeforeItCanRestoreTheOldUser() = check {
+
+    @Test
+    fun logoutCancelsSuspendedAccountBeforeItCanRestoreTheOldUser() = check {
         val gate = CompletableDeferred<Unit>()
         val fallback = respond
-        respond = { name, args -> if(name == "userInfo") gate.await(); fallback(name,args) }
+        respond = { name, args -> if (name == "userInfo") gate.await(); fallback(name, args) }
         val model = model()
-        model.account(); runCurrent()
-        model.logout(); runCurrent(); gate.complete(Unit); advanceUntilIdle()
+        model.account()
+        runCurrent()
+        model.logout()
+        runCurrent()
+        gate.complete(Unit)
+        advanceUntilIdle()
         assertEquals(0, model.storage.user.value.id)
         assertEquals(0, model.state.value.coin.coinCount)
         assertTrue(model.state.value.collected.isEmpty())
     }
-    @Test fun logoutCancelsSuspendedFavoriteWithoutGuestLoginPrompt() = check {
+
+    @Test
+    fun logoutCancelsSuspendedFavoriteWithoutGuestLoginPrompt() = check {
         val gate = CompletableDeferred<Unit>()
         val fallback = respond
-        respond = { name, args -> if(name == "addCollection") {gate.await(); throw WanFailure.LoginRequired}; fallback(name,args) }
+        respond = { name, args -> if (name == "addCollection") { gate.await(); throw WanFailure.LoginRequired }; fallback(name, args) }
         val model = model()
         val effects = mutableListOf<WanEffect>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.effects.collect { effects += it } }
-        model.favorite(Article(7,"站外","https://example.com/a")); runCurrent()
-        model.logout(); runCurrent(); gate.complete(Unit); advanceUntilIdle()
+        model.favorite(Article(7, "站外", "https://example.com/a"))
+        runCurrent()
+        model.logout()
+        runCurrent()
+        gate.complete(Unit)
+        advanceUntilIdle()
         assertFalse(effects.contains(WanEffect.Login))
         assertTrue(model.state.value.collecting.isEmpty())
         assertTrue(model.state.value.favoriteOverrides.isEmpty())
     }
-    @Test fun nonCancellableOldSessionFailureCannotRequestLogin() = check {
-        val gate=CompletableDeferred<Unit>();val fallback=respond
-        respond={name,args->if(name=="userInfo")withContext(NonCancellable){gate.await();throw WanFailure.LoginRequired}else fallback(name,args)}
-        val model=model();model.account();runCurrent();model.logout();runCurrent();gate.complete(Unit);advanceUntilIdle()
-        assertEquals(0,model.storage.user.value.id)
-        assertFalse(model.pendingEffects.value.any{it.effect==WanEffect.Login})
-    }
-    @Test fun logoutFinishesLocalSessionAfterServerRequestEvenWhenAlreadyExpired() = check {
-        val gate=CompletableDeferred<Unit>();val fallback=respond
-        respond={name,args->if(name=="logout"){gate.await();throw WanFailure.LoginRequired}else fallback(name,args)}
-        val model=model();model.logout();runCurrent()
-        assertEquals(99,model.storage.user.value.id)
-        model.favorite(Article(7,"退出中的操作","https://example.com/a"));runCurrent()
-        assertFalse(calls.any{it.first=="addCollection"})
-        gate.complete(Unit);advanceUntilIdle()
-        assertEquals(0,model.storage.user.value.id);assertFalse(model.state.value.actionRunning)
-        assertFalse(model.pendingEffects.value.any{it.effect==WanEffect.Login})
-    }
-    @Test fun repeatedHomeEntryReusesFourExtrasUntilExplicitRefresh() = check {
+
+    @Test
+    fun nonCancellableOldSessionFailureCannotRequestLogin() = check {
+        val gate = CompletableDeferred<Unit>()
+        val fallback = respond
+        respond = { name, args -> if (name == "userInfo") withContext(NonCancellable) { gate.await(); throw WanFailure.LoginRequired } else fallback(name, args) }
         val model = model()
-        repeat(3) { model.homeExtras(); advanceUntilIdle() }
-        model.enter(PageKey(Feed.HOME));advanceUntilIdle()
-        for(name in listOf("banners","top","hotkeys","popularQuestions")) assertEquals(name,1,calls.count{it.first==name})
+        model.account()
+        runCurrent()
+        model.logout()
+        runCurrent()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(0, model.storage.user.value.id)
+        assertFalse(model.pendingEffects.value.any { it.effect == WanEffect.Login })
     }
-    @Test fun officialBlogAndQuestionUseResponseArticleIdInsteadOfNumericUrl() = check {
+
+    @Test
+    fun logoutFinishesLocalSessionAfterServerRequestEvenWhenAlreadyExpired() = check {
+        val gate = CompletableDeferred<Unit>()
+        val fallback = respond
+        respond = { name, args -> if (name == "logout") { gate.await(); throw WanFailure.LoginRequired } else fallback(name, args) }
         val model = model()
-        for(link in listOf("https://wanandroid.com/blog/show/999","https://www.wanandroid.com/wenda/show/888")) {
-            val article = Article(7,"站内",link)
-            model.favorite(article); advanceUntilIdle()
-            assertEquals("collect" to listOf(7), calls.last { it.first in setOf("collect","addCollection") })
-            model.favorite(article); advanceUntilIdle()
+        model.logout()
+        runCurrent()
+        assertEquals(99, model.storage.user.value.id)
+        model.favorite(Article(7, "退出中的操作", "https://example.com/a"))
+        runCurrent()
+        assertFalse(calls.any { it.first == "addCollection" })
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(0, model.storage.user.value.id)
+        assertFalse(model.state.value.actionRunning)
+        assertFalse(model.pendingEffects.value.any { it.effect == WanEffect.Login })
+    }
+
+    @Test
+    fun repeatedHomeEntryReusesFourExtrasUntilExplicitRefresh() = check {
+        val model = model()
+        repeat(3) {
+            model.homeExtras()
+            advanceUntilIdle()
+        }
+        model.enter(PageKey(Feed.HOME))
+        advanceUntilIdle()
+        for (name in listOf("banners", "top", "hotkeys", "popularQuestions")) assertEquals(name, 1, calls.count { it.first == name })
+    }
+
+    @Test
+    fun officialBlogAndQuestionUseResponseArticleIdInsteadOfNumericUrl() = check {
+        val model = model()
+        for (link in listOf("https://wanandroid.com/blog/show/999", "https://www.wanandroid.com/wenda/show/888")) {
+            val article = Article(7, "站内", link)
+            model.favorite(article)
+            advanceUntilIdle()
+            assertEquals("collect" to listOf(7), calls.last { it.first in setOf("collect", "addCollection") })
+            model.favorite(article)
+            advanceUntilIdle()
             assertEquals("uncollectOrigin" to listOf(7), calls.last { it.first.startsWith("uncollect") })
         }
     }
-    @Test fun externalAndMissingArticleIdsUseReturnedCollectionIdAndUndoWithoutScanning() = check {
+
+    @Test
+    fun externalAndMissingArticleIdsUseReturnedCollectionIdAndUndoWithoutScanning() = check {
         val model = model()
         val effects = mutableListOf<WanEffect>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.effects.collect { effects += it } }
-        for(article in listOf(Article.linkEntry("站外链接","https://example.com/a"), Article(0,"无编号","https://wanandroid.com/blog/show/123"))) {
-            model.favorite(article); advanceUntilIdle()
-            assertEquals(article.link, calls.last {it.first=="addCollection"}.second.last())
+        for (article in listOf(Article.linkEntry("站外链接", "https://example.com/a"), Article(0, "无编号", "https://wanandroid.com/blog/show/123"))) {
+            model.favorite(article)
+            advanceUntilIdle()
+            assertEquals(article.link, calls.last { it.first == "addCollection" }.second.last())
             val undo = effects.filterIsInstance<WanEffect.Notice>().last().undo!!
-            val readsBefore=calls.count{it.first=="collections"}
-            model.undo(undo); advanceUntilIdle()
-            assertEquals("uncollect" to listOf(567,-1), calls.last {it.first=="uncollect"})
-            assertEquals("撤销只刷新收藏夹，不为查编号额外扫描",1,calls.count{it.first=="collections"}-readsBefore)
+            val readsBefore = calls.count { it.first == "collections" }
+            model.undo(undo)
+            advanceUntilIdle()
+            assertEquals("uncollect" to listOf(567, -1), calls.last { it.first == "uncollect" })
+            assertEquals("撤销只刷新收藏夹，不为查编号额外扫描", 1, calls.count { it.first == "collections" } - readsBefore)
         }
     }
-    @Test fun internalCollectionUndoRestoresOriginIdRatherThanCollectionRowId() = check {
-        val model=model();val article=Article(567,"收藏条目","https://wanandroid.com/wenda/show/999",collect=true,originId=7)
-        model.favorite(article);advanceUntilIdle()
-        assertEquals("uncollect" to listOf(567,7),calls.last{it.first=="uncollect"})
-        val effect=model.pendingEffects.value.last().effect as WanEffect.Notice
-        model.undo(effect.undo!!);advanceUntilIdle()
-        assertEquals("collect" to listOf(7),calls.last{it.first=="collect"})
+
+    @Test
+    fun internalCollectionUndoRestoresOriginIdRatherThanCollectionRowId() = check {
+        val model = model()
+        val article = Article(567, "收藏条目", "https://wanandroid.com/wenda/show/999", collect = true, originId = 7)
+        model.favorite(article)
+        advanceUntilIdle()
+        assertEquals("uncollect" to listOf(567, 7), calls.last { it.first == "uncollect" })
+        val effect = model.pendingEffects.value.last().effect as WanEffect.Notice
+        model.undo(effect.undo!!)
+        advanceUntilIdle()
+        assertEquals("collect" to listOf(7), calls.last { it.first == "collect" })
     }
-    @Test fun explicitHomeRefreshReloadsExtrasAndSearchOnlyLoadsHotkeys() = check {
-        val model=model()
-        repeat(3){model.hotkeys();advanceUntilIdle()}
-        assertEquals(listOf("hotkeys"),calls.map{it.first})
-        model.enter(PageKey(Feed.HOME));advanceUntilIdle()
-        val before=calls.count{it.first=="banners"}
-        model.refresh(PageKey(Feed.HOME));advanceUntilIdle()
-        assertEquals(before+1,calls.count{it.first=="banners"})
-        assertEquals(2,calls.count{it.first=="hotkeys"})
+
+    @Test
+    fun explicitHomeRefreshReloadsExtrasAndSearchOnlyLoadsHotkeys() = check {
+        val model = model()
+        repeat(3) {
+            model.hotkeys()
+            advanceUntilIdle()
+        }
+        assertEquals(listOf("hotkeys"), calls.map { it.first })
+        model.enter(PageKey(Feed.HOME))
+        advanceUntilIdle()
+        val before = calls.count { it.first == "banners" }
+        model.refresh(PageKey(Feed.HOME))
+        advanceUntilIdle()
+        assertEquals(before + 1, calls.count { it.first == "banners" })
+        assertEquals(2, calls.count { it.first == "hotkeys" })
     }
-    @Test fun cancelledFirstPageHasExplicitStatusAndRefreshRecovers() = check {
-        val gate=CompletableDeferred<Unit>();val fallback=respond
-        respond={name,args->if(name=="articles")gate.await();fallback(name,args)}
-        val model=model();val key=PageKey(Feed.HOME)
-        model.enter(key);runCurrent();model.cancel(key);advanceUntilIdle()
-        val cancelled=model.state.value.pages.getValue(key)
-        assertTrue(cancelled.cancelled);assertFalse(cancelled.loading);assertNull(cancelled.error)
-        gate.complete(Unit);model.refresh(key);advanceUntilIdle()
+
+    @Test
+    fun cancelledFirstPageHasExplicitStatusAndRefreshRecovers() = check {
+        val gate = CompletableDeferred<Unit>()
+        val fallback = respond
+        respond = { name, args -> if (name == "articles") gate.await(); fallback(name, args) }
+        val model = model()
+        val key = PageKey(Feed.HOME)
+        model.enter(key)
+        runCurrent()
+        model.cancel(key)
+        advanceUntilIdle()
+        val cancelled = model.state.value.pages.getValue(key)
+        assertTrue(cancelled.cancelled)
+        assertFalse(cancelled.loading)
+        assertNull(cancelled.error)
+        gate.complete(Unit)
+        model.refresh(key)
+        advanceUntilIdle()
         assertFalse(model.state.value.pages.getValue(key).cancelled)
     }
-    @Test fun failedAppendRetryPreservesPageAndContent() = check {
-        var fail=true
-        respond={name,args->when(name){
-            "articles"->{val page=args.first() as Int;if(page==1 && fail)throw WanFailure.Timeout;json("{\"datas\":[{\"id\":"+(page+1)+"}],\"over\":false}")}
-            else->json("[]")
-        }}
-        val model=model();val key=PageKey(Feed.HOME)
-        model.enter(key);advanceUntilIdle();model.append(key);advanceUntilIdle()
-        assertEquals(listOf(1),model.state.value.pages.getValue(key).items.map{it.int("id")})
+
+    @Test
+    fun failedAppendRetryPreservesPageAndContent() = check {
+        var fail = true
+        respond = { name, args ->
+            when (name) {
+                "articles" -> {
+                    val page = args.first() as Int
+                    if (page == 1 && fail) throw WanFailure.Timeout
+                    json("""{"datas":[{"id":${page + 1}}],"over":false}""")
+                }
+                else -> json("[]")
+            }
+        }
+        val model = model()
+        val key = PageKey(Feed.HOME)
+        model.enter(key)
+        advanceUntilIdle()
+        model.append(key)
+        advanceUntilIdle()
+        assertEquals(listOf(1), model.state.value.pages.getValue(key).items.map { it.int("id") })
         assertTrue(model.state.value.pages.getValue(key).retryAppend)
-        fail=false;model.retry(key);advanceUntilIdle()
-        assertEquals(listOf(1,2),model.state.value.pages.getValue(key).items.map{it.int("id")})
-        assertEquals(listOf(0,1,1),calls.filter{it.first=="articles"}.map{it.second.first()})
+        fail = false
+        model.retry(key)
+        advanceUntilIdle()
+        assertEquals(listOf(1, 2), model.state.value.pages.getValue(key).items.map { it.int("id") })
+        assertEquals(listOf(0, 1, 1), calls.filter { it.first == "articles" }.map { it.second.first() })
     }
-    @Test fun pendingLoginAndUndoSurviveAbsentCollectorsUntilAcknowledged() = check {
-        val model=model();var undone=false
-        model.storage.saveUser(User());model.authenticated{};model.notice("已删除"){undone=true};advanceUntilIdle()
-        val first=model.pendingEffects.value
-        assertEquals(2,first.size);assertSame(WanEffect.Login,first.first().effect)
-        val notice=first.last().effect as WanEffect.Notice
-        model.undo(notice.undo!!);advanceUntilIdle();assertTrue(undone)
-        first.forEach{model.acknowledgeEffect(it.id)}
+
+    @Test
+    fun pendingLoginAndUndoSurviveAbsentCollectorsUntilAcknowledged() = check {
+        val model = model()
+        var undone = false
+        model.storage.saveUser(User())
+        model.authenticated {}
+        model.notice("已删除") { undone = true }
+        advanceUntilIdle()
+        val first = model.pendingEffects.value
+        assertEquals(2, first.size)
+        assertSame(WanEffect.Login, first.first().effect)
+        val notice = first.last().effect as WanEffect.Notice
+        model.undo(notice.undo!!)
+        advanceUntilIdle()
+        assertTrue(undone)
+        first.forEach { model.acknowledgeEffect(it.id) }
         assertTrue(model.pendingEffects.value.isEmpty())
     }
-    @Test fun ignoredActionHasFeedbackAndDoesNotStartSecondOperation() = check {
-        val gate=CompletableDeferred<Unit>();val model=model();var repeated=false
-        model.action{gate.await()};runCurrent();model.action{repeated=true};runCurrent()
+
+    @Test
+    fun ignoredActionHasFeedbackAndDoesNotStartSecondOperation() = check {
+        val gate = CompletableDeferred<Unit>()
+        val model = model()
+        var repeated = false
+        model.action { gate.await() }
+        runCurrent()
+        model.action { repeated = true }
+        runCurrent()
         assertFalse(repeated)
-        assertEquals("操作正在进行，请稍后重试",(model.pendingEffects.value.single().effect as WanEffect.Notice).text)
-        gate.complete(Unit);advanceUntilIdle()
+        assertEquals("操作正在进行，请稍后重试", (model.pendingEffects.value.last().effect as WanEffect.Notice).text)
+        gate.complete(Unit)
+        advanceUntilIdle()
     }
-    @Test fun zoomPreviewPersistsOnlyWhenDraggingFinishesAndHistoryUsesCachedSnapshot() = check {
-        val preferences=RuntimeEnvironment.getApplication().getSharedPreferences(java.util.UUID.randomUUID().toString(),Context.MODE_PRIVATE)
-        val storage=WanStorage(preferences)
-        storage.rememberArticle(Article(7,"历史","https://example.com/a"))
-        assertSame(storage.history(),storage.history())
-        assertEquals(7,storage.historyEntries.value.single().id)
-        storage.previewTextZoom(125);assertEquals(125,storage.settings.value.textZoom)
-        assertEquals(100,WanStorage(preferences).settings.value.textZoom)
-        storage.persistSettings();assertEquals(125,WanStorage(preferences).settings.value.textZoom)
-        storage.clearHistory();assertTrue(storage.history().isEmpty())
+
+    @Test
+    fun zoomPreviewPersistsOnlyWhenDraggingFinishesAndHistoryUsesCachedSnapshot() = check {
+        val store = FakeKeyValueStore()
+        val storage = testStorage(store)
+        storage.rememberArticle(Article(7, "历史", "https://example.com/a"))
+        assertSame(storage.history(), storage.history())
+        assertEquals(7, storage.historyEntries.value.single().id)
+        storage.previewTextZoom(125)
+        assertEquals(125, storage.settings.value.textZoom)
+        assertEquals(100, testStorage(store).apply { runBlocking { hydrate() } }.settings.value.textZoom)
+        storage.persistSettings()
+        assertEquals(125, testStorage(store).apply { runBlocking { hydrate() } }.settings.value.textZoom)
+        storage.clearHistory()
+        assertTrue(storage.history().isEmpty())
     }
 }

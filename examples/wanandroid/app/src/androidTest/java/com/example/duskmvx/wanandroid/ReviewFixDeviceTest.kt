@@ -24,7 +24,7 @@ class ReviewFixDeviceTest {
     @After fun cleanup(){closeScenario(compose,scenario);backend.close()}
     private fun requested(path:String){compose.waitUntilEvidence(15000){backend.paths.any{it==path}};compose.waitForIdle()}
     private fun menu(feed:Feed){compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag("profile-list").performScrollToNode(hasTestTag(WanTestTags.MENU+feed.name));compose.onNodeWithTag(WanTestTags.MENU+feed.name).performClick()}
-    private fun capture(name:String){compose.waitForIdle();android.os.SystemClock.sleep(400);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);assertTrue(device.takeScreenshot(File(dir,"$name.png")));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
+    private fun capture(name:String){compose.waitForIdle();android.os.SystemClock.sleep(400);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     @Test fun toolbarRefreshRetainsTodoFiltersInBothThemes(){
         backend.todoRows+=mapOf("id" to 700,"title" to "已完成的筛选项","content" to "刷新仍使用当前条件","dateStr" to "2026-12-08","status" to 1,"type" to 1,"priority" to 2)
         menu(Feed.TODOS);compose.onNodeWithText("已完成",substring=false).performClick()
@@ -87,8 +87,8 @@ class ReviewFixDeviceTest {
         val before=backend.paths.count{it=="/article/list/1/json"}
         backend.fail.set(false);compose.onNodeWithTag(WanTestTags.MORE).performClick()
         compose.waitUntilEvidence(10000){backend.paths.count{it=="/article/list/1/json"}==before+1}
-        compose.waitUntilEvidence(10000){var count=0;scenario.withActivity{count=it.model.pageListState(PageKey(Feed.HOME))!!.value.items.size};count==40}
-        scenario.withActivity{assertEquals(40,it.model.pageListState(PageKey(Feed.HOME))!!.value.items.size)}
+        compose.waitUntilEvidence(10000){var count=0;scenario.withActivity{count=it.model.state.value.pages.getValue(PageKey(Feed.HOME)).items.size};count==40}
+        scenario.withActivity{assertEquals(40,it.model.state.value.pages.getValue(PageKey(Feed.HOME)).items.size)}
     }
     @Test fun noImagesAlsoPreventsWebsiteIcons(){
         app.storage.updateSettings{it.copy(noImages=true)}

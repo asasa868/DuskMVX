@@ -25,7 +25,7 @@ class DiscoveryDeviceTest {
     private fun requested(path:String){compose.waitUntilEvidence(15000){backend.paths.any{it.startsWith(path)}};compose.waitForIdle()}
     private fun tab(section:Int,index:Int){compose.onNodeWithTag(WanTestTags.TAB+section+"-"+index).performClick();compose.waitForIdle()}
     private fun nav(index:Int){compose.onNodeWithTag(WanTestTags.NAV+index).performClick();compose.waitForIdle()}
-    private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);assertTrue(device.takeScreenshot(File(dir,"$name.png")));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
+    private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     @Test fun homeHasFourFeedsAndBannerAndRefresh(){
         compose.waitUntilEvidence(10000){compose.onAllNodesWithTag("banner").fetchSemanticsNodes().isNotEmpty()};capture("T4-home-light")
         tab(0,1);requested("/wenda/list/1/json");capture("T4-qa")

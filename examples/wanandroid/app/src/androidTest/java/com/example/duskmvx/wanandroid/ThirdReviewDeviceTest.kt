@@ -27,7 +27,7 @@ class ThirdReviewDeviceTest {
         scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         compose.waitUntilEvidence(15000){compose.onAllNodesWithTag("banner").fetchSemanticsNodes().isNotEmpty()}
     }
-    @After fun cleanup(){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};File(dir,"third-requests-"+testName.methodName+".json").writeText(com.google.gson.Gson().toJson(backend.paths));closeScenario(compose,scenario);backend.close()}
+    @After fun cleanup(){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};File(dir,"third-requests-"+testName.methodName+".json").writeText(evidenceJson(backend.paths));closeScenario(compose,scenario);backend.close()}
     private fun menu(feed:Feed){
         compose.mainClock.advanceTimeBy(1000);compose.waitForIdle()
         compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.mainClock.advanceTimeBy(1000);compose.waitForIdle()

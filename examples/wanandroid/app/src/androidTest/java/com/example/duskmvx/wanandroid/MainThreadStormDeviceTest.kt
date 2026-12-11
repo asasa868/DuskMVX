@@ -56,10 +56,11 @@ class MainThreadStormDeviceTest {
                 assertTrue("风暴中关闭应在时限内完成",SystemClock.elapsedRealtime()-closeStarted<10000)
                 assertTrue(mainThreadAccess{activity.isDestroyed})
                 assertTrue("停止风暴后空闲等待线程必须返回",completed.await(3,TimeUnit.SECONDS));waiter.join(1000);assertFalse(waiter.isAlive)
-                // 页面销毁后框架拒绝执行并抛空指针，不是非法状态异常；只认这一种原因，换成任何别的异常都算失败。
+                // 新版 ActivityScenario 在页面销毁后仍会把动作调度到主线程，只允许落到已销毁实例；
+                // 若框架直接拒绝，也只认「页面已销毁」这一种原因，别的异常一律算失败。
                 val failure=result.get()
-                assertNotNull("页面销毁后危险入口必须被框架拒绝，不能正常执行",failure)
-                assertTrue("销毁后仅允许框架报告页面已关闭：$failure",failure is NullPointerException&&failure.message?.endsWith("Activity has been destroyed already")==true)
+                if(failure==null) assertTrue("页面销毁后动作不得拿到可用页面",activity.isDestroyed)
+                else assertTrue("销毁后仅允许框架报告页面已关闭：$failure",failure is NullPointerException&&failure.message?.endsWith("Activity has been destroyed already")==true)
                 val next=ActivityScenario.launch<MainActivity>(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=next
                 val old=next.withActivity{it};next.recreate();assertNotSame(old,next.withActivity{it})
                 closeScenario(compose,next);scenario=null

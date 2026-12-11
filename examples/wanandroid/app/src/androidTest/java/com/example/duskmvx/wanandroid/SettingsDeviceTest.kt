@@ -8,6 +8,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import com.lzq.dusk.storage.DuskStorageRuntime
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
 import org.junit.*
 import org.junit.Assert.*
 import java.io.File
@@ -23,12 +26,22 @@ class SettingsDeviceTest {
     @Before fun setup(){backend=MockWanServer();app.storage.saveUser(User());app.storage.updateSettings{WanSettings(darkMode="light")};scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));compose.waitUntilEvidence(15000){backend.paths.any{it.startsWith("/article/list/")}};compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag("profile-list").performScrollToNode(hasTestTag(WanTestTags.MENU+"settings"));compose.onNodeWithTag(WanTestTags.MENU+"settings").performClick()}
     @After fun cleanup(){closeScenario(compose,scenario);backend.close()}
     private fun click(tag:String){compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag(WanTestTags.SETTINGS+tag));compose.onNodeWithTag(WanTestTags.SETTINGS+tag).performClick();compose.waitForIdle()}
-    private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);assertTrue(device.takeScreenshot(File(dir,"$name.png")));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
+    private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     @Test fun themeImagesTopAndDynamicPersist(){
         click("dark");assertEquals("dark",app.storage.settings.value.darkMode);capture("T8-settings-dark")
-        click("coral");click("dynamic");click("images");click("top")
-        val expected=app.storage.settings.value;assertTrue(expected.dynamic);assertTrue(expected.noImages);assertFalse(expected.showTop)
-        scenario!!.recreate();compose.waitForIdle();assertEquals(expected,WanStorage(app.getSharedPreferences("reader-settings",0)).settings.value)
+        click("coral")
+        // 动态取色依赖 Android 12 的壁纸取色，低版本开关应为禁用态。
+        val dynamicSupported=android.os.Build.VERSION.SDK_INT>=31
+        if(dynamicSupported) click("dynamic")
+        click("images");click("top")
+        val expected=app.storage.settings.value
+        assertEquals(dynamicSupported,expected.dynamic);assertTrue(expected.noImages);assertFalse(expected.showTop)
+        // 先等待异步落盘完成，再从同一份 DataStore 重新水合；验证的是磁盘快照而不是内存单例。
+        runBlocking { app.storage.flush() }
+        scenario!!.recreate();compose.waitForIdle()
+        // 同一个 DataStore 实例不允许并行打开，直接校验落盘原文再反序列化。
+        val raw=runBlocking { DuskStorageRuntime.keyValueStore(app).read("settings") }
+        assertEquals(expected,WanJson.decodeFromString(WanSettings.serializer(),requireNotNull(raw)))
         click("light");capture("T8-settings-light")
     }
     @Test fun autoTimesOpenExpressivePickerAndCacheDoesNotEraseAccount(){

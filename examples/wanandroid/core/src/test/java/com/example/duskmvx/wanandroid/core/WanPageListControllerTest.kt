@@ -1,23 +1,16 @@
 /**
  * @projectName com.example.duskmvx.wanandroid.core
  * @author Lzq
- * @date : Created by Lzq on 2026/12/10 12:10
- * @version 1.6.0
- * @description: 暮光阅读分页列表控制器迁移回归与并发竞态测试
+ * @date : Created by Lzq on 2026/12/10
+ * @version 2.0.0
+ * @description: 统一分页并发、重试、取消与生命周期回归
  *
- * 验证首页、全局搜索与公众号内搜索三条路径接入通用分页列表控制器后的行为，
- * 覆盖慢前快后结果覆盖、刷新打断在途追加、追加失败不跳页重试、主动取消后恢复、
- * 视图模型销毁清理以及未迁移列表保留旧控制器行为，所有注释仅使用中文。
+ * 2.0 的首页、搜索与公众号文章共用同一套页面状态：慢前快后不得覆盖、刷新打断在途追加、
+ * 追加失败不跳页、主动取消保留内容、控制器关闭后不再发起请求。
  */
 package com.example.duskmvx.wanandroid.core
 
-import android.content.Context
 import androidx.lifecycle.ViewModelStore
-import com.google.gson.JsonElement
-import com.google.gson.JsonParser
-import com.lzq.dawn.DawnBridge
-import com.lzq.dawn.page.PageLoadStatus
-import com.lzq.dawn.page.RefreshPolicy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,25 +25,19 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.IOException
-import java.lang.reflect.Proxy
-import java.util.UUID
-import kotlin.coroutines.Continuation
-import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
-import kotlin.coroutines.startCoroutine
 
-/** 基于可控挂起接口验证暮光阅读首页与搜索迁移后的分页并发、错误重试、取消与清理。 */
+/** 基于可控挂起接口验证统一分页的并发、错误重试、取消与清理。 */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE)
@@ -65,23 +52,7 @@ class WanPageListControllerTest {
         )
     }
 
-    private fun json(text: String): JsonElement = JsonParser.parseString(text)
-
-    private fun model(): WanViewModel {
-        val app = RuntimeEnvironment.getApplication() as android.app.Application
-        DawnBridge.init(app)
-        val prefs = app.getSharedPreferences(UUID.randomUUID().toString(), Context.MODE_PRIVATE)
-        val api = Proxy.newProxyInstance(WanApi::class.java.classLoader, arrayOf(WanApi::class.java)) { _, method, args ->
-            val values = args.orEmpty().dropLast(1)
-            calls += method.name to values
-            @Suppress("UNCHECKED_CAST")
-            val continuation = args!!.last() as Continuation<JsonElement?>
-            val work: suspend () -> JsonElement? = { respond(method.name, values) }
-            work.startCoroutine(continuation)
-            COROUTINE_SUSPENDED
-        } as WanApi
-        return WanViewModel(WanClient(api, WanStorage(prefs).apply { saveUser(User(id = 99)) }), PersistentCookieJar(prefs))
-    }
+    private fun model(): WanViewModel = testModel(calls) { name, args -> respond(name, args) }
 
     private fun check(work: suspend TestScope.() -> Unit) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -91,6 +62,8 @@ class WanPageListControllerTest {
             Dispatchers.resetMain()
         }
     }
+
+    private fun FeedState.ids(): List<Int> = items.map { it.int("id") }
 
     @Test
     fun homeLatestRefreshDropsSlowSuccessAndSlowFailureFromStaleRequest() = check {
@@ -117,31 +90,31 @@ class WanPageListControllerTest {
         }
         val model = model()
         val key = PageKey(Feed.HOME)
-        model.refresh(key, forceExtras = false, policy = RefreshPolicy.LATEST)
+        model.refresh(key, forceExtras = false)
         runCurrent()
-        model.refresh(key, forceExtras = false, policy = RefreshPolicy.LATEST)
+        model.refresh(key, forceExtras = false)
         advanceUntilIdle()
         // 迟到的旧成功不能覆盖快速结果 B。
         slowSuccessGate.complete(Unit)
         advanceUntilIdle()
-        val stateAfterB = model.pageListState(key)!!.value
-        assertEquals(listOf(202), stateAfterB.items.map { it.int("id") })
-        assertTrue(stateAfterB.endReached)
-        assertSame(PageLoadStatus.Idle, stateAfterB.refreshStatus)
+        val stateAfterB = model.state.value.pages.getValue(key)
+        assertEquals(listOf(202), stateAfterB.ids())
+        assertTrue(stateAfterB.over)
+        assertFalse(stateAfterB.loading)
 
         // 迟到的旧非取消登录失效异常不能覆盖 C，也不触发登出。
-        model.refresh(key, forceExtras = false, policy = RefreshPolicy.LATEST)
+        model.refresh(key, forceExtras = false)
         runCurrent()
-        model.refresh(key, forceExtras = false, policy = RefreshPolicy.LATEST)
+        model.refresh(key, forceExtras = false)
         advanceUntilIdle()
         slowFailureGate.complete(Unit)
         advanceUntilIdle()
-        val stateAfterC = model.pageListState(key)!!.value
-        assertEquals(listOf(303), stateAfterC.items.map { it.int("id") })
-        assertFalse(stateAfterC.endReached)
-        assertSame(PageLoadStatus.Idle, stateAfterC.refreshStatus)
+        val stateAfterC = model.state.value.pages.getValue(key)
+        assertEquals(listOf(303), stateAfterC.ids())
+        assertFalse(stateAfterC.over)
+        assertFalse(stateAfterC.loading)
         assertEquals(99, model.storage.user.value.id)
-        assertNull(model.state.value.pages.getValue(key).error)
+        assertNull(stateAfterC.error)
     }
 
     @Test
@@ -172,26 +145,26 @@ class WanPageListControllerTest {
         val model = model()
         val searchKey = PageKey(Feed.SEARCH, query = "Kotlin")
         val wxKey = PageKey(Feed.WX, id = 408, query = "Compose")
-        model.refresh(searchKey, policy = RefreshPolicy.LATEST)
+        model.refresh(searchKey)
         runCurrent()
-        model.refresh(searchKey, policy = RefreshPolicy.LATEST)
+        model.refresh(searchKey)
         advanceUntilIdle()
         searchGate.complete(Unit)
         advanceUntilIdle()
-        val searchState = model.pageListState(searchKey)!!.value
-        assertEquals(listOf(2), searchState.items.map { it.int("id") })
-        assertTrue(searchState.endReached)
+        val searchState = model.state.value.pages.getValue(searchKey)
+        assertEquals(listOf(2), searchState.ids())
+        assertTrue(searchState.over)
         assertEquals(listOf(0, 0), calls.filter { it.first == "search" }.map { it.second[0] })
 
-        model.refresh(wxKey, policy = RefreshPolicy.LATEST)
+        model.refresh(wxKey)
         runCurrent()
-        model.refresh(wxKey, policy = RefreshPolicy.LATEST)
+        model.refresh(wxKey)
         advanceUntilIdle()
         wxGate.complete(Unit)
         advanceUntilIdle()
-        val wxState = model.pageListState(wxKey)!!.value
-        assertEquals(listOf(20), wxState.items.map { it.int("id") })
-        assertEquals(2, wxState.nextKey)
+        val wxState = model.state.value.pages.getValue(wxKey)
+        assertEquals(listOf(20), wxState.ids())
+        assertEquals(2, wxState.next)
         assertEquals(listOf(1, 1), calls.filter { it.first == "wxArticles" }.map { it.second[1] })
     }
 
@@ -225,17 +198,17 @@ class WanPageListControllerTest {
         advanceUntilIdle()
         model.append(key)
         runCurrent()
-        assertTrue(model.pageListState(key)!!.value.isAppending)
+        assertTrue(model.state.value.pages.getValue(key).appending)
 
-        model.refresh(key, forceExtras = false, policy = RefreshPolicy.LATEST)
+        model.refresh(key, forceExtras = false)
         advanceUntilIdle()
         appendGate.complete(Unit)
         advanceUntilIdle()
 
-        val state = model.pageListState(key)!!.value
-        assertEquals(listOf(100), state.items.map { it.int("id") })
-        assertTrue(state.endReached)
-        assertSame(PageLoadStatus.Idle, state.appendStatus)
+        val state = model.state.value.pages.getValue(key)
+        assertEquals(listOf(100), state.ids())
+        assertTrue(state.over)
+        assertFalse(state.appending)
     }
 
     @Test
@@ -270,38 +243,39 @@ class WanPageListControllerTest {
 
         model.enter(homeKey)
         advanceUntilIdle()
-        assertEquals(listOf(1), model.pageListState(homeKey)!!.value.items.map { it.int("id") })
+        assertEquals(listOf(1), model.state.value.pages.getValue(homeKey).ids())
         model.append(homeKey)
         advanceUntilIdle()
-        assertTrue(model.pageListState(homeKey)!!.value.appendStatus is PageLoadStatus.Error)
-        assertEquals(1, model.pageListState(homeKey)!!.value.nextKey)
+        assertNotNull(model.state.value.pages.getValue(homeKey).error)
+        assertTrue(model.state.value.pages.getValue(homeKey).retryAppend)
+        assertEquals(1, model.state.value.pages.getValue(homeKey).next)
         failArticles = false
         model.retry(homeKey)
         advanceUntilIdle()
-        assertEquals(listOf(1, 2), model.pageListState(homeKey)!!.value.items.map { it.int("id") })
+        assertEquals(listOf(1, 2), model.state.value.pages.getValue(homeKey).ids())
         assertEquals(listOf(0, 1, 1), calls.filter { it.first == "articles" }.map { it.second[0] })
 
-        model.refresh(searchKey, policy = RefreshPolicy.LATEST)
+        model.refresh(searchKey)
         advanceUntilIdle()
         model.append(searchKey)
         advanceUntilIdle()
-        assertTrue(model.pageListState(searchKey)!!.value.appendStatus is PageLoadStatus.Error)
+        assertNotNull(model.state.value.pages.getValue(searchKey).error)
         failSearch = false
         model.retry(searchKey)
         advanceUntilIdle()
-        assertEquals(listOf(11, 12), model.pageListState(searchKey)!!.value.items.map { it.int("id") })
+        assertEquals(listOf(11, 12), model.state.value.pages.getValue(searchKey).ids())
         assertEquals(listOf(0, 1, 1), calls.filter { it.first == "search" }.map { it.second[0] })
 
-        model.refresh(wxKey, policy = RefreshPolicy.LATEST)
+        model.refresh(wxKey)
         advanceUntilIdle()
         model.append(wxKey)
         advanceUntilIdle()
-        assertTrue(model.pageListState(wxKey)!!.value.appendStatus is PageLoadStatus.Error)
-        assertEquals(2, model.pageListState(wxKey)!!.value.nextKey)
+        assertNotNull(model.state.value.pages.getValue(wxKey).error)
+        assertEquals(2, model.state.value.pages.getValue(wxKey).next)
         failWx = false
         model.retry(wxKey)
         advanceUntilIdle()
-        assertEquals(listOf(21, 22), model.pageListState(wxKey)!!.value.items.map { it.int("id") })
+        assertEquals(listOf(21, 22), model.state.value.pages.getValue(wxKey).ids())
         assertEquals(listOf(1, 2, 2), calls.filter { it.first == "wxArticles" }.map { it.second[1] })
     }
 
@@ -327,42 +301,44 @@ class WanPageListControllerTest {
         val key = PageKey(Feed.HOME)
         model.enter(key)
         advanceUntilIdle()
-        assertEquals(listOf(1), model.pageListState(key)!!.value.items.map { it.int("id") })
+        assertEquals(listOf(1), model.state.value.pages.getValue(key).ids())
 
         // 在途追加被取消后保留第一页内容，随后可继续追加。
         blockAppend = true
         model.append(key)
         runCurrent()
-        assertTrue(model.pageListState(key)!!.value.isAppending)
+        assertTrue(model.state.value.pages.getValue(key).appending)
         model.cancel(key)
         advanceUntilIdle()
-        val afterCancelAppend = model.pageListState(key)!!.value
-        assertEquals(listOf(1), afterCancelAppend.items.map { it.int("id") })
-        assertSame(PageLoadStatus.Cancelled, afterCancelAppend.appendStatus)
+        val afterCancelAppend = model.state.value.pages.getValue(key)
+        assertEquals(listOf(1), afterCancelAppend.ids())
+        assertTrue(afterCancelAppend.cancelled)
+        assertFalse(afterCancelAppend.appending)
         blockAppend = false
         model.append(key)
         advanceUntilIdle()
-        assertEquals(listOf(1, 2), model.pageListState(key)!!.value.items.map { it.int("id") })
+        assertEquals(listOf(1, 2), model.state.value.pages.getValue(key).ids())
 
         // 在途刷新被取消后保留已有两页内容，并可再次刷新。
         blockRefresh = true
         model.refresh(key, forceExtras = false)
         runCurrent()
-        assertTrue(model.pageListState(key)!!.value.isRefreshing)
+        assertTrue(model.state.value.pages.getValue(key).loading)
         model.cancel(key)
         advanceUntilIdle()
-        val afterCancelRefresh = model.pageListState(key)!!.value
-        assertEquals(listOf(1, 2), afterCancelRefresh.items.map { it.int("id") })
-        assertSame(PageLoadStatus.Cancelled, afterCancelRefresh.refreshStatus)
+        val afterCancelRefresh = model.state.value.pages.getValue(key)
+        assertEquals(listOf(1, 2), afterCancelRefresh.ids())
+        assertTrue(afterCancelRefresh.cancelled)
+        assertFalse(afterCancelRefresh.loading)
         blockRefresh = false
         model.refresh(key, forceExtras = false)
         advanceUntilIdle()
-        assertEquals(listOf(1), model.pageListState(key)!!.value.items.map { it.int("id") })
-        assertSame(PageLoadStatus.Idle, model.pageListState(key)!!.value.refreshStatus)
+        assertEquals(listOf(1), model.state.value.pages.getValue(key).ids())
+        assertFalse(model.state.value.pages.getValue(key).cancelled)
     }
 
     @Test
-    fun viewModelStoreClearClosesControllersCancelsInFlightAndRejectsFurtherCalls() = check {
+    fun viewModelStoreClearCancelsInFlightAndStopsFurtherRequests() = check {
         val gate = CompletableDeferred<Unit>()
         var blockAppend = false
         var childJobRef: kotlinx.coroutines.Job? = null
@@ -398,20 +374,20 @@ class WanPageListControllerTest {
         advanceUntilIdle()
 
         assertTrue(inFlightJob!!.isCancelled)
-        assertTrue(model.tasks.value.activeByKey.isEmpty())
-        val finalState = model.pageListState(key)!!.value
-        assertEquals(listOf(1), finalState.items.map { it.int("id") })
+        assertEquals(listOf(1), model.state.value.pages.getValue(key).ids())
 
-        val refreshRejected = runCatching { model.refresh(key, forceExtras = false) }.exceptionOrNull()
-        val appendRejected = runCatching { model.append(key) }.exceptionOrNull()
-        val retryRejected = runCatching { model.retry(key) }.exceptionOrNull()
-        assertTrue(refreshRejected is IllegalStateException)
-        assertTrue(appendRejected is IllegalStateException)
-        assertTrue(retryRejected is IllegalStateException)
+        // 控制器关闭后不再发起新请求，也不会把失败写回页面。
+        val before = calls.size
+        model.refresh(key, forceExtras = false)
+        model.append(key)
+        model.retry(key)
+        advanceUntilIdle()
+        assertEquals(before, calls.size)
+        assertEquals(listOf(1), model.state.value.pages.getValue(key).ids())
     }
 
     @Test
-    fun unmigratedFeedsKeepExistingPageControllerBehavior() = check {
+    fun remainingFeedsUseUnifiedPagingWithTheirDeclaredOrigins() = check {
         respond = { name, args ->
             when (name) {
                 "wxArticles" -> json("""{"datas":[{"id":${300 + (args[1] as Int)}}],"over":false}""")
@@ -422,15 +398,17 @@ class WanPageListControllerTest {
         val model = model()
         val plainWxKey = PageKey(Feed.WX, id = 408)
         val qaKey = PageKey(Feed.QA)
-        assertNull(model.pageListState(plainWxKey))
-        assertNull(model.pageListState(qaKey))
+        assertNull("未进入页面时不应提前创建状态", model.state.value.pages[plainWxKey])
+        assertNull(model.state.value.pages[qaKey])
 
         model.enter(plainWxKey)
         model.enter(qaKey)
         advanceUntilIdle()
-        assertEquals(listOf(301), model.state.value.pages.getValue(plainWxKey).items.map { it.int("id") })
-        assertEquals(2, model.state.value.pages.getValue(plainWxKey).next)
-        assertEquals(listOf(401), model.state.value.pages.getValue(qaKey).items.map { it.int("id") })
-        assertTrue(model.state.value.pages.getValue(qaKey).over)
+        val wxState = model.state.value.pages.getValue(plainWxKey)
+        assertEquals(listOf(301), wxState.ids())
+        assertEquals(2, wxState.next)
+        val qaState = model.state.value.pages.getValue(qaKey)
+        assertEquals(listOf(401), qaState.ids())
+        assertTrue(qaState.over)
     }
 }

@@ -1,11 +1,25 @@
 package com.example.duskmvx.wanandroid
 
-import com.google.gson.*
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.mockwebserver.*
 import java.net.URLDecoder
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+
+/** 设备取证只需要可读 JSON，用轻量递归编码替代已移除的反射序列化库。 */
+internal fun evidenceJson(value:Any?):String=when(value){
+    null->"null"
+    is String->JsonPrimitive(value).toString()
+    is Number,is Boolean->value.toString()
+    is Map<*,*>,is Iterable<*>,is Array<*>->when(value){
+        is Map<*,*>->
+            value.entries.joinToString(",", "{", "}") { (key, item) -> JsonPrimitive(key.toString()).toString() + ":" + evidenceJson(item) }
+        is Iterable<*>->value.joinToString(",", "[", "]"){evidenceJson(it)}
+        else->(value as Array<*>).joinToString(",", "[", "]"){evidenceJson(it)}
+    }
+    else->JsonPrimitive(value.toString()).toString()
+}
 
 /** 受控服务按官方信封提供可重复的设备场景，不向真实站点写测试数据。 */
 class MockWanServer : AutoCloseable {
@@ -26,14 +40,13 @@ class MockWanServer : AutoCloseable {
     val toolRows=java.util.concurrent.CopyOnWriteArrayList<Map<String,Any>>()
     val shareRows=java.util.concurrent.CopyOnWriteArrayList<Map<String,Any>>()
     private val sequence=java.util.concurrent.atomic.AtomicInteger(500)
-    private val gson=GsonBuilder().serializeNulls().create()
     init { server.dispatcher=object:Dispatcher() { override fun dispatch(request: RecordedRequest):MockResponse {
         val path=request.requestUrl!!.encodedPath
         paths+=request.path.orEmpty()
         if(path.startsWith("/image/"))return if(imageFail.get())MockResponse().setResponseCode(503) else MockResponse().setHeader("Content-Type","image/png").setBody(okio.Buffer().write(java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")))
         val form=request.body.clone().readUtf8().split("&").filter{it.contains("=")}.associate {part->val pair=part.split("=",limit=2);URLDecoder.decode(pair[0],"UTF-8") to URLDecoder.decode(pair[1],"UTF-8")}
         if(form.isNotEmpty())forms+=form
-        failures[path]?.let{(code,message)->return MockResponse().setHeader("Content-Type","application/json; charset=utf-8").setBody(gson.toJson(mapOf("data" to null,"errorCode" to code,"errorMsg" to message)))}
+        failures[path]?.let{(code,message)->return MockResponse().setHeader("Content-Type","application/json; charset=utf-8").setBody(evidenceJson(mapOf("data" to null,"errorCode" to code,"errorMsg" to message)))}
         if(fail.get())return MockResponse().setResponseCode(503).setBody("暂时维护")
         if(path.startsWith("/web"))return MockResponse().setResponseCode(webStatus.get()).setHeadersDelay(webDelay.get(),TimeUnit.MILLISECONDS).setHeader("Content-Type","text/html; charset=utf-8").setBody("<html><body><h1>受控阅读正文</h1><p>阅读成功</p><a href='/web/next'>下一段</a></body></html>")
         val page=Regex("/([0-9]+)/json").find(path)?.groupValues?.get(1)?.toIntOrNull()?:0
@@ -87,7 +100,7 @@ class MockWanServer : AutoCloseable {
             path=="/user/logout/json"->null
             else->emptyList<Any>()
         }
-        return MockResponse().setHeader("Content-Type","application/json; charset=utf-8").setHeader("Set-Cookie","LOGINUserName=fixture; Path=/; HttpOnly").setBody(gson.toJson(mapOf("data" to data,"errorCode" to 0,"errorMsg" to ""))).setBodyDelay(responseDelays[path] ?: delay.get(),TimeUnit.MILLISECONDS)
+        return MockResponse().setHeader("Content-Type","application/json; charset=utf-8").setHeader("Set-Cookie","LOGINUserName=fixture; Path=/; HttpOnly").setBody(evidenceJson(mapOf("data" to data,"errorCode" to 0,"errorMsg" to ""))).setBodyDelay(responseDelays[path] ?: delay.get(),TimeUnit.MILLISECONDS)
     } }; server.start() }
     /** 本机回环地址用于调试启动参数。 */
     val base get()=server.url("/").toString()

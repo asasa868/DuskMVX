@@ -1,6 +1,14 @@
-# 暮光阅读：玩安卓完整业务示例
+# 暮光阅读：玩安卓完整业务示例（DuskMVX 2.0）
 
-独立安卓工程消费公开 `com.github.asasa868:DuskMVX:1.7.0`，处理器使用同坐标的 `ksp` 分类归档。只包含示例自己的三个模块，不引入框架源码、本地仓库或依赖替换。公开运行库的固定摘要为 `1bca5eaf38744ff7c10e893bf4142fb769e8872d6bd550072a48da17f809d940`，由构建任务校验。
+唯一保留的独立消费者工程，用来验证 2.0 单一制品 `io.github.asasa868:dusk-local:2.0.0-rc01` 的真实业务接入。2.0 尚未发布，默认通过复合构建直接引用仓库内 `:dusk`；切换公开坐标只需改 `gradle.properties` 的一个开关：
+
+```properties
+# 留空 = 本地复合构建；填入公开坐标 = 消费固定制品（M5 发布后）
+duskLocalCoordinate=io.github.asasa868:dusk-local:2.0.0-rc01
+duskPublicCoordinate=
+```
+
+`settings.gradle.kts` 在开关为空时启用 `includeBuild("../..")`，把本地坐标替换为 `:dusk` 工程；`:core:verifyPublishedCoordinate` 会校验当前模式解析到的真实依赖身份，并禁止混入 1.x 的 `com.github.asasa868:DuskMVX`。
 
 ## 功能入口
 
@@ -11,40 +19,38 @@
 | 公众号 | 作者分页与当前公众号内搜索 |
 | 导航 | 导航分组、常用网站、工具、构件查询与坐标复制 |
 | 我的 | 登录注册、持久会话、积分与排行榜、未读和已读消息、站内与站外收藏、收藏网站、分享、私密文章、待办 |
-| 通用 | 最近一百条浏览摘要、设置、版本与许可、[公开能力用法](usage/README.md) |
+| 通用 | 最近一百条浏览摘要、设置、版本与许可 |
 
-全部 53 个接口的声明集中在 `WanApi`；分页按接口分别从零或一开始，成功信封由公开网络封装解析。登录失效引导重新登录；收藏、网站、分享与待办提供真实服务端操作，删除支持撤销。测试账号只存放在仓外配置，应用仅持久保存登录会话与用户摘要。
+53 个接口集中在 `core/.../WanEndpoints.kt`，由 `WanEndpointApi` 把 Retrofit 声明出的请求交给 `DuskNetwork` 执行；业务失败统一收敛为 `WanFailure`。登录失效引导重新登录；收藏、网站、分享与待办提供真实服务端操作，删除支持撤销。测试账号只存放在仓外启动参数，应用仅持久保存登录会话与用户摘要。
 
-界面采用 Material 3 Expressive 风格主题、靛紫与珊瑚两套配色、动态取色、浅深色及自动夜间时段。紧凑窗口使用底栏，较宽窗口使用侧栏，宽屏的体系、公众号与导航提供列表和阅读器双栏。首页和内容页支持下拉刷新、上拉加载、失败重试、取消、再次点击当前一级入口回顶。
+原文阅读使用 `com.lzq.dusk.webview`：安全策略、加载/错误回调、字号与图片开关均由框架托管，系统返回优先返回网页历史。界面为 Material 3 Expressive 主题、两套配色、动态取色、浅深色与自动夜间时段；紧凑窗口用底栏，宽屏的体系、公众号与导航使用双栏。
 
-原文阅读器显示加载进度、超时和主文档错误，支持重试、收藏、分享、复制、浏览器打开、作者文章与即时字号调整。系统返回优先返回网页历史；网页允许脚本，禁止文件访问，不忽略证书错误，只接收具有有效主机名且无用户信息的网页地址。
+## 2.0 架构
 
-## 目录与状态
+- `app/`：`WanApplication`（单层 `DuskApplication`，只增量覆盖日志/崩溃/网络）、`MainActivity`（`DuskComposeActivity` + `DuskOverlayHost`）、Compose 页面、WebView 阅读器、设备测试。
+- `core/`：接口契约、`WanGateway`/`WanClient`、kotlinx.serialization 模型、DataStore + Tink 加密会话、`WanViewModel`（统一分页四态与三种任务策略）、共享主题、单元测试与可编译配方。
+- 依赖通过 `DuskDI` 惰性登记；跨页面跳转与全局提示走 `Dusk.to`、`Dusk.snackbar`、`Dusk.dialog`、`Dusk.loading`。
+- 敏感会话写入 `EncryptedKeyValueStore`（Tink AEAD），设置、搜索与浏览记录写入 DataStore；进程重建后启动时一次性水合。
+- Coil 3 通过 `SingletonImageLoader.Factory` 复用网络插件的 `OkHttpClient`，图片请求继承认证头、Cookie 与超时。
 
-- `app/`：活动、视图绑定承载入口、组合页面、导航、阅读器、设备测试。
-- `core/`：接口、公开网络适配、会话、本地存储、分页与错误契约、共享主题、单元测试。
-- `usage/`：二十九个能力域、六十三个可执行条目与结果展示。
-
-业务采用单向状态流，模型由活动持有，界面使用生命周期感知收集。公开页面控制器管理刷新最新获胜、分页运行中忽略重复、附加内容并行任务；刷新取消分页，并用版本阻止过期结果提交。协程取消继续传播，主动取消不会显示失败。
+更完整的迁移对照与配方见 [2.0 快速入门](../../docs/dusk-2.0-quick-start.zh-CN.md)。
 
 ## 构建和验证
 
-这是可以单独构建的安卓工程，自带 Gradle 包装器。首次构建需要联网，从公开仓库下载依赖并校验 1.7.0 运行库的摘要。
+这是可以单独构建的安卓工程，自带 Gradle 包装器；仓库根也可用 `bash gradlew -p examples/wanandroid ...` 统一走构建机快照。工具链：JDK 21、Gradle 9.9.2、安卓插件 9.5.3、Kotlin 2.4.21、编译平台 37.2、最低平台 26。
 
-工具链：JDK 21、Gradle 9.9.2、安卓插件 9.5.3、Kotlin 2.4.21、符号处理插件 2.3.14、编译平台 37.2、最低平台 26；组合依赖清单为 2026.11.01，组件库为 1.5.0。单路堆上限三吉字节，最多四个工作线程。发布构建开启压缩，并使用示例调试签名供安装验收。
+```bash
+# 在仓库根执行，构建机隔离目录与日志由 WBUILD_ROOT / WBUILD_LOG 指定
+WBUILD_ROOT=C:/dev/DuskMVX-v2 WBUILD_LOG="$HOME/.wbuild/session.log" \
+  bash gradlew -p examples/wanandroid \
+  :core:verifyPublishedCoordinate :core:testDebugUnitTest \
+  :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
+```
 
-在本目录运行。包装脚本没有可执行位，所以用 `bash gradlew` 启动：
+调试包接受启动参数 `wan_base_url`，用回环受控服务验证失败、分页与账号操作；发布包忽略该参数，并开启 R8 压缩。设备测试通过 `WanTestTags` 定位；真实账号用例从仪器参数读取 `wan_username` 与 `wan_password`，缺少凭据时报告跳过，不计为通过。
 
-    bash gradlew :core:verifyPublishedCoordinate :core:testDebugUnitTest \
-      :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest \
-      --max-workers=4 --no-daemon --console=plain
-
-> 1.6.0 开发期临时开关：仅未发版前显式传 `-PduskLocalDev=true` 时，通过复合构建将运行库与处理器切至本地模块验证新能力；该开关不得作为默认路径，1.6.0 发布后立即移除并切回公开 1.6.0 坐标与固定摘要。开发期 CI 同样以该开关构建本示例（见 `.github/workflows/ci.yml`），坐标校验在该模式下改验「本地替换生效且未混入公开运行库」。
-
-调试包接受启动参数 `wan_base_url`，用回环受控服务验证失败、分页和账号操作；发布包忽略该参数。设备测试通过 `WanTestTags` 定位。登录态真实测试从仪器参数读取 `wan_username` 和 `wan_password`，禁止把值写入源码、命令回显或证据。缺少凭据必须报告跳过，不能计为通过。
-
-`core` 的单元测试覆盖全部 53 个接口的请求契约，以及分页、会话和错误处理。`app` 的设备测试位于 `app/src/androidTest`，覆盖五个一级页、阅读器、账号功能、设置、用法模块、交互与动效、浅深色与宽屏布局；运行需要一台安卓模拟器或设备，验收时用的是安卓十四模拟器。
+`core` 单元测试覆盖 53 个接口契约、信封解析、存储迁移、会话过期、分页并发、进程恢复与 2.0 配方；`app/src/androidTest` 覆盖五个一级页、阅读器、账号、设置、交互、浅深色与宽屏布局。
 
 ## 运行边界
 
-无图模式停止列表和轮播图片请求；浏览历史和设置离线可用，账号内容需要网络会话。接口可能维护或限流，页面保留重试入口，不将业务失败伪装为空列表。通知演示动态申请权限；文件和数据库演示只使用私有目录。流式连接需要自备加密服务，硬件调用在模拟器只能证明调用与返回，不能证明触觉或真实电话硬件效果。
+无图模式停止列表和轮播图片请求；浏览历史和设置离线可用，账号内容需要网络会话。接口可能维护或限流，页面保留重试入口，不把业务失败伪装为空列表。调试包的明文 HTTP 只对 `127.0.0.1`/`localhost` 放行；发布包禁止明文流量。
