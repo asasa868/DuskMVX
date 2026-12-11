@@ -23,14 +23,14 @@ class AccountDeviceTest {
     @Before fun setup(){backend=MockWanServer();app.storage.saveUser(User());app.storage.updateSettings{WanSettings(darkMode="light")};app.cookies.clear();scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));compose.waitUntilEvidence(15000){backend.paths.any{it.startsWith("/article/list/")}}}
     @After fun cleanup(){closeScenario(compose,scenario);backend.close()}
     private fun requested(path:String){compose.waitUntilEvidence(15000){backend.paths.any{it.startsWith(path)}};compose.waitForIdle()}
-    private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);assertTrue(device.takeScreenshot(File(dir,"$name.png")));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
+    private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     private fun login(){compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag(WanTestTags.LOGIN).performClick();compose.onNodeWithTag(WanTestTags.USERNAME).performTextInput("fixture");compose.onNodeWithTag(WanTestTags.PASSWORD).performTextInput("fixture-only");compose.onNodeWithTag(WanTestTags.SUBMIT).performClick();requested("/user/login");compose.waitUntilEvidence(10000){app.storage.user.value.id==99};compose.waitForIdle()}
     private fun menu(feed:Feed){compose.onNodeWithTag("profile-list").performScrollToNode(hasTestTag(WanTestTags.MENU+feed.name));compose.onNodeWithTag(WanTestTags.MENU+feed.name).performClick();compose.waitForIdle()}
     private fun add(title:String,link:String?=null){if(compose.onAllNodesWithTag("todo-fab").fetchSemanticsNodes().isNotEmpty())compose.onNodeWithTag("todo-fab").performClick();compose.onNodeWithTag(WanTestTags.ADD).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextInput(title);if(link!=null)compose.onNodeWithTag(WanTestTags.LINK).performTextInput(link);compose.onNodeWithTag(WanTestTags.SUBMIT).performClick();compose.waitForIdle()}
     @Test fun officialArticleCollectAndUncollectUseResponseId(){
         backend.internalArticles.set(true);login();compose.onNodeWithTag(WanTestTags.NAV+0).performClick()
         compose.onNodeWithContentDescription("更多").performClick();compose.onNodeWithTag(WanTestTags.REFRESH).performClick()
-        compose.waitUntilEvidence(15000){var official=false;scenario!!.withActivity{official=it.model.pageListState(PageKey(Feed.HOME))?.value?.items?.firstOrNull()?.text("link")?.startsWith("https://wanandroid.com/")==true};official}
+        compose.waitUntilEvidence(15000){var official=false;scenario!!.withActivity{official=it.model.state.value.pages[PageKey(Feed.HOME)]?.items?.firstOrNull()?.text("link")?.startsWith("https://wanandroid.com/")==true};official}
         compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1))
         compose.onNodeWithTag(WanTestTags.FAVORITE+1).performClick();requested("/lg/collect/1/json")
         compose.waitUntilEvidence(10000){backend.collectionRows.any{it["originId"]==1}}

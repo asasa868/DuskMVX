@@ -30,7 +30,7 @@ class FourthReviewDeviceTest {
     }
     @After fun cleanup(){
         val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()}
-        File(dir,"fourth-requests-"+testName.methodName+".json").writeText(com.google.gson.Gson().toJson(backend.paths))
+        File(dir,"fourth-requests-"+testName.methodName+".json").writeText(evidenceJson(backend.paths))
         closeScenario(compose,scenario);backend.close()
     }
     private fun menu(feed:Feed){

@@ -19,7 +19,7 @@ class VisualAcceptanceDeviceTest {
     private val instrumentation=InstrumentationRegistry.getInstrumentation()
     private val app get()=instrumentation.targetContext.applicationContext as WanApplication
     private val device=UiDevice.getInstance(instrumentation)
-    private fun capture(name:String){compose.waitForIdle();android.os.SystemClock.sleep(700);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};assertTrue(device.takeScreenshot(File(dir,"$name.png")));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
+    private fun capture(name:String){compose.waitForIdle();android.os.SystemClock.sleep(700);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     @Test fun primaryScreensHaveStableLayoutInAllRequiredConfigurations(){
         val font=device.executeShellCommand("settings get system font_scale").trim()
         val animation=listOf("window_animation_scale","transition_animation_scale","animator_duration_scale").associateWith{device.executeShellCommand("settings get global $it").trim()}

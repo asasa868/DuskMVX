@@ -1,0 +1,7 @@
+<resources>
+    <!-- 夜间跟随系统时使用深色窗口底色，避免首帧闪白。 -->
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#FF101014</item>
+    </style>
+</resources>

@@ -1,5 +1,8 @@
-import java.security.MessageDigest
-plugins { id("com.android.library"); id("org.jetbrains.kotlin.plugin.compose") }
+plugins {
+    id("com.android.library")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
+}
 android {
     namespace = "com.example.duskmvx.wanandroid.core"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -8,56 +11,50 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true }
     buildFeatures { compose = true }
 }
-val dawnAar by configurations.creating { isTransitive = false }
-val duskLocalDev = providers.gradleProperty("duskLocalDev").orNull == "true"
+// 2.0 依赖切换点由根工程 gradle.properties 唯一决定：留空公开坐标即走仓库内 :dusk 复合构建。
+val duskLocalCoordinate = providers.gradleProperty("duskLocalCoordinate").get()
+val duskPublicCoordinate = providers.gradleProperty("duskPublicCoordinate").orNull.orEmpty()
+val duskCoordinate = duskPublicCoordinate.ifBlank { duskLocalCoordinate }
 dependencies {
     api(platform("androidx.compose:compose-bom:2026.11.01"))
     api("androidx.compose.material3:material3:1.5.0")
-    // 本地开发可显式开启临时开关切到复合构建；默认使用已核验的公开固定坐标与摘要。
-    api(if (duskLocalDev) "io.github.asasa868:dusk-local-dawn:1.7.0-dev" else "com.github.asasa868:DuskMVX:1.7.0")
-    add(dawnAar.name, "com.github.asasa868:DuskMVX:1.7.0@aar")
+    api(duskCoordinate)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+    testImplementation("androidx.startup:startup-runtime:1.2.0")
     testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
+    testImplementation("org.junit.jupiter:junit-jupiter-api:5.13.4")
 }
+/**
+ * 依赖身份校验：本地复合构建必须解析到 :dusk 工程，公开模式必须解析到公开坐标，
+ * 且两种模式都不允许重新混入 1.x 的 `com.github.asasa868:DuskMVX` 归档。
+ */
 tasks.register("verifyPublishedCoordinate") {
     doLast {
         val reports = layout.buildDirectory.dir("reports/identity").get().asFile.apply { mkdirs() }
-        if (duskLocalDev) {
-            // 1.7.0 开发期复合构建模式：验证本地 :dawn 替换生效且未混入公开运行库；
-            // 公开坐标与摘要校验在切回发布模式后自动恢复，不能成为默认路径。
-            rootProject.subprojects.forEach { module ->
-                listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").forEach { name ->
-                    val components = module.configurations.getByName(name).incoming.resolutionResult.allComponents
-                    check(components.none { component ->
-                        component.moduleVersion?.group == "com.github.asasa868" && component.moduleVersion?.name == "DuskMVX"
-                    }) { "本地开发模式仍解析到公开运行库：${module.name}/$name" }
-                    check(components.any { component ->
-                        component.id is org.gradle.api.artifacts.component.ProjectComponentIdentifier &&
-                            component.id.displayName.contains("dawn", true)
-                    }) { "本地开发模式未解析到 :dawn 复合构建：${module.name}/$name" }
-                    val ids = components.mapNotNull { it.moduleVersion?.toString() }.sorted()
-                    reports.resolve("${module.name}-$name.txt").writeText(ids.joinToString("\n"))
-                }
-            }
-            reports.resolve("dependency-identity.txt").writeText("mode=local-dev\nrepositories=google,mavenCentral\n")
-            println(reports.resolve("dependency-identity.txt").readText())
-            return@doLast
-        }
-        val coordinate = "com.github.asasa868:DuskMVX:1.7.0"
-        val digest = MessageDigest.getInstance("SHA-256").digest(dawnAar.singleFile.readBytes()).joinToString("") { "%02x".format(it) }
-        check(digest == "1bca5eaf38744ff7c10e893bf4142fb769e8872d6bd550072a48da17f809d940") { "公开归档摘要不符：$digest" }
+        val localMode = duskPublicCoordinate.isBlank()
         rootProject.subprojects.forEach { module ->
             listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").forEach { name ->
                 val components = module.configurations.getByName(name).incoming.resolutionResult.allComponents
-                check(components.none { it.id is org.gradle.api.artifacts.component.ProjectComponentIdentifier && it.id.displayName.contains("dawn", true) })
+                check(components.none { it.moduleVersion?.group == "com.github.asasa868" && it.moduleVersion?.name == "DuskMVX" }) {
+                    "示例不得混入 1.x 公开归档：${module.name}/$name"
+                }
+                if (localMode) {
+                    check(components.any { component ->
+                        component.id is org.gradle.api.artifacts.component.ProjectComponentIdentifier &&
+                            component.id.displayName.contains("dusk", true)
+                    }) { "本地模式未解析到 :dusk 复合构建：${module.name}/$name" }
+                } else {
+                    val ids = components.mapNotNull { it.moduleVersion?.toString() }
+                    check(duskPublicCoordinate in ids) { "公开模式缺少固定公开依赖 $duskPublicCoordinate：${module.name}/$name" }
+                }
                 val ids = components.mapNotNull { it.moduleVersion?.toString() }.sorted()
-                check(coordinate in ids) { "缺少固定公开依赖" }
                 reports.resolve("${module.name}-$name.txt").writeText(ids.joinToString("\n"))
             }
         }
-        reports.resolve("dependency-identity.txt").writeText("coordinate=$coordinate\nsha256=$digest\nfile=${dawnAar.singleFile.absolutePath}\nrepositories=google,mavenCentral,jitpack\n")
-        println(reports.resolve("dependency-identity.txt").readText())
+        val descriptor = if (localMode) "mode=local-composite\ncoordinate=$duskLocalCoordinate\n" else "mode=public\ncoordinate=$duskPublicCoordinate\n"
+        reports.resolve("dependency-identity.txt").writeText(descriptor)
+        println(descriptor)
     }
 }

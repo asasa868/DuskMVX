@@ -11,6 +11,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import androidx.test.uiautomator.UiDevice
+import org.junit.Assert.assertTrue
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
@@ -21,6 +23,25 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
+
+/** 截图偶发失败时重试；超大分辨率下 UiDevice 取不到时改用 UiAutomation 位图兜底。 */
+internal fun captureScreenshot(device:UiDevice,file:File) {
+    repeat(5) { if(device.takeScreenshot(file))return;SystemClock.sleep(200) }
+    val bitmap=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+    if(bitmap!=null) {
+        file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
+        bitmap.recycle()
+        return
+    }
+    // 超大分辨率下两种位图接口都可能返回空，直接落盘 screencap 的 PNG 输出。
+    runCatching {
+        val descriptor=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("screencap -p")
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+            file.outputStream().use { output -> input.copyTo(output) }
+        }
+    }
+    assertTrue("截图失败：${file.name}",file.length()>0)
+}
 
 /** 持续重绘时主线程不会空闲，取证不能再向主线程同步请求。 */
 internal object DeviceEvidence {
@@ -90,14 +111,29 @@ internal fun <A:Activity> closeScenarioInternal(compose:ComposeTestRule,scenario
     try {
         mainThreadAccess(timeoutMs,"推进收尾帧"){compose.mainClock.advanceTimeBy(CLOSE_FRAME_BUDGET_MS)}
     }catch(error:Throwable){record(error)}
+    fun alivePages():List<Activity>{
+        val monitor=ActivityLifecycleMonitorRegistry.getInstance()
+        return listOf(Stage.RESUMED,Stage.STARTED,Stage.CREATED,Stage.PAUSED,Stage.STOPPED).flatMap{monitor.getActivitiesInStage(it)}.filter{activityClass.isInstance(it)}.distinct()
+    }
+    fun finishAlivePages()=mainThreadAccess(timeoutMs,"结束页面"){alivePages().filter{!it.isDestroyed&&!it.isFinishing}.forEach{it.finishAndRemoveTask()}}
     try {
-        val activities=mainThreadAccess(timeoutMs,"结束页面"){
-            val monitor=ActivityLifecycleMonitorRegistry.getInstance()
-            listOf(Stage.RESUMED,Stage.STARTED,Stage.CREATED,Stage.PAUSED,Stage.STOPPED).flatMap{monitor.getActivitiesInStage(it)}.filter{activityClass.isInstance(it)}.distinct().also{list->list.forEach{if(!it.isDestroyed)it.finish()}}
-        }
+        finishAlivePages()
         val started=SystemClock.elapsedRealtime()
-        while(!mainThreadAccess(timeoutMs,"确认页面销毁"){activities.all{it.isDestroyed}}){
-            if(SystemClock.elapsedRealtime()-started>=timeoutMs)throw AssertionError("等待页面销毁超过 $timeoutMs 毫秒；线程证据：${DeviceEvidence.dump("页面销毁",timeoutMs)}")
+        while(true){
+            // 配置变更会在 finish 之后重建页面；每轮重新收集并结束新实例，避免收尾一直等不到销毁。
+            val remaining=mainThreadAccess(timeoutMs,"确认页面销毁"){alivePages().filter{!it.isDestroyed}.also{list->list.filter{!it.isFinishing}.forEach{it.finishAndRemoveTask()}}}
+            if(remaining.isEmpty())break
+            val elapsed=SystemClock.elapsedRealtime()-started
+            if(elapsed>=timeoutMs){
+                val states=mainThreadAccess(timeoutMs,"读取页面状态"){
+                    val monitor=ActivityLifecycleMonitorRegistry.getInstance()
+                    alivePages().joinToString{page->
+                        val stage=listOf(Stage.RESUMED,Stage.STARTED,Stage.CREATED,Stage.PAUSED,Stage.STOPPED).firstOrNull{monitor.getActivitiesInStage(it).contains(page)}
+                        "${page.javaClass.simpleName}@${System.identityHashCode(page)} finishing=${page.isFinishing} changing=${page.isChangingConfigurations} destroyed=${page.isDestroyed} stage=$stage"
+                    }
+                }
+                throw AssertionError("等待页面销毁超过 $timeoutMs 毫秒；页面=$states；线程证据：${DeviceEvidence.dump("页面销毁",timeoutMs)}")
+            }
             SystemClock.sleep(10)
         }
     }catch(error:Throwable){record(error)}finally{

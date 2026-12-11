@@ -27,7 +27,7 @@ class SecondReviewDeviceTest {
         scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         compose.waitUntilEvidence(15000){compose.onAllNodesWithTag("banner").fetchSemanticsNodes().isNotEmpty()}
     }
-    @After fun cleanup(){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};File(dir,"second-requests-"+testName.methodName+".json").writeText(com.google.gson.Gson().toJson(backend.paths));closeScenario(compose,scenario);backend.close()}
+    @After fun cleanup(){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};File(dir,"second-requests-"+testName.methodName+".json").writeText(evidenceJson(backend.paths));closeScenario(compose,scenario);backend.close()}
     private fun menu(feed:Feed){compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag("profile-list").performScrollToNode(hasTestTag(WanTestTags.MENU+feed.name));compose.onNodeWithTag(WanTestTags.MENU+feed.name).performClick()}
     private fun requested(path:String){compose.waitUntilEvidence(15000){backend.paths.contains(path)};compose.waitForIdle()}
     private fun captures(name:String){for(theme in listOf("light","dark")){app.storage.updateSettings{it.copy(darkMode=theme)};compose.waitForIdle();android.os.SystemClock.sleep(300);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);assertTrue(device.takeScreenshot(File(dir,"second-$name-$theme.png")));device.dumpWindowHierarchy(File(dir,"second-$name-$theme.xml"))}}

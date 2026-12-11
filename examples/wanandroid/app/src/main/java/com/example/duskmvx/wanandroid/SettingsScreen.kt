@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
-import com.lzq.dawn.util.app.CleanUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -36,8 +35,8 @@ fun SettingsScreen(model: WanViewModel) {
         item {SettingSwitch("无图模式","停止列表图片与轮播图片请求",value.noImages,"images"){enabled->model.storage.updateSettings{it.copy(noImages=enabled)}}}
         item {SettingSwitch("首页显示置顶","收起的置顶分组仍可随时展开",value.showTop,"top"){enabled->model.storage.updateSettings{it.copy(showTop=enabled)}}}
         item {Text("正文字号 "+value.textZoom+"%");Slider(value.textZoom.toFloat(),{zoom->model.storage.previewTextZoom(zoom.toInt())},onValueChangeFinished={model.storage.persistSettings()},valueRange=100f..145f,steps=8,modifier=Modifier.testTag(WanTestTags.SETTINGS+"zoom"))}
-        item {MenuRow("清除缓存","当前占用 "+(cache/1024)+" KB",{model.action{withContext(Dispatchers.IO){check(CleanUtils.cleanInternalCache()){ "缓存清理失败，请重试" }};revision++;model.notice("缓存已清除")}},Modifier.testTag(WanTestTags.SETTINGS+"cache"))}
-        item {Text("暮光阅读 · Dawn 1.4.0\n接口：玩安卓开放接口\nCompose、AndroidX、Coil 等组件遵循各自开源许可。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+        item {MenuRow("清除缓存","当前占用 "+(cache/1024)+" KB",{model.action{withContext(Dispatchers.IO){check(cleanInternalCache(context)){ "缓存清理失败，请重试" }};revision++;model.notice("缓存已清除")}},Modifier.testTag(WanTestTags.SETTINGS+"cache"))}
+        item {Text("暮光阅读 · DuskMVX 2.0.0\n接口：玩安卓开放接口\nCompose、AndroidX、Coil 等组件遵循各自开源许可。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     }
     time?.let {field->val minute=if(field=="start")value.nightStart else value.nightEnd;val picker=rememberTimePickerState(minute/60,minute%60,true)
         VibrantTimePickerDialog({time=null},confirmButton={TextButton({val next=picker.hour*60+picker.minute;model.storage.updateSettings{if(field=="start")it.copy(nightStart=next)else it.copy(nightEnd=next)};time=null}){Text("确定")}},dismissButton={TextButton({time=null}){Text("取消")}}){TimePicker(picker)}

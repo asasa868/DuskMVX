@@ -1,72 +1,237 @@
+/**
+ * @projectName com.example.duskmvx.wanandroid.core
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/10
+ * @version 2.0.0
+ * @description: 业务错误与官方响应模型
+ *
+ * 错误分类只看框架结果与业务异常，不再引用已删除的 1.x 网络异常类型；
+ * 所有需要持久化或跨页面传递的模型统一使用 kotlinx.serialization 编译期序列化。
+ */
 package com.example.duskmvx.wanandroid.core
 
-import com.google.gson.JsonElement
-import com.google.gson.JsonParseException
-import com.lzq.dawn.network.error.DawnException
-import kotlinx.coroutines.CancellationException
-import retrofit2.HttpException
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonElement
 import java.io.IOException
 import java.io.InterruptedIOException
 
 /** 业务层可恢复错误，取消始终向上传播。 */
 sealed class WanFailure(message: String) : RuntimeException(message) {
+    /** 登录已失效，需要重新登录。 */
     data object LoginRequired : WanFailure("登录已失效，请重新登录")
+
+    /** 服务端明确的业务失败。 */
     data class Business(val code: Int, val detail: String) : WanFailure(detail.ifBlank { "操作失败，请重试" })
+
+    /** 服务器状态异常。 */
     data class Http(val code: Int) : WanFailure("服务器暂时不可用（$code）")
+
+    /** 网络不可用。 */
     data object Offline : WanFailure("网络连接不可用，请检查后重试")
+
+    /** 请求超时。 */
     data object Timeout : WanFailure("请求超时，请重试")
+
+    /** 响应结构变化或解码失败。 */
     data object Parse : WanFailure("响应结构已变化，请稍后重试")
 }
 
 /** 在页面恢复边界统一分类，不把取消转成失败。 */
 fun wanFailure(error: Throwable): WanFailure = when (error) {
-    is CancellationException -> throw error
+    is kotlinx.coroutines.CancellationException -> throw error
     is WanFailure -> error
-    is DawnException -> if (error.code == -1001) WanFailure.LoginRequired else WanFailure.Business(error.code, error.message.orEmpty())
-    is HttpException -> WanFailure.Http(error.code())
+    is SerializationException -> WanFailure.Parse
     is InterruptedIOException -> WanFailure.Timeout
-    is JsonParseException, is IllegalStateException, is NumberFormatException -> WanFailure.Parse
     is IOException -> WanFailure.Offline
+    is IllegalStateException, is NumberFormatException, is IllegalArgumentException -> WanFailure.Parse
     else -> WanFailure.Business(-1, error.message.orEmpty())
 }
 
 /** 官方响应信封的持久夹具模型；运行时由公开网络能力负责解包。 */
-data class WanEnvelope<T>(val data: T?, val errorCode: Int, val errorMsg: String?)
+@Serializable
+data class WanEnvelope<T>(val data: T? = null, val errorCode: Int = -1, val errorMsg: String? = null)
+
+/** 供测试直接构造信封序列化器。 */
+fun <T> wanEnvelopeSerializer(dataSerializer: KSerializer<T>) = WanEnvelope.serializer(dataSerializer)
+
 /** 服务端分页状态，起点由具体列表声明。 */
-data class PageBean<T>(val curPage: Int = 0, val datas: List<T> = emptyList(), val offset: Int = 0, val over: Boolean = true, val pageCount: Int = 0, val size: Int = 0, val total: Int = 0)
+@Serializable
+data class PageBean<T>(
+    val curPage: Int = 0,
+    val datas: List<T> = emptyList(),
+    val offset: Int = 0,
+    val over: Boolean = true,
+    val pageCount: Int = 0,
+    val size: Int = 0,
+    val total: Int = 0,
+)
+
 /** 首页轮播摘要。 */
-data class Banner(val id: Int = 0, val title: String = "", val desc: String = "", val imagePath: String = "", val url: String = "", val type: Int = 0, val order: Int = 0, val isVisible: Int = 1)
+@Serializable
+data class Banner(
+    val id: Int = 0,
+    val title: String = "",
+    val desc: String = "",
+    val imagePath: String = "",
+    val url: String = "",
+    val type: Int = 0,
+    val order: Int = 0,
+    val isVisible: Int = 1,
+)
+
 /** 轮播阅读入口，集中维护链接摘要的转换。 */
 fun Banner.readerArticle(): Article = Article.linkEntry(title, url)
+
 /** 热门搜索词。 */
+@Serializable
 data class HotKey(val id: Int = 0, val name: String = "", val link: String = "")
+
 /** 常用或收藏网站。 */
-data class Friend(val id: Int = 0, val name: String = "", val link: String = "", val icon: String = "", val category: String = "")
+@Serializable
+data class Friend(
+    val id: Int = 0,
+    val name: String = "",
+    val link: String = "",
+    val icon: String = "",
+    val category: String = "",
+)
+
 /** 体系、教程、专栏和路线共享的章节结构。 */
-data class Chapter(val id: Int = 0, val name: String = "", val parentChapterId: Int = 0, val children: List<Chapter>? = emptyList(), val articleList: List<Article>? = emptyList(), val cover: String? = "", val desc: String? = "", val lisense: String? = "", val lisenseLink: String? = "", val columnId: Int = 0, val subChapterId: Int = 0, val link: String? = "")
+@Serializable
+data class Chapter(
+    val id: Int = 0,
+    val name: String = "",
+    val parentChapterId: Int = 0,
+    val children: List<Chapter>? = emptyList(),
+    val articleList: List<Article>? = emptyList(),
+    val cover: String? = "",
+    val desc: String? = "",
+    val lisense: String? = "",
+    val lisenseLink: String? = "",
+    val columnId: Int = 0,
+    val subChapterId: Int = 0,
+    val link: String? = "",
+)
+
 /** 导航中的一组文章。 */
+@Serializable
 data class NaviGroup(val cid: Int = 0, val name: String = "", val articles: List<Article> = emptyList())
+
 /** 工具摘要。 */
-data class Tool(val id: Int = 0, val name: String = "", val link: String = "", val icon: String? = "", val desc: String? = "", val isNew: Int = 0)
+@Serializable
+data class Tool(
+    val id: Int = 0,
+    val name: String = "",
+    val link: String = "",
+    val icon: String? = "",
+    val desc: String? = "",
+    val isNew: Int = 0,
+)
+
 /** 公众号目录。 */
+@Serializable
 data class WxChapter(val id: Int = 0, val name: String = "")
+
 /** 待办实体，保留筛选和恢复所需字段。 */
-data class Todo(val id: Int = 0, val title: String = "", val content: String = "", val date: Long = 0, val dateStr: String = "", val status: Int = 0, val type: Int = 0, val priority: Int = 0, val userId: Int = 0, val completeDate: Long = 0)
+@Serializable
+data class Todo(
+    val id: Int = 0,
+    val title: String = "",
+    val content: String = "",
+    val date: Long = 0,
+    val dateStr: String = "",
+    val status: Int = 0,
+    val type: Int = 0,
+    val priority: Int = 0,
+    val userId: Int = 0,
+    val completeDate: Long = 0,
+)
+
 /** 用户积分摘要。 */
-data class CoinInfo(val coinCount: Int = 0, val level: Int = 0, val rank: String? = "", val userId: Int = 0, val username: String? = "")
+@Serializable
+data class CoinInfo(
+    val coinCount: Int = 0,
+    val level: Int = 0,
+    val rank: String? = "",
+    val userId: Int = 0,
+    val username: String? = "",
+)
+
 /** 积分变化记录。 */
-data class CoinRecord(val id: Int = 0, val coinCount: Int = 0, val reason: String? = "", val desc: String? = "", val userName: String? = "", val date: Long = 0)
+@Serializable
+data class CoinRecord(
+    val id: Int = 0,
+    val coinCount: Int = 0,
+    val reason: String? = "",
+    val desc: String? = "",
+    val userName: String? = "",
+    val date: Long = 0,
+)
+
 /** 用户公开信息，刻意不声明口令字段。 */
-data class User(val id: Int = 0, val nickname: String? = "", val username: String? = "", val email: String? = "", val publicName: String? = "", val admin: Boolean = false, val coinCount: Int = 0, val collectIds: List<Int>? = emptyList()) { val displayName get() = nickname.orEmpty().ifBlank { username.orEmpty() }.ifBlank { "读者" } }
+@Serializable
+data class User(
+    val id: Int = 0,
+    val nickname: String? = "",
+    val username: String? = "",
+    val email: String? = "",
+    val publicName: String? = "",
+    val admin: Boolean = false,
+    val coinCount: Int = 0,
+    val collectIds: List<Int>? = emptyList(),
+) {
+    /** 展示名优先昵称，其次用户名。 */
+    val displayName: String
+        get() = nickname.orEmpty().ifBlank { username.orEmpty() }.ifBlank { "读者" }
+}
+
 /** 个人页联合响应。 */
+@Serializable
 data class UserInfo(val coinInfo: CoinInfo = CoinInfo(), val userInfo: User = User())
+
 /** 分享响应包含积分头部和文章分页。 */
+@Serializable
 data class SharePage(val coinInfo: CoinInfo = CoinInfo(), val shareArticles: PageBean<Article> = PageBean())
+
 /** 站内消息。 */
-data class Message(val id: Int = 0, val title: String? = "", val content: String? = "", val niceDate: String? = "", val tagName: String? = "", val fullLink: String? = "", val userId: Int = 0)
+@Serializable
+data class Message(
+    val id: Int = 0,
+    val title: String? = "",
+    val content: String? = "",
+    val niceDate: String? = "",
+    val tagName: String? = "",
+    val fullLink: String? = "",
+    val userId: Int = 0,
+)
+
 /** 问答评论支持递归回复。 */
-data class Comment(val id: Int = 0, val content: String? = "", val contentMd: String? = "", val niceDate: String? = "", val userName: String? = "", val zan: Int = 0, val replyComments: List<Comment>? = emptyList(), val rootCommentId: Int = 0)
+@Serializable
+data class Comment(
+    val id: Int = 0,
+    val content: String? = "",
+    val contentMd: String? = "",
+    val niceDate: String? = "",
+    val userName: String? = "",
+    val zan: Int = 0,
+    val replyComments: List<Comment>? = emptyList(),
+    val rootCommentId: Int = 0,
+)
+
 /** 鸿蒙首页中的三组章节。 */
-data class Harmony(val links: Chapter = Chapter(), val open_sources: Chapter = Chapter(), val tools: Chapter = Chapter())
+@Serializable
+data class Harmony(
+    val links: Chapter = Chapter(),
+    @SerialName("open_sources") val openSources: Chapter = Chapter(),
+    val tools: Chapter = Chapter(),
+)
+
 /** 构件结果保留原始版本结构，兼容字符串与对象两种版本条目。 */
-data class MavenArtifact(val groupName: String = "", val artifactMap: Map<String, JsonElement> = emptyMap())
+@Serializable
+data class MavenArtifact(
+    val groupName: String = "",
+    val artifactMap: Map<String, JsonElement> = emptyMap(),
+)

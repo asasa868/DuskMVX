@@ -19,7 +19,7 @@ class ReviewDeviceTest {
     private val instrumentation=InstrumentationRegistry.getInstrumentation()
     private val app get()=instrumentation.targetContext.applicationContext as WanApplication
     private val device=UiDevice.getInstance(instrumentation)
-    private fun capture(name:String){compose.waitForIdle();android.os.SystemClock.sleep(500);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};assertTrue(device.takeScreenshot(File(dir,"$name.png")));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
+    private fun capture(name:String){compose.waitForIdle();android.os.SystemClock.sleep(500);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     @Test fun bannerFailureCanRetryAndNoImageModeStopsRequests(){
         MockWanServer().use{backend->
             backend.imageFail.set(true);app.storage.saveUser(User());app.cookies.clear();app.storage.updateSettings{WanSettings(darkMode="light")}

@@ -29,7 +29,7 @@ class FifthReviewDeviceTest {
     }
     @After fun cleanup(){
         val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()}
-        File(dir,"fifth-requests-"+testName.methodName+".json").writeText(com.google.gson.Gson().toJson(backend.paths))
+        File(dir,"fifth-requests-"+testName.methodName+".json").writeText(evidenceJson(backend.paths))
         closeScenario(compose,scenario);backend.close()
     }
     private fun count(path:String)=backend.paths.count{it.substringBefore('?')==path}
