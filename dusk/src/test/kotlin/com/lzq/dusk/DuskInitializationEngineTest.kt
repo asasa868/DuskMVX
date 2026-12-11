@@ -29,6 +29,7 @@ import com.lzq.dusk.support.TestConfig
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -392,6 +393,11 @@ class DuskInitializationEngineTest {
         val mainOnly = RecordingPlugin("mainOnly", log = log)
         val everyProcess = RecordingPlugin("everyProcess", processPolicy = ProcessPolicy.ALL, log = log)
 
+        val config = CorePlugin.createConfig()
+        config.processNameProvider = { "com.lzq.dusk:remote" }
+        assertEquals("com.lzq.dusk:remote", CorePlugin.resolveProcessName(application, config))
+        assertNotEquals(application.packageName, CorePlugin.resolveProcessName(application, config))
+
         val snapshot = DuskMVX.initialize(application) {
             autoInstallDefaults = false
             install(CorePlugin) { processNameProvider = { "com.lzq.dusk:remote" } }
@@ -403,6 +409,36 @@ class DuskInitializationEngineTest {
         assertEquals(PluginInstallState.SKIPPED_PROCESS, snapshot.plugins.getValue(BuiltInPluginIds.CORE).state)
         assertEquals(PluginInstallState.INSTALLED, snapshot.plugins.getValue("everyProcess").state)
         assertEquals(listOf("install:everyProcess"), log)
+    }
+
+    @Test
+    fun processNameFallsBackToPackageNameWhenCmdlineIsForeign() {
+        // Linux CI 上 /proc/self/cmdline 存在，但内容是测试 JVM 的启动路径；
+        // 它不属于本应用，必须回退为包名（主进程），否则默认插件会被整体跳过。
+        assertEquals(application.packageName, CorePlugin.resolveProcessName(application, null))
+        assertEquals(
+            application.packageName,
+            CorePlugin.resolveProcessName(application, CorePlugin.createConfig()),
+        )
+    }
+
+    @Test
+    fun processNamePrefersHostProvider() {
+        val config = CorePlugin.createConfig()
+        config.processNameProvider = { "host-injected-process" }
+
+        assertEquals("host-injected-process", CorePlugin.resolveProcessName(application, config))
+    }
+
+    @Test
+    fun ownProcessNameAcceptsOnlyPackageNameOrSubProcessSuffix() {
+        val packageName = application.packageName
+
+        assertTrue(CorePlugin.isOwnProcessName(packageName, packageName))
+        assertTrue(CorePlugin.isOwnProcessName(packageName, "$packageName:push"))
+        assertFalse(CorePlugin.isOwnProcessName(packageName, "$packageName.other"))
+        assertFalse(CorePlugin.isOwnProcessName(packageName, "com.other.app"))
+        assertFalse(CorePlugin.isOwnProcessName(packageName, "/opt/java/bin/java"))
     }
 
     @Test

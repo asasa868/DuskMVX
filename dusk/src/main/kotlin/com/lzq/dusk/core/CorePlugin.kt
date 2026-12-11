@@ -93,13 +93,25 @@ object CorePlugin : DuskPlugin<CoreConfig> {
     /**
      * 读取当前进程名。
      *
-     * 优先使用宿主注入的读取方式；否则读取 `/proc/self/cmdline`，
-     * 该文件在测试运行时可能不存在，读取失败时退化为应用包名（即主进程）。
+     * 优先使用宿主注入的读取方式；否则读取 `/proc/self/cmdline`，并且只有读到的值
+     * 确实属于本应用进程时才采信，否则退化为应用包名（即主进程）。
+     *
+     * 之所以要给 `/proc` 的结果加归属校验：JVM 单元测试与非 Android 宿主环境里
+     * `/proc/self/cmdline` 依然存在，但内容是宿主进程（如 Gradle 测试 JVM 的启动路径），
+     * 它既不是应用包名也不是应用子进程名，直接采信会把主进程误判为子进程，
+     * 导致所有 `MAIN_ONLY` 插件被跳过。Android 上本应用进程名必为包名或
+     * 「包名:后缀」，因此这两条判断足以区分。
      */
     internal fun resolveProcessName(application: Application, config: CoreConfig?): String {
         config?.processNameProvider?.let { return it(application) }
-        return readProcessNameFromCmdline() ?: application.packageName
+        val packageName = application.packageName
+        val candidate = readProcessNameFromCmdline()
+        return if (candidate != null && isOwnProcessName(packageName, candidate)) candidate else packageName
     }
+
+    /** 判断进程名是否属于本应用：等于包名，或符合「包名:后缀」的私有子进程命名。 */
+    internal fun isOwnProcessName(packageName: String, candidate: String): Boolean =
+        candidate == packageName || candidate.startsWith("$packageName:")
 
     /** 通过 `/proc/self/cmdline` 读取进程名，读取失败时返回空值。 */
     internal fun readProcessNameFromCmdline(): String? = runCatching {
