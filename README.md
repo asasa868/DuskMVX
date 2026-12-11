@@ -2,7 +2,7 @@
 
 [![](https://jitpack.io/v/asasa868/DuskMVX.svg)](https://jitpack.io/#asasa868/DuskMVX)
 
-DuskMVX 2.0.0 是面向 Android 的 Compose + Kotlin + 协程开发框架。整个框架只发布一个制品 `com.github.asasa868:DuskMVX`，页面以多 Activity + Compose 组织，初始化采用插件式装配：内置插件默认全部添加并使用安全默认值，宿主只覆写需要调整的部分。
+DuskMVX 2.1 是面向 Android 的 Compose + Kotlin + 协程开发框架（**2.1.0 开发中**，当前公开版本仍为 2.0.0）。整个框架只发布一个制品 `com.github.asasa868:DuskMVX`，页面以多 Activity + Compose 组织，初始化采用插件式装配：内置插件默认全部添加并使用安全默认值，宿主只覆写需要调整的部分。2.1 新增离线优先资源、指数退避重试、多来源功能开关、应用内安全更新与后台下载 / 离线队列，公开包按能力子域重排。
 
 - 包名 `com.lzq.dusk.*`，最低系统 API 26。
 - 一次接入即获得初始化、日志、崩溃、网络、存储、WebView 六类内置能力，不需要 KSP、注解处理器或模块代理。
@@ -13,6 +13,9 @@ DuskMVX 2.0.0 是面向 Android 的 Compose + Kotlin + 协程开发框架。整�
 | 能力域 | 主要内容 |
 | --- | --- |
 | core | `DuskApplication` 单层应用入口与 `DuskMVX.initialize`；`DuskConfiguration.Builder` 的 `install` / `replace` / `disable`；`InitStage` 两阶段与 `ProcessPolicy`；`Dusk.snapshot()` 脱敏初始化快照；零反射容器 `DuskDI`；不可变状态 + 一次性效果的 `DuskViewModel`；`PageController` / `PageListController`；强类型页面契约 `DuskActivityContract`；`PermissionRequester`、`NetworkMonitor`、可注入 `DuskClock` |
+| core · 2.1 | `OfflineFirstResource` 离线优先三策略 + TTL + 单飞刷新；指数退避 `RetryPolicy`；四级优先级的 `FeatureFlags`；`Dusk.toast` 与 `toastEnabled` 闭环 |
+| update · 2.1 | `DuskUpdate.updater(source)` 与 `DuskUpdater`：查询、OkHttp 下载、SHA-256 / 包名 / `versionCode` 三重校验、FileProvider 安装；宿主声明 `REQUEST_INSTALL_PACKAGES` |
+| work · 2.1 | `WorkPlugin` 与 `DuskWork`：断点续传下载、离线写队列（幂等键去重、指数退避、恢复网络重放）、前台服务进度通知；WorkManager 按需初始化 |
 | network | 组合式 `DuskNetwork` 与 `DuskNetwork.Builder`；信封声明 `DuskEnvelopeFields`；结果分类 `Success` / `ApiFailure` / `NetworkFailure` / `SerializationFailure`；kotlinx.serialization；`DuskSseClient`、`DuskWebSocketClient`、`DuskFileTransfer`、并发单飞刷新的 `DuskTokenAuthenticator` |
 | storage | `KeyValueStore` 契约；`DataStoreKeyValueStore`；基于 Google Tink AEAD 的 `EncryptedKeyValueStore` 与加密 Cookie 会话；Room 经 `DuskStorageRuntime` 注册，Release 强制禁止主线程查询；实例首次取用时才创建 |
 | compose | `DuskComposeActivity` 与全局浮层宿主 `DuskOverlayHost`；`Dusk.snackbar` / `dialog` / `showLoading` 统一投递，`Dusk.toast` 提供系统 Toast 兜底（无浮层订阅者时 `Dusk.snackbar` 自动降级）；`DuskAppTheme`；主题模式与逐应用语言走 `Dusk.themeMode` / `Dusk.setLocale`；`DuskScreenHost` 统一生命周期收集、效果消费与曝光去重 |
@@ -134,6 +137,11 @@ override fun content() {
 | Room | `DuskStorageRuntime.roomBuilder` / `configureRoom` | [暮光阅读](examples/wanandroid/) |
 | WebView | `DuskSafeWebView`、`DuskWebViewPolicy`、`DuskJsBridge` | [暮光阅读](examples/wanandroid/) |
 | 权限与网络状态 | `PermissionRequester`、`NetworkMonitor`、`Dusk.isConnected` | [暮光阅读](examples/wanandroid/) |
+| 离线优先与重试 | `OfflineFirstResource`、`RetryPolicy` | [2.1 离线优先 §1–2](docs/dusk-2.1-offline-first.zh-CN.md#1-离线优先资源-offlinefirstresource) |
+| 功能开关 | `FeatureFlags`、`FeatureFlagStore`、`KeyValueStoreFeatureFlagStore` | [2.1 离线优先 §3](docs/dusk-2.1-offline-first.zh-CN.md#3-功能开关-featureflags) |
+| 应用内更新 | `DuskUpdate`、`DuskUpdater`、`DuskUpdateSource` | [2.1 离线优先 §4](docs/dusk-2.1-offline-first.zh-CN.md#4-应用内更新) |
+| 后台下载与离线队列 | `DuskWork`、`WorkPlugin`、`DuskOperationHandler` | [2.1 离线优先 §5](docs/dusk-2.1-offline-first.zh-CN.md#5-后台任务-comlzqduskwork) |
+| 系统 Toast 兜底 | `Dusk.toast`、`CorePlugin.toastEnabled` | [README 特性](#特性)、[2.1 离线优先 §3](docs/dusk-2.1-offline-first.zh-CN.md#3-功能开关-featureflags) |
 | 测试基座 | `DuskTestHarness`、`DuskEventRecorder` 与各 `Fake*` | [快速入门 §7](docs/dusk-2.0-quick-start.zh-CN.md#7-junit-4--junit-5-测试基座) |
 
 ## 示例应用
@@ -186,6 +194,8 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
+| [2.1 离线优先、应用内更新与后台任务](docs/dusk-2.1-offline-first.zh-CN.md) | `OfflineFirstResource` 三策略、`RetryPolicy`、`FeatureFlags`、`DuskUpdate` / `DuskUpdater`、`DuskWork` 下载与离线队列、WorkManager 按需初始化 |
+| [2.0 → 2.1 升级指南](docs/dusk-2.1-upgrade-from-2.0.zh-CN.md) | 新增能力、行为变化、包结构重排全量对照表、POM 新增依赖、WorkManager 迁移与回退 2.0.0 |
 | [2.0 快速入门](docs/dusk-2.0-quick-start.zh-CN.md) | 零配置启动、App Startup 协作、Coil 3、单飞刷新、进程恢复、DuskDI 与 JUnit 4/5 测试基座 |
 | [1.7 → 2.0 迁移对照表](docs/dusk-2.0-migration-from-1.7.zh-CN.md) | 按模块逐项列出 1.x 用法、2.0 用法与差异原因 |
 | [从 2.0 回退到 1.7.0](docs/dusk-2.0-rollback-to-1.7.zh-CN.md) | 坐标切换、依赖与 API 回退、残留清理与回退后验证 |

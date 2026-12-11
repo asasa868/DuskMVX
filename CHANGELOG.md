@@ -1,6 +1,43 @@
 # Changelog
 
-当前公开版本为 2.0.0，于 2026-12-11 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.0.0`（JitPack）。1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
+当前公开版本为 2.0.0，于 2026-12-11 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.0.0`（JitPack）。2.1.0 开发中，尚未发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
+
+## 2.1.0 — 开发中（2026-12-11）
+
+> 2.1 是源码级不兼容的次版本：公开包按能力子域重排，168 个公开类型的 FQCN 变化（只移动，不改类名与成员签名）。升级按[2.0 → 2.1 升级指南](docs/dusk-2.1-upgrade-from-2.0.zh-CN.md)批量替换 import；新能力用法见[2.1 离线优先、应用内更新与后台任务](docs/dusk-2.1-offline-first.zh-CN.md)。
+
+### 状态
+
+- 开发中，未发布。`PUBLISH_VERSION` 保持 `2.0.0`，`DuskVersion.CURRENT` 仍为 `2.0.0`；M6 发布时同步升为 `2.1.0`。
+- 制品与坐标不变，仍是唯一制品 `com.github.asasa868:DuskMVX`。
+
+### 新增能力
+
+- core：`OfflineFirstResource` 离线优先单资源加载器（`CACHE_FIRST` / `NETWORK_FIRST` / `STALE_WHILE_REVALIDATE` 三策略、TTL、单飞刷新、错误回退与缓存异常隔离）；`RetryPolicy` 指数退避与抖动（取消穿透、构造期 fail-fast、可重试判定）；`FeatureFlags` 多来源功能开关（调试覆盖 > 远端 > 本地缓存 > 默认值）。
+- storage：新增 `KeyValueStoreFeatureFlagStore`，把开关快照整体编码为单键 JSON，`core` 仍不反向依赖存储实现。
+- update：新增应用内更新契约与安全安装器 `DuskUpdate.updater(source)` / `DuskUpdater` / `DuskUpdateInfo` / `DuskUpdateSource` / `DuskUpdateDownloader` / `DuskUpdateException`；强制 SHA-256、包名与 `versionCode` 三重校验，失败删除文件并按 `DuskUpdateError` 分类；库清单内置 FileProvider（`${applicationId}.dusk.update`）。
+- network：新增 `DuskOkHttpUpdateDownloader`，默认下载器复用网络插件冻结的 `OkHttpClient`。
+- work：新增 `com.lzq.dusk.work` 能力包与 `WorkPlugin`：`DuskWork.enqueueDownload` 断点续传下载（`Range` + `.part` + 可选 SHA-256）、`DuskWork.enqueueOperation` + `DuskOperationHandler` 离线写队列（幂等键去重、指数退避、恢复网络重放）、`pendingOperations` 队列快照、前台服务 `dataSync` 进度通知。
+- compose：新增 `Dusk.toast(message, long)`；`Dusk.snackbar` 在没有浮层订阅者且 `toastEnabled = true` 时自动降级为系统 Toast。
+
+### 行为变化
+
+- 公开包按能力子域重排：`core.di` / `core.plugin` / `core.plugin.builtin` / `core.state` / `core.system` / `core.ui` / `core.util` / `core.update`、`network.http` / `network.stream` / `network.transfer`、`storage.keyvalue` / `storage.crypto` / `storage.room` / `storage.plugin`、`compose.activity` / `compose.overlay` / `compose.screen` / `compose.theme`、`webview.core` / `webview.bridge` / `webview.tabs`、`testing.fakes` / `testing.harness`。根包 `com.lzq.dusk` 的门面与 `DuskApplication` 不变。
+- `DuskUpdater` 的 `downloader` 为必填参数；便捷入口 `DuskUpdate.updater(source)` 自动装配 OkHttp 下载器与 `cacheDir/dusk-update` 暂存目录。
+- WorkManager 改为按需初始化：库清单移除 `androidx.work.impl.WorkManagerInitializer`，`Work` 插件安装期零 `WorkManager` 实例；宿主实现 `Configuration.Provider` 时框架自动让位。
+- 库清单新增合并项：`FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_DATA_SYNC` 权限、FileProvider、`SystemForegroundService` 的 `dataSync` 服务类型。
+- POM 新增 `api` 依赖 `androidx.work:work-runtime-ktx:2.12.0`，对消费端可见。
+
+### 弃用与删除
+
+- 2.1 开发期内短暂存在的 JDK `HttpURLConnection` 下载器 `HttpUrlConnectionUpdateDownloader` 已删除，默认与唯一内置实现为 `DuskOkHttpUpdateDownloader`。该类型从未出现在 2.0 公开 API 中，不构成 2.0 → 2.1 的 ABI 破坏。
+- 删除 2.0 的公开类型：无（除包重排外）。
+
+### 示例与文档
+
+- 暮光阅读示例接入离线阅读与断网收藏队列：正文缓存走 `OfflineFirstResource`（24h TTL），收藏走 `DuskWork.enqueueOperation`，并新增离线阅读功能开关与断网设备用例。
+- 新增 2.1 中文文档：[离线优先、应用内更新与后台任务](docs/dusk-2.1-offline-first.zh-CN.md)、[2.0 → 2.1 升级指南](docs/dusk-2.1-upgrade-from-2.0.zh-CN.md)；代码块同源绑定到新增的外部消费夹具 `scripts/fixtures/consumer-2.1`。
+- `scripts/doc_snippets.py` 的受管文档清单纳入两篇 2.1 文档；持续集成的 consumer 作业同时编译并校验 2.0 与 2.1 两个夹具。
 
 ## 2.0.0 — 2026-12-11
 
