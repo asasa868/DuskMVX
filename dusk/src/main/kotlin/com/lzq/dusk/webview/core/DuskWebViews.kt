@@ -76,7 +76,21 @@ object DuskWebViews {
         val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         applySettings(webView, settings, policy, systemDark)
-        webView.webViewClient = createClient(policy, onRenderProcessGone, onPageStarted, onPageFinished, onPageError)
+        // JS 桥运行在独立线程，不能直接读 WebView；页面地址在主线程回调里缓存后共享。
+        val pageUrl = PageUrl()
+        webView.webViewClient = createClient(
+            policy,
+            onRenderProcessGone,
+            onPageStarted = { url ->
+                pageUrl.value = url
+                onPageStarted?.invoke()
+            },
+            onPageFinished = { url ->
+                pageUrl.value = url
+                onPageFinished?.invoke()
+            },
+            onPageError = onPageError,
+        )
         webView.webChromeClient = createChromeClient(hooks)
         hooks.download?.let { handler ->
             webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, contentLength ->
@@ -86,7 +100,7 @@ object DuskWebViews {
             }
         }
         if (jsBridge != null) {
-            webView.addJavascriptInterface(DuskJsInterface(webView, jsBridge), JS_INTERFACE_NAME)
+            webView.addJavascriptInterface(DuskJsInterface(pageUrl, jsBridge), JS_INTERFACE_NAME)
         }
         return webView
     }
@@ -141,8 +155,8 @@ object DuskWebViews {
     private fun createClient(
         policy: DuskWebViewPolicy,
         onRenderProcessGone: (() -> Unit)?,
-        onPageStarted: (() -> Unit)?,
-        onPageFinished: (() -> Unit)?,
+        onPageStarted: ((String?) -> Unit)?,
+        onPageFinished: ((String?) -> Unit)?,
         onPageError: ((String) -> Unit)?,
     ): WebViewClient = object : WebViewClient() {
         private val handler = Handler(Looper.getMainLooper())
@@ -179,14 +193,14 @@ object DuskWebViews {
                 view.loadUrl(DuskWebViewController.BLANK_PAGE)
                 return
             }
-            onPageStarted?.invoke()
+            onPageStarted?.invoke(url)
             scheduleTimeout(view)
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
             super.onPageFinished(view, url)
             cancelTimeout()
-            onPageFinished?.invoke()
+            onPageFinished?.invoke(url)
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -245,13 +259,28 @@ object DuskWebViews {
     /** JS 接口名称。 */
     const val JS_INTERFACE_NAME: String = "DuskNative"
 
+    /** 主线程写入、JS 桥线程读取的当前页面地址。 */
+    private class PageUrl {
+        @Volatile
+        var value: String? = null
+    }
+
     private class DuskJsInterface(
-        private val webView: WebView,
+        private val pageUrl: PageUrl,
         private val bridge: DuskJsBridge,
     ) {
+        private val main = Handler(Looper.getMainLooper())
+
         @JavascriptInterface
         fun postMessage(raw: String) {
-            bridge.onMessage(DuskJsBridge.normalizeOrigin(webView.url.orEmpty()), raw)
+            // WebView 的方法只允许主线程调用，这里只读主线程缓存的地址判断来源。
+            val origin = DuskJsBridge.normalizeOrigin(pageUrl.value.orEmpty())
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                bridge.onMessage(origin, raw)
+            } else {
+                // 处理器会操作导航栈与界面状态，统一切回主线程执行。
+                main.post { bridge.onMessage(origin, raw) }
+            }
         }
     }
 }
