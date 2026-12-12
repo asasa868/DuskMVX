@@ -1,15 +1,16 @@
 # Changelog
 
-当前公开版本为 2.3.0，于 2026-12-12 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.3.0`（JitPack）；2.3.1 处于发布流程中，尚未发布。2.2.0 于 2026-12-12 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
+当前公开版本为 2.3.1，于 2026-12-12 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.3.1`（JitPack）。2.3.0 与 2.2.0 于 2026-12-12 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
 
-## 2.3.1 — 2026-12-12（正式发布流程中）
+## 2.3.1 — 2026-12-12
 
-> 2.3.1 是 2.3.0 的补丁版本：公开 API 零删除、零改名（`duskApiCheck` 基线不变），只刷新依赖并修复评审发现的 20 项缺陷。当前公开坐标仍为 `com.github.asasa868:DuskMVX:2.3.0`，2.3.1 尚未打标签、尚未发布。
+> 2.3.1 是 2.3.0 的补丁版本：公开 API 零删除、零改名（`duskApiCheck` 基线不变），只刷新依赖并修复评审发现的 19 项缺陷（评审清单中 Room 的 Builder 参数一项被重复提出，只计一次）。公开坐标 `com.github.asasa868:DuskMVX:2.3.1`（JitPack）。
 
 ### 状态
 
-- 发布流程中：四处版本入口已切换到 `2.3.1`，未创建标签，也未触发发布工作流。
-- 验证：`:dusk` 单测（523 用例，0 失败 0 错误，2 例仅 POSIX 的 FileProvider Uri 用例按设计跳过并在 macOS 本机补跑通过）、Lint（0 错误）、BCV、包边界（169 个源码文件）、`buildSrc:test`、`assembleRelease`；`verifyCandidate` Maven（25 个文件）与 JitPack（20 个文件）两形态；examples 本地复合构建 Debug + R8 Release；文档同源校验（14 份文档，漂移 0、断链 0）与发布脚本测试。
+- 已发布：2026-12-12（UTC 2026-12-12T16:29:35Z，北京时间 2026-12-13 00:29），标签 `2.3.1` 指向提交 `d483513`；GitHub Release 已发布（非草稿、非预发布），JitPack 构建通过，公开 AAR 与 `-sources.jar` 与 Release 附件逐字节一致。
+- 发布验证：同提交 `d483513` 的发布运行 [48994890483](https://github.com/asasa868/DuskMVX/actions/runs/48994890483) 成功，候选作业覆盖唯一制品编译 / 单测 / Lint / 包边界 / 接口基线、examples、Android 17（API 37.2）设备回归与 `consumer-2.3` 外部消费夹具。
+- 发布前验证（本工作树）：`:dusk` 单测（523 用例，0 失败 0 错误，2 例仅 POSIX 的 FileProvider Uri 用例按设计跳过并在 macOS 本机补跑通过）、Lint（0 错误）、BCV、包边界（169 个源码文件）、`buildSrc:test`、`assembleRelease`；`verifyCandidate` Maven（25 个文件）与 JitPack（20 个文件）两形态；examples 本地复合构建 Debug + R8 Release；文档同源校验（14 份文档，漂移 0、断链 0）与发布脚本测试。
 - 设备回归：Android 8.0 / 14 / 17（API 26 / 34 / 37）三台标准模拟器各 20 个套件共 98 条用例零失败、零错误、零跳过。
 - 专项真机验证：API 35 上两个本地端口构造跨域 iframe 调用 JS 桥被拒（修复前 iframe 消息会进入桥）、`chrome://crash` 真实杀掉渲染进程后旧实例脱离视图树且重建实例可继续加载；API 26 上同一 iframe 用例验证老内核的 token 兜底通道（子框架拿得到原生对象但消息被拒）。
 
@@ -22,6 +23,8 @@
 - 示例：uiautomator 2.3.0 → 2.4.1、Coil3 3.6.3 → 3.7.0；Gradle Wrapper 9.9.2 → 9.9.4（发行包 SHA-256 校验通过）。
 
 ### 缺陷修复
+
+> 评审清单共 20 条；其中 Room 的 `allowMainThreadQueries` / `fallbackToDestructiveMigration` / `autoCloseTimeoutMillis` 一项在第二批被重复提出（第一批已修复），去重后实际修复 19 项。
 
 #### P1
 

@@ -152,12 +152,14 @@ python3 scripts/release_gate.py central \
 - 变更范围与升级要点见[2.2 → 2.3 升级指南](dusk-2.3-upgrade-from-2.2.zh-CN.md)：新增 `com.lzq.dusk.media` 播放套件与 `com.lzq.dusk.camera` 相机套件，`navigation` / `auth` / `media` / `work` / `camera` 五个能力包按功能拆分子包（119 条类型 + 6 条顶层函数 FQCN 变更，详见[2.2 → 2.3 包结构映射](dusk-2.3-package-mapping.zh-CN.md)）。用法见[2.3 媒体播放与相机能力](dusk-2.3-media-camera.zh-CN.md)。
 - 暮光阅读默认依赖已回填公开 `2.3.0`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
-### 2.3.1 — 2026-12-12（发布流程中）
+### 2.3.1 — 2026-12-12
 
-- 版本入口已切换到 `2.3.1`（`gradle.properties` 的 `PUBLISH_VERSION`、`DuskVersion.CURRENT`、`ProjectConfigs.versionName`、`consumer-2.3` 夹具），尚未打标签，也未触发发布工作流。
-- 待发布内容：依赖刷新（Kotlin 2.5.0 / KSP 2.3.15 / Compose BOM 2026.12.00 / serialization 1.13.0 / webkit 1.18.0 / Retrofit 3.0.0 / Tink 1.24.0 / Gradle 9.9.4）与 20 项缺陷修复（P1 7 项、P2 12 项、P3 1 项，含 1 项重复项复核），详见 [CHANGELOG](../CHANGELOG.md)。
-- 发布前已在本工作树通过：`:dusk` 单测（511 用例）、Lint、BCV、包边界、`buildSrc:test`、`verifyCandidate` 双形态、examples 本地复合构建 Debug + R8、文档同源校验与发布脚本测试；Android 8.0 / 14 / 17 三台标准模拟器各 20 个套件共 98 条用例零失败零错误零跳过。
-- 收尾待办：发布成功后回填 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`、更新 CHANGELOG「状态」与[渠道记录](#六渠道记录)。
+- 公开坐标 `com.github.asasa868:DuskMVX:2.3.1`（JitPack，唯一制品不变）；发布于 2026-12-12T16:29:35Z（北京时间 2026-12-13 00:29），标签 `2.3.1` 指向提交 `d483513d14b0b5c0a53e1f649f6998c57d112d24`；GitHub Release 已发布（非草稿、非预发布）。
+- 发布前以同提交候选通过发布工作流的候选作业：唯一制品编译、单测、Lint、包边界与接口基线，示例 Debug / R8 / 单测，Android 17（API 37.2）设备回归，`consumer-2.3` 外部消费夹具（运行 [48994890483](https://github.com/asasa868/DuskMVX/actions/runs/48994890483)）。
+- 公开 `Dusk-2.3.1.aar` 1189679 字节，SHA-256 `b0f55d2d1cdb776d5e2db68edc7688e02e76505371eb24369000693df57c08bf`；`Dusk-2.3.1-sources.jar` 282654 字节，SHA-256 `c44d18719e74c680932b2721288145f338b3036188df88bac33f8c652453b5c7`；二者与 JitPack 逐字节一致；JitPack 服务端不提供 `.module`（HTTP 404），消费端回退到 POM；POM 49 条直接依赖与候选一致（JitPack 将 POM 坐标改写为 `io.github.asasa868:Dusk`，属预期）。Release 附件归档 `Dusk-2.3.1.module`（15619 字节）与 `Dusk-2.3.1.pom`（11208 字节）。
+- 标签一次创建成功，未走恢复流程。
+- 变更范围：12 项依赖刷新（Kotlin 2.5.0、KSP 2.3.15、Compose BOM 2026.12.00、kotlinx-serialization 1.13.0、Tink 1.24.0、androidx-webkit 1.18.0、androidx-browser 1.10.0、Retrofit 3.0.0、Hilt 2.61、uiautomator 2.4.1、Coil3 3.7.0、Gradle 9.9.4）与 19 项缺陷修复（P1 7 项、P2 11 项、P3 1 项；评审清单中 Room 的 Builder 参数一项被重复提出，只计一次），详见 [CHANGELOG](../CHANGELOG.md)。
+- 暮光阅读默认依赖已回填公开 `2.3.1`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
 ### 2.0.0-rc01 — 2026-12-11
 

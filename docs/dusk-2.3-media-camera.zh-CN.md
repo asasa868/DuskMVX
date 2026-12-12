@@ -1,6 +1,6 @@
 # DuskMVX 2.3 媒体播放与相机能力
 
-> **适用版本**：2.3（`2.3.0`，已发布；`2.3.1` 处于发布流程中，公开坐标仍为 `2.3.0`）。当前公开稳定坐标为 `com.github.asasa868:DuskMVX:2.3.0`，命名空间 `com.lzq.dusk`。升级与包重排对照见[从 2.2 升级到 2.3](dusk-2.3-upgrade-from-2.2.zh-CN.md)与[2.2 → 2.3 包结构映射](dusk-2.3-package-mapping.zh-CN.md)。
+> **适用版本**：2.3（`2.3.1`，已发布）。当前公开稳定坐标为 `com.github.asasa868:DuskMVX:2.3.1`，命名空间 `com.lzq.dusk`。升级与包重排对照见[从 2.2 升级到 2.3](dusk-2.3-upgrade-from-2.2.zh-CN.md)与[2.2 → 2.3 包结构映射](dusk-2.3-package-mapping.zh-CN.md)。
 >
 > 本文所有 Kotlin 代码块都同源绑定到可编译的[外部消费夹具](../scripts/fixtures/consumer-2.3/)，由 `python3 scripts/doc_snippets.py --check` 在持续集成中校验；手动修改文档代码块会直接失败。
 
