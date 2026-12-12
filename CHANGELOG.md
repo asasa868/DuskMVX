@@ -1,6 +1,61 @@
 # Changelog
 
-当前公开版本为 2.3.0，于 2026-12-12 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.3.0`（JitPack）。2.2.0 于 2026-12-12 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
+当前公开版本为 2.3.0，于 2026-12-12 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.3.0`（JitPack）；2.3.1 处于发布流程中，尚未发布。2.2.0 于 2026-12-12 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
+
+## 2.3.1 — 2026-12-12（正式发布流程中）
+
+> 2.3.1 是 2.3.0 的补丁版本：公开 API 零删除、零改名（`duskApiCheck` 基线不变），只刷新依赖并修复评审发现的 20 项缺陷。当前公开坐标仍为 `com.github.asasa868:DuskMVX:2.3.0`，2.3.1 尚未打标签、尚未发布。
+
+### 状态
+
+- 发布流程中：四处版本入口已切换到 `2.3.1`，未创建标签，也未触发发布工作流。
+- 验证：`:dusk` 单测（511 用例，0 失败 0 错误，2 例仅 POSIX 的 FileProvider Uri 用例按设计跳过并在 macOS 本机补跑通过）、Lint（0 错误）、BCV、包边界（169 个源码文件）、`buildSrc:test`、`assembleRelease`；`verifyCandidate` Maven（25 个文件）与 JitPack（20 个文件）两形态；examples 本地复合构建 Debug + R8 Release；文档同源校验（14 份文档，漂移 0、断链 0）与发布脚本测试。
+- 设备回归：Android 8.0 / 14 / 17（API 26 / 34 / 37）三台标准模拟器各 20 个套件共 98 条用例零失败、零错误、零跳过。
+- 专项真机验证：API 35 上两个本地端口构造跨域 iframe 调用 JS 桥被拒（修复前 iframe 消息会进入桥）、`chrome://crash` 真实杀掉渲染进程后旧实例脱离视图树且重建实例可继续加载；API 26 上同一 iframe 用例验证老内核的 token 兜底通道（子框架拿得到原生对象但消息被拒）。
+
+### 依赖刷新
+
+- Kotlin 2.4.21 → 2.5.0（Compose 编译器与 serialization 插件同步），KSP 2.3.14 → 2.3.15。
+- Compose BOM 2026.11.01 → 2026.12.00。
+- kotlinx-serialization 1.9.0 → 1.13.0；Tink 1.18.0 → 1.24.0；androidx-webkit 1.14.0 → 1.18.0；androidx-browser 1.9.0 → 1.10.0。
+- Retrofit 2.12.0 → 3.0.0（对 2.x 二进制前向兼容，最低 OkHttp 4.12，本仓库使用 5.5.1，调用点无改动）；Hilt 2.60.1 → 2.61。
+- 示例：uiautomator 2.3.0 → 2.4.1、Coil3 3.6.3 → 3.7.0；Gradle Wrapper 9.9.2 → 9.9.4（发行包 SHA-256 校验通过）。
+
+### 缺陷修复
+
+#### P1
+
+- core：媒体与更新改用各自的 FileProvider 子类，同一 authority 下不再共用一个提供者。
+- core：延迟激活失败后重试会重新安装已回滚的插件，不再把「已回滚」当成「已完成」。
+- storage：命名 DataStore 按（应用上下文 + 名称 + 工厂）复用同一实例，重复获取不再各建一份。
+- permission：并发权限请求按调用顺序排队、同一时刻只有一个请求在途，每个回调都能拿到自己那次请求的结果，先发起的协程不再永久挂起。
+- webview：JS 桥拒绝跨域 iframe 冒充主页面——内核支持 `WebMessageListener` 时按消息真实来源校验，否则退化为「只有主框架持有随机 token」的通道；宿主页面 `DuskNative.postMessage(raw)` 写法不变。
+- update：显式传入更新信息安装时先校验更新信息（https、摘要格式、版本号）并重算文件 SHA-256，四类非法输入一律以 `VERIFICATION_FAILED` 拒绝。
+- network：`allowNullData` 只在目标类型可空时允许空业务数据，非空类型遇到空数据返回明确失败，不再把 null 塞进非空类型。
+
+#### P2
+
+- storage：Room 的 `allowMainThreadQueries` / `fallbackToDestructiveMigration` / `autoCloseTimeoutMillis` 真正落到 Builder（评审重复提出的同一项，复核后无需改动）。
+- camera：解绑只摘除本引擎绑定的用例，不影响其他引擎。
+- camera：录像终结失败时以异常完成并回报 `RECORDING_FAILED`，不再静默卡住。
+- navigation：H5 拦截状态跟随白名单策略变化，拒绝↔允许都会真正卸载/重建。
+- core：清除自定义语言时恢复最新系统语言。
+- work：下载半成品按「地址 + 目标 Uri + 期望摘要 + 请求头」完整身份分文件，同一 `.part` 的并发写入串行化。
+- webview：渲染进程崩溃后取消加载超时、摘掉客户端、脱离视图树并销毁旧实例，重复崩溃不再累积。
+- compose：页面宿主重组后调用最新的 `onEffect` / `onExposure` 回调，曝光仍按页面键只上报一次。
+- network：上传进度包装转发 `isDuplex`，双工请求体不再被降级成普通请求体。
+- navigation：目的地结果 Saver 改用长度前缀编码，键与载荷含 NUL 也能完整往返。
+- core：任意网络丢失都统一重算全局连通状态，仍有 Wi-Fi / 蜂窝 / VPN 可用时保持已连接并更新传输类型。
+
+#### P3
+
+- webview：清空自定义 UA 恢复系统默认值。
+
+### 兼容性
+
+- 公开 API 零删除、零改名，`duskApiCheck` 基线不变；新增行为均为内部实现或可选参数。
+- 仅 `webview` 的 JS 桥在极老内核（支持不了 `WebMessageListener`）上要求页面脚本在文档加载完成后调用桥；常规宿主页面写法不变。
+- 最低系统仍为 API 26；无新增权限。
 
 ## 2.3.0 — 2026-12-12
 

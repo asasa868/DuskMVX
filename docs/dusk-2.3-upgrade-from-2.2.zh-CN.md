@@ -1,6 +1,6 @@
 # 从 DuskMVX 2.2 升级到 2.3
 
-> **适用版本**：2.2.0 → 2.3（`2.3.0`，已发布；当前公开稳定坐标为 `com.github.asasa868:DuskMVX:2.3.0`）。制品与坐标不变，仍是唯一制品 `com.github.asasa868:DuskMVX`，命名空间 `com.lzq.dusk`。
+> **适用版本**：2.2.0 → 2.3（`2.3.0`，已发布；`2.3.1` 处于发布流程中，公开坐标仍为 `2.3.0`；当前公开稳定坐标为 `com.github.asasa868:DuskMVX:2.3.0`）。制品与坐标不变，仍是唯一制品 `com.github.asasa868:DuskMVX`，命名空间 `com.lzq.dusk`。
 >
 > 2.3 是**源码级不兼容**的次版本：`navigation`、`auth`、`media`、`work`、`camera` 五个平铺能力包按功能拆成子包（共 119 条公开类型、6 条顶层函数 FQCN 变化），**只移动包路径、不改类名、不改成员签名**；二进制接口基线（`duskApiCheck`）对既有成员签名保持稳定并只增不减。完整 FQCN 对照见[2.2 → 2.3 包结构映射](dusk-2.3-package-mapping.zh-CN.md)，新能力用法见[2.3 媒体播放与相机能力](dusk-2.3-media-camera.zh-CN.md)，本文 Kotlin 代码块同源绑定到[外部消费夹具](../scripts/fixtures/consumer-2.3/)。
 
