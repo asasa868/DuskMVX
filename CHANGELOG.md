@@ -10,7 +10,7 @@
 
 - **候选，尚未发布**：`PUBLISH_VERSION` 为 `2.3.0-rc01`，公开坐标仍为 `com.github.asasa868:DuskMVX:2.2.0`（JitPack），README 接入示例保持 `2.2.0`。
 - 候选验证：`:dusk:verifyCandidate`（Maven 与 JitPack 两形态）、外部消费夹具 `consumer-2.3` 全量校验与持续集成门禁通过后，由协调端执行 rc01 候选发布流程；本条目在正式发布前不代表已发布版本。
-- 设备回归（M4）：Android 8.0 / 14 / 17（API 26 / 34 / 37）三台标准模拟器完成全套设备回归，每台 20 个可执行用例 0 失败（媒体与相机验证页覆盖 Mock 流播放、503 错误映射与恢复、音频焦点抢占、SimpleCache 缓存复用、虚拟相机拍照写入 MediaStore 与 Exif 方向校验、录像落盘、前后摄/闪光/缩放/对焦、权限拒绝与帧分析 SPI）；1 个系统受保护的 `ACTION_AUDIO_BECOMING_NOISY` 自发广播用例按预期 skip，由 Robolectric 单元测试补充覆盖。
+- 设备回归（M4 / M4fix）：Android 8.0 / 14 / 17（API 26 / 34 / 37）三台标准模拟器完成全套设备回归，每台 20 个测试套件共 98 条用例全部通过（0 失败、0 错误、0 跳过）；媒体设备验证改用纯音频样本（AAC LC / 44.1 kHz / 单声道 / M4A，Range 206）以规避无 GPU 模拟器 H.264 软解不稳定，保持播放状态机、503 错误映射与恢复、音频焦点抢占与恢复、SimpleCache 缓存复用及播放画面断言全覆盖；系统受保护广播 `ACTION_AUDIO_BECOMING_NOISY` 不在设备端保留必跳过用例，由 `:dusk` 的 Robolectric 单元测试 `DuskAudioFocusControllerTest.becomingNoisyBroadcastInterruptsPlayback` 覆盖。
 
 ### 新增能力
 

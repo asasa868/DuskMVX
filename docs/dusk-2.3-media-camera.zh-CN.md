@@ -33,6 +33,8 @@ install(MediaPlugin) {
 | `pauseOnHeadsetUnplug` | `true` | 监听 `ACTION_AUDIO_BECOMING_NOISY`，拔耳机或断开蓝牙自动暂停 |
 | `pauseOnBackground` | `true` | 监听 `ProcessLifecycleOwner` 前后台切换，退后台暂停、回前台恢复 |
 
+> 说明：`ACTION_AUDIO_BECOMING_NOISY` 为 Android 系统受保护广播，非 root 设备与标准 CI 模拟器均无法由测试进程自发该广播；拔耳机或断开蓝牙自动暂停逻辑由 `:dusk` 模块的 Robolectric 单元测试 `DuskAudioFocusControllerTest.becomingNoisyBroadcastInterruptsPlayback` 覆盖，示例应用设备回归不再保留必跳过的自发广播用例，以保证各模拟器测试套件零跳过。
+
 ### 1.2 播放器状态机、控制与释放
 
 通过 `Dusk.media().createPlayer()` 创建 `DuskPlayer`。每个实例独占播放内核，可反复调用 `prepare(item)` 切换 MP4、HLS（`.m3u8`）或 DASH（`.mpd`）；调用 `release()` 后实例不可再复用（再次调用任意控制方法会抛出 `IllegalStateException`）。
