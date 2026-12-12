@@ -63,11 +63,18 @@ class DuskNetworkOptions(
     val retrofitFactory: ((OkHttpClient, String) -> Retrofit)? = null,
     val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     val envelopeFields: DuskEnvelopeFields = DuskEnvelopeFields(),
-    val successCodes: Set<Int> = DuskHttpResults.DEFAULT_SUCCESS_CODES,
+    successCodes: Set<Int> = DuskHttpResults.DEFAULT_SUCCESS_CODES,
     val allowNullData: Boolean = false,
 ) {
+    /**
+     * 视为成功的业务码集合。
+     *
+     * 构造时复制为独立集合，调用方在构造后修改传入的可变集合不会改变运行期配置。
+     */
+    val successCodes: Set<Int> = successCodes.toSet()
+
     init {
-        require(successCodes.isNotEmpty()) { "成功业务码集合不得为空" }
+        require(this.successCodes.isNotEmpty()) { "成功业务码集合不得为空" }
         require(baseUrl == baseUrl.trim()) { "基础地址不得包含首尾空白" }
         require(baseUrl.isEmpty() || baseUrl.startsWith("http://") || baseUrl.startsWith("https://")) {
             "基础地址必须以 http:// 或 https:// 开头"
