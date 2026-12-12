@@ -9,7 +9,7 @@
 ### 状态
 
 - 发布流程中：四处版本入口已切换到 `2.3.1`，未创建标签，也未触发发布工作流。
-- 验证：`:dusk` 单测（511 用例，0 失败 0 错误，2 例仅 POSIX 的 FileProvider Uri 用例按设计跳过并在 macOS 本机补跑通过）、Lint（0 错误）、BCV、包边界（169 个源码文件）、`buildSrc:test`、`assembleRelease`；`verifyCandidate` Maven（25 个文件）与 JitPack（20 个文件）两形态；examples 本地复合构建 Debug + R8 Release；文档同源校验（14 份文档，漂移 0、断链 0）与发布脚本测试。
+- 验证：`:dusk` 单测（523 用例，0 失败 0 错误，2 例仅 POSIX 的 FileProvider Uri 用例按设计跳过并在 macOS 本机补跑通过）、Lint（0 错误）、BCV、包边界（169 个源码文件）、`buildSrc:test`、`assembleRelease`；`verifyCandidate` Maven（25 个文件）与 JitPack（20 个文件）两形态；examples 本地复合构建 Debug + R8 Release；文档同源校验（14 份文档，漂移 0、断链 0）与发布脚本测试。
 - 设备回归：Android 8.0 / 14 / 17（API 26 / 34 / 37）三台标准模拟器各 20 个套件共 98 条用例零失败、零错误、零跳过。
 - 专项真机验证：API 35 上两个本地端口构造跨域 iframe 调用 JS 桥被拒（修复前 iframe 消息会进入桥）、`chrome://crash` 真实杀掉渲染进程后旧实例脱离视图树且重建实例可继续加载；API 26 上同一 iframe 用例验证老内核的 token 兜底通道（子框架拿得到原生对象但消息被拒）。
 
