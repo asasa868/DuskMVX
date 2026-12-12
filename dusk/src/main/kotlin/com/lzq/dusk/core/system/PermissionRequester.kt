@@ -49,27 +49,60 @@ interface PermissionRequester {
  * 调用方需用 `ActivityResultContracts.RequestMultiplePermissions()` 注册启动器，
  * 并在启动器回调中把授权结果转发给 [onPermissionResult]。
  *
+ * 系统同一时刻只展示一个权限弹窗，而启动器回调不携带请求标识，
+ * 因此这里把并发请求排队：只有队首请求处于在途状态，结果回来后再发起下一个。
+ * 这样每个请求的结果都能对回自己的回调，不会互相覆盖，也不会让先发起的协程永久挂起。
+ *
+ * 所有方法都必须在主线程调用，与 `ActivityResultLauncher` 的线程约束一致。
+ *
  * @param showRationale 判断某个权限被拒后是否仍应展示申请理由，通常转发到 `Activity.shouldShowRequestPermissionRationale`。
  */
 class ActivityResultPermissionRequester(
     private val launcher: ActivityResultLauncher<Array<String>>,
     private val showRationale: (String) -> Boolean,
 ) : PermissionRequester {
-    private var pendingCallback: ((Map<String, PermissionStatus>) -> Unit)? = null
-    private var requestedPermissions: List<String> = emptyList()
+    /** 等待发起的请求，按调用顺序排队。 */
+    private val pending = ArrayDeque<PendingRequest>()
+
+    /** 已经调用启动器、正在等待系统结果的请求；同一时刻最多一个。 */
+    private var inFlight: PendingRequest? = null
 
     override fun request(permissions: List<String>, onResult: (Map<String, PermissionStatus>) -> Unit) {
-        requestedPermissions = permissions
-        pendingCallback = onResult
-        launcher.launch(permissions.toTypedArray())
+        pending.addLast(PendingRequest(permissions, onResult))
+        launchNext()
     }
 
-    /** 把启动器回调的授权结果转发进来，完成一次挂起的请求。 */
+    /**
+     * 把启动器回调的授权结果转发进来，完成当前在途请求。
+     *
+     * 没有在途请求时说明这是一次多余的迟到回调，直接忽略。
+     */
     fun onPermissionResult(grants: Map<String, Boolean>) {
-        val callback = pendingCallback ?: return
-        pendingCallback = null
-        callback(PermissionStatusMapper.classify(grants, requestedPermissions, showRationale))
+        val current = inFlight ?: return
+        inFlight = null
+        current.onResult(PermissionStatusMapper.classify(grants, current.permissions, showRationale))
+        launchNext()
     }
+
+    /** 空闲时发起队首请求；已有请求在途时保持等待，避免系统丢弹窗。 */
+    private fun launchNext() {
+        if (inFlight != null) return
+        val next = pending.removeFirstOrNull() ?: return
+        inFlight = next
+        try {
+            launcher.launch(next.permissions.toTypedArray())
+        } catch (error: Throwable) {
+            // 启动器不可用（页面已销毁等）时恢复到空闲状态，异常交还调用方。
+            inFlight = null
+            throw error
+        }
+    }
+
+    /** 一次待完成的权限请求。 */
+    private class PendingRequest(
+        val permissions: List<String>,
+        val onResult: (Map<String, PermissionStatus>) -> Unit,
+    )
 }
 
 /** 把系统授权结果翻译为三态权限状态。 */
