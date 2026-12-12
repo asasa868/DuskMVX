@@ -1,0 +1,56 @@
+/**
+ * @projectName com.example.dusk.consumer23
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/12 11:30
+ * @version 2.3.0
+ * @description: 应用内更新示例
+ *
+ * 框架只提供「查询 → 下载 → 三重校验 → FileProvider 安装」链路，
+ * 不绑定分发渠道、不自动弹窗；是否提示与何时提示由宿主决定。
+ */
+package com.example.dusk.consumer23
+
+import android.app.Application
+import com.lzq.dusk.DuskUpdate
+import com.lzq.dusk.core.update.DuskUpdateInfo
+import com.lzq.dusk.core.update.DuskUpdateSource
+import com.lzq.dusk.core.update.DuskUpdater
+import com.lzq.dusk.network.http.DuskOkHttpUpdateDownloader
+import java.io.File
+import okhttp3.OkHttpClient
+
+/** 无参形态：更新来源返回固定清单；真实项目替换为自有接口，无更新时返回空。 */
+val fixedUpdateSource = DuskUpdateSource { currentVersionCode ->
+    if (currentVersionCode >= 2L) {
+        null
+    } else {
+        DuskUpdateInfo(
+            versionCode = 2L,
+            versionName = "1.1.0",
+            apkUrl = "https://example.com/dusk/app-1.1.0.apk",
+            sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            sizeBytes = 8_388_608L,
+            changelog = "修复离线阅读在弱网下的刷新失败",
+        )
+    }
+}
+
+/** 查询 → 下载 → 校验 → 安装。 */
+suspend fun checkAndInstall(currentVersionCode: Long, onProgress: (Long, Long?) -> Unit) {
+    val updater = DuskUpdate.updater(fixedUpdateSource)
+    val info = updater.check(currentVersionCode) ?: return
+    val apk = updater.download(info, onProgress)
+    updater.install(apk)
+}
+
+/** 有参形态：换下载器或暂存目录时直接构造 `DuskUpdater`，下载器为必填项。 */
+fun customUpdater(
+    application: Application,
+    source: DuskUpdateSource,
+    clientProvider: () -> OkHttpClient,
+): DuskUpdater = DuskUpdater(
+    context = application,
+    source = source,
+    downloader = DuskOkHttpUpdateDownloader(clientProvider = clientProvider),
+    directory = File(application.cacheDir, "dusk-update-manual"),
+)

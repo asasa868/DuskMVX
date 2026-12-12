@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+        应用内更新要求宿主自行声明「安装未知来源应用」权限；
+        框架库清单刻意不声明，避免向所有消费端强加安装能力。
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application
+        android:name=".Consumer23Application"
+        android:label="Dusk 2.3 Consumer"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <!--
+            本夹具实现了 Configuration.Provider，WorkManager 的 Lint 规则
+            要求宿主清单移除默认的 androidx.startup 初始化器，否则 release 构建失败。
+            代价是同时停用其他 App Startup 初始化器；不使用 Configuration.Provider 的宿主
+            无需这一段，框架库清单已单独移除 WorkManager 的初始化项。
+        -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            tools:node="remove" />
+
+        <!-- 后台播放与媒体会话服务：FOREGROUND_SERVICE_MEDIA_PLAYBACK 已由库清单声明。 -->
+        <service
+            android:name=".ConsumerPlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
