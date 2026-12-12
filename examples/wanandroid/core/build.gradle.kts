@@ -16,7 +16,7 @@ val duskLocalCoordinate = providers.gradleProperty("duskLocalCoordinate").get()
 val duskPublicCoordinate = providers.gradleProperty("duskPublicCoordinate").orNull.orEmpty()
 val duskCoordinate = duskPublicCoordinate.ifBlank { duskLocalCoordinate }
 dependencies {
-    api(platform("androidx.compose:compose-bom:2026.11.01"))
+    api(platform("androidx.compose:compose-bom:2026.12.00"))
     api("androidx.compose.material3:material3:1.5.0")
     api(duskCoordinate)
     testImplementation("junit:junit:4.13.2")

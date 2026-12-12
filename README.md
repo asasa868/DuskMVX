@@ -39,10 +39,10 @@ DuskMVX 是面向 Android 的 Compose + Kotlin + 协程开发框架（**当前�
 | --- | --- |
 | JDK | 21（运行 Gradle 与 Robolectric 测试） |
 | 字节码目标 | JVM 17 |
-| Gradle | 9.9.2 |
+| Gradle | 9.9.4 |
 | Android Gradle Plugin | 9.5.3 |
-| Kotlin / Compose Compiler | 2.4.21 |
-| KSP | 2.3.14（宿主自用，框架本身不需要） |
+| Kotlin / Compose Compiler | 2.5.0 |
+| KSP | 2.3.15（宿主自用，框架本身不需要） |
 | 编译平台 | Android 37.2（Build Tools 37.0.0） |
 | 最低系统 | API 26 |
 | 目标系统 | API 37 |

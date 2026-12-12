@@ -50,7 +50,7 @@ class MockWanServer : AutoCloseable {
         if(fail.get())return MockResponse().setResponseCode(503).setBody("暂时维护")
         if(path.startsWith("/web"))return MockResponse().setResponseCode(webStatus.get()).setHeadersDelay(webDelay.get(),TimeUnit.MILLISECONDS).setHeader("Content-Type","text/html; charset=utf-8").setBody("<html><body><h1>受控阅读正文</h1><p>阅读成功</p><a href='/web/next'>下一段</a></body></html>")
         val page=Regex("/([0-9]+)/json").find(path)?.groupValues?.get(1)?.toIntOrNull()?:0
-        fun article(id:Int)=mapOf("id" to id,"title" to "阅读文章 $id","link" to if(internalArticles.get())"https://wanandroid.com/blog/show/999"else server.url("/web/ok?id=$id").toString(),"author" to "暮光读者","shareUser" to "分享者","chapterId" to 60,"chapterName" to "移动开发","superChapterName" to "知识体系","niceDate" to "刚刚","userId" to 99,"collect" to false)
+        fun article(id:Int)=mapOf("id" to id,"title" to "阅读文章 $id","link" to if(internalArticles.get())"https://wanandroid.com/blog/show/999" else server.url("/web/ok?id=$id").toString(),"author" to "暮光读者","shareUser" to "分享者","chapterId" to 60,"chapterName" to "移动开发","superChapterName" to "知识体系","niceDate" to "刚刚","userId" to 99,"collect" to false)
         fun pageData(rows:List<Any> = List(20){article(page*20+it+1)})=mapOf("datas" to rows,"over" to (page>=1),"curPage" to page+1,"total" to 40,"pageCount" to 2)
         val chapter=mapOf("id" to 60,"name" to "移动开发","children" to listOf(mapOf("id" to 60,"name" to "Android")),"articleList" to listOf(article(1)))
         val user=mapOf("id" to 99,"username" to "测试读者","nickname" to "暮光读者","collectIds" to emptyList<Int>())
@@ -78,7 +78,7 @@ class MockWanServer : AutoCloseable {
             path=="/user/lg/userinfo/json"->mapOf("coinInfo" to coin,"userInfo" to user)
             path=="/lg/coin/userinfo/json"->coin
             path.contains("count_unread")->2
-            path=="/banner/json"->(1..3).map{mapOf("id" to it,"title" to "发现值得读的好内容 $it","imagePath" to server.url("/image/$it.png").toString(),"url" to if(internalBanner.get())"https://www.wanandroid.com/navi"else server.url("/web/ok").toString())}
+            path=="/banner/json"->(1..3).map{mapOf("id" to it,"title" to "发现值得读的好内容 $it","imagePath" to server.url("/image/$it.png").toString(),"url" to if(internalBanner.get())"https://www.wanandroid.com/navi" else server.url("/web/ok").toString())}
             path=="/article/top/json"||path=="/popular/wenda/json"->listOf(article(101))
             path=="/hotkey/json"->listOf(mapOf("id" to 1,"name" to "Compose"),mapOf("id" to 2,"name" to "Kotlin"))
             path=="/tree/json"||path=="/project/tree/json"||path.contains("/sublist/")->listOf(chapter)
