@@ -73,37 +73,61 @@ internal class DuskNavResultStore(initial: Map<String, List<DuskRouteResult>> = 
     }
 
     internal companion object {
-        private const val SEPARATOR = '\u0000'
-
         /**
          * SavedState 持久化器。
          *
-         * 每条结果编码为「目的地标识 \0 标签 \0 载荷标记+载荷」，JSON 载荷不会包含裸 NUL，
-         * 因此拆分是安全的；空载荷用 "0" 标记，非空用 "1" 前缀，避免与空字符串混淆。
+         * 每条结果编码为「目标长度:目标 + 键长度:键 + 载荷标记+载荷」：长度前缀让任意字符
+         * （包括 NUL）都能完整往返，载荷作为剩余部分原样保留；空载荷用 "0" 标记，
+         * 非空用 "1" 前缀，避免与空字符串混淆。
          */
         val Saver = listSaver<DuskNavResultStore, String>(
             save = { store ->
                 store.snapshot().flatMap { (target, results) ->
-                    results.map { result ->
-                        val payload = result.payload
-                        val encoded = if (payload == null) "0" else "1$payload"
-                        "$target$SEPARATOR${result.key}$SEPARATOR$encoded"
-                    }
+                    results.map { result -> encode(target, result) }
                 }
             },
             restore = { items ->
                 val restored = LinkedHashMap<String, MutableList<DuskRouteResult>>()
                 items.forEach { item ->
-                    val parts = item.split(SEPARATOR, limit = 3)
-                    if (parts.size == 3) {
-                        val encoded = parts[2]
-                        val payload = if (encoded.startsWith("1")) encoded.substring(1) else null
-                        restored.getOrPut(parts[0]) { mutableListOf() }
-                            .add(DuskRouteResult(parts[1], payload))
-                    }
+                    val decoded = decode(item) ?: return@forEach
+                    restored.getOrPut(decoded.first) { mutableListOf() }
+                        .add(DuskRouteResult(decoded.second, decoded.third))
                 }
                 DuskNavResultStore(restored)
             },
         )
+
+        /** 编码一条结果：目标与键用长度前缀，载荷带空值标记。 */
+        internal fun encode(target: String, result: DuskRouteResult): String {
+            val payload = result.payload
+            val encoded = if (payload == null) "0" else "1$payload"
+            return "${target.length}:$target${result.key.length}:${result.key}$encoded"
+        }
+
+        /** 解码一条结果；格式非法时返回空值，单条丢弃而不是中止整次恢复。 */
+        internal fun decode(item: String): Triple<String, String, String?>? {
+            var index = 0
+            fun readField(): String? {
+                val colon = item.indexOf(':', index)
+                if (colon <= index) return null
+                val length = item.substring(index, colon).toIntOrNull() ?: return null
+                if (length < 0) return null
+                val start = colon + 1
+                val end = start + length
+                if (end > item.length) return null
+                index = end
+                return item.substring(start, end)
+            }
+            val target = readField() ?: return null
+            val key = readField() ?: return null
+            val encoded = item.substring(index)
+            if (encoded.isEmpty()) return null
+            val payload = when (encoded[0]) {
+                '0' -> null
+                '1' -> encoded.substring(1)
+                else -> return null
+            }
+            return Triple(target, key, payload)
+        }
     }
 }
