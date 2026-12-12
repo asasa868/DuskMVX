@@ -31,6 +31,7 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.core.ZoomState
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
@@ -92,6 +93,10 @@ internal class CameraXDuskCameraEngine(
     private var zoom: Float = DEFAULT_ZOOM_RATIO
     private var activeRecording: Recording? = null
     private var pendingVideo: CompletableDeferred<DuskCapturedVideo>? = null
+    // 只解绑本引擎绑定的用例：unbindAll 会连进程内另一个 DuskCamera 的绑定一起摘掉。
+    private val bindings = DuskUseCaseBinding<UseCase> { useCases ->
+        provider?.unbind(*useCases.toTypedArray())
+    }
 
     private val zoomObserver = Observer<ZoomState> { state ->
         listener?.onZoomChanged(state.zoomRatio)
@@ -128,7 +133,7 @@ internal class CameraXDuskCameraEngine(
             pendingVideo?.cancel()
             pendingVideo = null
             camera?.cameraInfo?.zoomState?.removeObserver(zoomObserver)
-            provider?.unbindAll()
+            bindings.release()
             preview = null
             imageCapture = null
             videoCapture = null
@@ -262,7 +267,7 @@ internal class CameraXDuskCameraEngine(
         imageAnalysis = null
         analyzer = null
         camera?.cameraInfo?.zoomState?.removeObserver(zoomObserver)
-        provider?.unbindAll()
+        bindings.release()
         camera = null
         preview = null
         imageCapture = null
@@ -275,7 +280,7 @@ internal class CameraXDuskCameraEngine(
         val cameraProvider = provider ?: return
         val owner = lifecycleOwner ?: return
         camera?.cameraInfo?.zoomState?.removeObserver(zoomObserver)
-        cameraProvider.unbindAll()
+        bindings.release()
         val previewUseCase = Preview.Builder().build()
         previewView?.let { previewUseCase.setSurfaceProvider(it.surfaceProvider) }
         val captureUseCase = ImageCapture.Builder()
@@ -296,6 +301,7 @@ internal class CameraXDuskCameraEngine(
         }
         val selector = if (lens == DuskLens.FRONT) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         val bound = cameraProvider.bindToLifecycle(owner, selector, *useCases.toTypedArray())
+        bindings.record(useCases)
         preview = previewUseCase
         imageCapture = captureUseCase
         videoCapture = videoUseCase
@@ -464,4 +470,31 @@ internal class CameraXDuskCameraEngine(
         /** 一毫秒对应的纳秒数。 */
         const val NANOS_PER_MILLI: Long = 1_000_000L
     }
+}
+
+/**
+ * 按引擎实例记录已绑定的用例。
+ *
+ * `ProcessCameraProvider.unbindAll()` 会解绑整个进程在该 Provider 上的全部用例，
+ * 两个 [com.lzq.dusk.camera.DuskCamera] 同时存在时互相关闭。这里只记住本次成功绑定的
+ * 用例，解绑时只摘除自己的部分；没有绑定记录时不触发任何解绑。
+ */
+internal class DuskUseCaseBinding<T>(private val unbind: (List<T>) -> Unit) {
+    private var bound: List<T> = emptyList()
+
+    /** 记录一次成功绑定，覆盖上一次的登记。 */
+    fun record(useCases: List<T>) {
+        bound = useCases
+    }
+
+    /** 解绑当前登记的用例；无登记或重复调用都不会再次解绑。 */
+    fun release() {
+        if (bound.isEmpty()) return
+        val own = bound
+        bound = emptyList()
+        unbind(own)
+    }
+
+    /** 当前登记的用例快照。 */
+    fun current(): List<T> = bound
 }
