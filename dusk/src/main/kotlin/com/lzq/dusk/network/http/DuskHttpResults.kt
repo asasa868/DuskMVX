@@ -33,6 +33,9 @@ object DuskHttpResults {
     /** 保留到 [DuskHttpResult.SerializationFailure] 中的原始响应体最大字符数。 */
     const val MAX_RAW_BODY_CHARS: Int = 512
 
+    /** 目标类型不可空却收到空业务数据时的提示。 */
+    private const val NULL_DATA_FOR_NON_NULL_MESSAGE: String = "响应成功但业务数据为空，且目标类型不可空"
+
     /**
      * 解析响应信封。
      *
@@ -91,13 +94,17 @@ object DuskHttpResults {
                 return DuskHttpResult.SerializationFailure(error, body.take(MAX_RAW_BODY_CHARS))
             }
         }
-        @Suppress("UNCHECKED_CAST")
         return when {
             code in successCodes && data != null -> DuskHttpResult.Success(data)
-            code in successCodes && allowNullData -> DuskHttpResult.Success(null as T)
+            // 只有目标类型本身可空时才允许 null；否则调用方会按非空类型使用而空指针。
+            code in successCodes && allowNullData && dataSerializer.descriptor.isNullable -> {
+                @Suppress("UNCHECKED_CAST")
+                DuskHttpResult.Success(null as T)
+            }
+
             code in successCodes -> DuskHttpResult.ApiFailure(
                 code = code,
-                message = message ?: "响应成功但缺少业务数据",
+                message = message ?: if (allowNullData) NULL_DATA_FOR_NON_NULL_MESSAGE else "响应成功但缺少业务数据",
                 statusCode = statusCode,
             )
 

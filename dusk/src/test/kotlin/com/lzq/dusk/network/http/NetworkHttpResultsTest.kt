@@ -216,4 +216,17 @@ class NetworkHttpResultsTest {
 
         assertEquals(DuskHttpResult.Success(null), result)
     }
+
+    @Test
+    fun allowNullDataRejectsNullDataForNonNullableType() {
+        val result = DuskHttpResults.parseEnvelope(
+            body = """{"code":0}""",
+            dataSerializer = Payload.serializer(),
+            successCodes = setOf(0),
+            allowNullData = true,
+        )
+
+        assertTrue("非空类型遇到空业务数据必须失败，实际：$result", result is DuskHttpResult.ApiFailure)
+        assertEquals("响应成功但业务数据为空，且目标类型不可空", (result as DuskHttpResult.ApiFailure).message)
+    }
 }
