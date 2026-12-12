@@ -161,12 +161,14 @@ python3 scripts/release_gate.py central \
 - 变更范围：12 项依赖刷新（Kotlin 2.5.0、KSP 2.3.15、Compose BOM 2026.12.00、kotlinx-serialization 1.13.0、Tink 1.24.0、androidx-webkit 1.18.0、androidx-browser 1.10.0、Retrofit 3.0.0、Hilt 2.61、uiautomator 2.4.1、Coil3 3.7.0、Gradle 9.9.4）与 19 项缺陷修复（P1 7 项、P2 11 项、P3 1 项；评审清单中 Room 的 Builder 参数一项被重复提出，只计一次），详见 [CHANGELOG](../CHANGELOG.md)。
 - 暮光阅读默认依赖已回填公开 `2.3.1`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
-### 2.3.2 — 2026-12-13（发布流程中）
+### 2.3.2 — 2026-12-12
 
-- 版本入口已切换到 `2.3.2`（`gradle.properties` 的 `PUBLISH_VERSION`、`DuskVersion.CURRENT`、`ProjectConfigs.versionName`、`consumer-2.3` 夹具），尚未打标签，也未触发发布工作流。
-- 待发布内容：评审总表遗留的 2 项 P2 修复——网络成功码集合在配置边界冻结、阿拉伯语等 RTL 语言在 Compose 层随 `appLocales` 切换布局方向（示例清单声明 `android:supportsRtl`），详见 [CHANGELOG](../CHANGELOG.md)。
-- 验证：`:dusk` 单测（523 用例，2 例仅 POSIX 按设计跳过并在 macOS 补跑通过）、Lint（0 错误）、BCV 零 diff、包边界（169 个源码文件）、`buildSrc:test`、`assembleRelease`、`verifyCandidate` JITPACK 形态（20 个文件）、examples 复合构建 Debug、文档同源校验与发布脚本测试；Android 8.0 / 14 / 17 三台标准模拟器各 99 条设备用例零失败零错误零跳过。
-- 收尾待办：发布成功后回填 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`、更新 CHANGELOG「状态」与本节发布记录。
+- 公开坐标 `com.github.asasa868:DuskMVX:2.3.2`（JitPack，唯一制品不变）；发布于 2026-12-12T20:00:08Z（北京时间 2026-12-13 04:00），标签 `2.3.2` 指向提交 `cde8f84558596c26bd712c9714d345b17eafe17f`；GitHub Release 已发布（非草稿、非预发布），见 https://github.com/asasa868/DuskMVX/releases/tag/2.3.2 。
+- 发布前以同提交候选通过发布工作流的候选与发布两个作业：唯一制品编译、单测、Lint、包边界与接口基线，examples 复合构建，`consumer-2.3` 外部消费夹具（运行 [49015730638](https://github.com/asasa868/DuskMVX/actions/runs/49015730638)）；release 作业经人工审核后创建标签、轮询 JitPack 通过并创建 Release。
+- 公开 `Dusk-2.3.2.aar` 1190278 字节，SHA-256 `a350e68578a55e4bc680cf7c4d0bd5511d27f574a5bac3a1e608d7faba020c24`；`Dusk-2.3.2-sources.jar` 283149 字节，SHA-256 `5d8f0f7e8d6b118d1c9e763a97388dfd04e1595a27cbb08473e5d9ccee53da6a`；二者与 JitPack 逐字节一致；JitPack 服务端不提供 `.module`（HTTP 404），消费端回退到 POM；POM 直接依赖 49 条与候选一致（JitPack 将 POM 坐标改写为 `io.github.asasa868:Dusk`，属预期）。Release 附件归档 `Dusk-2.3.2.module`（15619 字节）与 `Dusk-2.3.2.pom`（11208 字节）。
+- 标签一次创建成功，未走恢复流程。
+- 变更范围：2 项 P2 缺陷修复——网络成功码集合在配置边界冻结；阿拉伯语等 RTL 语言在 Compose 层随 `appLocales` 切换布局方向（示例清单声明 `android:supportsRtl`，语言与外观文档同步），详见 [CHANGELOG](../CHANGELOG.md)。
+- 暮光阅读默认依赖已回填公开 `2.3.2`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
 ### 2.0.0-rc01 — 2026-12-11
 
