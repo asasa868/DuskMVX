@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -63,16 +64,19 @@ fun <S : Any, E : Any> DuskScreenHost(
     val state by controller.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val tracker = remember(controller, exposureKey) { DuskExposureTracker() }
+    // 效果协程只在键变化时重启，闭包里必须读最新的回调，否则重组换掉回调后仍调旧的。
+    val currentOnExposure by rememberUpdatedState(onExposure)
+    val currentOnEffect by rememberUpdatedState(onEffect)
 
     LaunchedEffect(controller, lifecycleOwner, exposureKey) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val key = exposureKey ?: controller.hashCode().toString()
-            if (tracker.markExposed(key)) onExposure?.invoke()
+            if (tracker.markExposed(key)) currentOnExposure?.invoke()
         }
     }
     LaunchedEffect(controller, lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            controller.effects.collect { onEffect(it) }
+            controller.effects.collect { currentOnEffect(it) }
         }
     }
 
