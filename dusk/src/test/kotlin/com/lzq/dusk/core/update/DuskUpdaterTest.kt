@@ -260,7 +260,7 @@ class DuskUpdaterTest {
         updater(
             inspector = DuskArchiveInspector { DuskArchiveInfo(application.packageName, 42L) },
             uriFactory = uriFactory,
-        ).install(file, info(ByteArray(0), versionCode = 42L))
+        ).install(file, infoFor(file, versionCode = 42L))
 
         val intent = shadowOf(application).nextStartedActivity
         assertNotNull("必须发起安装 Intent", intent)
@@ -297,12 +297,49 @@ class DuskUpdaterTest {
             updater(
                 inspector = DuskArchiveInspector { DuskArchiveInfo(application.packageName, 42L) },
                 uriFactory = uriFactory,
-            ).install(file, info(ByteArray(0), versionCode = 42L))
+            ).install(file, infoFor(file, versionCode = 42L))
         }.exceptionOrNull()
 
         assertTrue("应抛出更新异常", error is DuskUpdateException)
         assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
         assertTrue("Uri 构造失败不应删除已校验文件", file.exists())
+    }
+
+    @Test
+    fun installRejectsInvalidInfoBeforeTouchingFile() {
+        val cases = listOf(
+            "负版本号" to { info: DuskUpdateInfo -> info.copy(versionCode = -1L) },
+            "非 https 地址" to { info: DuskUpdateInfo -> info.copy(apkUrl = "http://example.com/app.apk") },
+            "非法摘要" to { info: DuskUpdateInfo -> info.copy(sha256 = "not-a-sha") },
+        )
+
+        cases.forEach { (label, mutate) ->
+            val file = writeApk("invalid-info-${label.hashCode()}.apk")
+            val error = runCatching {
+                updater(inspector = DuskArchiveInspector { DuskArchiveInfo(application.packageName, 42L) })
+                    .install(file, mutate(infoFor(file)))
+            }.exceptionOrNull()
+
+            assertTrue("$label 必须被拒绝", error is DuskUpdateException)
+            assertEquals(label, DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+            assertTrue("$label 属于信息本身非法，不应删除宿主文件", file.exists())
+        }
+    }
+
+    @Test
+    fun installRejectsFileChecksumMismatchAndDeletesFile() {
+        val file = writeApk("tampered.apk")
+        val info = infoFor(file).copy(sha256 = "0".repeat(64))
+
+        val error = runCatching {
+            updater(inspector = DuskArchiveInspector { DuskArchiveInfo(application.packageName, 42L) })
+                .install(file, info)
+        }.exceptionOrNull()
+
+        assertTrue("摘要不符必须被拒绝", error is DuskUpdateException)
+        assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+        assertTrue("摘要不符说明文件不可信，必须删除", !file.exists())
+        assertNull("摘要不符不得发起安装", shadowOf(application).nextStartedActivity)
     }
 
     @Test
@@ -321,7 +358,7 @@ class DuskUpdaterTest {
         val file = writeApk("mismatch.apk")
         val updater = updater(inspector = DuskArchiveInspector { DuskArchiveInfo("com.other.app", 42L) })
 
-        val error = runCatching { updater.install(file, info(ByteArray(0))) }.exceptionOrNull()
+        val error = runCatching { updater.install(file, infoFor(file)) }.exceptionOrNull()
 
         assertTrue("应抛出更新异常", error is DuskUpdateException)
         assertEquals(DuskUpdateError.PACKAGE_MISMATCH, (error as DuskUpdateException).reason)
@@ -333,7 +370,7 @@ class DuskUpdaterTest {
         val file = writeApk("old-version.apk")
         val updater = updater(inspector = DuskArchiveInspector { DuskArchiveInfo(application.packageName, 41L) })
 
-        val error = runCatching { updater.install(file, info(ByteArray(0), versionCode = 42L)) }.exceptionOrNull()
+        val error = runCatching { updater.install(file, infoFor(file, versionCode = 42L)) }.exceptionOrNull()
 
         assertTrue("应抛出更新异常", error is DuskUpdateException)
         assertEquals(DuskUpdateError.VERSION_TOO_LOW, (error as DuskUpdateException).reason)
@@ -346,7 +383,7 @@ class DuskUpdaterTest {
         shadowOf(application).checkActivities(true)
         val updater = updater(inspector = DuskArchiveInspector { DuskArchiveInfo(application.packageName, 42L) })
 
-        val error = runCatching { updater.install(file, info(ByteArray(0), versionCode = 42L)) }.exceptionOrNull()
+        val error = runCatching { updater.install(file, infoFor(file, versionCode = 42L)) }.exceptionOrNull()
 
         assertTrue("应抛出更新异常", error is DuskUpdateException)
         assertEquals(DuskUpdateError.INSTALLER_MISSING, (error as DuskUpdateException).reason)
@@ -379,6 +416,14 @@ class DuskUpdaterTest {
         apkUrl = url,
         sha256 = sha256(body),
         sizeBytes = body.size.toLong(),
+    )
+
+    private fun infoFor(file: File, versionCode: Long = 42L): DuskUpdateInfo = DuskUpdateInfo(
+        versionCode = versionCode,
+        versionName = "2.1.0",
+        apkUrl = "https://example.com/app.apk",
+        sha256 = sha256(file.readBytes()),
+        sizeBytes = file.length(),
     )
 
     private fun writeApk(name: String): File {

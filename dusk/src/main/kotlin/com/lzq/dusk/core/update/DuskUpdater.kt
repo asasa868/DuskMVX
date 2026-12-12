@@ -247,14 +247,20 @@ class DuskUpdater internal constructor(
     /**
      * 显式传入更新信息后安装指定文件。
      *
-     * 安装前会读取安装包元信息：包名必须等于当前应用包名，`longVersionCode` 不得低于
+     * 安装前先校验更新信息本身（https、摘要格式、版本号），再重算文件 SHA-256，
+     * 最后读取安装包元信息：包名必须等于当前应用包名，`longVersionCode` 不得低于
      * [info] 声明的 `versionCode`；任一不满足都会删除文件并抛出异常。
+     *
+     * 摘要计算在调用线程同步执行，宿主应避免在主线程调用。
      *
      * @param file 安装包文件，必须位于 FileProvider 可共享目录内。
      * @param info 该安装包对应的更新信息。
-     * @throws DuskUpdateException 校验失败、包名不符、版本过低或安装器缺失。
+     * @throws DuskUpdateException 校验失败、摘要不符、包名不符、版本过低或安装器缺失。
      */
     fun install(file: File, info: DuskUpdateInfo) {
+        // 显式传入的信息同样不可信：负版本号、非 https 地址、非法摘要都不得进入安装阶段。
+        validateInfo(info)
+        verifyFileChecksum(file, info)
         verifyArchive(file, info)
         val uri = try {
             contentUriFor(file)
@@ -302,6 +308,27 @@ class DuskUpdater internal constructor(
         val size = info.sizeBytes
         if (size != null && size < 0L) {
             throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "sizeBytes 不得为负数：$size")
+        }
+    }
+
+    /** 重算文件摘要并与更新信息比对，不一致时删除文件并抛出异常。 */
+    private fun verifyFileChecksum(file: File, info: DuskUpdateInfo) {
+        if (!file.isFile) {
+            throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "安装包不存在：${file.absolutePath}")
+        }
+        val actual = try {
+            checksum(file)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "计算安装包 SHA-256 失败", error)
+        }
+        if (!actual.equals(info.sha256.trim(), ignoreCase = true)) {
+            file.delete()
+            throw DuskUpdateException(
+                DuskUpdateError.VERIFICATION_FAILED,
+                "安装包 SHA-256 不匹配：期望 ${info.sha256}，实际 $actual",
+            )
         }
     }
 
