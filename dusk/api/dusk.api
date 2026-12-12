@@ -1036,6 +1036,16 @@ public final class com/lzq/dusk/core/plugin/builtin/LoggingPlugin : com/lzq/dusk
 	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
 }
 
+public final class com/lzq/dusk/core/provider/DuskMediaFileProvider : androidx/core/content/FileProvider {
+	public static final field $stable I
+	public fun <init> ()V
+}
+
+public final class com/lzq/dusk/core/provider/DuskUpdateFileProvider : androidx/core/content/FileProvider {
+	public static final field $stable I
+	public fun <init> ()V
+}
+
 public class com/lzq/dusk/core/state/DuskViewModel : androidx/lifecycle/ViewModel {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/Object;Landroidx/lifecycle/SavedStateHandle;Lkotlinx/serialization/KSerializer;Lcom/lzq/dusk/core/util/DuskDispatchers;)V

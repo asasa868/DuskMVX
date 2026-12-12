@@ -65,9 +65,13 @@
         <!--
             API 28 及以下没有分区存储，拍照与录像写入应用专属外部目录，
             经该 FileProvider 暴露 content://，全程不申请旧存储权限。
+
+            媒体与更新必须使用不同的 Provider 子类：清单合并与 PackageManager 都以
+            组件类名为键，同一个类声明两个 authority 会被折叠成一个组件，
+            另一个 authority 只能读到错误的路径表。
         -->
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name="com.lzq.dusk.core.provider.DuskMediaFileProvider"
             android:authorities="${applicationId}.dusk.media"
             android:exported="false"
             android:grantUriPermissions="true">
@@ -77,7 +81,7 @@
         </provider>
 
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name="com.lzq.dusk.core.provider.DuskUpdateFileProvider"
             android:authorities="${applicationId}.dusk.update"
             android:exported="false"
             android:grantUriPermissions="true">
