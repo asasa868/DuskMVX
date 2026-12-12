@@ -15,6 +15,7 @@ import android.app.Instrumentation.ActivityResult
 import android.app.LocaleManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -186,6 +187,39 @@ class PlatformIntegrationDeviceTest {
         scrollTo("locale-sample")
         compose.waitUntilEvidence(20_000) { textOf("locale-sample") == "Language applied: English" }
         assertEquals(listOf("en"), Dusk.appLocales.value)
+    }
+
+    @Test fun arabicLocaleSwitchesComposeLayoutToRtl() {
+        launchApp()
+        // 平台级 RTL（系统弹窗、非 Compose 组件）依赖清单声明；库清单不声明，示例必须自己开。
+        assertEquals(
+            "示例清单必须声明 supportsRtl",
+            ApplicationInfo.FLAG_SUPPORTS_RTL,
+            app.applicationInfo.flags and ApplicationInfo.FLAG_SUPPORTS_RTL,
+        )
+        openSettings()
+        scrollTo("locale-zh")
+        val zhBefore = compose.onNodeWithTag("locale-zh").fetchSemanticsNode().boundsInRoot
+        val enBefore = compose.onNodeWithTag("locale-en").fetchSemanticsNode().boundsInRoot
+        assertTrue("初始必须按 LTR 排列", zhBefore.left < enBefore.left)
+
+        compose.onNodeWithTag("locale-ar").performClick()
+        compose.waitUntilEvidence(15_000) { Dusk.appLocales.value == listOf("ar") }
+        // API 33+ 写入 LocaleManager 会重建页面；API 26 只切进程语言，设置页保留。
+        reopenSettingsIfNeeded()
+        scrollTo("locale-ar")
+        // Compose 布局方向由 DuskAppTheme 下发：RTL 下首个按钮排到最右，与 LTR 的位置关系相反。
+        compose.waitUntilEvidence(15_000) {
+            val zh = compose.onAllNodesWithTag("locale-zh").fetchSemanticsNodes()
+            val en = compose.onAllNodesWithTag("locale-en").fetchSemanticsNodes()
+            zh.size == 1 && en.size == 1 && zh[0].boundsInRoot.left > en[0].boundsInRoot.left
+        }
+        assertEquals(listOf("ar"), Dusk.appLocales.value)
+        assertEquals("ar", textOf("locale-state"))
+        assertTrue(
+            "切换阿拉伯语后设置页仍应正常渲染",
+            compose.onAllNodesWithTag("settings-list").fetchSemanticsNodes().isNotEmpty(),
+        )
     }
 
     private fun resolved(raw: String): DuskRoute =

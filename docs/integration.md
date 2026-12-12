@@ -74,7 +74,7 @@ dependencies {
 | 页面模型 | `DuskViewModel<S, E>`、`PageController`、`PageListController` | 不可变状态 + `StateFlow`、一次性效果零重放、`SavedStateHandle` 进程恢复（超过 64 KB 返回 `false`） |
 | 多 Activity | `DuskActivityContract<I, O>`、`Dusk.to` / `offAll` / `back`、`DuskActivityTracker` | 强类型输入输出契约，结果回传不丢类型 |
 | 全局 UI | `DuskComposeActivity`、`DuskOverlayHost`、`Dusk.snackbar` / `dialog` / `showLoading` / `dismissLoading` | 统一投递给当前页面浮层宿主，不持有 `View` 句柄 |
-| 外观 | `Dusk.themeMode` / `setThemeMode`、`Dusk.localeTag` / `setLocale`、`DuskAppTheme` | 主题模式与逐应用语言接官方 API |
+| 外观 | `Dusk.themeMode` / `setThemeMode`、`Dusk.localeTag` / `setLocale`、`DuskAppTheme` | 主题模式与逐应用语言接官方 API；Compose 布局方向随语言自动切换，平台级 RTL 需宿主声明 `android:supportsRtl` |
 | 网络 | `DuskNetwork` / `DuskNetwork.Builder`、`DuskNetworkRuntime`、`DuskEnvelopeFields`、`DuskHttpResult` | 组合优于继承；信封字段与成功码由宿主声明；失败分为 `ApiFailure` / `NetworkFailure` / `SerializationFailure` |
 | 流式与传输 | `DuskSseClient`、`DuskWebSocketClient`、`DuskFileTransfer`、`DuskTokenAuthenticator` | `Flow` 冷流，取消即取消在途连接；401 并发单飞刷新 |
 | 键值存储 | `KeyValueStore`、`DataStoreKeyValueStore`、`EncryptedKeyValueStore`、`DuskTink` | DataStore Preferences + Tink AEAD；密文与键名绑定，搬运后解密失败 |

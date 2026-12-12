@@ -336,6 +336,8 @@ fun rememberGalleryPicker(onPicked: (List<Uri>) -> Unit): DuskPhotoPickerLaunche
 
 `Dusk.setLocale(tag)` 保持 2.1 语义；2.2 新增 `Dusk.setAppLocales(tags)` 与 `Dusk.appLocales`。第一个元素是界面主语言，空列表恢复跟随系统。API 33 及以上把整个列表写入系统 `LocaleManager`；低版本只把第一个元素设为进程默认语言，其余语言由 `DuskAppTheme` 提供的本地化 `LocalResources` 处理。选择会持久化，进程重建与冷启动后仍生效。
 
+`DuskAppTheme` 会随 `appLocales` 同时切换 Compose 布局方向：主语言为 `ar`、`he`、`fa`、`ur` 等 RTL 语言时，`LocalLayoutDirection` 变为 RTL，`Row`、`padding(start/end)` 等按语言镜像；未显式设置语言时保持系统默认方向。宿主如需平台级（非 Compose 组件、系统弹窗）也跟随 RTL，需在应用清单的 `<application>` 上声明 `android:supportsRtl="true"`；库清单不声明，避免与宿主清单合并冲突。
+
 <!-- snippet:begin id=locale.app-locales source=scripts/fixtures/consumer-2.2/src/main/java/com/example/dusk/consumer22/PlatformSample.kt -->
 ```kotlin
 /** 设置逐应用语言：第一个元素是界面主语言。 */
