@@ -47,6 +47,9 @@ class InteractionDeviceTest {
     }
     @Test fun actualOfflineBannerAppearsAndRestoresConnection(){
         val wifi=device.executeShellCommand("settings get global wifi_on").trim();val data=device.executeShellCommand("settings get global mobile_data").trim()
+        val wifiEnabled=(wifi.toIntOrNull()?:0)!=0;val dataEnabled=(data.toIntOrNull()?:0)!=0
+        val wifiConnectedBefore=runCatching{device.executeShellCommand("dumpsys connectivity")}.getOrDefault("").lineSequence().any{it.contains("NetworkAgentInfo{")&&it.contains("Transports: WIFI")}
+        val deferMobileData=wifiEnabled && dataEnabled && wifiConnectedBefore
         try {
             // API 26 上普通 shell 广播飞行模式会打崩 system_server；有 root 时按系统设置加广播，
             // 新系统用连通性命令，取不到 root 才退回直接关射频。
@@ -58,13 +61,27 @@ class InteractionDeviceTest {
             } else {device.executeShellCommand("svc wifi disable");device.executeShellCommand("svc data disable")}
             compose.waitUntilEvidence(15000){compose.onAllNodesWithText("当前离线，浏览记录仍可查看").fetchSemanticsNodes().isNotEmpty()};capture("T10-offline-banner")
         }finally {
+            // 飞行模式恢复时若移动数据先就绪，无线接管主网三十秒后会触发移动网滞留回收回调，干扰后续用例网络状态；这里先确保无线就绪再恢复移动数据。
+            if(deferMobileData) device.executeShellCommand("svc data disable")
             val rooted=device.executeShellCommand("su 0 id").contains("uid=0")
             if(android.os.Build.VERSION.SDK_INT>=30) device.executeShellCommand("cmd connectivity airplane-mode disable")
             else if(rooted) {
                 device.executeShellCommand("su 0 settings put global airplane_mode_on 0")
                 device.executeShellCommand("su 0 am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false")
-            } else {device.executeShellCommand("svc wifi enable");device.executeShellCommand("svc data enable")}
-            if(wifi=="1")device.executeShellCommand("svc wifi enable");if(data=="1")device.executeShellCommand("svc data enable")
+            } else {device.executeShellCommand("svc wifi enable");if(!deferMobileData)device.executeShellCommand("svc data enable")}
+            if(wifiEnabled)device.executeShellCommand("svc wifi enable")
+            if(deferMobileData) {
+                try {
+                    val deadline=android.os.SystemClock.elapsedRealtime()+60000L
+                    while(android.os.SystemClock.elapsedRealtime()<deadline) {
+                        val dump=runCatching{device.executeShellCommand("dumpsys connectivity")}.getOrDefault("")
+                        if(dump.lineSequence().any{it.contains("NetworkAgentInfo{")&&it.contains("Transports: WIFI")&&it.contains("VALIDATED")})break
+                        android.os.SystemClock.sleep(250)
+                    }
+                }finally {
+                    device.executeShellCommand("svc data enable")
+                }
+            } else if(dataEnabled) device.executeShellCommand("svc data enable")
         }
         compose.waitUntilEvidence(15000){compose.onAllNodesWithText("当前离线，浏览记录仍可查看").fetchSemanticsNodes().isEmpty()};capture("T10-offline-restored")
     }

@@ -12,8 +12,11 @@ package com.example.duskmvx.wanandroid
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -82,9 +85,16 @@ class CameraLabDeviceTest {
 
     @Before fun setup() {
         try {
-            // UiAutomation.grantRuntimePermission 在 API 26 不存在，统一走 shell 授权。
-            listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO).forEach { permission ->
-                instrumentation.uiAutomation.executeShellCommand("pm grant ${context.packageName} $permission").close()
+            // 界面自动化授权接口在低版本不存在，统一走命令行授权并排空输出流以等待退出，再轮询确认权限对目标进程生效。
+            val requiredPermissions = listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+            requiredPermissions.forEach { permission ->
+                val descriptor = instrumentation.uiAutomation.executeShellCommand("pm grant ${context.packageName} $permission")
+                ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
+            }
+            await(10000, "相机与录音权限生效") {
+                requiredPermissions.all { permission ->
+                    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+                }
             }
             scenario = ActivityScenario.launch(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             scenario.onActivity { activity = it }
@@ -125,7 +135,20 @@ class CameraLabDeviceTest {
     @Test
     fun videoRecordsTwoSecondsToMediaStore() {
         val current = startCamera()
-        runBlocking { current.startRecording(); SystemClock.sleep(2200L) }
+        onMain { current.startRecording() }
+        // 等待录像状态推进到有效进度后再停录，避免模拟器冷启动或连续切镜后首帧慢于固定休眠触发无有效数据错误；
+        // 低版本编码器不可用时可能永不回调进度，此处超时不抛错，统一交给结束录像暴露错误或走低版本回退。
+        val waitTimeoutMs = if (Build.VERSION.SDK_INT <= 26) 6000L else 15000L
+        val deadline = SystemClock.elapsedRealtime() + waitTimeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val state = stateOf(current)
+            if (state is DuskCameraState.Recording && state.elapsedMs >= 1500L) break
+            if (state is DuskCameraState.Error) break
+            SystemClock.sleep(150L)
+        }
+        if (((stateOf(current) as? DuskCameraState.Recording)?.elapsedMs ?: 0L) >= 1500L) {
+            SystemClock.sleep(500L)
+        }
         val recorded = runCatching { runBlocking { current.stopRecording() } }
         if (Build.VERSION.SDK_INT <= 26 && recorded.isFailure) {
             // API 26 模拟器编码器可能不可用，按任务书以照片用例为准。
