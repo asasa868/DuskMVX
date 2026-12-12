@@ -121,6 +121,21 @@ class DuskPlayerTest {
     }
 
     @Test
+    fun errorStateSurvivesEngineStateCallbacksUntilReset() {
+        val engine = FakeDuskPlayerEngine()
+        val player = newPlayer(engine)
+        player.prepare(DuskMediaItem("https://example.com/a.mp4"))
+
+        engine.emitError(DuskMediaError.NETWORK, IllegalStateException("断网"))
+        engine.emitState(DuskEngineState.IDLE)
+        engine.emitState(DuskEngineState.BUFFERING)
+
+        assertEquals(DuskMediaError.NETWORK, (player.snapshot.value.state as DuskPlaybackState.Error).error)
+        player.stop()
+        assertEquals(DuskPlaybackState.Idle, player.snapshot.value.state)
+    }
+
+    @Test
     fun engineErrorBecomesPublicErrorStateAndStopsPlaybackFlag() {
         val engine = fakeEngine()
         val player = newPlayer(engine)

@@ -75,7 +75,10 @@ class DuskPlayer internal constructor(
 
     private val engineListener = object : DuskPlayerEngine.Listener {
         override fun onStateChanged(state: DuskEngineState) {
-            snapshotFlow.update { it.copy(state = state.toPlaybackState()) }
+            snapshotFlow.update { current ->
+                // 内核在报错后仍会回调 IDLE/BUFFERING，错误状态必须保持到下一次 prepare/stop。
+                if (current.state is DuskPlaybackState.Error) current else current.copy(state = state.toPlaybackState())
+            }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
