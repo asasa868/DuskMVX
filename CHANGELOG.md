@@ -2,6 +2,40 @@
 
 当前公开版本为 2.2.0，于 2026-12-12 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.2.0`（JitPack）。2.1.0 于 2026-12-11 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
 
+## 2.3.0-rc01 — 候选验证中（2026-12-12）
+
+> 2.3 是源码级不兼容的次版本：`navigation` / `auth` / `media` / `work` / `camera` 五个能力包按功能拆分为子包（共 119 条公开类型、6 条顶层函数 FQCN 变化，只移动不改类名和成员签名），新增 `com.lzq.dusk.media` 与 `com.lzq.dusk.camera` 能力包。升级与包映射见[2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md)与[2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md)，新能力用法见[2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md)。
+
+### 状态
+
+- **候选，尚未发布**：`PUBLISH_VERSION` 为 `2.3.0-rc01`，公开坐标仍为 `com.github.asasa868:DuskMVX:2.2.0`（JitPack），README 接入示例保持 `2.2.0`。
+- 候选验证：`:dusk:verifyCandidate`（Maven 与 JitPack 两形态）、外部消费夹具 `consumer-2.3` 全量校验与持续集成门禁通过后，由协调端执行 rc01 候选发布流程；本条目在正式发布前不代表已发布版本。
+- 设备回归（M4）：Android 8.0 / 14 / 17（API 26 / 34 / 37）三台标准模拟器完成全套设备回归，每台 20 个可执行用例 0 失败（媒体与相机验证页覆盖 Mock 流播放、503 错误映射与恢复、音频焦点抢占、SimpleCache 缓存复用、虚拟相机拍照写入 MediaStore 与 Exif 方向校验、录像落盘、前后摄/闪光/缩放/对焦、权限拒绝与帧分析 SPI）；1 个系统受保护的 `ACTION_AUDIO_BECOMING_NOISY` 自发广播用例按预期 skip，由 Robolectric 单元测试补充覆盖。
+
+### 新增能力
+
+- media：基于 Jetpack Media3 的 `DuskPlayer` 不可变 `StateFlow` 状态机（`Idle` / `Buffering` / `Ready` / `Ended` / `Error`，错误态不再被内核后续回调覆盖）、倍速 0.5–3.0、进度夹取；强制复用宿主 `OkHttpClient` 透传请求头；进程级单例 `SimpleCache` 边播边缓（默认 256 MB，支持 MP4 / HLS / DASH）；音频焦点、`ACTION_AUDIO_BECOMING_NOISY` 拔耳机暂停与 `ProcessLifecycleOwner` 退后台自动暂停/恢复；统一五类错误映射 `DuskMediaError`；Compose 承载 `DuskPlayerSurface` 与后台会话服务基类 `DuskMediaSessionService`。
+- camera：基于 Jetpack CameraX 的 `DuskCamera` 状态机与 Compose 取景 `DuskCameraPreview`（前后摄切换、闪光模式、设备范围缩放夹取、归一化点击对焦）；`start` / `startWithPermission` 联动 `PermissionRequester`，缺权限直接进入 `DuskCameraError.PERMISSION_DENIED`；拍照与录像写入 Scoped Storage `MediaStore`（`Pictures/Dusk` / `Movies/Dusk`）并在 API 26–28 走专属目录与 `${applicationId}.dusk.media` FileProvider（不申请旧存储权限），拍照自动补齐缺失 Exif 方向；零 SDK 帧分析 SPI `DuskFrameAnalyzer` / `DuskFrame`（单帧背压 YUV_420_888，不捆绑 ML Kit / ZXing 原生 `.so`）。
+
+### 行为变化
+
+- 包结构重排：`navigation` / `auth` / `media` / `work` / `camera` 五个平铺能力包按功能拆子包，包根只保留入口 facade（`verifyPackageBoundaries` 新增门禁校验）。
+- `DuskBuiltInPlugins` 默认集合新增 `MediaPlugin` 与 `CameraPlugin`（`InitStage.STARTUP`），安装期只冻结配置，不创建播放器、缓存、相机提供方或分析线程；不需要时可显式 `disable`。
+- POM 新增 `api` 依赖 `androidx.media3:media3-session:1.11.1`（供 `DuskMediaSessionService` 子类编译可见）；新增 `implementation` 依赖 `media3-exoplayer` / `hls` / `dash` / `datasource-okhttp` / `ui`、`lifecycle-process`、`camera-core` / `camera2` / `lifecycle` / `video` / `view` / `compose`、`androidx.exifinterface`（POM 中为 `runtime` 作用域）；`media3-transformer`、Cast、Cronet、ML Kit 与 ZXing 均不引入。
+- 库清单新增合并项：`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`CAMERA`、`RECORD_AUDIO`、`<uses-feature android:name="android.hardware.camera.any" android:required="false" />` 与 `${applicationId}.dusk.media` FileProvider；只拍照不录像的宿主可通过 `tools:node="remove"` 移除 `RECORD_AUDIO`。
+
+### 兼容性
+
+- **源码级不兼容**：2.2 公开 API 仅在包路径上移动（119 条公开类型、6 条顶层函数，成员签名与语义未改），升级按[2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md)替换 import；`duskApiCheck` 对既有成员保持稳定并增量纳入 media/camera 契约。
+- 最低系统仍为 API 26；无新增旧存储权限。
+- 回退到 2.2.0 按[升级指南第 5 节](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md#5-回退到-220)执行。
+
+### 示例与文档
+
+- 暮光阅读示例落地媒体实验室与相机实验室验证页，并在开发验证期保留 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 置空（复合构建模式），待 2.3.0 正式发布后回填。
+- 新增中文文档：[2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md)、[2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md)与[2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md)；代码块同源绑定到外部消费夹具 `scripts/fixtures/consumer-2.3`。
+- 发布工作流 `.github/workflows/release.yml` 候选消费夹具切换至 `consumer-2.3`。
+
 ## 2.2.0 — 2026-12-12
 
 > 2.2 是源码级兼容的次版本：2.1 公开 API 零删除、零改名，新增 `com.lzq.dusk.navigation`、`com.lzq.dusk.auth` 与 `com.lzq.dusk.compose.media`。升级步骤见[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)，新能力用法见[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)。

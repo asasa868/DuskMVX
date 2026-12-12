@@ -6,6 +6,8 @@ DuskMVX 是面向 Android 的 Compose + Kotlin + 协程开发框架（**当前�
 
 2.2（`2.2.0`）已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.2.0`）：新增 Navigation 3 强类型导航与分栏、`dusk://` 深链、H5 一等目的地、后端路由配置与「页面 + 参数」指令、凭据登录与生物识别、系统 Photo Picker 与逐应用语言列表。用法见[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)，升级步骤见[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)。
 
+2.3（`2.3.0-rc01`）当前处于**候选验证中（尚未发布）**：新增基于 Media3 的 `com.lzq.dusk.media` 音视频播放套件与基于 CameraX 的 `com.lzq.dusk.camera` 相机套件，并将 `navigation` / `auth` / `media` / `work` / `camera` 五个能力包按功能拆分为子包。用法见[2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md)，升级步骤见[2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md)，全量 FQCN 对照见[2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md)。
+
 - 包名 `com.lzq.dusk.*`，最低系统 API 26。
 - 一次接入即获得初始化、日志、崩溃、网络、存储、WebView 六类内置能力，不需要 KSP、注解处理器或模块代理。
 - 全局门面 `Dusk` 不持有 `Activity`、`View` 或客户端实例，可在单元测试中整体替换容器。
@@ -19,6 +21,8 @@ DuskMVX 是面向 Android 的 Compose + Kotlin + 协程开发框架（**当前�
 | navigation · 2.2 | `DuskRoute` / `DuskNavController` / `DuskNavHost` 强类型返回栈与列表-详情分栏；守卫链、结果回传、零正则深链；`DuskH5Route` 与 JSBridge 互跳；`DuskRouteConfig` 三级合并与「页面 + 参数」指令（`DuskRouteRegistry` / `DuskRoutePayloadDecoder`） |
 | auth · 2.2 | `DuskAuth.signIn` 凭据登录与 `DuskBiometric` 生物识别；取消、无凭据、无提供方、锁定与安全更新缺失都映射为结果，不抛异常 |
 | compose · 2.2 | `DuskPhotoPicker` 系统选图（不申请存储权限）；`Dusk.setAppLocales` / `Dusk.appLocales` 逐应用语言列表 |
+| media · 2.3（候选中） | `DuskPlayer` 不可变 `StateFlow` 状态机、复用宿主 `OkHttpClient` 透传请求头、`SimpleCache` 边播边缓（HLS/DASH/MP4）、音频焦点与拔耳机/退后台暂停、统一错误映射、`DuskPlayerSurface`、`DuskMediaSessionService` |
+| camera · 2.3（候选中） | `DuskCamera` 与 `DuskCameraPreview`（前后摄/闪光/缩放/点击对焦）、拍照录像写 `MediaStore` 含 Exif 方向修正（不申请旧存储权限）、联动 `PermissionRequester`、零 SDK 帧分析 `DuskFrameAnalyzer` |
 | update · 2.1 | `DuskUpdate.updater(source)` 与 `DuskUpdater`：查询、OkHttp 下载、SHA-256 / 包名 / `versionCode` 三重校验、FileProvider 安装；宿主声明 `REQUEST_INSTALL_PACKAGES` |
 | work · 2.1 | `WorkPlugin` 与 `DuskWork`：断点续传下载、离线写队列（幂等键去重、指数退避、恢复网络重放）、前台服务进度通知；WorkManager 按需初始化 |
 | network | 组合式 `DuskNetwork` 与 `DuskNetwork.Builder`；信封声明 `DuskEnvelopeFields`；结果分类 `Success` / `ApiFailure` / `NetworkFailure` / `SerializationFailure`；kotlinx.serialization；`DuskSseClient`、`DuskWebSocketClient`、`DuskFileTransfer`、并发单飞刷新的 `DuskTokenAuthenticator` |
@@ -154,6 +158,9 @@ override fun content() {
 | 后端路由与页面指令 | `DuskRouteConfigSource`、`DuskRouteConfig`、`DuskRoutePayload`、`DuskRouteRegistry` | [2.2 导航与认证 §4–5](docs/dusk-2.2-navigation-auth.zh-CN.md#4-后端下发路由与深链规则) |
 | 认证与生物识别 | `DuskAuth`、`DuskBiometric`、`AuthPlugin` | [2.2 导航与认证 §6](docs/dusk-2.2-navigation-auth.zh-CN.md#6-认证) |
 | 系统选图 | `DuskPhotoPicker`、`DuskMediaType` | [2.2 导航与认证 §7](docs/dusk-2.2-navigation-auth.zh-CN.md#7-系统-photo-picker) |
+| 音视频播放（2.3 候选中） | `DuskMedia`、`DuskPlayer`、`DuskPlayerSurface`、`MediaPlugin` | [2.3 媒体与相机 §1](docs/dusk-2.3-media-camera.zh-CN.md#1-媒体播放comlzqduskmedia) |
+| 后台播放会话（2.3 候选中） | `DuskMediaSessionService` | [2.3 媒体与相机 §1.6](docs/dusk-2.3-media-camera.zh-CN.md#16-后台播放与-mediasession-服务) |
+| 相机与帧分析 SPI（2.3 候选中） | `DuskCameraProvider`、`DuskCamera`、`DuskCameraPreview`、`DuskFrameAnalyzer`、`CameraPlugin` | [2.3 媒体与相机 §2](docs/dusk-2.3-media-camera.zh-CN.md#2-相机能力comlzqduskcamera) |
 | 测试基座 | `DuskTestHarness`、`DuskEventRecorder` 与各 `Fake*` | [快速入门 §7](docs/dusk-2.0-quick-start.zh-CN.md#7-junit-4--junit-5-测试基座) |
 
 ## 示例应用
@@ -206,6 +213,9 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
+| [2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md) | `DuskPlayer` 状态机/缓存/请求头/音频焦点/MediaSession/`DuskPlayerSurface`、`DuskCamera` 预览/MediaStore 拍照录像/Exif/权限/零 SDK 帧分析 SPI（候选 2.3.0-rc01 验证中） |
+| [2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md) | 源码级不兼容说明、14 条 Media3/CameraX 新增依赖、清单合并项、回退 2.2.0 步骤与验收清单（候选 2.3.0-rc01 验证中） |
+| [2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md) | 五大能力包拆分功能子包的 119 条类型与 6 条顶层函数 FQCN 全量对照表（候选 2.3.0-rc01 验证中） |
 | [2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md) | 强类型路由与分栏、守卫链与结果回传、深链、H5 一等目的地与 JSBridge 互跳、后端路由配置三级合并、页面指令与解码逃生口、凭据登录与生物识别、Photo Picker、逐应用语言（2.2.0 已发布） |
 | [2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md) | 新增依赖与包、公开 API 清单、行为变化、回退 2.1.0 步骤与验收清单（2.2.0 已发布） |
 | [2.1 离线优先、应用内更新与后台任务](docs/dusk-2.1-offline-first.zh-CN.md) | `OfflineFirstResource` 三策略、`RetryPolicy`、`FeatureFlags`、`DuskUpdate` / `DuskUpdater`、`DuskWork` 下载与离线队列、WorkManager 按需初始化 |
