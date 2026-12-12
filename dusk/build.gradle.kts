@@ -160,6 +160,9 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.okhttp.mockwebserver)
+    // Compose 目的地的重组行为只能在组合中验证；两条依赖都只进入测试与 debug 变体。
+    testImplementation(libs.ui.test.junit4)
+    debugImplementation(libs.ui.test.manifest)
     // 仅测试使用，绝不进入生产 POM。
     testImplementation(libs.androidx.work.testing)
 }

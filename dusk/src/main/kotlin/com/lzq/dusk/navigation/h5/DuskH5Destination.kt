@@ -157,7 +157,9 @@ fun DuskH5Destination(
     val events = options.onEvent
     // 首帧就确定初始地址能否加载，拒绝时绝不把地址交给 WebView。
     val initialDecision = remember(route.url, policy) { policy.decide(route.url) }
-    var blocked by remember(route.url) {
+    // 白名单可能在运行期更新：拦截状态必须跟随当前策略重算，否则「拒绝→允许」会停在占位页，
+    // 「允许→拒绝」会继续保留 WebView。策略收紧时 DuskSafeWebView 离开组合即被销毁。
+    var blocked by remember(route.url, policy) {
         mutableStateOf(if (initialDecision == DuskH5Decision.ALLOW) null else DuskH5Blocked(route.url, initialDecision))
     }
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -179,6 +181,22 @@ fun DuskH5Destination(
 
     LaunchedEffect(route.url, policy, initialDecision) {
         if (initialDecision != DuskH5Decision.ALLOW) dispatchBlocked(route.url, initialDecision)
+    }
+
+    // 页面内跳转后的地址不会改变 route.url，策略变化时必须主动复核当前地址并收口。
+    LaunchedEffect(policy) {
+        val current = webView?.url
+        if (current != null && current != route.url && !current.startsWith("about:")) {
+            val decision = policy.decide(current)
+            if (decision != DuskH5Decision.ALLOW) {
+                blocked = DuskH5Blocked(current, decision)
+                dispatchBlocked(current, decision)
+                webView?.stopLoading()
+            } else if (blocked != null) {
+                // 策略重新放行当前页：撤掉占位页，让 WebView 重新承载该地址。
+                blocked = null
+            }
+        }
     }
 
     if (blocked != null) {
