@@ -36,6 +36,7 @@ object DuskDefaultPlugins {
         BuiltInPluginIds.NAVIGATION,
         BuiltInPluginIds.AUTH,
         BuiltInPluginIds.MEDIA,
+        BuiltInPluginIds.CAMERA,
     ))
 
     /** 返回当前已注册的内置插件实例，顺序稳定且不可修改。 */

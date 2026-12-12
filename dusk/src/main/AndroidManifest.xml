@@ -20,6 +20,16 @@
     -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
+    <!--
+        相机与录音均为运行时权限，由库清单统一声明；只做拍照的宿主可用
+        tools:node="remove" 移除 RECORD_AUDIO。
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- 没有摄像头的设备也应能安装，由运行期进入「相机不可用」状态。 -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+
     <application>
         <!--
             移除 WorkManager 的自动初始化，改为首次使用时按需初始化：
@@ -52,6 +62,20 @@
             authority 以宿主 applicationId 为前缀避免多应用冲突。
             REQUEST_INSTALL_PACKAGES 属于宿主职责，库清单刻意不声明。
         -->
+        <!--
+            API 28 及以下没有分区存储，拍照与录像写入应用专属外部目录，
+            经该 FileProvider 暴露 content://，全程不申请旧存储权限。
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.dusk.media"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/dusk_camera_paths" />
+        </provider>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.dusk.update"

@@ -5,6 +5,7 @@ public final class com/lzq/dusk/Dusk {
 	public final fun auth ()Lcom/lzq/dusk/auth/DuskAuth;
 	public final fun back ()Z
 	public final fun biometric ()Lcom/lzq/dusk/auth/DuskBiometric;
+	public final fun camera ()Lcom/lzq/dusk/camera/DuskCameraProvider;
 	public final fun container ()Lcom/lzq/dusk/core/di/DuskContainer;
 	public final fun di ()Lcom/lzq/dusk/core/di/DuskDI;
 	public final fun dialog (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
@@ -342,6 +343,211 @@ public final class com/lzq/dusk/auth/DuskSignInRequest {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/lzq/dusk/camera/CameraPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/camera/CameraPlugin;
+	public fun createConfig ()Lcom/lzq/dusk/camera/DuskCameraConfig;
+	public synthetic fun createConfig ()Ljava/lang/Object;
+	public fun getDependencies ()Ljava/util/Set;
+	public fun getId ()Ljava/lang/String;
+	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
+	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
+	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/camera/DuskCameraConfig;)V
+	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
+}
+
+public final class com/lzq/dusk/camera/DuskCamera {
+	public static final field $stable I
+	public final fun focus (FF)V
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun release ()V
+	public final fun setFlash (Lcom/lzq/dusk/camera/DuskFlashMode;)V
+	public final fun setFrameAnalyzer (Lcom/lzq/dusk/camera/DuskFrameAnalyzer;)V
+	public final fun setLens (Lcom/lzq/dusk/camera/DuskLens;)V
+	public final fun setZoom (F)V
+	public final fun start (Landroidx/lifecycle/LifecycleOwner;Lcom/lzq/dusk/camera/DuskLens;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun start$default (Lcom/lzq/dusk/camera/DuskCamera;Landroidx/lifecycle/LifecycleOwner;Lcom/lzq/dusk/camera/DuskLens;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun startRecording ()V
+	public final fun startWithPermission (Lcom/lzq/dusk/core/system/PermissionRequester;Landroidx/lifecycle/LifecycleOwner;Lcom/lzq/dusk/camera/DuskLens;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun startWithPermission$default (Lcom/lzq/dusk/camera/DuskCamera;Lcom/lzq/dusk/core/system/PermissionRequester;Landroidx/lifecycle/LifecycleOwner;Lcom/lzq/dusk/camera/DuskLens;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun stopRecording (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun takePhoto (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/camera/DuskCameraConfig {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/camera/DuskCameraConfig$Companion;
+	public static final field DEFAULT_PHOTO_QUALITY I
+	public static final field MAX_PHOTO_QUALITY I
+	public static final field MIN_PHOTO_QUALITY I
+	public fun <init> ()V
+	public final fun getAnalyzerExecutor ()Ljava/util/concurrent/Executor;
+	public final fun getPhotoQuality ()I
+	public final fun getVideoQuality ()Lcom/lzq/dusk/camera/DuskVideoQuality;
+	public final fun setAnalyzerExecutor (Ljava/util/concurrent/Executor;)V
+	public final fun setPhotoQuality (I)V
+	public final fun setVideoQuality (Lcom/lzq/dusk/camera/DuskVideoQuality;)V
+}
+
+public final class com/lzq/dusk/camera/DuskCameraConfig$Companion {
+}
+
+public final class com/lzq/dusk/camera/DuskCameraError : java/lang/Enum {
+	public static final field CAPTURE_FAILED Lcom/lzq/dusk/camera/DuskCameraError;
+	public static final field PERMISSION_DENIED Lcom/lzq/dusk/camera/DuskCameraError;
+	public static final field RECORDING_FAILED Lcom/lzq/dusk/camera/DuskCameraError;
+	public static final field UNAVAILABLE Lcom/lzq/dusk/camera/DuskCameraError;
+	public static final field UNKNOWN Lcom/lzq/dusk/camera/DuskCameraError;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/DuskCameraError;
+	public static fun values ()[Lcom/lzq/dusk/camera/DuskCameraError;
+}
+
+public final class com/lzq/dusk/camera/DuskCameraException : java/lang/IllegalStateException {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/camera/DuskCameraError;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/camera/DuskCameraError;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getError ()Lcom/lzq/dusk/camera/DuskCameraError;
+}
+
+public final class com/lzq/dusk/camera/DuskCameraPreviewKt {
+	public static final fun DuskCameraPreview (Lcom/lzq/dusk/camera/DuskCamera;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/lzq/dusk/camera/DuskCameraProvider {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/camera/DuskCameraProvider;
+	public final fun createCamera ()Lcom/lzq/dusk/camera/DuskCamera;
+	public final fun isInstalled ()Z
+}
+
+public abstract interface class com/lzq/dusk/camera/DuskCameraState {
+}
+
+public final class com/lzq/dusk/camera/DuskCameraState$Error : com/lzq/dusk/camera/DuskCameraState {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/camera/DuskCameraError;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/camera/DuskCameraError;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/lzq/dusk/camera/DuskCameraError;
+	public final fun component2 ()Ljava/lang/Throwable;
+	public final fun copy (Lcom/lzq/dusk/camera/DuskCameraError;Ljava/lang/Throwable;)Lcom/lzq/dusk/camera/DuskCameraState$Error;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/DuskCameraState$Error;Lcom/lzq/dusk/camera/DuskCameraError;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/camera/DuskCameraState$Error;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Throwable;
+	public final fun getError ()Lcom/lzq/dusk/camera/DuskCameraError;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/DuskCameraState$Idle : com/lzq/dusk/camera/DuskCameraState {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/camera/DuskCameraState$Idle;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/DuskCameraState$Ready : com/lzq/dusk/camera/DuskCameraState {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/camera/DuskLens;FLcom/lzq/dusk/camera/DuskFlashMode;)V
+	public final fun component1 ()Lcom/lzq/dusk/camera/DuskLens;
+	public final fun component2 ()F
+	public final fun component3 ()Lcom/lzq/dusk/camera/DuskFlashMode;
+	public final fun copy (Lcom/lzq/dusk/camera/DuskLens;FLcom/lzq/dusk/camera/DuskFlashMode;)Lcom/lzq/dusk/camera/DuskCameraState$Ready;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/DuskCameraState$Ready;Lcom/lzq/dusk/camera/DuskLens;FLcom/lzq/dusk/camera/DuskFlashMode;ILjava/lang/Object;)Lcom/lzq/dusk/camera/DuskCameraState$Ready;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFlash ()Lcom/lzq/dusk/camera/DuskFlashMode;
+	public final fun getLens ()Lcom/lzq/dusk/camera/DuskLens;
+	public final fun getZoomRatio ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/DuskCameraState$Recording : com/lzq/dusk/camera/DuskCameraState {
+	public static final field $stable I
+	public fun <init> (J)V
+	public final fun component1 ()J
+	public final fun copy (J)Lcom/lzq/dusk/camera/DuskCameraState$Recording;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/DuskCameraState$Recording;JILjava/lang/Object;)Lcom/lzq/dusk/camera/DuskCameraState$Recording;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getElapsedMs ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/DuskCameraState$Starting : com/lzq/dusk/camera/DuskCameraState {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/camera/DuskCameraState$Starting;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/DuskCapturedPhoto {
+	public static final field $stable I
+	public fun <init> (Landroid/net/Uri;)V
+	public final fun component1 ()Landroid/net/Uri;
+	public final fun copy (Landroid/net/Uri;)Lcom/lzq/dusk/camera/DuskCapturedPhoto;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/DuskCapturedPhoto;Landroid/net/Uri;ILjava/lang/Object;)Lcom/lzq/dusk/camera/DuskCapturedPhoto;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUri ()Landroid/net/Uri;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/DuskCapturedVideo {
+	public static final field $stable I
+	public fun <init> (Landroid/net/Uri;)V
+	public final fun component1 ()Landroid/net/Uri;
+	public final fun copy (Landroid/net/Uri;)Lcom/lzq/dusk/camera/DuskCapturedVideo;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/DuskCapturedVideo;Landroid/net/Uri;ILjava/lang/Object;)Lcom/lzq/dusk/camera/DuskCapturedVideo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUri ()Landroid/net/Uri;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/DuskFlashMode : java/lang/Enum {
+	public static final field AUTO Lcom/lzq/dusk/camera/DuskFlashMode;
+	public static final field OFF Lcom/lzq/dusk/camera/DuskFlashMode;
+	public static final field ON Lcom/lzq/dusk/camera/DuskFlashMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/DuskFlashMode;
+	public static fun values ()[Lcom/lzq/dusk/camera/DuskFlashMode;
+}
+
+public final class com/lzq/dusk/camera/DuskFrame {
+	public static final field $stable I
+	public final fun getData ()[B
+	public final fun getFormat ()I
+	public final fun getHeight ()I
+	public final fun getRotationDegrees ()I
+	public final fun getWidth ()I
+}
+
+public abstract interface class com/lzq/dusk/camera/DuskFrameAnalyzer {
+	public abstract fun analyze (Lcom/lzq/dusk/camera/DuskFrame;)V
+}
+
+public final class com/lzq/dusk/camera/DuskLens : java/lang/Enum {
+	public static final field BACK Lcom/lzq/dusk/camera/DuskLens;
+	public static final field FRONT Lcom/lzq/dusk/camera/DuskLens;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/DuskLens;
+	public static fun values ()[Lcom/lzq/dusk/camera/DuskLens;
+}
+
+public final class com/lzq/dusk/camera/DuskVideoQuality : java/lang/Enum {
+	public static final field FHD Lcom/lzq/dusk/camera/DuskVideoQuality;
+	public static final field HD Lcom/lzq/dusk/camera/DuskVideoQuality;
+	public static final field SD Lcom/lzq/dusk/camera/DuskVideoQuality;
+	public static final field UHD Lcom/lzq/dusk/camera/DuskVideoQuality;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/DuskVideoQuality;
+	public static fun values ()[Lcom/lzq/dusk/camera/DuskVideoQuality;
+}
+
 public abstract class com/lzq/dusk/compose/activity/DuskComposeActivity : androidx/activity/ComponentActivity, androidx/activity/result/ActivityResultCaller {
 	public static final field $stable I
 	public fun <init> ()V
@@ -518,6 +724,7 @@ public final class com/lzq/dusk/core/di/DuskDI$Companion {
 public final class com/lzq/dusk/core/plugin/BuiltInPluginIds {
 	public static final field $stable I
 	public static final field AUTH Ljava/lang/String;
+	public static final field CAMERA Ljava/lang/String;
 	public static final field CORE Ljava/lang/String;
 	public static final field CRASH Ljava/lang/String;
 	public static final field INSTANCE Lcom/lzq/dusk/core/plugin/BuiltInPluginIds;

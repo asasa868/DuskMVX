@@ -1,0 +1,137 @@
+/**
+ * @projectName com.lzq.dusk.camera
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/12 12:15
+ * @version 2.3.0
+ * @description: 相机内核测试替身
+ *
+ * 记录状态机下达的每条指令，并允许测试主动触发录像进度与失败回调，
+ * 因此不需要真实相机即可覆盖状态迁移、权限、缩放与释放路径。
+ */
+package com.lzq.dusk.camera
+
+import android.net.Uri
+import androidx.camera.view.PreviewView
+import androidx.lifecycle.LifecycleOwner
+
+/** 可编程的相机内核替身。 */
+internal class FakeDuskCameraEngine : DuskCameraEngine {
+    private var listener: DuskCameraEngine.Listener? = null
+
+    override var minZoomRatio: Float = 1f
+    override var maxZoomRatio: Float = 8f
+    override var currentZoomRatio: Float = 1f
+
+    var startCalls: Int = 0
+        private set
+
+    var stopCalls: Int = 0
+        private set
+
+    var photoCalls: Int = 0
+        private set
+
+    var recordingStarts: Int = 0
+        private set
+
+    var lensChanges: MutableList<DuskLens> = mutableListOf()
+        private set
+
+    var lastFlash: DuskFlashMode? = null
+        private set
+
+    var lastZoom: Float? = null
+        private set
+
+    var focusPoints: MutableList<Pair<Float, Float>> = mutableListOf()
+        private set
+
+    var analyzer: DuskFrameAnalyzer? = null
+        private set
+
+    var released: Boolean = false
+        private set
+
+    var lifecycleOwner: LifecycleOwner? = null
+        private set
+
+    var startError: Throwable? = null
+
+    var photo: DuskCapturedPhoto = DuskCapturedPhoto(Uri.parse("content://dusk/photo.jpg"))
+
+    var photoError: Throwable? = null
+
+    var video: DuskCapturedVideo = DuskCapturedVideo(Uri.parse("content://dusk/video.mp4"))
+
+    var videoError: Throwable? = null
+
+    private var lens: DuskLens = DuskLens.BACK
+
+    override fun attachPreview(previewView: PreviewView) = Unit
+
+    override suspend fun start(lifecycleOwner: LifecycleOwner, lens: DuskLens) {
+        startCalls++
+        startError?.let { throw it }
+        this.lifecycleOwner = lifecycleOwner
+        this.lens = lens
+    }
+
+    override suspend fun stop() {
+        stopCalls++
+    }
+
+    override fun setLens(lens: DuskLens) {
+        this.lens = lens
+        lensChanges += lens
+    }
+
+    override fun setFlash(mode: DuskFlashMode) {
+        lastFlash = mode
+    }
+
+    override fun setZoom(ratio: Float) {
+        lastZoom = ratio
+        currentZoomRatio = ratio
+    }
+
+    override fun focus(x: Float, y: Float) {
+        focusPoints += x to y
+    }
+
+    override suspend fun takePhoto(): DuskCapturedPhoto {
+        photoCalls++
+        photoError?.let { throw it }
+        return photo
+    }
+
+    override fun startRecording() {
+        recordingStarts++
+    }
+
+    override suspend fun stopRecording(): DuskCapturedVideo {
+        videoError?.let { throw it }
+        return video
+    }
+
+    override fun setFrameAnalyzer(analyzer: DuskFrameAnalyzer?) {
+        this.analyzer = analyzer
+    }
+
+    override fun setListener(listener: DuskCameraEngine.Listener?) {
+        this.listener = listener
+    }
+
+    override fun release() {
+        released = true
+    }
+
+    /** 模拟录像进度回报。 */
+    fun emitRecordingProgress(elapsedMs: Long) {
+        listener?.onRecordingProgress(elapsedMs)
+    }
+
+    /** 模拟运行期失败。 */
+    fun emitError(error: DuskCameraError, cause: Throwable? = null) {
+        listener?.onError(error, cause)
+    }
+}

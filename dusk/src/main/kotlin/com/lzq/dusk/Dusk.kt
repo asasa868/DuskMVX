@@ -19,6 +19,7 @@ import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
 import com.lzq.dusk.core.system.DuskActivityContract
 import com.lzq.dusk.core.ui.DuskSnackbarDuration
 import com.lzq.dusk.core.ui.DuskToast
+import com.lzq.dusk.camera.DuskCameraProvider
 import com.lzq.dusk.core.ui.DuskThemeMode
 import com.lzq.dusk.media.DuskMedia
 import com.lzq.dusk.navigation.DuskNavigation
@@ -163,6 +164,9 @@ object Dusk {
 
     /** 媒体能力入口：播放器创建与边播边缓。 */
     fun media(): DuskMedia = DuskMedia
+
+    /** 相机能力入口：取景、拍照与录像。 */
+    fun camera(): DuskCameraProvider = DuskCameraProvider
 
     /** 内存压力事件流。 */
     val memoryTrimEvents: SharedFlow<Int>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 低版本系统的相机输出目录：仅暴露应用专属目录下的 Dusk 子目录。 -->
+<paths>
+    <external-files-path name="dusk_camera_pictures" path="Pictures/Dusk/" />
+    <external-files-path name="dusk_camera_movies" path="Movies/Dusk/" />
+</paths>

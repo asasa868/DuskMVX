@@ -5,7 +5,7 @@
  * @version 2.0.0
  * @description: 根包内置插件装配测试
  *
- * 验证 `Network` / `Storage` / `WebView` / `Work` / `Navigation` / `Auth` / `Media` 七个能力插件随默认全装登记，
+ * 验证 `Network` / `Storage` / `WebView` / `Work` / `Navigation` / `Auth` / `Media` / `Camera` 八个能力插件随默认全装登记，
  * 安装阶段只冻结配置且冷启动零客户端、零磁盘、零内核触碰。
  */
 package com.lzq.dusk
@@ -18,6 +18,7 @@ import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.PluginInstallState
 import com.lzq.dusk.core.plugin.PluginSource
 import com.lzq.dusk.auth.DuskAuthRuntime
+import com.lzq.dusk.camera.DuskCameraRuntime
 import com.lzq.dusk.media.DuskMediaRuntime
 import com.lzq.dusk.navigation.DuskNavigationRuntime
 import com.lzq.dusk.network.http.DuskNetworkRuntime
@@ -50,6 +51,7 @@ class DuskBuiltInPluginsTest {
         DuskNavigationRuntime.reset()
         DuskAuthRuntime.reset()
         DuskMediaRuntime.reset()
+        DuskCameraRuntime.reset()
         application = ApplicationProvider.getApplicationContext()
     }
 
@@ -63,10 +65,11 @@ class DuskBuiltInPluginsTest {
         DuskNavigationRuntime.reset()
         DuskAuthRuntime.reset()
         DuskMediaRuntime.reset()
+        DuskCameraRuntime.reset()
     }
 
     @Test
-    fun zeroConfigInitializationInstallsAllTenCapabilityPlugins() {
+    fun zeroConfigInitializationInstallsAllElevenCapabilityPlugins() {
         val snapshot = DuskMVX.initialize(application)
 
         listOf(
@@ -77,12 +80,13 @@ class DuskBuiltInPluginsTest {
             BuiltInPluginIds.NAVIGATION,
             BuiltInPluginIds.AUTH,
             BuiltInPluginIds.MEDIA,
+            BuiltInPluginIds.CAMERA,
         ).forEach { id ->
             val plugin = snapshot.plugins.getValue(id)
             assertEquals(PluginSource.DEFAULT, plugin.source)
             assertEquals(PluginInstallState.INSTALLED, plugin.state)
         }
-        assertEquals(10, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+        assertEquals(11, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
 
         assertTrue(DuskNetworkRuntime.isInstalled)
         assertTrue(DuskStorageRuntime.isInstalled)
@@ -91,12 +95,14 @@ class DuskBuiltInPluginsTest {
         assertTrue(DuskNavigationRuntime.isInstalled)
         assertTrue(DuskAuthRuntime.isInstalled)
         assertTrue(DuskMediaRuntime.isInstalled)
+        assertTrue(DuskCameraRuntime.isInstalled)
 
         assertEquals(0, DuskNetworkRuntime.clientInitializations)
         assertEquals(0, DuskStorageRuntime.storeCreations)
         assertEquals(0, DuskWebViewRuntime.kernelInitializations)
         assertEquals("安装后台能力插件不得创建 WorkManager", 0, DuskWorkRuntime.workManagerCreations)
         assertEquals("安装媒体插件不得创建播放缓存", 0, DuskMediaRuntime.cacheCreations)
+        assertEquals("安装相机插件不得创建相机实例", 0, DuskCameraRuntime.cameraCreations)
     }
 
     @Test
@@ -146,6 +152,6 @@ class DuskBuiltInPluginsTest {
 
         val snapshot = DuskMVX.initialize(application)
 
-        assertEquals(10, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+        assertEquals(11, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
     }
 }

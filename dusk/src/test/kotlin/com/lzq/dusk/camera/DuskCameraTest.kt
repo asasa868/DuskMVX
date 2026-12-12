@@ -1,0 +1,276 @@
+/**
+ * @projectName com.lzq.dusk.camera
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/12 12:18
+ * @version 2.3.0
+ * @description: 相机状态机测试
+ *
+ * 用假内核覆盖启动/停止、镜头切换、闪光、缩放夹取、拍照与录像、
+ * 权限拒绝映射、帧分析器启停以及释放后行为；不依赖设备或真实相机。
+ */
+package com.lzq.dusk.camera
+
+import android.Manifest
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class DuskCameraTest {
+    private val owner = TestLifecycleOwner()
+
+    @Test
+    fun startWithoutCameraPermissionStopsAtPermissionDenied() = runTest {
+        val (camera, engine) = newCamera(permissions = emptySet())
+
+        camera.start(owner)
+
+        assertEquals(DuskCameraState.Error(DuskCameraError.PERMISSION_DENIED), camera.state.value)
+        assertEquals("权限缺失时不得绑定相机", 0, engine.startCalls)
+    }
+
+    @Test
+    fun startAndStopPublishReadyAndIdle() = runTest {
+        val (camera, engine) = newCamera()
+
+        camera.start(owner, DuskLens.BACK)
+
+        assertEquals(
+            DuskCameraState.Ready(DuskLens.BACK, 1f, DuskFlashMode.OFF),
+            camera.state.value,
+        )
+        assertEquals(1, engine.startCalls)
+        assertSame(owner, engine.lifecycleOwner)
+
+        camera.stop()
+
+        assertEquals(DuskCameraState.Idle, camera.state.value)
+        assertEquals(1, engine.stopCalls)
+    }
+
+    @Test
+    fun stopWhenNotStartedIsSafe() = runTest {
+        val (camera, engine) = newCamera()
+
+        camera.stop()
+
+        assertEquals(DuskCameraState.Idle, camera.state.value)
+        assertEquals(0, engine.stopCalls)
+    }
+
+    @Test
+    fun startFailureMapsToUnavailableOrUnknown() = runTest {
+        val (camera, engine) = newCamera()
+        engine.startError = IllegalStateException("相机被占用")
+
+        camera.start(owner)
+
+        val state = camera.state.value
+        assertTrue(state is DuskCameraState.Error)
+        assertEquals(DuskCameraError.UNKNOWN, (state as DuskCameraState.Error).error)
+    }
+
+    @Test
+    fun switchingLensRebindsAndKeepsReadyState() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+
+        camera.setLens(DuskLens.FRONT)
+
+        assertEquals(listOf(DuskLens.FRONT), engine.lensChanges)
+        assertEquals(DuskLens.FRONT, (camera.state.value as DuskCameraState.Ready).lens)
+    }
+
+    @Test
+    fun flashModeUpdatesStateAndEngine() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+
+        camera.setFlash(DuskFlashMode.AUTO)
+
+        assertSame(DuskFlashMode.AUTO, engine.lastFlash)
+        assertEquals(DuskFlashMode.AUTO, (camera.state.value as DuskCameraState.Ready).flash)
+    }
+
+    @Test
+    fun zoomIsClampedToDeviceRange() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+
+        camera.setZoom(0.2f)
+        assertEquals(1f, camera.state.value.readyZoom(), 0.0001f)
+        assertEquals(1f, engine.lastZoom ?: 0f, 0.0001f)
+
+        camera.setZoom(20f)
+        assertEquals(8f, camera.state.value.readyZoom(), 0.0001f)
+        assertEquals(8f, engine.lastZoom ?: 0f, 0.0001f)
+    }
+
+    @Test
+    fun focusCoordinatesAreClamped() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+
+        camera.focus(-0.5f, 1.5f)
+
+        assertEquals(listOf(0f to 1f), engine.focusPoints)
+    }
+
+    @Test
+    fun takePhotoReturnsCapturedUri() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+
+        val photo = camera.takePhoto()
+
+        assertSame(engine.photo, photo)
+        assertEquals(1, engine.photoCalls)
+    }
+
+    @Test
+    fun takePhotoWithoutPermissionMapsToPermissionDenied() = runTest {
+        val (camera, _) = newCamera(permissions = emptySet())
+        camera.start(owner)
+
+        val error = runCatching { camera.takePhoto() }.exceptionOrNull()
+
+        assertTrue(error is DuskCameraException)
+        assertEquals(DuskCameraError.PERMISSION_DENIED, (error as DuskCameraException).error)
+        assertEquals(DuskCameraState.Error(DuskCameraError.PERMISSION_DENIED), camera.state.value)
+    }
+
+    @Test
+    fun takePhotoFailureMapsToCaptureFailed() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+        engine.photoError = IllegalStateException("写入失败")
+
+        val error = runCatching { camera.takePhoto() }.exceptionOrNull()
+
+        assertTrue(error is DuskCameraException)
+        assertEquals(DuskCameraError.CAPTURE_FAILED, (error as DuskCameraException).error)
+        val state = camera.state.value
+        assertTrue(state is DuskCameraState.Error)
+        assertEquals(DuskCameraError.CAPTURE_FAILED, (state as DuskCameraState.Error).error)
+    }
+
+    @Test
+    fun recordingRequiresAudioPermission() = runTest {
+        val (camera, engine) = newCamera(permissions = setOf(Manifest.permission.CAMERA))
+        camera.start(owner)
+
+        val error = runCatching { camera.startRecording() }.exceptionOrNull()
+
+        assertTrue(error is DuskCameraException)
+        assertEquals(DuskCameraError.PERMISSION_DENIED, (error as DuskCameraException).error)
+        assertEquals(DuskCameraState.Error(DuskCameraError.PERMISSION_DENIED), camera.state.value)
+        assertEquals(0, engine.recordingStarts)
+    }
+
+    @Test
+    fun recordingLifecyclePublishesProgressAndResult() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+
+        camera.startRecording()
+        assertEquals(DuskCameraState.Recording(0L), camera.state.value)
+        assertEquals(1, engine.recordingStarts)
+
+        engine.emitRecordingProgress(1_500L)
+        assertEquals(DuskCameraState.Recording(1_500L), camera.state.value)
+
+        val video = camera.stopRecording()
+
+        assertSame(engine.video, video)
+        assertTrue(camera.state.value is DuskCameraState.Ready)
+    }
+
+    @Test
+    fun stopRecordingWithoutActiveRecordingFails() = runTest {
+        val (camera, _) = newCamera()
+        camera.start(owner)
+
+        val error = runCatching { camera.stopRecording() }.exceptionOrNull()
+
+        assertTrue(error is DuskCameraException)
+        assertEquals(DuskCameraError.RECORDING_FAILED, (error as DuskCameraException).error)
+    }
+
+    @Test
+    fun frameAnalyzerRegistrationAndRelease() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+        val analyzer = DuskFrameAnalyzer { }
+
+        camera.setFrameAnalyzer(analyzer)
+        assertSame(analyzer, engine.analyzer)
+
+        camera.setFrameAnalyzer(null)
+        assertNull("停止分析必须释放分析用例", engine.analyzer)
+    }
+
+    @Test
+    fun releasedCameraRejectsEveryCall() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+
+        camera.release()
+
+        assertTrue(engine.released)
+        assertNull("释放时必须同时停止帧分析", engine.analyzer)
+        listOf<suspend () -> Unit>(
+            { camera.start(owner) },
+            { camera.stop() },
+        ).forEach { action ->
+            val error = runCatching { action() }.exceptionOrNull()
+            assertTrue(error is IllegalStateException)
+            assertTrue(error?.message?.contains("已释放") == true)
+        }
+        listOf<() -> Unit>(
+            { camera.setLens(DuskLens.FRONT) },
+            { camera.setFlash(DuskFlashMode.ON) },
+            { camera.setZoom(2f) },
+            { camera.focus(0.5f, 0.5f) },
+            { camera.startRecording() },
+            { camera.setFrameAnalyzer(null) },
+        ).forEach { action ->
+            val error = runCatching { action() }.exceptionOrNull()
+            assertTrue(error is IllegalStateException)
+            assertTrue(error?.message?.contains("已释放") == true)
+        }
+        assertFalse(camera.state.value is DuskCameraState.Ready)
+
+        // 幂等释放不应抛异常，也不应重复释放内核。
+        camera.release()
+    }
+
+    private fun newCamera(
+        permissions: Set<String> = setOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO),
+        engine: FakeDuskCameraEngine = FakeDuskCameraEngine(),
+    ): Pair<DuskCamera, FakeDuskCameraEngine> {
+        val checker = DuskCameraPermissionChecker { permission -> permission in permissions }
+        return DuskCamera(engine, checker) to engine
+    }
+
+    private fun DuskCameraState.readyZoom(): Float = (this as DuskCameraState.Ready).zoomRatio
+
+    private class TestLifecycleOwner : LifecycleOwner {
+        val registry: LifecycleRegistry = LifecycleRegistry(this)
+
+        init {
+            registry.currentState = Lifecycle.State.STARTED
+        }
+
+        override val lifecycle: Lifecycle
+            get() = registry
+    }
+}
