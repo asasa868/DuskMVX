@@ -87,6 +87,7 @@ fun WanApp(
                     value.startsWith("search/") -> nav.navigate(SearchRoute(value.removePrefix("search/").toIntOrNull() ?: 0))
                     value == "settings" -> nav.navigate(SettingsRoute)
                     value == "about" -> nav.navigate(AboutRoute)
+                    value == "media" -> nav.navigate(MediaLabRoute)
                 }
             },
             login = { login = true },
@@ -206,6 +207,7 @@ fun WanApp(
                             }
                         }
                     }
+                    entry<MediaLabRoute> { SecondaryPage("媒体实验室", { nav.pop() }) { MediaLabScreen() } }
                     entry<DuskH5Route> { route -> DuskH5Destination(route, nav) }
                 }
             }
@@ -267,7 +269,11 @@ fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanN
                         IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "更多") }
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem({ Text("刷新") }, { menu = false; if (selected == 4) model.account() else model.refresh(current) }, modifier = Modifier.testTag(WanTestTags.REFRESH))
-                            listOf("设置" to "settings", "关于" to "about").forEach { (title, route) -> DropdownMenuItem({ Text(title) }, { menu = false; navigator.route(route) }) }
+                            listOf(
+                                "设置" to "settings",
+                                "关于" to "about",
+                                "媒体实验室" to "media",
+                            ).forEach { (title, route) -> DropdownMenuItem({ Text(title) }, { menu = false; navigator.route(route) }) }
                         }
                     }
                 }, expandedHeight = 112.dp, scrollBehavior = scroll, windowInsets = WindowInsets(0))

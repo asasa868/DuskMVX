@@ -69,6 +69,10 @@ data object SettingsRoute : DuskRoute
 @Serializable
 data object AboutRoute : DuskRoute
 
+/** 媒体实验室。 */
+@Serializable
+data object MediaLabRoute : DuskRoute
+
 /** 示例内的深链、H5 与调试入口常量。 */
 object WanLinks {
     /** 帮助页 H5 固定端口：白名单在插件安装期冻结，设备用例据此启动本地服务。 */
@@ -83,6 +87,10 @@ object WanLinks {
 
     /** 站外页面示例地址，用于验证白名单拒绝。 */
     const val EXTERNAL_HELP_URL: String = "https://example.com/help"
+
+    /** 设备用例注入的 Mock MP4 地址；为空时媒体实验室提示等待注入。 */
+    @Volatile
+    var mediaUrl: String? = null
 }
 
 /** 列表-详情场景键：主界面与阅读页共享同一个场景。 */
