@@ -14,8 +14,10 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.room.ExperimentalRoomApi
 import androidx.room.RoomDatabase
 import java.io.File
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import com.lzq.dusk.storage.keyvalue.DataStoreKeyValueStore
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
@@ -112,6 +114,7 @@ object DuskStorageRuntime {
      *
      * @param allowMainThreadQueries 宿主是否请求主线程查询，仅调试构建可放开。
      */
+    @OptIn(ExperimentalRoomApi::class)
     fun <T : RoomDatabase> configureRoom(
         builder: RoomDatabase.Builder<T>,
         isDebug: Boolean,
@@ -120,7 +123,7 @@ object DuskStorageRuntime {
     ): RoomDatabase.Builder<T> {
         val current = options() ?: throw IllegalStateException("Storage 插件尚未安装")
         val mainThreadAllowed = isDebug && current.allowMainThreadQueriesInDebug && allowMainThreadQueries
-        return DuskRoomFactory.configure(
+        val configured = DuskRoomFactory.configure(
             builder = builder,
             config = DuskRoomSafetyConfig(
                 isDebug = isDebug,
@@ -131,6 +134,11 @@ object DuskStorageRuntime {
             ),
             sqliteDriverInstaller = current.sqliteDriverInstaller,
         )
+        // 自动关闭是存储插件级配置，零表示常驻；只有正数才落到 Room Builder。
+        if (current.autoCloseTimeoutMillis > 0L) {
+            configured.setAutoCloseTimeout(current.autoCloseTimeoutMillis, TimeUnit.MILLISECONDS)
+        }
+        return configured
     }
 
     /** 清空登记表与缓存，供插件回滚与测试隔离使用。 */
