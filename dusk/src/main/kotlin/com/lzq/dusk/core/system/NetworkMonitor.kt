@@ -80,25 +80,13 @@ class AndroidNetworkMonitor(private val application: Application) : NetworkMonit
             return
         }
         val networkCallback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                connected.value = true
-                type.value = classify(manager.getNetworkCapabilities(network))
-            }
+            override fun onAvailable(network: Network) = refresh(manager)
 
-            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                connected.value = true
-                type.value = classify(capabilities)
-            }
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = refresh(manager)
 
-            override fun onLost(network: Network) {
-                connected.value = false
-                type.value = DuskNetworkType.NONE
-            }
+            override fun onLost(network: Network) = refresh(manager)
 
-            override fun onUnavailable() {
-                connected.value = false
-                type.value = DuskNetworkType.NONE
-            }
+            override fun onUnavailable() = refresh(manager)
         }
         synchronized(lock) { callback = networkCallback }
         val registered = runCatching {
@@ -114,8 +102,7 @@ class AndroidNetworkMonitor(private val application: Application) : NetworkMonit
             started.set(false)
             return
         }
-        connected.value = manager.getNetworkCapabilities(manager.activeNetwork) != null
-        type.value = classify(manager.getNetworkCapabilities(manager.activeNetwork))
+        refresh(manager)
     }
 
     override fun stop() {
@@ -129,6 +116,22 @@ class AndroidNetworkMonitor(private val application: Application) : NetworkMonit
         if (manager != null && active != null) {
             runCatching { manager.unregisterNetworkCallback(active) }
         }
+    }
+
+    /**
+     * 按当前活动网络重算连通状态。
+     *
+     * 单个网络丢失不代表断网（Wi-Fi 掉线时蜂窝通常仍在用），所以所有回调都统一查询
+     * `ConnectivityManager` 的活动网络：只有具备 INTERNET 与 VALIDATED 能力才算已连接，
+     * 传输类型也随活动网络更新。
+     */
+    private fun refresh(manager: ConnectivityManager) {
+        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork)
+        val usable = capabilities != null &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        connected.value = usable
+        type.value = if (usable) classify(capabilities) else DuskNetworkType.NONE
     }
 
     private fun classify(capabilities: NetworkCapabilities?): DuskNetworkType {
