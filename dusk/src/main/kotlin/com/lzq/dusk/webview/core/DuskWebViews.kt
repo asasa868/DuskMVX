@@ -30,6 +30,7 @@ import android.webkit.WebViewClient
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.lzq.dusk.webview.bridge.DuskJsBridge
+import java.util.WeakHashMap
 
 /** WebView 安全设置。 */
 class DuskWebViewSettings(
@@ -53,6 +54,9 @@ class DuskWebViewSettings(
 
 /** 安全 WebView 工厂。 */
 object DuskWebViews {
+    /** 每个 WebView 首次应用设置时看到的系统默认 UA，用于清空自定义 UA 时恢复。 */
+    private val defaultUserAgents = WeakHashMap<WebView, String>()
+
     /**
      * 创建已完成安全配置的 WebView。
      *
@@ -132,6 +136,7 @@ object DuskWebViews {
     }
 
     private fun applySettings(view: WebView, settings: DuskWebViewSettings, policy: DuskWebViewPolicy, systemDark: Boolean) {
+        applyUserAgent(view, settings.userAgent)
         view.settings.apply {
             javaScriptEnabled = settings.javaScriptEnabled
             domStorageEnabled = settings.domStorageEnabled
@@ -144,12 +149,25 @@ object DuskWebViews {
             textZoom = settings.textZoom
             loadsImagesAutomatically = settings.loadsImagesAutomatically
             blockNetworkImage = settings.blockNetworkImage
-            settings.userAgent?.let { userAgentString = it }
             if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
                 // 个别系统/WebView 组合声明支持但实现抛异常，暗色降级不能影响页面可用性。
                 runCatching { WebSettingsCompat.setAlgorithmicDarkeningAllowed(this, policy.shouldAlgorithmicDarken(systemDark)) }
             }
         }
+    }
+
+    /**
+     * 应用 User-Agent：自定义值覆盖系统默认，传空值恢复系统默认。
+     *
+     * `WebSettings` 没有「还原默认 UA」的接口，一旦写入自定义值就无法读回原值，
+     * 因此按 WebView 实例记录首次看到的系统默认 UA，清空自定义值时写回。
+     * 只在主线程调用（与其余 WebSettings 写入一致），无需额外同步。
+     */
+    private fun applyUserAgent(view: WebView, custom: String?) {
+        val settings = view.settings
+        val default = defaultUserAgents.getOrPut(view) { settings.userAgentString }
+        val target = custom ?: default
+        if (settings.userAgentString != target) settings.userAgentString = target
     }
 
     private fun createClient(

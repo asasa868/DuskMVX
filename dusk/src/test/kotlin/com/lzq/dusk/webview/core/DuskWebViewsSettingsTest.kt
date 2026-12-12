@@ -45,4 +45,17 @@ class DuskWebViewsSettingsTest {
         assertTrue(web.settings.loadsImagesAutomatically)
         assertFalse(web.settings.blockNetworkImage)
     }
+
+    @Test
+    fun clearingCustomUserAgentRestoresSystemDefault() {
+        val web = DuskWebViews.create(context = RuntimeEnvironment.getApplication())
+        val systemDefault = web.settings.userAgentString
+
+        DuskWebViews.applySettings(web, DuskWebViewSettings(userAgent = "DuskTest/1.0"))
+        assertEquals("DuskTest/1.0", web.settings.userAgentString)
+
+        DuskWebViews.applySettings(web, DuskWebViewSettings(userAgent = null))
+
+        assertEquals("清空自定义 UA 必须恢复系统默认值", systemDefault, web.settings.userAgentString)
+    }
 }
