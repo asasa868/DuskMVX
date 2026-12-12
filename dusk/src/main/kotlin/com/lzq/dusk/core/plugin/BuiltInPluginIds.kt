@@ -20,4 +20,5 @@ object BuiltInPluginIds {
     const val WORK: String = "work"
     const val NAVIGATION: String = "dusk.navigation"
     const val AUTH: String = "dusk.auth"
+    const val MEDIA: String = "dusk.media"
 }

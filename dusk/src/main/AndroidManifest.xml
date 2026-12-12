@@ -14,6 +14,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
+    <!--
+        后台播放服务以媒体播放类型的前台服务运行。该权限为普通权限，由库清单统一声明，
+        宿主继承 DuskMediaSessionService 后只需声明自己的服务组件即可。
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
     <application>
         <!--
             移除 WorkManager 的自动初始化，改为首次使用时按需初始化：

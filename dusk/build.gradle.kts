@@ -349,23 +349,25 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             "okhttp3.mockwebserver", "mockwebserver3", "androidx.compose.ui.test", "androidx.test",
         )
         val restricted = mapOf(
-            "com.lzq.dusk.core" to listOf("com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.testing", "androidx.compose", "androidx.work", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit"),
+            "com.lzq.dusk.core" to listOf("com.lzq.dusk.media", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.testing", "androidx.compose", "androidx.work", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit"),
             // 网络包零 Gson、零 RxJava，也不得反向依赖存储、界面、WebView 或测试基座。
-            "com.lzq.dusk.network" to listOf("com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.testing", "androidx.compose", "android.webkit", "androidx.webkit", "androidx.room", "androidx.datastore", "androidx.browser"),
+            "com.lzq.dusk.network" to listOf("com.lzq.dusk.media", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.testing", "androidx.compose", "android.webkit", "androidx.webkit", "androidx.room", "androidx.datastore", "androidx.browser"),
             // 存储包不触碰网络客户端、界面框架与 WebView。
-            "com.lzq.dusk.storage" to listOf("com.lzq.dusk.network", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.compose", "android.webkit", "androidx.webkit", "androidx.browser"),
+            "com.lzq.dusk.storage" to listOf("com.lzq.dusk.media", "com.lzq.dusk.network", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.compose", "android.webkit", "androidx.webkit", "androidx.browser"),
             // 界面包严禁 appcompat/fragment/viewbinding（全局已禁止），也不强绑 WebView 与存储实现。
-            "com.lzq.dusk.compose" to listOf("android.webkit", "androidx.webkit", "com.lzq.dusk.navigation", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.webview", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "androidx.browser"),
+            "com.lzq.dusk.compose" to listOf("com.lzq.dusk.media", "android.webkit", "androidx.webkit", "com.lzq.dusk.navigation", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.webview", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "androidx.browser"),
             // WebView 包自包含，不反向依赖网络、存储、界面包与测试基座。
-            "com.lzq.dusk.webview" to listOf("com.lzq.dusk.navigation", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore"),
-            "com.lzq.dusk.testing" to listOf("org.junit", "junit", "kotlinx.coroutines.test", "org.robolectric", "com.lzq.dusk.compose"),
+            "com.lzq.dusk.webview" to listOf("com.lzq.dusk.media", "com.lzq.dusk.navigation", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore"),
+            "com.lzq.dusk.testing" to listOf("com.lzq.dusk.media", "org.junit", "junit", "kotlinx.coroutines.test", "org.robolectric", "com.lzq.dusk.compose"),
             // 导航包可复用 core、Compose、WebView、network 与 storage，但不得反向依赖后台、测试基座或数据库实现。
             // H5 目的地需要接收 DuskSafeWebView 回调里的真实 WebView 实例（停止加载与回退空白页），因此允许 android.webkit；仍禁止 androidx.webkit 与 Custom Tabs。
-            "com.lzq.dusk.navigation" to listOf("com.lzq.dusk.work", "com.lzq.dusk.testing", "androidx.room", "androidx.datastore", "androidx.work", "okhttp3", "retrofit2", "androidx.webkit", "androidx.browser"),
+            "com.lzq.dusk.navigation" to listOf("com.lzq.dusk.media", "com.lzq.dusk.work", "com.lzq.dusk.testing", "androidx.room", "androidx.datastore", "androidx.work", "okhttp3", "retrofit2", "androidx.webkit", "androidx.browser"),
             // 认证包只依赖内核与凭据/生物识别的实现细节，不得触碰网络、存储、界面、WebView、导航、后台或测试基座。
-            "com.lzq.dusk.auth" to listOf("com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore"),
+            "com.lzq.dusk.auth" to listOf("com.lzq.dusk.media", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore"),
             // 后台能力包可复用网络客户端（下载与网络插件共用 OkHttp 配置），但不得反向依赖存储、界面、WebView 或测试基座。
-            "com.lzq.dusk.work" to listOf("com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.testing", "androidx.compose", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit", "androidx.browser"),
+            "com.lzq.dusk.work" to listOf("com.lzq.dusk.media", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.testing", "androidx.compose", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit", "androidx.browser"),
+            // 媒体包只复用内核、Compose 界面、网络客户端与 OkHttp 构造数据源；不触碰存储、WebView、导航、后台、认证或测试基座。
+            "com.lzq.dusk.media" to listOf("com.lzq.dusk.storage", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.auth", "com.lzq.dusk.testing", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit", "androidx.browser", "androidx.work"),
         )
         val violations = mutableListOf<String>()
         sources.sortedBy { it.path }.forEach { source ->

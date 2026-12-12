@@ -20,6 +20,7 @@ import com.lzq.dusk.core.system.DuskActivityContract
 import com.lzq.dusk.core.ui.DuskSnackbarDuration
 import com.lzq.dusk.core.ui.DuskToast
 import com.lzq.dusk.core.ui.DuskThemeMode
+import com.lzq.dusk.media.DuskMedia
 import com.lzq.dusk.navigation.DuskNavigation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharedFlow
@@ -159,6 +160,9 @@ object Dusk {
 
     /** 生物识别能力入口。 */
     fun biometric(): DuskBiometric = DuskAuthRuntime.biometric()
+
+    /** 媒体能力入口：播放器创建与边播边缓。 */
+    fun media(): DuskMedia = DuskMedia
 
     /** 内存压力事件流。 */
     val memoryTrimEvents: SharedFlow<Int>
