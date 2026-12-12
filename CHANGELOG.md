@@ -1,6 +1,26 @@
 # Changelog
 
-当前公开版本为 2.3.1，于 2026-12-12 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.3.1`（JitPack）。2.3.0 与 2.2.0 于 2026-12-12 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
+当前公开版本为 2.3.1，于 2026-12-12 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.3.1`（JitPack）；2.3.2 处于发布流程中，尚未发布。2.3.0 与 2.2.0 于 2026-12-12 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
+
+## 2.3.2 — 2026-12-13（正式发布流程中）
+
+> 2.3.2 是 2.3.1 的补丁版本：公开 API 零删除、零改名（`duskApiCheck` 基线不变），只修复评审总表遗留的 2 项 P2 缺陷。当前公开坐标仍为 `com.github.asasa868:DuskMVX:2.3.1`，2.3.2 尚未打标签、尚未发布。
+
+### 状态
+
+- 发布流程中：四处版本入口已切换到 `2.3.2`，未创建标签，也未触发发布工作流。
+- 验证：`:dusk` 单测（523 用例，0 失败 0 错误，2 例仅 POSIX 的 FileProvider Uri 用例按设计跳过并在 macOS 本机补跑通过）、Lint（0 错误，20 条 Warning/Hint）、BCV（`duskApiCheck` 零 diff）、包边界（169 个源码文件）、`buildSrc:test`（9 用例）、`assembleRelease`；`verifyCandidate` JITPACK 形态（20 个文件，版本 `2.3.2`）；examples 仓库内复合构建 Debug；文档同源校验（14 份文档，漂移 0、断链 0）与发布脚本测试（89 用例）。
+- 设备回归：Android 8.0 / 14 / 17（API 26 / 34 / 37）三台标准模拟器各 99 条用例零失败、零错误、零跳过；新增阿拉伯语 RTL 用例在 API 26 进程语言与 API 37 `LocaleManager` 两条路径均通过。API 34 首次整套运行受长时模拟器会话残留状态干扰出现 2 条与本改动无关的时序失败，冷启动后单路复跑 99 条全部通过。
+
+### 缺陷修复
+
+- network：`DuskNetworkOptions` 在构造边界把 `successCodes` 复制为独立集合，初始化后修改传入的可变集合不再改变运行时判定；`DuskNetwork.Builder`、`NetworkConfig.snapshot()` 与 `newBuilder()` 都经该边界，无需逐点重复拷贝。
+- compose：`DuskAppTheme` 显式设置语言时按 `TextUtils.getLayoutDirectionFromLocale` 解析 `LocalLayoutDirection`，阿拉伯语等 RTL 语言随 `appLocales` 自动镜像；跟随系统时保持环境默认方向。示例清单声明 `android:supportsRtl="true"`，库清单不声明，避免与宿主清单合并冲突。
+
+### 兼容性
+
+- 公开 API 零删除、零改名，`duskApiCheck` 基线不变；布局方向解析为 `internal` 函数，不新增公开 API。
+- 最低系统仍为 API 26；无新增权限。
 
 ## 2.3.1 — 2026-12-12
 

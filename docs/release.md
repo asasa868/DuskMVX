@@ -161,6 +161,13 @@ python3 scripts/release_gate.py central \
 - 变更范围：12 项依赖刷新（Kotlin 2.5.0、KSP 2.3.15、Compose BOM 2026.12.00、kotlinx-serialization 1.13.0、Tink 1.24.0、androidx-webkit 1.18.0、androidx-browser 1.10.0、Retrofit 3.0.0、Hilt 2.61、uiautomator 2.4.1、Coil3 3.7.0、Gradle 9.9.4）与 19 项缺陷修复（P1 7 项、P2 11 项、P3 1 项；评审清单中 Room 的 Builder 参数一项被重复提出，只计一次），详见 [CHANGELOG](../CHANGELOG.md)。
 - 暮光阅读默认依赖已回填公开 `2.3.1`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
+### 2.3.2 — 2026-12-13（发布流程中）
+
+- 版本入口已切换到 `2.3.2`（`gradle.properties` 的 `PUBLISH_VERSION`、`DuskVersion.CURRENT`、`ProjectConfigs.versionName`、`consumer-2.3` 夹具），尚未打标签，也未触发发布工作流。
+- 待发布内容：评审总表遗留的 2 项 P2 修复——网络成功码集合在配置边界冻结、阿拉伯语等 RTL 语言在 Compose 层随 `appLocales` 切换布局方向（示例清单声明 `android:supportsRtl`），详见 [CHANGELOG](../CHANGELOG.md)。
+- 验证：`:dusk` 单测（523 用例，2 例仅 POSIX 按设计跳过并在 macOS 补跑通过）、Lint（0 错误）、BCV 零 diff、包边界（169 个源码文件）、`buildSrc:test`、`assembleRelease`、`verifyCandidate` JITPACK 形态（20 个文件）、examples 复合构建 Debug、文档同源校验与发布脚本测试；Android 8.0 / 14 / 17 三台标准模拟器各 99 条设备用例零失败零错误零跳过。
+- 收尾待办：发布成功后回填 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`、更新 CHANGELOG「状态」与本节发布记录。
+
 ### 2.0.0-rc01 — 2026-12-11
 
 - 标签指向提交 `128bf70`；JitPack 的 `.pom` / `.aar` / `-sources.jar` 可下载，不提供 `.module`，消费端回退到 POM。
