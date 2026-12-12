@@ -1,15 +1,15 @@
 # Changelog
 
-当前公开版本为 2.2.0，于 2026-12-12 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.2.0`（JitPack）。2.1.0 于 2026-12-11 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
+当前公开版本为 2.3.0，于 2026-12-12 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.3.0`（JitPack）。2.2.0 于 2026-12-12 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
 
-## 2.3.0 — 2026-12-12（正式发布流程中）
+## 2.3.0 — 2026-12-12
 
 > 2.3 是源码级不兼容的次版本：`navigation` / `auth` / `media` / `work` / `camera` 五个能力包按功能拆分为子包（共 119 条公开类型、6 条顶层函数 FQCN 变化，只移动不改类名和成员签名），新增 `com.lzq.dusk.media` 与 `com.lzq.dusk.camera` 能力包。升级与包映射见[2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md)与[2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md)，新能力用法见[2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md)。
 
 ### 状态
 
-- **正式发布流程中，尚未发布**：`PUBLISH_VERSION` 已切到 `2.3.0`，公开坐标仍为 `com.github.asasa868:DuskMVX:2.2.0`（JitPack），README 的依赖示例保持 2.2.0，直到 2.3.0 标签真正发布。
-- 发布验证：`:dusk:verifyCandidate`（Maven 与 JitPack 两形态）、发布工作流的候选消费作业（夹具 `consumer-2.3`，版本 `2.3.0`）与持续集成三个作业通过后，由负责人授权派发 2.3.0 发布流程；本条目在正式发布前不代表可用版本。
+- 已发布：2026-12-12（UTC 2026-12-12T12:34:23Z，北京时间 2026-12-12 20:34），标签 `2.3.0` 指向提交 `2109e58`；JitPack 构建通过，公开 AAR 与 `-sources.jar` 与 Release 附件逐字节一致。
+- 发布验证：同提交 `2109e58` 的候选作业在发布工作流内通过——`:dusk:verifyCandidate`（Maven 与 JitPack 两形态）、`consumer-2.3` 外部消费夹具（版本 `2.3.0`，含单测、Debug、R8 Release、单坐标、POM 依赖、消费者混淆规则与 R8 裁剪）、Android 17（API 37.2）设备回归与候选清单绑定（运行 [48971483661](https://github.com/asasa868/DuskMVX/actions/runs/48971483661) attempt 2）。
 - 设备回归（M4 / M4fix）：Android 8.0 / 14 / 17（API 26 / 34 / 37）三台标准模拟器完成全套设备回归，每台 20 个测试套件共 98 条用例全部通过（0 失败、0 错误、0 跳过）；媒体设备验证改用纯音频样本（AAC LC / 44.1 kHz / 单声道 / M4A，Range 206）以规避无 GPU 模拟器 H.264 软解不稳定，保持播放状态机、503 错误映射与恢复、音频焦点抢占与恢复、SimpleCache 缓存复用及播放画面断言全覆盖；系统受保护广播 `ACTION_AUDIO_BECOMING_NOISY` 不在设备端保留必跳过用例，由 `:dusk` 的 Robolectric 单元测试 `DuskAudioFocusControllerTest.becomingNoisyBroadcastInterruptsPlayback` 覆盖。
 
 ### 新增能力
@@ -32,7 +32,7 @@
 
 ### 示例与文档
 
-- 暮光阅读示例落地媒体实验室与相机实验室验证页，并在开发验证期保留 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 置空（复合构建模式），待 2.3.0 正式发布后回填。
+- 暮光阅读示例落地媒体实验室与相机实验室验证页，并已把 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 回填为公开 `com.github.asasa868:DuskMVX:2.3.0`，examples 任务按公开坐标模式验证。
 - 新增中文文档：[2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md)、[2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md)与[2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md)；代码块同源绑定到外部消费夹具 `scripts/fixtures/consumer-2.3`。
 - 发布工作流 `.github/workflows/release.yml` 候选消费夹具切换至 `consumer-2.3`。
 
