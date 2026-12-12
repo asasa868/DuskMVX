@@ -28,7 +28,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
+import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.webview.bridge.DuskJsBridge
+import java.util.Collections
 import java.util.WeakHashMap
 
 /** WebView 安全设置。 */
@@ -55,6 +57,10 @@ class DuskWebViewSettings(
 object DuskWebViews {
     /** 每个 WebView 首次应用设置时看到的系统默认 UA，用于清空自定义 UA 时恢复。 */
     private val defaultUserAgents = WeakHashMap<WebView, String>()
+
+    /** 已经销毁的实例；释放与崩溃清理都可能走到同一实例，重复销毁必须无副作用。 */
+    private val destroyedViews: MutableSet<WebView> =
+        Collections.newSetFromMap(WeakHashMap<WebView, Boolean>())
 
     /**
      * 创建已完成安全配置的 WebView。
@@ -128,11 +134,32 @@ object DuskWebViews {
      * 收到 `onPageStarted`，把刚展示的错误状态清空并重建页面，形成错误页反复刷新的循环。
      */
     internal fun release(view: WebView) {
+        if (!destroyedViews.add(view)) return
         view.webViewClient = WebViewClient()
         view.stopLoading()
         view.loadUrl(DuskWebViewController.BLANK_PAGE)
         view.clearHistory()
         view.removeAllViews()
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.destroy()
+    }
+
+    /**
+     * 销毁渲染进程崩溃后的 WebView。
+     *
+     * 崩溃实例只能销毁、不能再加载页面：先摘掉客户端与加载状态，再脱离视图树并销毁，
+     * 让宿主随后的重建不会与旧实例的延迟回调或超时重载互相干扰。
+     */
+    private fun destroyCrashedView(view: WebView) {
+        if (!destroyedViews.add(view)) return
+        view.webViewClient = WebViewClient()
+        view.webChromeClient = null
+        try {
+            view.stopLoading()
+        } catch (error: Throwable) {
+            // 渲染进程已退出，个别实现会在这里抛异常；销毁流程必须继续。
+            DuskLog.w(TAG_WEB_VIEW, "崩溃实例停止加载失败", error)
+        }
         (view.parent as? ViewGroup)?.removeView(view)
         view.destroy()
     }
@@ -248,9 +275,11 @@ object DuskWebViews {
         }
 
         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
-            // 只回调并返回 true 阻止进程崩溃，释放与重建由宿主（Compose 承载）负责。
+            // 崩溃后的实例不可再用，只允许销毁；不销毁会让每次崩溃都留下一个死掉的 WebView。
+            cancelTimeout()
+            destroyCrashedView(view)
+            // 销毁完成后再通知宿主重建，宿主侧对旧实例的释放会自动变成空操作。
             onRenderProcessGone?.invoke()
-            (view.parent as? ViewGroup)?.removeView(view)
             return true
         }
     }
@@ -278,6 +307,9 @@ object DuskWebViews {
 
     /** JS 接口名称。 */
     const val JS_INTERFACE_NAME: String = "DuskNative"
+
+    /** 日志标签。 */
+    private const val TAG_WEB_VIEW: String = "DuskWebView"
 
     /** 主线程写入、JS 桥线程读取的当前页面地址。 */
     private class PageUrl {
