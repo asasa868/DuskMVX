@@ -30,7 +30,8 @@ class RecordingPlugin(
     override val dependencies: Set<String> = emptySet(),
     override val processPolicy: ProcessPolicy? = null,
     private val log: MutableList<String>,
-    private val installFailure: Throwable? = null,
+    /** 安装失败注入；可在用例中途清空以模拟「修复后重试成功」。 */
+    var installFailure: Throwable? = null,
     private val rollbackFailure: Throwable? = null,
 ) : DuskPlugin<TestConfig> {
     override fun createConfig(): TestConfig = TestConfig()

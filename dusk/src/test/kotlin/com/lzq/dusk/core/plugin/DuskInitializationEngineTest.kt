@@ -364,6 +364,75 @@ class DuskInitializationEngineTest {
     }
 
     @Test
+    fun deferredRetryReinstallsRolledBackPlugins() {
+        val log = mutableListOf<String>()
+        val first = RecordingPlugin("a", stage = InitStage.DEFERRED, log = log)
+        val failing = RecordingPlugin(
+            "b",
+            stage = InitStage.DEFERRED,
+            dependencies = setOf("a"),
+            log = log,
+            installFailure = IllegalStateException("首次失败"),
+        )
+        val last = RecordingPlugin("c", stage = InitStage.DEFERRED, dependencies = setOf("b"), log = log)
+
+        DuskMVX.initialize(application) {
+            autoInstallDefaults = false
+            install(first)
+            install(failing)
+            install(last)
+        }
+
+        assertThrows(IllegalStateException::class.java) { DuskMVX.activateDeferred() }
+
+        val failed = DuskMVX.snapshot()
+        assertEquals("失败前已安装的插件必须标记回滚", PluginInstallState.ROLLED_BACK, failed.plugins.getValue("a").state)
+        assertEquals(PluginInstallState.PENDING_DEFERRED, failed.plugins.getValue("b").state)
+        assertFalse("回滚后不得标记延迟阶段已完成", failed.isDeferredActivated)
+        assertEquals(listOf("install:a", "install:b", "rollback:b", "rollback:a"), log)
+
+        failing.installFailure = null
+        log.clear()
+
+        val retried = DuskMVX.activateDeferred()
+
+        assertTrue(retried.isDeferredActivated)
+        assertEquals("被回滚的插件必须重装", PluginInstallState.INSTALLED, retried.plugins.getValue("a").state)
+        assertEquals(PluginInstallState.INSTALLED, retried.plugins.getValue("b").state)
+        assertEquals(PluginInstallState.INSTALLED, retried.plugins.getValue("c").state)
+        assertEquals(listOf("install:a", "install:b", "install:c"), log)
+    }
+
+    @Test
+    fun deferredRetryFailureKeepsRolledBackStateAndStaysInactive() {
+        val log = mutableListOf<String>()
+        val first = RecordingPlugin("a", stage = InitStage.DEFERRED, log = log)
+        val failing = RecordingPlugin(
+            "b",
+            stage = InitStage.DEFERRED,
+            dependencies = setOf("a"),
+            log = log,
+            installFailure = IllegalStateException("持续失败"),
+        )
+
+        DuskMVX.initialize(application) {
+            autoInstallDefaults = false
+            install(first)
+            install(failing)
+        }
+
+        assertThrows(IllegalStateException::class.java) { DuskMVX.activateDeferred() }
+        log.clear()
+        assertThrows("重复失败仍必须向上抛出", IllegalStateException::class.java) { DuskMVX.activateDeferred() }
+
+        assertEquals(listOf("install:a", "install:b", "rollback:b", "rollback:a"), log)
+        val snapshot = DuskMVX.snapshot()
+        assertEquals(PluginInstallState.ROLLED_BACK, snapshot.plugins.getValue("a").state)
+        assertEquals(PluginInstallState.PENDING_DEFERRED, snapshot.plugins.getValue("b").state)
+        assertFalse("仍有插件未安装时不得返回成功快照", snapshot.isDeferredActivated)
+    }
+
+    @Test
     fun concurrentInitializationRunsExactlyOnce() {
         val counter = AtomicInteger()
         val plugin = object : DuskPlugin<TestConfig> {

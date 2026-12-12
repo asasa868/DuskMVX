@@ -83,15 +83,24 @@ class DuskInitializationRuntime private constructor(
         return snapshot()
     }
 
-    /** 激活延迟阶段，幂等可重入。 */
+    /**
+     * 激活延迟阶段，幂等可重入。
+     *
+     * 首次激活可能中途失败并回滚已安装的插件；重试时必须把这些被回滚的插件
+     * 一并重装，否则快照会显示「激活完成」但实际只装了一部分。
+     */
     internal fun activateDeferred(): DuskInitializationSnapshot = lock.withLock {
         if (!startupDone) throw IllegalStateException("初始化尚未完成，不能激活延迟阶段插件")
         if (deferredDone) return snapshot()
         val deferred = configuration.entries.filter {
-            it.stage == InitStage.DEFERRED && snapshots[it.plugin.id]?.state == PluginInstallState.PENDING_DEFERRED
+            it.stage == InitStage.DEFERRED && snapshots[it.plugin.id]?.state in DEFERRED_RETRY_STATES
         }
         runStage(deferred)
-        deferredDone = true
+        // 只有全部延迟插件都真正安装成功才算激活完成；仍有回滚残留时保持未激活，等待下次重试。
+        val hasRolledBack = configuration.entries.any {
+            it.stage == InitStage.DEFERRED && snapshots[it.plugin.id]?.state == PluginInstallState.ROLLED_BACK
+        }
+        deferredDone = !hasRolledBack
         return snapshot()
     }
 
@@ -153,6 +162,10 @@ class DuskInitializationRuntime private constructor(
     }
 
     companion object {
+        /** 允许重试的延迟插件状态：待安装，或上次失败后被回滚。 */
+        private val DEFERRED_RETRY_STATES: Set<PluginInstallState> =
+            setOf(PluginInstallState.PENDING_DEFERRED, PluginInstallState.ROLLED_BACK)
+
         private val globalLock = Any()
 
         @Volatile
