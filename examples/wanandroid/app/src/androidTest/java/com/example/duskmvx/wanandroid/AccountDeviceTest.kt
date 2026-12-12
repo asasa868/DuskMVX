@@ -70,15 +70,28 @@ class AccountDeviceTest {
     }
     @Test fun externalFavoriteUsesReturnedCollectionIdAndUndo(){
         login();compose.onNodeWithTag(WanTestTags.NAV+0).performClick()
-        compose.waitUntilEvidence(10000){compose.onAllNodesWithText("发现值得读的好内容",substring=true).fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntilEvidence(30000){compose.onAllNodesWithText("发现值得读的好内容",substring=true).fetchSemanticsNodes().isNotEmpty()}
         compose.onAllNodesWithText("发现值得读的好内容",substring=true).onFirst().performClick()
-        compose.waitUntilEvidence(10000){compose.onAllNodesWithContentDescription("收藏文章").fetchSemanticsNodes().isNotEmpty()}
-        compose.clickUntilEffect(hasContentDescription("收藏文章")){backend.collectionRows.isNotEmpty()};val id=backend.collectionRows.first()["id"] as Int
-        // 先处理第一次收藏的撤销提示，再单独验证取消收藏的撤销。
-        compose.waitUntilEvidence(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithContentDescription("Dismiss").performClick()
-        // 后端行已删除不等于取消收藏的可撤销提示已出现；等该提示独有的文案进入语义树再点撤销，避免响应尚未处理完时取到还没有撤销入口的树。
-        compose.clickUntilEffect(hasContentDescription("收藏文章")){backend.paths.any{it.startsWith("/lg/uncollect/$id/json")}}
-        compose.waitUntilEvidence(10000){backend.collectionRows.isEmpty()};compose.waitUntilEvidence(10000){compose.onAllNodesWithText("已取消收藏").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.collectionRows.size==1};capture("T6-favorite-undo")
+        // 收藏图标的内容描述不随选中状态变化，用内容描述做点击循环会在服务端响应慢于节流时重复点击、把切换态翻回去：
+        // 先确认按钮就绪，只点一次，再用切换态证明这次点击确实生效。
+        fun awaitFavoriteToggle(state:SemanticsMatcher){compose.waitUntilEvidence(30000,"等待收藏切换态"){compose.onAllNodes(hasContentDescription("收藏文章") and state).fetchSemanticsNodes().isNotEmpty()}}
+        awaitFavoriteToggle(isOff())
+        compose.onNodeWithContentDescription("收藏文章").performClick()
+        awaitFavoriteToggle(isOn())
+        compose.waitUntilEvidence(30000){backend.collectionRows.isNotEmpty()};val id=backend.collectionRows.first()["id"] as Int
+        // 先收起第一次收藏的撤销提示：Dismiss 的点击可能被动画吞掉，提示到时会自动消失，等它离开语义树即可。
+        compose.waitUntilEvidence(30000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()}
+        compose.clickUntilEffect(hasContentDescription("Dismiss"),30000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isEmpty()}
+        // 切换态仍为已收藏，此时再点一次就是取消收藏，同样等切换态确认点击生效，再核对请求与撤销结果。
+        awaitFavoriteToggle(isOn())
+        compose.onNodeWithContentDescription("收藏文章").performClick()
+        awaitFavoriteToggle(isOff())
+        compose.waitUntilEvidence(30000){backend.paths.any{it.startsWith("/lg/uncollect/$id/json")}}
+        compose.waitUntilEvidence(30000){backend.collectionRows.isEmpty()}
+        compose.waitUntilEvidence(30000){compose.onAllNodesWithText("已取消收藏").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("撤销").performClick()
+        compose.waitUntilEvidence(30000){backend.collectionRows.size==1}
+        capture("T6-favorite-undo")
     }
     @Test fun manualCollectionCanBeAddedEditedAndRemoved(){
         login();menu(Feed.COLLECTIONS);add("自添收藏","https://example.com/collection"){backend.collectionRows.size==1};val id=backend.collectionRows.first()["id"] as Int
