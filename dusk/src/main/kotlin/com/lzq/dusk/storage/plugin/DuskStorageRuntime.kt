@@ -54,6 +54,7 @@ object DuskStorageRuntime {
     private val lock = Any()
     private var options: DuskStorageOptions? = null
     private var cachedStore: KeyValueStore? = null
+    private val dataStores = HashMap<DataStoreKey, DataStore<Preferences>>()
     private val creations = AtomicInteger(0)
 
     /** 是否已由插件完成策略冻结。 */
@@ -70,8 +71,10 @@ object DuskStorageRuntime {
     /** 冻结插件配置，不创建任何存储实例。 */
     internal fun install(value: DuskStorageOptions) {
         synchronized(lock) {
+            // 策略可能更换工厂，旧缓存必须丢弃，否则新配置读到的仍是旧实例。
             options = value
             cachedStore = null
+            dataStores.clear()
         }
     }
 
@@ -80,13 +83,21 @@ object DuskStorageRuntime {
         cachedStore ?: createStore(context).also { cachedStore = it }
     }
 
-    /** 创建或返回指定名称的 DataStore。 */
+    /**
+     * 创建或返回指定名称的 DataStore。
+     *
+     * 同一进程内同名只允许存在一个活跃实例：DataStore 对同一文件重复创建会在读取时
+     * 抛出 `IllegalStateException`，因此按名称、宿主上下文与工厂来源缓存实例。
+     */
     fun dataStore(context: Context, name: String = DEFAULT_DATA_STORE_NAME): DataStore<Preferences> {
-        val current = options()
-        current?.dataStoreFactory?.let { return it(context, name) }
-        val file = File(File(context.filesDir, "dusk"), "$name.preferences_pb")
-        file.parentFile?.mkdirs()
-        return PreferenceDataStoreFactory.create { file }
+        val host = context.applicationContext ?: context
+        return synchronized(lock) {
+            val factory = options?.dataStoreFactory
+            val key = DataStoreKey(context = host, name = name, factoryId = factory?.let(System::identityHashCode))
+            dataStores.getOrPut(key) {
+                factory?.invoke(host, name) ?: createDefaultDataStore(host, name)
+            }
+        }
     }
 
     /** 创建宿主数据库的 Room 构建器，未配置工厂时给出明确错误。 */
@@ -127,6 +138,7 @@ object DuskStorageRuntime {
         synchronized(lock) {
             options = null
             cachedStore = null
+            dataStores.clear()
             creations.set(0)
         }
     }
@@ -136,4 +148,18 @@ object DuskStorageRuntime {
         options?.keyValueStoreFactory?.let { return it() }
         return DataStoreKeyValueStore(dataStore(context))
     }
+
+    /** 创建框架默认的 Preferences DataStore，文件固定在 `filesDir/dusk/<name>.preferences_pb`。 */
+    private fun createDefaultDataStore(context: Context, name: String): DataStore<Preferences> {
+        val file = File(File(context.filesDir, "dusk"), "$name.preferences_pb")
+        file.parentFile?.mkdirs()
+        return PreferenceDataStoreFactory.create { file }
+    }
+
+    /** DataStore 缓存键：名称相同但宿主或工厂不同时必须各自独立。 */
+    private data class DataStoreKey(
+        val context: Context,
+        val name: String,
+        val factoryId: Int?,
+    )
 }
