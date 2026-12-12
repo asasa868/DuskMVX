@@ -73,6 +73,10 @@ data object AboutRoute : DuskRoute
 @Serializable
 data object MediaLabRoute : DuskRoute
 
+/** 相机实验室。 */
+@Serializable
+data object CameraLabRoute : DuskRoute
+
 /** 示例内的深链、H5 与调试入口常量。 */
 object WanLinks {
     /** 帮助页 H5 固定端口：白名单在插件安装期冻结，设备用例据此启动本地服务。 */
