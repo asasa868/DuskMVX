@@ -122,7 +122,8 @@ fun WebArticle(url: String, zoom: Int, modifier: Modifier = Modifier, noImages: 
                 policy = policy,
                 settings = DuskWebViewSettings(textZoom = zoom, loadsImagesAutomatically = !noImages, blockNetworkImage = noImages),
                 onWebViewCreated = { created -> onWeb(created) },
-                onPageStarted = { loading = true; error = "" },
+                // 仅在无错误态时标记加载，避免错误回调后的页面开始事件清空错误态；错误态仅随地址或重算代数重置。
+                onPageStarted = { if (error.isBlank()) loading = true },
                 onPageFinished = { loading = false },
                 onPageError = { message -> loading = false; error = message },
                 onRenderProcessGone = { error = "原文渲染进程退出，请重试" },
