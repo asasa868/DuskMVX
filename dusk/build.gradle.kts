@@ -140,6 +140,16 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     // 进程级前后台回调，用于可配的后台自动暂停/恢复。
     implementation(libs.androidx.lifecycle.process)
+    // 相机能力：CameraX 取景、拍照与录像；不引入 mlkit / extensions / 扫码原生库。
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.video)
+    // PreviewView 位于 camera-view，camera-core 不包含取景控件。
+    implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.camera.compose)
+    // 拍照后仅在 EXIF 方向缺失时补齐，避免对已正确写入的文件重复旋转。
+    implementation(libs.androidx.exifinterface)
     // Worker 公开继承 CoroutineWorker，WorkManager 类型进入公开 ABI，消费端需要可见。
     api(libs.androidx.work.runtime.ktx)
     api(platform(libs.bom)) // 统一 Compose 版本，公开 API 依赖其类型

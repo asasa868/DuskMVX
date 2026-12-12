@@ -83,6 +83,7 @@ androidx-dynamicanimation = "1.1.0"
 androidx-swiperefreshlayout = "1.2.0"
 androidx-navigation = "2.10.2"
 androidx-media3 = "1.11.1"
+androidx-camera = "1.7.0"
 androidx-exifinterface = "1.4.2"
 
 compose-bom = "2026.11.01"
@@ -335,6 +336,13 @@ androidx-media3-database = { module = "androidx.media3:media3-database", version
 androidx-media3-decoder = { module = "androidx.media3:media3-decoder", version.ref = "androidx-media3" }
 androidx-media3-datasource = { module = "androidx.media3:media3-datasource", version.ref = "androidx-media3" }
 androidx-media3-common = { module = "androidx.media3:media3-common", version.ref = "androidx-media3" }
+
+androidx-camera-core = { module = "androidx.camera:camera-core", version.ref = "androidx-camera" }
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "androidx-camera" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "androidx-camera" }
+androidx-camera-video = { module = "androidx.camera:camera-video", version.ref = "androidx-camera" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "androidx-camera" }
+androidx-camera-compose = { module = "androidx.camera:camera-compose", version.ref = "androidx-camera" }
 
 androidx-material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "androidx-material-icons-extended" }
 androidx-material3 = { module = "androidx.compose.material3:material3", version.ref = "androidx-material3" }
