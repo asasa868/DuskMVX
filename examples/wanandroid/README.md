@@ -38,7 +38,7 @@ duskPublicCoordinate=com.github.asasa868:DuskMVX:2.0.0
 
 ## 构建和验证
 
-这是可以单独构建的安卓工程，自带 Gradle 包装器；也可以从仓库根用 `bash gradlew -p examples/wanandroid ...` 统一调用。工具链：JDK 21、Gradle 9.9.2、安卓插件 9.5.3、Kotlin 2.4.21、编译平台 37.2、最低平台 26。
+这是可以单独构建的安卓工程，自带 Gradle 包装器；也可以从仓库根用 `bash gradlew -p examples/wanandroid ...` 统一调用。工具链：JDK 21、Gradle 9.9.4、安卓插件 9.5.3、Kotlin 2.5.0、编译平台 37.2、最低平台 26。
 
 ```bash
 # 在仓库根执行

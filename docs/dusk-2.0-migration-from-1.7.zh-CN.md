@@ -22,7 +22,7 @@
 | 注解处理 | `ksp("com.github.asasa868:DuskMVX:1.7.0:ksp")` | 无需任何 KSP 依赖 | 删除 `:auto-service-ksp`、`@AutoService` 与 `ServiceLoader` 模块发现，改由 `DuskPlugin` 注册 |
 | 包名 | `com.lzq.dawn.*` | `com.lzq.dusk.*` | 与 1.x 彻底隔离，允许迁移期同进程短时共存、逐项替换 |
 | 最低系统 | `minSdk 26` | `minSdk 26` | 沿用既有 API 26 验证基线，不抬升系统要求 |
-| 编译工具 | AGP 9.x + Kotlin 2.x | 同左（本仓库验证 JDK 21 / Gradle 9.9.2 / AGP 9.5.3 / Kotlin 2.4.21） | 2.0 未引入新的构建插件；Compose 编译器随 Kotlin 插件提供 |
+| 编译工具 | AGP 9.x + Kotlin 2.x | 同左（本仓库验证 JDK 21 / Gradle 9.9.4 / AGP 9.5.3 / Kotlin 2.5.0） | 2.0 未引入新的构建插件；Compose 编译器随 Kotlin 插件提供 |
 
 迁移后的依赖只有一行（夹具 `build.gradle.kts` 的真实写法）：
 

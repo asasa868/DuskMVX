@@ -55,10 +55,10 @@ dependencies {
 | 项 | 已验证值 | 说明 |
 | --- | --- | --- |
 | JDK | 21（Temurin） | 运行 Gradle 与 Robolectric 测试；产物字节码目标 JVM 17 |
-| Gradle | 9.9.2 | Wrapper 启用 SHA-256 校验 |
+| Gradle | 9.9.4 | Wrapper 启用 SHA-256 校验 |
 | Android Gradle Plugin | 9.5.3 | 使用 AGP 内置 Kotlin 与公开 Variant API |
-| Kotlin / Compose Compiler | 2.4.21 | Compose 编译器随 Kotlin 插件提供 |
-| KSP | 2.3.14 | 仅宿主自用；DuskMVX 本身不需要 |
+| Kotlin / Compose Compiler | 2.5.0 | Compose 编译器随 Kotlin 插件提供 |
+| KSP | 2.3.15 | 仅宿主自用；DuskMVX 本身不需要 |
 | 编译平台 | Android 37.2 / Build Tools 37.0.0 | 示例 `targetSdk 37` |
 | 最低系统 | API 26 | 声明下限，见下方未验证边界 |
 | 设备回归 | Android 17（API 37.2）模拟器 | 由发布工作流在持续集成上执行 |

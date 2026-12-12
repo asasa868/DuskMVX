@@ -6,7 +6,7 @@
 
 - 2.x 只发布唯一制品 `:dusk`，公开消费渠道为 JitPack，坐标为 `com.github.asasa868:DuskMVX:<版本>`；Maven Central 目标坐标为 `io.github.asasa868:Dusk:<版本>`，该渠道的上传、解析与产物字节尚未核验。
 - 当前版本 2.0.0，命名空间 `com.lzq.dusk`。
-- 配置基线：`minSdk=26`、`compileSdk=37`（minor API 2）、`targetSdk=37`、JVM target 17、Gradle 9.9.2、Android Gradle Plugin 9.5.3、Kotlin 2.4.21、KSP 2.3.14；CI 使用 Temurin JDK 21 与 Android SDK 37.2 / Build Tools 37.0.0。来源为 [`ProjectConfigs.kt`](../buildSrc/src/main/java/ProjectConfigs.kt)、[版本目录](../gradle/libs.versions.toml)、[Gradle Wrapper](../gradle/wrapper/gradle-wrapper.properties) 与 [CI 工作流](../.github/workflows/ci.yml)。
+- 配置基线：`minSdk=26`、`compileSdk=37`（minor API 2）、`targetSdk=37`、JVM target 17、Gradle 9.9.4、Android Gradle Plugin 9.5.3、Kotlin 2.5.0、KSP 2.3.15；CI 使用 Temurin JDK 21 与 Android SDK 37.2 / Build Tools 37.0.0。来源为 [`ProjectConfigs.kt`](../buildSrc/src/main/java/ProjectConfigs.kt)、[版本目录](../gradle/libs.versions.toml)、[Gradle Wrapper](../gradle/wrapper/gradle-wrapper.properties) 与 [CI 工作流](../.github/workflows/ci.yml)。
 - 这些数值说明仓库当前配置与 CI 基线，不是对所有历史版本组合或所有 API 26 以上设备的兼容承诺；仓库没有多版本工具链矩阵。
 - `examples/wanandroid` 是唯一保留的示例与消费者验证工程，不是独立发行库。
 

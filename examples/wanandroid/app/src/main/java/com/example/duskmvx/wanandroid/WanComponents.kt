@@ -100,8 +100,8 @@ fun FeedStatus(state: FeedState, retry: () -> Unit, cancel: () -> Unit, modifier
             if(value=="loading") { CircularWavyProgressIndicator(); Text("正在寻找值得读的内容",style=MaterialTheme.typography.titleMedium); TextButton(cancel,modifier=Modifier.testTag(WanTestTags.CANCEL)) {Text("取消请求")} }
             else {
                 Surface(shape=RoundedCornerShape(32.dp),color=MaterialTheme.colorScheme.secondaryContainer) { Icon(if(value=="error") Icons.Rounded.CloudOff else Icons.Rounded.AutoStories,null,Modifier.padding(24.dp).size(44.dp),tint=MaterialTheme.colorScheme.onSecondaryContainer) }
-                Text(if(value=="error") "稍等一下，再试一次" else if(value=="cancelled")"请求已取消"else empty.title,style=MaterialTheme.typography.titleLarge)
-                Text(if(value=="error") state.error?.message.orEmpty() else if(value=="cancelled")"下拉刷新或点击按钮重新加载"else empty.description,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if(value=="error") "稍等一下，再试一次" else if(value=="cancelled")"请求已取消" else empty.title,style=MaterialTheme.typography.titleLarge)
+                Text(if(value=="error") state.error?.message.orEmpty() else if(value=="cancelled")"下拉刷新或点击按钮重新加载" else empty.description,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 FilledTonalButton(if(value=="error" || value=="cancelled")retry else emptyAction,modifier=Modifier.testTag(WanTestTags.RETRY)) {Text(if(value=="error" || value=="cancelled") "重新加载" else empty.action)}
             }
         }
