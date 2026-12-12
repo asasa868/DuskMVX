@@ -10,6 +10,9 @@
  */
 package com.lzq.dusk.media
 
+import com.lzq.dusk.media.config.DuskMediaRuntime
+import com.lzq.dusk.media.player.DuskPlayer
+
 /** 媒体能力门面，由 [com.lzq.dusk.Dusk.media] 返回。 */
 object DuskMedia {
     /** 媒体插件是否已完成配置冻结。 */

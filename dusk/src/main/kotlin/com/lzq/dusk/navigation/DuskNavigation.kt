@@ -11,6 +11,15 @@ package com.lzq.dusk.navigation
 
 import android.net.Uri
 import androidx.navigation3.runtime.NavBackStack
+import com.lzq.dusk.navigation.config.DuskNavigationRuntime
+import com.lzq.dusk.navigation.config.DuskRouteConfigState
+import com.lzq.dusk.navigation.controller.DuskNavController
+import com.lzq.dusk.navigation.controller.DuskNavEvent
+import com.lzq.dusk.navigation.guard.DuskNavGuardChain
+import com.lzq.dusk.navigation.payload.DuskRoutePayload
+import com.lzq.dusk.navigation.payload.DuskRouteRegistry
+import com.lzq.dusk.navigation.payload.DuskRouteResolution
+import com.lzq.dusk.navigation.route.DuskRoute
 import kotlinx.coroutines.flow.StateFlow
 
 /** 深链解析与分发入口。 */

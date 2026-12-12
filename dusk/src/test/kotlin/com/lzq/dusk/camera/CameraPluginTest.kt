@@ -14,6 +14,10 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.Dusk
 import com.lzq.dusk.DuskMVX
+import com.lzq.dusk.camera.capture.DuskCameraException
+import com.lzq.dusk.camera.config.DuskVideoQuality
+import com.lzq.dusk.camera.plugin.CameraPlugin
+import com.lzq.dusk.camera.plugin.DuskCameraRuntime
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.PluginInstallState

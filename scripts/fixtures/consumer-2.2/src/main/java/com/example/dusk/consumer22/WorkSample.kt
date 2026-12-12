@@ -11,15 +11,15 @@
 package com.example.dusk.consumer22
 
 import android.net.Uri
-import com.lzq.dusk.work.DuskDownloadRequest
-import com.lzq.dusk.work.DuskOperationHandler
-import com.lzq.dusk.work.DuskOperationRequest
-import com.lzq.dusk.work.DuskPendingOperation
 import com.lzq.dusk.work.DuskWork
+import com.lzq.dusk.work.download.DuskDownloadRequest
+import com.lzq.dusk.work.operation.DuskOperationHandler
+import com.lzq.dusk.work.operation.DuskOperationRequest
+import com.lzq.dusk.work.operation.DuskPendingOperation
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 // region snippet:work.download
 /** 无参形态：默认允许计费网络、允许续传、完成后不做摘要校验。 */

@@ -18,6 +18,13 @@ import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.work.download.DuskDownloadRequest
+import com.lzq.dusk.work.operation.DuskOperationRequest
+import com.lzq.dusk.work.operation.DuskWorkState
+import com.lzq.dusk.work.runtime.DuskWorkRuntime
+import com.lzq.dusk.work.runtime.TAG_OPERATION
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -29,8 +36,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 class DuskOperationQueueTest {

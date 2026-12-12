@@ -12,6 +12,7 @@ package com.lzq.dusk.media
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.media.config.DuskMediaConfig
 import java.io.File
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals

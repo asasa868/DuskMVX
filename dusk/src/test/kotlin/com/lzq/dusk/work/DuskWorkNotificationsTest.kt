@@ -14,6 +14,8 @@ import android.app.Application
 import android.app.Notification
 import android.content.pm.ServiceInfo
 import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.work.notification.DuskWorkNotifications
+import com.lzq.dusk.work.runtime.WorkConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

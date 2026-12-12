@@ -11,13 +11,13 @@
 package com.example.dusk.consumer22
 
 import com.lzq.dusk.Dusk
-import com.lzq.dusk.auth.DuskAuthError
-import com.lzq.dusk.auth.DuskAuthResult
-import com.lzq.dusk.auth.DuskBiometricAvailability
-import com.lzq.dusk.auth.DuskBiometricPrompt
-import com.lzq.dusk.auth.DuskBiometricResult
-import com.lzq.dusk.auth.DuskCredentialKind
-import com.lzq.dusk.auth.DuskSignInRequest
+import com.lzq.dusk.auth.biometric.DuskBiometricAvailability
+import com.lzq.dusk.auth.biometric.DuskBiometricPrompt
+import com.lzq.dusk.auth.biometric.DuskBiometricResult
+import com.lzq.dusk.auth.model.DuskAuthError
+import com.lzq.dusk.auth.model.DuskAuthResult
+import com.lzq.dusk.auth.model.DuskCredentialKind
+import com.lzq.dusk.auth.model.DuskSignInRequest
 
 // region snippet:auth.sign-in
 /** 无密登录：Passkey 请求 JSON 由服务端下发，成功时只拿到不透明凭据。 */

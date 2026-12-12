@@ -12,13 +12,13 @@ package com.example.duskmvx.wanandroid.core
 
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import com.lzq.dusk.testing.fakes.FakeKeyValueStore
-import com.lzq.dusk.work.DuskOperationRequest
+import com.lzq.dusk.work.operation.DuskOperationRequest
+import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 /** 收藏离线队列与同步执行。 */
 class WanFavoriteQueueTest {

@@ -16,7 +16,7 @@ import com.lzq.dusk.DuskApplication
 import com.lzq.dusk.core.plugin.DuskConfiguration
 import com.lzq.dusk.core.plugin.builtin.CorePlugin
 import com.lzq.dusk.work.DuskWork
-import com.lzq.dusk.work.WorkPlugin
+import com.lzq.dusk.work.plugin.WorkPlugin
 
 /** 2.1 消费夹具入口：单层 `DuskApplication` + 宿主自定义 WorkManager 配置。 */
 class Consumer21Application : DuskApplication(), Configuration.Provider {

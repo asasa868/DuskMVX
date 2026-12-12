@@ -1,0 +1,28 @@
+/**
+ * @projectName com.lzq.dusk.work
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/11 19:22
+ * @version 2.1.0
+ * @description: 离线操作处理器契约
+ *
+ * 宿主按业务注册处理器，Worker 只负责从队列取出载荷并分发，
+ * 因此业务失败语义（可重试 / 不可重试）由处理器用 [Result] 表达。
+ */
+package com.lzq.dusk.work.operation
+
+/**
+ * 离线操作处理器。
+ *
+ * 实现必须是幂等的：同一幂等键的操作可能因进程死亡、退避重试而被执行多次。
+ *
+ * @see DuskWork.registerHandler
+ */
+fun interface DuskOperationHandler {
+    /**
+     * 执行一次离线操作。
+     *
+     * @param payload 入队时携带的字符串载荷，通常为小体积 JSON。
+     * @return 成功返回 [Result.success]；失败返回 [Result.failure]，由框架按退避策略重试。
+     */
+    suspend fun execute(payload: String): Result<Unit>
+}

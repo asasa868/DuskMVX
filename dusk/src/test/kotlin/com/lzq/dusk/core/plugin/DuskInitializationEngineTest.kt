@@ -12,20 +12,26 @@ package com.lzq.dusk.core.plugin
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import com.lzq.dusk.core.plugin.BuiltInPluginIds
-import com.lzq.dusk.core.plugin.builtin.CorePlugin
-import com.lzq.dusk.core.plugin.builtin.CrashPlugin
+import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
 import com.lzq.dusk.core.plugin.DuskPlugin
 import com.lzq.dusk.core.plugin.DuskPluginContext
 import com.lzq.dusk.core.plugin.InitStage
-import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
 import com.lzq.dusk.core.plugin.PluginInstallState
 import com.lzq.dusk.core.plugin.PluginSource
 import com.lzq.dusk.core.plugin.ProcessPolicy
+import com.lzq.dusk.core.plugin.builtin.CorePlugin
+import com.lzq.dusk.core.plugin.builtin.CrashPlugin
+import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
+import com.lzq.dusk.navigation.config.DuskNavigationRuntime
 import com.lzq.dusk.support.RecordingPlugin
 import com.lzq.dusk.support.TestConfig
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,12 +43,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
-import com.lzq.dusk.DuskMVX
-import com.lzq.dusk.navigation.DuskNavigationRuntime
 
 @RunWith(RobolectricTestRunner::class)
 class DuskInitializationEngineTest {

@@ -11,6 +11,7 @@ package com.lzq.dusk.camera
 
 import android.view.Surface
 import androidx.exifinterface.media.ExifInterface
+import com.lzq.dusk.camera.capture.DuskExifOrientation
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith

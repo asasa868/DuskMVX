@@ -16,6 +16,12 @@ import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.PluginInstallState
+import com.lzq.dusk.navigation.config.DuskNavigationRuntime
+import com.lzq.dusk.navigation.deeplink.DuskDeepLink
+import com.lzq.dusk.navigation.guard.DuskNavGuard
+import com.lzq.dusk.navigation.guard.DuskNavGuardResult
+import com.lzq.dusk.navigation.plugin.NavigationPlugin
+import com.lzq.dusk.navigation.route.DuskRoute
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

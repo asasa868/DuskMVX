@@ -13,6 +13,13 @@ package com.lzq.dusk.camera
 import android.net.Uri
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
+import com.lzq.dusk.camera.analyzer.DuskFrameAnalyzer
+import com.lzq.dusk.camera.capture.DuskCameraEngine
+import com.lzq.dusk.camera.capture.DuskCameraError
+import com.lzq.dusk.camera.capture.DuskCapturedPhoto
+import com.lzq.dusk.camera.capture.DuskCapturedVideo
+import com.lzq.dusk.camera.config.DuskFlashMode
+import com.lzq.dusk.camera.config.DuskLens
 
 /** 可编程的相机内核替身。 */
 internal class FakeDuskCameraEngine : DuskCameraEngine {

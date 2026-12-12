@@ -4,7 +4,7 @@ public final class com/lzq/dusk/Dusk {
 	public final fun activateDeferred ()Lcom/lzq/dusk/core/plugin/DuskInitializationSnapshot;
 	public final fun auth ()Lcom/lzq/dusk/auth/DuskAuth;
 	public final fun back ()Z
-	public final fun biometric ()Lcom/lzq/dusk/auth/DuskBiometric;
+	public final fun biometric ()Lcom/lzq/dusk/auth/biometric/DuskBiometric;
 	public final fun camera ()Lcom/lzq/dusk/camera/DuskCameraProvider;
 	public final fun container ()Lcom/lzq/dusk/core/di/DuskContainer;
 	public final fun di ()Lcom/lzq/dusk/core/di/DuskDI;
@@ -77,26 +77,123 @@ public final class com/lzq/dusk/DuskUpdate {
 	public final fun updater (Lcom/lzq/dusk/core/update/DuskUpdateSource;)Lcom/lzq/dusk/core/update/DuskUpdater;
 }
 
-public final class com/lzq/dusk/auth/AuthPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/auth/AuthPlugin;
-	public fun createConfig ()Lcom/lzq/dusk/auth/DuskAuthConfig;
-	public synthetic fun createConfig ()Ljava/lang/Object;
-	public fun getDependencies ()Ljava/util/Set;
-	public fun getId ()Ljava/lang/String;
-	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
-	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
-	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/auth/DuskAuthConfig;)V
-	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
-}
-
 public final class com/lzq/dusk/auth/DuskAuth {
 	public static final field $stable I
-	public final fun signIn (Lcom/lzq/dusk/auth/DuskSignInRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun signIn (Lcom/lzq/dusk/auth/model/DuskSignInRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun signOut (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class com/lzq/dusk/auth/DuskAuthConfig {
+public final class com/lzq/dusk/auth/biometric/DuskBiometric {
+	public static final field $stable I
+	public final fun authenticate (Lcom/lzq/dusk/auth/biometric/DuskBiometricPrompt;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun authenticate$default (Lcom/lzq/dusk/auth/biometric/DuskBiometric;Lcom/lzq/dusk/auth/biometric/DuskBiometricPrompt;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun canAuthenticate ()Lcom/lzq/dusk/auth/biometric/DuskBiometricAvailability;
+}
+
+public final class com/lzq/dusk/auth/biometric/DuskBiometricAvailability : java/lang/Enum {
+	public static final field AVAILABLE Lcom/lzq/dusk/auth/biometric/DuskBiometricAvailability;
+	public static final field HARDWARE_UNAVAILABLE Lcom/lzq/dusk/auth/biometric/DuskBiometricAvailability;
+	public static final field NONE_ENROLLED Lcom/lzq/dusk/auth/biometric/DuskBiometricAvailability;
+	public static final field NO_HARDWARE Lcom/lzq/dusk/auth/biometric/DuskBiometricAvailability;
+	public static final field SECURITY_UPDATE_REQUIRED Lcom/lzq/dusk/auth/biometric/DuskBiometricAvailability;
+	public static final field UNKNOWN Lcom/lzq/dusk/auth/biometric/DuskBiometricAvailability;
+	public static final field UNSUPPORTED Lcom/lzq/dusk/auth/biometric/DuskBiometricAvailability;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/auth/biometric/DuskBiometricAvailability;
+	public static fun values ()[Lcom/lzq/dusk/auth/biometric/DuskBiometricAvailability;
+}
+
+public final class com/lzq/dusk/auth/biometric/DuskBiometricPrompt {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;)Lcom/lzq/dusk/auth/biometric/DuskBiometricPrompt;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/biometric/DuskBiometricPrompt;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;ILjava/lang/Object;)Lcom/lzq/dusk/auth/biometric/DuskBiometricPrompt;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCrypto ()Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getNegativeText ()Ljava/lang/String;
+	public final fun getSubtitle ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/lzq/dusk/auth/biometric/DuskBiometricResult {
+}
+
+public final class com/lzq/dusk/auth/biometric/DuskBiometricResult$Canceled : com/lzq/dusk/auth/biometric/DuskBiometricResult {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/auth/biometric/DuskBiometricResult$Canceled;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/biometric/DuskBiometricResult$Failed : com/lzq/dusk/auth/biometric/DuskBiometricResult {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/auth/model/DuskAuthError;Ljava/lang/Throwable;)V
+	public final fun component1 ()Lcom/lzq/dusk/auth/model/DuskAuthError;
+	public final fun component2 ()Ljava/lang/Throwable;
+	public final fun copy (Lcom/lzq/dusk/auth/model/DuskAuthError;Ljava/lang/Throwable;)Lcom/lzq/dusk/auth/biometric/DuskBiometricResult$Failed;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/biometric/DuskBiometricResult$Failed;Lcom/lzq/dusk/auth/model/DuskAuthError;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/auth/biometric/DuskBiometricResult$Failed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Throwable;
+	public final fun getError ()Lcom/lzq/dusk/auth/model/DuskAuthError;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/biometric/DuskBiometricResult$Lockout : com/lzq/dusk/auth/biometric/DuskBiometricResult {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/auth/biometric/DuskBiometricResult$Lockout;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/biometric/DuskBiometricResult$Success : com/lzq/dusk/auth/biometric/DuskBiometricResult {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;)V
+	public final fun component1 ()Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;
+	public final fun copy (Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;)Lcom/lzq/dusk/auth/biometric/DuskBiometricResult$Success;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/biometric/DuskBiometricResult$Success;Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;ILjava/lang/Object;)Lcom/lzq/dusk/auth/biometric/DuskBiometricResult$Success;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCrypto ()Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/biometric/DuskBiometricResult$Unavailable : com/lzq/dusk/auth/biometric/DuskBiometricResult {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/auth/biometric/DuskBiometricResult$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/auth/biometric/DuskCryptoObject {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/auth/biometric/DuskCryptoObject$Companion;
+	public synthetic fun <init> (Ljavax/crypto/Cipher;Ljava/security/Signature;Ljavax/crypto/Mac;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCipher ()Ljavax/crypto/Cipher;
+	public final fun getMac ()Ljavax/crypto/Mac;
+	public final fun getSignature ()Ljava/security/Signature;
+}
+
+public final class com/lzq/dusk/auth/biometric/DuskCryptoObject$Companion {
+	public final fun fromCipher (Ljavax/crypto/Cipher;)Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;
+	public final fun fromMac (Ljavax/crypto/Mac;)Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;
+	public final fun fromSignature (Ljava/security/Signature;)Lcom/lzq/dusk/auth/biometric/DuskCryptoObject;
+}
+
+public final class com/lzq/dusk/auth/credential/DuskAuthConfig {
 	public static final field $stable I
 	public fun <init> ()V
 	public final fun getAllowedAuthenticators ()Ljava/util/Set;
@@ -109,190 +206,95 @@ public final class com/lzq/dusk/auth/DuskAuthConfig {
 	public final fun setPreferImmediatelyAvailableCredentials (Z)V
 }
 
-public final class com/lzq/dusk/auth/DuskAuthError : java/lang/Enum {
-	public static final field INTERRUPTED Lcom/lzq/dusk/auth/DuskAuthError;
-	public static final field NO_PROVIDER Lcom/lzq/dusk/auth/DuskAuthError;
-	public static final field SECURITY_UPDATE_REQUIRED Lcom/lzq/dusk/auth/DuskAuthError;
-	public static final field UNKNOWN Lcom/lzq/dusk/auth/DuskAuthError;
-	public static final field USER_CANCELED Lcom/lzq/dusk/auth/DuskAuthError;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/auth/DuskAuthError;
-	public static fun values ()[Lcom/lzq/dusk/auth/DuskAuthError;
-}
-
-public abstract interface class com/lzq/dusk/auth/DuskAuthResult {
-}
-
-public final class com/lzq/dusk/auth/DuskAuthResult$Canceled : com/lzq/dusk/auth/DuskAuthResult {
+public final class com/lzq/dusk/auth/credential/DuskAuthRuntime {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskAuthResult$Canceled;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/auth/DuskAuthResult$Failed : com/lzq/dusk/auth/DuskAuthResult {
-	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/auth/DuskAuthError;Ljava/lang/Throwable;)V
-	public final fun component1 ()Lcom/lzq/dusk/auth/DuskAuthError;
-	public final fun component2 ()Ljava/lang/Throwable;
-	public final fun copy (Lcom/lzq/dusk/auth/DuskAuthError;Ljava/lang/Throwable;)Lcom/lzq/dusk/auth/DuskAuthResult$Failed;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskAuthResult$Failed;Lcom/lzq/dusk/auth/DuskAuthError;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskAuthResult$Failed;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCause ()Ljava/lang/Throwable;
-	public final fun getReason ()Lcom/lzq/dusk/auth/DuskAuthError;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/auth/DuskAuthResult$NoCredential : com/lzq/dusk/auth/DuskAuthResult {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskAuthResult$NoCredential;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/auth/DuskAuthResult$Success : com/lzq/dusk/auth/DuskAuthResult {
-	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/auth/DuskCredential;)V
-	public final fun component1 ()Lcom/lzq/dusk/auth/DuskCredential;
-	public final fun copy (Lcom/lzq/dusk/auth/DuskCredential;)Lcom/lzq/dusk/auth/DuskAuthResult$Success;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskAuthResult$Success;Lcom/lzq/dusk/auth/DuskCredential;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskAuthResult$Success;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCredential ()Lcom/lzq/dusk/auth/DuskCredential;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/auth/DuskAuthResult$Unavailable : com/lzq/dusk/auth/DuskAuthResult {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskAuthResult$Unavailable;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/auth/DuskAuthRuntime {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskAuthRuntime;
+	public static final field INSTANCE Lcom/lzq/dusk/auth/credential/DuskAuthRuntime;
 	public final fun auth ()Lcom/lzq/dusk/auth/DuskAuth;
-	public final fun biometric ()Lcom/lzq/dusk/auth/DuskBiometric;
+	public final fun biometric ()Lcom/lzq/dusk/auth/biometric/DuskBiometric;
 	public final fun isInstalled ()Z
 	public final fun reset ()V
 }
 
-public final class com/lzq/dusk/auth/DuskAuthenticator : java/lang/Enum {
-	public static final field BIOMETRIC_STRONG Lcom/lzq/dusk/auth/DuskAuthenticator;
-	public static final field BIOMETRIC_WEAK Lcom/lzq/dusk/auth/DuskAuthenticator;
-	public static final field DEVICE_CREDENTIAL Lcom/lzq/dusk/auth/DuskAuthenticator;
+public final class com/lzq/dusk/auth/credential/DuskAuthenticator : java/lang/Enum {
+	public static final field BIOMETRIC_STRONG Lcom/lzq/dusk/auth/credential/DuskAuthenticator;
+	public static final field BIOMETRIC_WEAK Lcom/lzq/dusk/auth/credential/DuskAuthenticator;
+	public static final field DEVICE_CREDENTIAL Lcom/lzq/dusk/auth/credential/DuskAuthenticator;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/auth/DuskAuthenticator;
-	public static fun values ()[Lcom/lzq/dusk/auth/DuskAuthenticator;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/auth/credential/DuskAuthenticator;
+	public static fun values ()[Lcom/lzq/dusk/auth/credential/DuskAuthenticator;
 }
 
-public final class com/lzq/dusk/auth/DuskBiometric {
-	public static final field $stable I
-	public final fun authenticate (Lcom/lzq/dusk/auth/DuskBiometricPrompt;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun authenticate$default (Lcom/lzq/dusk/auth/DuskBiometric;Lcom/lzq/dusk/auth/DuskBiometricPrompt;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public final fun canAuthenticate ()Lcom/lzq/dusk/auth/DuskBiometricAvailability;
-}
-
-public final class com/lzq/dusk/auth/DuskBiometricAvailability : java/lang/Enum {
-	public static final field AVAILABLE Lcom/lzq/dusk/auth/DuskBiometricAvailability;
-	public static final field HARDWARE_UNAVAILABLE Lcom/lzq/dusk/auth/DuskBiometricAvailability;
-	public static final field NONE_ENROLLED Lcom/lzq/dusk/auth/DuskBiometricAvailability;
-	public static final field NO_HARDWARE Lcom/lzq/dusk/auth/DuskBiometricAvailability;
-	public static final field SECURITY_UPDATE_REQUIRED Lcom/lzq/dusk/auth/DuskBiometricAvailability;
-	public static final field UNKNOWN Lcom/lzq/dusk/auth/DuskBiometricAvailability;
-	public static final field UNSUPPORTED Lcom/lzq/dusk/auth/DuskBiometricAvailability;
+public final class com/lzq/dusk/auth/model/DuskAuthError : java/lang/Enum {
+	public static final field INTERRUPTED Lcom/lzq/dusk/auth/model/DuskAuthError;
+	public static final field NO_PROVIDER Lcom/lzq/dusk/auth/model/DuskAuthError;
+	public static final field SECURITY_UPDATE_REQUIRED Lcom/lzq/dusk/auth/model/DuskAuthError;
+	public static final field UNKNOWN Lcom/lzq/dusk/auth/model/DuskAuthError;
+	public static final field USER_CANCELED Lcom/lzq/dusk/auth/model/DuskAuthError;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/auth/DuskBiometricAvailability;
-	public static fun values ()[Lcom/lzq/dusk/auth/DuskBiometricAvailability;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/auth/model/DuskAuthError;
+	public static fun values ()[Lcom/lzq/dusk/auth/model/DuskAuthError;
 }
 
-public final class com/lzq/dusk/auth/DuskBiometricPrompt {
+public abstract interface class com/lzq/dusk/auth/model/DuskAuthResult {
+}
+
+public final class com/lzq/dusk/auth/model/DuskAuthResult$Canceled : com/lzq/dusk/auth/model/DuskAuthResult {
 	public static final field $stable I
-	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/auth/DuskCryptoObject;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/auth/DuskCryptoObject;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5 ()Lcom/lzq/dusk/auth/DuskCryptoObject;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/auth/DuskCryptoObject;)Lcom/lzq/dusk/auth/DuskBiometricPrompt;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskBiometricPrompt;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/auth/DuskCryptoObject;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskBiometricPrompt;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCrypto ()Lcom/lzq/dusk/auth/DuskCryptoObject;
-	public final fun getDescription ()Ljava/lang/String;
-	public final fun getNegativeText ()Ljava/lang/String;
-	public final fun getSubtitle ()Ljava/lang/String;
-	public final fun getTitle ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public abstract interface class com/lzq/dusk/auth/DuskBiometricResult {
-}
-
-public final class com/lzq/dusk/auth/DuskBiometricResult$Canceled : com/lzq/dusk/auth/DuskBiometricResult {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskBiometricResult$Canceled;
+	public static final field INSTANCE Lcom/lzq/dusk/auth/model/DuskAuthResult$Canceled;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/auth/DuskBiometricResult$Failed : com/lzq/dusk/auth/DuskBiometricResult {
+public final class com/lzq/dusk/auth/model/DuskAuthResult$Failed : com/lzq/dusk/auth/model/DuskAuthResult {
 	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/auth/DuskAuthError;Ljava/lang/Throwable;)V
-	public final fun component1 ()Lcom/lzq/dusk/auth/DuskAuthError;
+	public fun <init> (Lcom/lzq/dusk/auth/model/DuskAuthError;Ljava/lang/Throwable;)V
+	public final fun component1 ()Lcom/lzq/dusk/auth/model/DuskAuthError;
 	public final fun component2 ()Ljava/lang/Throwable;
-	public final fun copy (Lcom/lzq/dusk/auth/DuskAuthError;Ljava/lang/Throwable;)Lcom/lzq/dusk/auth/DuskBiometricResult$Failed;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskBiometricResult$Failed;Lcom/lzq/dusk/auth/DuskAuthError;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskBiometricResult$Failed;
+	public final fun copy (Lcom/lzq/dusk/auth/model/DuskAuthError;Ljava/lang/Throwable;)Lcom/lzq/dusk/auth/model/DuskAuthResult$Failed;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/model/DuskAuthResult$Failed;Lcom/lzq/dusk/auth/model/DuskAuthError;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/auth/model/DuskAuthResult$Failed;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCause ()Ljava/lang/Throwable;
-	public final fun getError ()Lcom/lzq/dusk/auth/DuskAuthError;
+	public final fun getReason ()Lcom/lzq/dusk/auth/model/DuskAuthError;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/auth/DuskBiometricResult$Lockout : com/lzq/dusk/auth/DuskBiometricResult {
+public final class com/lzq/dusk/auth/model/DuskAuthResult$NoCredential : com/lzq/dusk/auth/model/DuskAuthResult {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskBiometricResult$Lockout;
+	public static final field INSTANCE Lcom/lzq/dusk/auth/model/DuskAuthResult$NoCredential;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/auth/DuskBiometricResult$Success : com/lzq/dusk/auth/DuskBiometricResult {
+public final class com/lzq/dusk/auth/model/DuskAuthResult$Success : com/lzq/dusk/auth/model/DuskAuthResult {
 	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/auth/DuskCryptoObject;)V
-	public final fun component1 ()Lcom/lzq/dusk/auth/DuskCryptoObject;
-	public final fun copy (Lcom/lzq/dusk/auth/DuskCryptoObject;)Lcom/lzq/dusk/auth/DuskBiometricResult$Success;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskBiometricResult$Success;Lcom/lzq/dusk/auth/DuskCryptoObject;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskBiometricResult$Success;
+	public fun <init> (Lcom/lzq/dusk/auth/model/DuskCredential;)V
+	public final fun component1 ()Lcom/lzq/dusk/auth/model/DuskCredential;
+	public final fun copy (Lcom/lzq/dusk/auth/model/DuskCredential;)Lcom/lzq/dusk/auth/model/DuskAuthResult$Success;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/model/DuskAuthResult$Success;Lcom/lzq/dusk/auth/model/DuskCredential;ILjava/lang/Object;)Lcom/lzq/dusk/auth/model/DuskAuthResult$Success;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCrypto ()Lcom/lzq/dusk/auth/DuskCryptoObject;
+	public final fun getCredential ()Lcom/lzq/dusk/auth/model/DuskCredential;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/auth/DuskBiometricResult$Unavailable : com/lzq/dusk/auth/DuskBiometricResult {
+public final class com/lzq/dusk/auth/model/DuskAuthResult$Unavailable : com/lzq/dusk/auth/model/DuskAuthResult {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/auth/DuskBiometricResult$Unavailable;
+	public static final field INSTANCE Lcom/lzq/dusk/auth/model/DuskAuthResult$Unavailable;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/auth/DuskCredential {
+public final class com/lzq/dusk/auth/model/DuskCredential {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/auth/DuskCredential;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskCredential;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskCredential;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/auth/model/DuskCredential;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/model/DuskCredential;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/auth/model/DuskCredential;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getData ()Ljava/lang/String;
 	public final fun getType ()Ljava/lang/String;
@@ -300,59 +302,44 @@ public final class com/lzq/dusk/auth/DuskCredential {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/auth/DuskCredentialKind : java/lang/Enum {
-	public static final field PASSKEY Lcom/lzq/dusk/auth/DuskCredentialKind;
-	public static final field PASSWORD Lcom/lzq/dusk/auth/DuskCredentialKind;
+public final class com/lzq/dusk/auth/model/DuskCredentialKind : java/lang/Enum {
+	public static final field PASSKEY Lcom/lzq/dusk/auth/model/DuskCredentialKind;
+	public static final field PASSWORD Lcom/lzq/dusk/auth/model/DuskCredentialKind;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/auth/DuskCredentialKind;
-	public static fun values ()[Lcom/lzq/dusk/auth/DuskCredentialKind;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/auth/model/DuskCredentialKind;
+	public static fun values ()[Lcom/lzq/dusk/auth/model/DuskCredentialKind;
 }
 
-public final class com/lzq/dusk/auth/DuskCryptoObject {
-	public static final field $stable I
-	public static final field Companion Lcom/lzq/dusk/auth/DuskCryptoObject$Companion;
-	public synthetic fun <init> (Ljavax/crypto/Cipher;Ljava/security/Signature;Ljavax/crypto/Mac;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getCipher ()Ljavax/crypto/Cipher;
-	public final fun getMac ()Ljavax/crypto/Mac;
-	public final fun getSignature ()Ljava/security/Signature;
-}
-
-public final class com/lzq/dusk/auth/DuskCryptoObject$Companion {
-	public final fun fromCipher (Ljavax/crypto/Cipher;)Lcom/lzq/dusk/auth/DuskCryptoObject;
-	public final fun fromMac (Ljavax/crypto/Mac;)Lcom/lzq/dusk/auth/DuskCryptoObject;
-	public final fun fromSignature (Ljava/security/Signature;)Lcom/lzq/dusk/auth/DuskCryptoObject;
-}
-
-public final class com/lzq/dusk/auth/DuskSignInRequest {
+public final class com/lzq/dusk/auth/model/DuskSignInRequest {
 	public static final field $stable I
 	public fun <init> ()V
-	public fun <init> (Lcom/lzq/dusk/auth/DuskCredentialKind;Ljava/lang/String;[BLjava/lang/Boolean;)V
-	public synthetic fun <init> (Lcom/lzq/dusk/auth/DuskCredentialKind;Ljava/lang/String;[BLjava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Lcom/lzq/dusk/auth/DuskCredentialKind;
+	public fun <init> (Lcom/lzq/dusk/auth/model/DuskCredentialKind;Ljava/lang/String;[BLjava/lang/Boolean;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/auth/model/DuskCredentialKind;Ljava/lang/String;[BLjava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/lzq/dusk/auth/model/DuskCredentialKind;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()[B
 	public final fun component4 ()Ljava/lang/Boolean;
-	public final fun copy (Lcom/lzq/dusk/auth/DuskCredentialKind;Ljava/lang/String;[BLjava/lang/Boolean;)Lcom/lzq/dusk/auth/DuskSignInRequest;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/DuskSignInRequest;Lcom/lzq/dusk/auth/DuskCredentialKind;Ljava/lang/String;[BLjava/lang/Boolean;ILjava/lang/Object;)Lcom/lzq/dusk/auth/DuskSignInRequest;
+	public final fun copy (Lcom/lzq/dusk/auth/model/DuskCredentialKind;Ljava/lang/String;[BLjava/lang/Boolean;)Lcom/lzq/dusk/auth/model/DuskSignInRequest;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/auth/model/DuskSignInRequest;Lcom/lzq/dusk/auth/model/DuskCredentialKind;Ljava/lang/String;[BLjava/lang/Boolean;ILjava/lang/Object;)Lcom/lzq/dusk/auth/model/DuskSignInRequest;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getClientDataHash ()[B
-	public final fun getKind ()Lcom/lzq/dusk/auth/DuskCredentialKind;
+	public final fun getKind ()Lcom/lzq/dusk/auth/model/DuskCredentialKind;
 	public final fun getPreferImmediatelyAvailableCredentials ()Ljava/lang/Boolean;
 	public final fun getRequestJson ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/camera/CameraPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
+public final class com/lzq/dusk/auth/plugin/AuthPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/camera/CameraPlugin;
-	public fun createConfig ()Lcom/lzq/dusk/camera/DuskCameraConfig;
+	public static final field INSTANCE Lcom/lzq/dusk/auth/plugin/AuthPlugin;
+	public fun createConfig ()Lcom/lzq/dusk/auth/credential/DuskAuthConfig;
 	public synthetic fun createConfig ()Ljava/lang/Object;
 	public fun getDependencies ()Ljava/util/Set;
 	public fun getId ()Ljava/lang/String;
 	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
 	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
-	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/camera/DuskCameraConfig;)V
+	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/auth/credential/DuskAuthConfig;)V
 	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
 }
 
@@ -361,58 +348,18 @@ public final class com/lzq/dusk/camera/DuskCamera {
 	public final fun focus (FF)V
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun release ()V
-	public final fun setFlash (Lcom/lzq/dusk/camera/DuskFlashMode;)V
-	public final fun setFrameAnalyzer (Lcom/lzq/dusk/camera/DuskFrameAnalyzer;)V
-	public final fun setLens (Lcom/lzq/dusk/camera/DuskLens;)V
+	public final fun setFlash (Lcom/lzq/dusk/camera/config/DuskFlashMode;)V
+	public final fun setFrameAnalyzer (Lcom/lzq/dusk/camera/analyzer/DuskFrameAnalyzer;)V
+	public final fun setLens (Lcom/lzq/dusk/camera/config/DuskLens;)V
 	public final fun setZoom (F)V
-	public final fun start (Landroidx/lifecycle/LifecycleOwner;Lcom/lzq/dusk/camera/DuskLens;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun start$default (Lcom/lzq/dusk/camera/DuskCamera;Landroidx/lifecycle/LifecycleOwner;Lcom/lzq/dusk/camera/DuskLens;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun start (Landroidx/lifecycle/LifecycleOwner;Lcom/lzq/dusk/camera/config/DuskLens;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun start$default (Lcom/lzq/dusk/camera/DuskCamera;Landroidx/lifecycle/LifecycleOwner;Lcom/lzq/dusk/camera/config/DuskLens;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun startRecording ()V
-	public final fun startWithPermission (Lcom/lzq/dusk/core/system/PermissionRequester;Landroidx/lifecycle/LifecycleOwner;Lcom/lzq/dusk/camera/DuskLens;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun startWithPermission$default (Lcom/lzq/dusk/camera/DuskCamera;Lcom/lzq/dusk/core/system/PermissionRequester;Landroidx/lifecycle/LifecycleOwner;Lcom/lzq/dusk/camera/DuskLens;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun startWithPermission (Lcom/lzq/dusk/core/system/PermissionRequester;Landroidx/lifecycle/LifecycleOwner;Lcom/lzq/dusk/camera/config/DuskLens;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun startWithPermission$default (Lcom/lzq/dusk/camera/DuskCamera;Lcom/lzq/dusk/core/system/PermissionRequester;Landroidx/lifecycle/LifecycleOwner;Lcom/lzq/dusk/camera/config/DuskLens;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun stopRecording (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun takePhoto (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class com/lzq/dusk/camera/DuskCameraConfig {
-	public static final field $stable I
-	public static final field Companion Lcom/lzq/dusk/camera/DuskCameraConfig$Companion;
-	public static final field DEFAULT_PHOTO_QUALITY I
-	public static final field MAX_PHOTO_QUALITY I
-	public static final field MIN_PHOTO_QUALITY I
-	public fun <init> ()V
-	public final fun getAnalyzerExecutor ()Ljava/util/concurrent/Executor;
-	public final fun getPhotoQuality ()I
-	public final fun getVideoQuality ()Lcom/lzq/dusk/camera/DuskVideoQuality;
-	public final fun setAnalyzerExecutor (Ljava/util/concurrent/Executor;)V
-	public final fun setPhotoQuality (I)V
-	public final fun setVideoQuality (Lcom/lzq/dusk/camera/DuskVideoQuality;)V
-}
-
-public final class com/lzq/dusk/camera/DuskCameraConfig$Companion {
-}
-
-public final class com/lzq/dusk/camera/DuskCameraError : java/lang/Enum {
-	public static final field CAPTURE_FAILED Lcom/lzq/dusk/camera/DuskCameraError;
-	public static final field PERMISSION_DENIED Lcom/lzq/dusk/camera/DuskCameraError;
-	public static final field RECORDING_FAILED Lcom/lzq/dusk/camera/DuskCameraError;
-	public static final field UNAVAILABLE Lcom/lzq/dusk/camera/DuskCameraError;
-	public static final field UNKNOWN Lcom/lzq/dusk/camera/DuskCameraError;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/DuskCameraError;
-	public static fun values ()[Lcom/lzq/dusk/camera/DuskCameraError;
-}
-
-public final class com/lzq/dusk/camera/DuskCameraException : java/lang/IllegalStateException {
-	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/camera/DuskCameraError;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Lcom/lzq/dusk/camera/DuskCameraError;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getError ()Lcom/lzq/dusk/camera/DuskCameraError;
-}
-
-public final class com/lzq/dusk/camera/DuskCameraPreviewKt {
-	public static final fun DuskCameraPreview (Lcom/lzq/dusk/camera/DuskCamera;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/lzq/dusk/camera/DuskCameraProvider {
@@ -422,102 +369,7 @@ public final class com/lzq/dusk/camera/DuskCameraProvider {
 	public final fun isInstalled ()Z
 }
 
-public abstract interface class com/lzq/dusk/camera/DuskCameraState {
-}
-
-public final class com/lzq/dusk/camera/DuskCameraState$Error : com/lzq/dusk/camera/DuskCameraState {
-	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/camera/DuskCameraError;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Lcom/lzq/dusk/camera/DuskCameraError;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Lcom/lzq/dusk/camera/DuskCameraError;
-	public final fun component2 ()Ljava/lang/Throwable;
-	public final fun copy (Lcom/lzq/dusk/camera/DuskCameraError;Ljava/lang/Throwable;)Lcom/lzq/dusk/camera/DuskCameraState$Error;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/DuskCameraState$Error;Lcom/lzq/dusk/camera/DuskCameraError;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/camera/DuskCameraState$Error;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCause ()Ljava/lang/Throwable;
-	public final fun getError ()Lcom/lzq/dusk/camera/DuskCameraError;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/camera/DuskCameraState$Idle : com/lzq/dusk/camera/DuskCameraState {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/camera/DuskCameraState$Idle;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/camera/DuskCameraState$Ready : com/lzq/dusk/camera/DuskCameraState {
-	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/camera/DuskLens;FLcom/lzq/dusk/camera/DuskFlashMode;)V
-	public final fun component1 ()Lcom/lzq/dusk/camera/DuskLens;
-	public final fun component2 ()F
-	public final fun component3 ()Lcom/lzq/dusk/camera/DuskFlashMode;
-	public final fun copy (Lcom/lzq/dusk/camera/DuskLens;FLcom/lzq/dusk/camera/DuskFlashMode;)Lcom/lzq/dusk/camera/DuskCameraState$Ready;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/DuskCameraState$Ready;Lcom/lzq/dusk/camera/DuskLens;FLcom/lzq/dusk/camera/DuskFlashMode;ILjava/lang/Object;)Lcom/lzq/dusk/camera/DuskCameraState$Ready;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getFlash ()Lcom/lzq/dusk/camera/DuskFlashMode;
-	public final fun getLens ()Lcom/lzq/dusk/camera/DuskLens;
-	public final fun getZoomRatio ()F
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/camera/DuskCameraState$Recording : com/lzq/dusk/camera/DuskCameraState {
-	public static final field $stable I
-	public fun <init> (J)V
-	public final fun component1 ()J
-	public final fun copy (J)Lcom/lzq/dusk/camera/DuskCameraState$Recording;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/DuskCameraState$Recording;JILjava/lang/Object;)Lcom/lzq/dusk/camera/DuskCameraState$Recording;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getElapsedMs ()J
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/camera/DuskCameraState$Starting : com/lzq/dusk/camera/DuskCameraState {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/camera/DuskCameraState$Starting;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/camera/DuskCapturedPhoto {
-	public static final field $stable I
-	public fun <init> (Landroid/net/Uri;)V
-	public final fun component1 ()Landroid/net/Uri;
-	public final fun copy (Landroid/net/Uri;)Lcom/lzq/dusk/camera/DuskCapturedPhoto;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/DuskCapturedPhoto;Landroid/net/Uri;ILjava/lang/Object;)Lcom/lzq/dusk/camera/DuskCapturedPhoto;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getUri ()Landroid/net/Uri;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/camera/DuskCapturedVideo {
-	public static final field $stable I
-	public fun <init> (Landroid/net/Uri;)V
-	public final fun component1 ()Landroid/net/Uri;
-	public final fun copy (Landroid/net/Uri;)Lcom/lzq/dusk/camera/DuskCapturedVideo;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/DuskCapturedVideo;Landroid/net/Uri;ILjava/lang/Object;)Lcom/lzq/dusk/camera/DuskCapturedVideo;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getUri ()Landroid/net/Uri;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/camera/DuskFlashMode : java/lang/Enum {
-	public static final field AUTO Lcom/lzq/dusk/camera/DuskFlashMode;
-	public static final field OFF Lcom/lzq/dusk/camera/DuskFlashMode;
-	public static final field ON Lcom/lzq/dusk/camera/DuskFlashMode;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/DuskFlashMode;
-	public static fun values ()[Lcom/lzq/dusk/camera/DuskFlashMode;
-}
-
-public final class com/lzq/dusk/camera/DuskFrame {
+public final class com/lzq/dusk/camera/analyzer/DuskFrame {
 	public static final field $stable I
 	public final fun getData ()[B
 	public final fun getFormat ()I
@@ -526,26 +378,174 @@ public final class com/lzq/dusk/camera/DuskFrame {
 	public final fun getWidth ()I
 }
 
-public abstract interface class com/lzq/dusk/camera/DuskFrameAnalyzer {
-	public abstract fun analyze (Lcom/lzq/dusk/camera/DuskFrame;)V
+public abstract interface class com/lzq/dusk/camera/analyzer/DuskFrameAnalyzer {
+	public abstract fun analyze (Lcom/lzq/dusk/camera/analyzer/DuskFrame;)V
 }
 
-public final class com/lzq/dusk/camera/DuskLens : java/lang/Enum {
-	public static final field BACK Lcom/lzq/dusk/camera/DuskLens;
-	public static final field FRONT Lcom/lzq/dusk/camera/DuskLens;
+public final class com/lzq/dusk/camera/capture/DuskCameraError : java/lang/Enum {
+	public static final field CAPTURE_FAILED Lcom/lzq/dusk/camera/capture/DuskCameraError;
+	public static final field PERMISSION_DENIED Lcom/lzq/dusk/camera/capture/DuskCameraError;
+	public static final field RECORDING_FAILED Lcom/lzq/dusk/camera/capture/DuskCameraError;
+	public static final field UNAVAILABLE Lcom/lzq/dusk/camera/capture/DuskCameraError;
+	public static final field UNKNOWN Lcom/lzq/dusk/camera/capture/DuskCameraError;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/DuskLens;
-	public static fun values ()[Lcom/lzq/dusk/camera/DuskLens;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/capture/DuskCameraError;
+	public static fun values ()[Lcom/lzq/dusk/camera/capture/DuskCameraError;
 }
 
-public final class com/lzq/dusk/camera/DuskVideoQuality : java/lang/Enum {
-	public static final field FHD Lcom/lzq/dusk/camera/DuskVideoQuality;
-	public static final field HD Lcom/lzq/dusk/camera/DuskVideoQuality;
-	public static final field SD Lcom/lzq/dusk/camera/DuskVideoQuality;
-	public static final field UHD Lcom/lzq/dusk/camera/DuskVideoQuality;
+public final class com/lzq/dusk/camera/capture/DuskCameraException : java/lang/IllegalStateException {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/camera/capture/DuskCameraError;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/camera/capture/DuskCameraError;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getError ()Lcom/lzq/dusk/camera/capture/DuskCameraError;
+}
+
+public abstract interface class com/lzq/dusk/camera/capture/DuskCameraState {
+}
+
+public final class com/lzq/dusk/camera/capture/DuskCameraState$Error : com/lzq/dusk/camera/capture/DuskCameraState {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/camera/capture/DuskCameraError;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/camera/capture/DuskCameraError;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/lzq/dusk/camera/capture/DuskCameraError;
+	public final fun component2 ()Ljava/lang/Throwable;
+	public final fun copy (Lcom/lzq/dusk/camera/capture/DuskCameraError;Ljava/lang/Throwable;)Lcom/lzq/dusk/camera/capture/DuskCameraState$Error;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/capture/DuskCameraState$Error;Lcom/lzq/dusk/camera/capture/DuskCameraError;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/camera/capture/DuskCameraState$Error;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Throwable;
+	public final fun getError ()Lcom/lzq/dusk/camera/capture/DuskCameraError;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/capture/DuskCameraState$Idle : com/lzq/dusk/camera/capture/DuskCameraState {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/camera/capture/DuskCameraState$Idle;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/capture/DuskCameraState$Ready : com/lzq/dusk/camera/capture/DuskCameraState {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/camera/config/DuskLens;FLcom/lzq/dusk/camera/config/DuskFlashMode;)V
+	public final fun component1 ()Lcom/lzq/dusk/camera/config/DuskLens;
+	public final fun component2 ()F
+	public final fun component3 ()Lcom/lzq/dusk/camera/config/DuskFlashMode;
+	public final fun copy (Lcom/lzq/dusk/camera/config/DuskLens;FLcom/lzq/dusk/camera/config/DuskFlashMode;)Lcom/lzq/dusk/camera/capture/DuskCameraState$Ready;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/capture/DuskCameraState$Ready;Lcom/lzq/dusk/camera/config/DuskLens;FLcom/lzq/dusk/camera/config/DuskFlashMode;ILjava/lang/Object;)Lcom/lzq/dusk/camera/capture/DuskCameraState$Ready;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFlash ()Lcom/lzq/dusk/camera/config/DuskFlashMode;
+	public final fun getLens ()Lcom/lzq/dusk/camera/config/DuskLens;
+	public final fun getZoomRatio ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/capture/DuskCameraState$Recording : com/lzq/dusk/camera/capture/DuskCameraState {
+	public static final field $stable I
+	public fun <init> (J)V
+	public final fun component1 ()J
+	public final fun copy (J)Lcom/lzq/dusk/camera/capture/DuskCameraState$Recording;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/capture/DuskCameraState$Recording;JILjava/lang/Object;)Lcom/lzq/dusk/camera/capture/DuskCameraState$Recording;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getElapsedMs ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/capture/DuskCameraState$Starting : com/lzq/dusk/camera/capture/DuskCameraState {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/camera/capture/DuskCameraState$Starting;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/capture/DuskCapturedPhoto {
+	public static final field $stable I
+	public fun <init> (Landroid/net/Uri;)V
+	public final fun component1 ()Landroid/net/Uri;
+	public final fun copy (Landroid/net/Uri;)Lcom/lzq/dusk/camera/capture/DuskCapturedPhoto;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/capture/DuskCapturedPhoto;Landroid/net/Uri;ILjava/lang/Object;)Lcom/lzq/dusk/camera/capture/DuskCapturedPhoto;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUri ()Landroid/net/Uri;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/capture/DuskCapturedVideo {
+	public static final field $stable I
+	public fun <init> (Landroid/net/Uri;)V
+	public final fun component1 ()Landroid/net/Uri;
+	public final fun copy (Landroid/net/Uri;)Lcom/lzq/dusk/camera/capture/DuskCapturedVideo;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/camera/capture/DuskCapturedVideo;Landroid/net/Uri;ILjava/lang/Object;)Lcom/lzq/dusk/camera/capture/DuskCapturedVideo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUri ()Landroid/net/Uri;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/config/DuskCameraConfig {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/camera/config/DuskCameraConfig$Companion;
+	public static final field DEFAULT_PHOTO_QUALITY I
+	public static final field MAX_PHOTO_QUALITY I
+	public static final field MIN_PHOTO_QUALITY I
+	public fun <init> ()V
+	public final fun getAnalyzerExecutor ()Ljava/util/concurrent/Executor;
+	public final fun getPhotoQuality ()I
+	public final fun getVideoQuality ()Lcom/lzq/dusk/camera/config/DuskVideoQuality;
+	public final fun setAnalyzerExecutor (Ljava/util/concurrent/Executor;)V
+	public final fun setPhotoQuality (I)V
+	public final fun setVideoQuality (Lcom/lzq/dusk/camera/config/DuskVideoQuality;)V
+}
+
+public final class com/lzq/dusk/camera/config/DuskCameraConfig$Companion {
+}
+
+public final class com/lzq/dusk/camera/config/DuskFlashMode : java/lang/Enum {
+	public static final field AUTO Lcom/lzq/dusk/camera/config/DuskFlashMode;
+	public static final field OFF Lcom/lzq/dusk/camera/config/DuskFlashMode;
+	public static final field ON Lcom/lzq/dusk/camera/config/DuskFlashMode;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/DuskVideoQuality;
-	public static fun values ()[Lcom/lzq/dusk/camera/DuskVideoQuality;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/config/DuskFlashMode;
+	public static fun values ()[Lcom/lzq/dusk/camera/config/DuskFlashMode;
+}
+
+public final class com/lzq/dusk/camera/config/DuskLens : java/lang/Enum {
+	public static final field BACK Lcom/lzq/dusk/camera/config/DuskLens;
+	public static final field FRONT Lcom/lzq/dusk/camera/config/DuskLens;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/config/DuskLens;
+	public static fun values ()[Lcom/lzq/dusk/camera/config/DuskLens;
+}
+
+public final class com/lzq/dusk/camera/config/DuskVideoQuality : java/lang/Enum {
+	public static final field FHD Lcom/lzq/dusk/camera/config/DuskVideoQuality;
+	public static final field HD Lcom/lzq/dusk/camera/config/DuskVideoQuality;
+	public static final field SD Lcom/lzq/dusk/camera/config/DuskVideoQuality;
+	public static final field UHD Lcom/lzq/dusk/camera/config/DuskVideoQuality;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/config/DuskVideoQuality;
+	public static fun values ()[Lcom/lzq/dusk/camera/config/DuskVideoQuality;
+}
+
+public final class com/lzq/dusk/camera/plugin/CameraPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/camera/plugin/CameraPlugin;
+	public fun createConfig ()Lcom/lzq/dusk/camera/config/DuskCameraConfig;
+	public synthetic fun createConfig ()Ljava/lang/Object;
+	public fun getDependencies ()Ljava/util/Set;
+	public fun getId ()Ljava/lang/String;
+	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
+	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
+	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/camera/config/DuskCameraConfig;)V
+	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
+}
+
+public final class com/lzq/dusk/camera/preview/DuskCameraPreviewKt {
+	public static final fun DuskCameraPreview (Lcom/lzq/dusk/camera/DuskCamera;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
 
 public abstract class com/lzq/dusk/compose/activity/DuskComposeActivity : androidx/activity/ComponentActivity, androidx/activity/result/ActivityResultCaller {
@@ -1576,13 +1576,13 @@ public final class com/lzq/dusk/core/util/SystemDuskClock : com/lzq/dusk/core/ut
 public final class com/lzq/dusk/media/DuskMedia {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dusk/media/DuskMedia;
-	public final fun createPlayer ()Lcom/lzq/dusk/media/DuskPlayer;
+	public final fun createPlayer ()Lcom/lzq/dusk/media/player/DuskPlayer;
 	public final fun isInstalled ()Z
 }
 
-public final class com/lzq/dusk/media/DuskMediaConfig {
+public final class com/lzq/dusk/media/config/DuskMediaConfig {
 	public static final field $stable I
-	public static final field Companion Lcom/lzq/dusk/media/DuskMediaConfig$Companion;
+	public static final field Companion Lcom/lzq/dusk/media/config/DuskMediaConfig$Companion;
 	public static final field DEFAULT_CACHE_BYTES J
 	public static final field DEFAULT_CACHE_DIR_NAME Ljava/lang/String;
 	public fun <init> ()V
@@ -1600,35 +1600,35 @@ public final class com/lzq/dusk/media/DuskMediaConfig {
 	public final fun setPauseOnHeadsetUnplug (Z)V
 }
 
-public final class com/lzq/dusk/media/DuskMediaConfig$Companion {
+public final class com/lzq/dusk/media/config/DuskMediaConfig$Companion {
 }
 
-public final class com/lzq/dusk/media/DuskMediaError : java/lang/Enum {
-	public static final field DECODER Lcom/lzq/dusk/media/DuskMediaError;
-	public static final field DRM Lcom/lzq/dusk/media/DuskMediaError;
-	public static final field NETWORK Lcom/lzq/dusk/media/DuskMediaError;
-	public static final field SOURCE Lcom/lzq/dusk/media/DuskMediaError;
-	public static final field UNKNOWN Lcom/lzq/dusk/media/DuskMediaError;
+public final class com/lzq/dusk/media/player/DuskMediaError : java/lang/Enum {
+	public static final field DECODER Lcom/lzq/dusk/media/player/DuskMediaError;
+	public static final field DRM Lcom/lzq/dusk/media/player/DuskMediaError;
+	public static final field NETWORK Lcom/lzq/dusk/media/player/DuskMediaError;
+	public static final field SOURCE Lcom/lzq/dusk/media/player/DuskMediaError;
+	public static final field UNKNOWN Lcom/lzq/dusk/media/player/DuskMediaError;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/media/DuskMediaError;
-	public static fun values ()[Lcom/lzq/dusk/media/DuskMediaError;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/media/player/DuskMediaError;
+	public static fun values ()[Lcom/lzq/dusk/media/player/DuskMediaError;
 }
 
-public final class com/lzq/dusk/media/DuskMediaException : java/lang/IllegalStateException {
+public final class com/lzq/dusk/media/player/DuskMediaException : java/lang/IllegalStateException {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class com/lzq/dusk/media/DuskMediaItem {
+public final class com/lzq/dusk/media/player/DuskMediaItem {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/Map;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/lzq/dusk/media/DuskMediaItem;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/media/DuskMediaItem;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/lzq/dusk/media/DuskMediaItem;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/lzq/dusk/media/player/DuskMediaItem;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/media/player/DuskMediaItem;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/lzq/dusk/media/player/DuskMediaItem;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHeaders ()Ljava/util/Map;
 	public final fun getTitle ()Ljava/lang/String;
@@ -1637,146 +1637,141 @@ public final class com/lzq/dusk/media/DuskMediaItem {
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract class com/lzq/dusk/media/DuskMediaSessionService : androidx/media3/session/MediaSessionService {
+public final class com/lzq/dusk/media/player/DuskPlaybackSnapshot {
 	public static final field $stable I
 	public fun <init> ()V
-	protected fun getPlayer ()Lcom/lzq/dusk/media/DuskPlayer;
-	public fun onDestroy ()V
-	public final fun onGetSession (Landroidx/media3/session/MediaSession$ControllerInfo;)Landroidx/media3/session/MediaSession;
-}
-
-public final class com/lzq/dusk/media/DuskPlaybackSnapshot {
-	public static final field $stable I
-	public fun <init> ()V
-	public fun <init> (Lcom/lzq/dusk/media/DuskPlaybackState;ZJJJF)V
-	public synthetic fun <init> (Lcom/lzq/dusk/media/DuskPlaybackState;ZJJJFILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Lcom/lzq/dusk/media/DuskPlaybackState;
+	public fun <init> (Lcom/lzq/dusk/media/player/DuskPlaybackState;ZJJJF)V
+	public synthetic fun <init> (Lcom/lzq/dusk/media/player/DuskPlaybackState;ZJJJFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/lzq/dusk/media/player/DuskPlaybackState;
 	public final fun component2 ()Z
 	public final fun component3 ()J
 	public final fun component4 ()J
 	public final fun component5 ()J
 	public final fun component6 ()F
-	public final fun copy (Lcom/lzq/dusk/media/DuskPlaybackState;ZJJJF)Lcom/lzq/dusk/media/DuskPlaybackSnapshot;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/media/DuskPlaybackSnapshot;Lcom/lzq/dusk/media/DuskPlaybackState;ZJJJFILjava/lang/Object;)Lcom/lzq/dusk/media/DuskPlaybackSnapshot;
+	public final fun copy (Lcom/lzq/dusk/media/player/DuskPlaybackState;ZJJJF)Lcom/lzq/dusk/media/player/DuskPlaybackSnapshot;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/media/player/DuskPlaybackSnapshot;Lcom/lzq/dusk/media/player/DuskPlaybackState;ZJJJFILjava/lang/Object;)Lcom/lzq/dusk/media/player/DuskPlaybackSnapshot;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBufferedMs ()J
 	public final fun getDurationMs ()J
 	public final fun getPositionMs ()J
 	public final fun getSpeed ()F
-	public final fun getState ()Lcom/lzq/dusk/media/DuskPlaybackState;
+	public final fun getState ()Lcom/lzq/dusk/media/player/DuskPlaybackState;
 	public fun hashCode ()I
 	public final fun isPlaying ()Z
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class com/lzq/dusk/media/DuskPlaybackState {
+public abstract interface class com/lzq/dusk/media/player/DuskPlaybackState {
 }
 
-public final class com/lzq/dusk/media/DuskPlaybackState$Buffering : com/lzq/dusk/media/DuskPlaybackState {
+public final class com/lzq/dusk/media/player/DuskPlaybackState$Buffering : com/lzq/dusk/media/player/DuskPlaybackState {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/media/DuskPlaybackState$Buffering;
+	public static final field INSTANCE Lcom/lzq/dusk/media/player/DuskPlaybackState$Buffering;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/media/DuskPlaybackState$Ended : com/lzq/dusk/media/DuskPlaybackState {
+public final class com/lzq/dusk/media/player/DuskPlaybackState$Ended : com/lzq/dusk/media/player/DuskPlaybackState {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/media/DuskPlaybackState$Ended;
+	public static final field INSTANCE Lcom/lzq/dusk/media/player/DuskPlaybackState$Ended;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/media/DuskPlaybackState$Error : com/lzq/dusk/media/DuskPlaybackState {
+public final class com/lzq/dusk/media/player/DuskPlaybackState$Error : com/lzq/dusk/media/player/DuskPlaybackState {
 	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/media/DuskMediaError;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Lcom/lzq/dusk/media/DuskMediaError;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Lcom/lzq/dusk/media/DuskMediaError;
+	public fun <init> (Lcom/lzq/dusk/media/player/DuskMediaError;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/media/player/DuskMediaError;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/lzq/dusk/media/player/DuskMediaError;
 	public final fun component2 ()Ljava/lang/Throwable;
-	public final fun copy (Lcom/lzq/dusk/media/DuskMediaError;Ljava/lang/Throwable;)Lcom/lzq/dusk/media/DuskPlaybackState$Error;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/media/DuskPlaybackState$Error;Lcom/lzq/dusk/media/DuskMediaError;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/media/DuskPlaybackState$Error;
+	public final fun copy (Lcom/lzq/dusk/media/player/DuskMediaError;Ljava/lang/Throwable;)Lcom/lzq/dusk/media/player/DuskPlaybackState$Error;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/media/player/DuskPlaybackState$Error;Lcom/lzq/dusk/media/player/DuskMediaError;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/media/player/DuskPlaybackState$Error;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCause ()Ljava/lang/Throwable;
-	public final fun getError ()Lcom/lzq/dusk/media/DuskMediaError;
+	public final fun getError ()Lcom/lzq/dusk/media/player/DuskMediaError;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/media/DuskPlaybackState$Idle : com/lzq/dusk/media/DuskPlaybackState {
+public final class com/lzq/dusk/media/player/DuskPlaybackState$Idle : com/lzq/dusk/media/player/DuskPlaybackState {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/media/DuskPlaybackState$Idle;
+	public static final field INSTANCE Lcom/lzq/dusk/media/player/DuskPlaybackState$Idle;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/media/DuskPlaybackState$Ready : com/lzq/dusk/media/DuskPlaybackState {
+public final class com/lzq/dusk/media/player/DuskPlaybackState$Ready : com/lzq/dusk/media/player/DuskPlaybackState {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/media/DuskPlaybackState$Ready;
+	public static final field INSTANCE Lcom/lzq/dusk/media/player/DuskPlaybackState$Ready;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/media/DuskPlayer {
+public final class com/lzq/dusk/media/player/DuskPlayer {
 	public static final field $stable I
 	public final fun getSnapshot ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun pause ()V
 	public final fun play ()V
-	public final fun prepare (Lcom/lzq/dusk/media/DuskMediaItem;)V
+	public final fun prepare (Lcom/lzq/dusk/media/player/DuskMediaItem;)V
 	public final fun release ()V
 	public final fun seekTo (J)V
 	public final fun setSpeed (F)V
 	public final fun stop ()V
 }
 
-public final class com/lzq/dusk/media/DuskPlayerSurfaceKt {
-	public static final fun DuskPlayerSurface (Lcom/lzq/dusk/media/DuskPlayer;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V
-}
-
-public final class com/lzq/dusk/media/MediaPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
+public final class com/lzq/dusk/media/plugin/MediaPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/media/MediaPlugin;
-	public fun createConfig ()Lcom/lzq/dusk/media/DuskMediaConfig;
+	public static final field INSTANCE Lcom/lzq/dusk/media/plugin/MediaPlugin;
+	public fun createConfig ()Lcom/lzq/dusk/media/config/DuskMediaConfig;
 	public synthetic fun createConfig ()Ljava/lang/Object;
 	public fun getDependencies ()Ljava/util/Set;
 	public fun getId ()Ljava/lang/String;
 	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
 	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
-	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/media/DuskMediaConfig;)V
+	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/media/config/DuskMediaConfig;)V
 	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
 }
 
-public final class com/lzq/dusk/navigation/DuskDeepLink {
+public abstract class com/lzq/dusk/media/session/DuskMediaSessionService : androidx/media3/session/MediaSessionService {
 	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Lkotlin/jvm/functions/Function1;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcom/lzq/dusk/navigation/DuskDeepLink;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskDeepLink;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskDeepLink;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getBuild ()Lkotlin/jvm/functions/Function1;
-	public final fun getHost ()Ljava/lang/String;
-	public final fun getPathPattern ()Ljava/lang/String;
-	public final fun getScheme ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
+	public fun <init> ()V
+	protected fun getPlayer ()Lcom/lzq/dusk/media/player/DuskPlayer;
+	public fun onDestroy ()V
+	public final fun onGetSession (Landroidx/media3/session/MediaSession$ControllerInfo;)Landroidx/media3/session/MediaSession;
 }
 
-public final class com/lzq/dusk/navigation/DuskDeepLinkRule {
+public final class com/lzq/dusk/media/ui/DuskPlayerSurfaceKt {
+	public static final fun DuskPlayerSurface (Lcom/lzq/dusk/media/player/DuskPlayer;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/lzq/dusk/navigation/DuskNavigation {
 	public static final field $stable I
-	public static final field Companion Lcom/lzq/dusk/navigation/DuskDeepLinkRule$Companion;
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskNavigation;
+	public final fun controller (Landroidx/navigation3/runtime/NavBackStack;)Lcom/lzq/dusk/navigation/controller/DuskNavController;
+	public final fun handleDeepLink (Landroid/net/Uri;)Z
+	public final fun navigateByPayload (Ljava/lang/String;)Z
+	public final fun parseDeepLink (Landroid/net/Uri;)Lcom/lzq/dusk/navigation/route/DuskRoute;
+	public final fun refreshRouteConfig ()V
+	public final fun registry ()Lcom/lzq/dusk/navigation/payload/DuskRouteRegistry;
+	public final fun resolve (Lcom/lzq/dusk/navigation/payload/DuskRoutePayload;)Lcom/lzq/dusk/navigation/payload/DuskRouteResolution;
+	public final fun resolve (Ljava/lang/String;)Lcom/lzq/dusk/navigation/payload/DuskRouteResolution;
+	public final fun routeConfigState ()Lkotlinx/coroutines/flow/StateFlow;
+}
+
+public final class com/lzq/dusk/navigation/config/DuskDeepLinkRule {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/navigation/config/DuskDeepLinkRule$Companion;
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskDeepLinkRule;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskDeepLinkRule;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskDeepLinkRule;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/navigation/config/DuskDeepLinkRule;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/config/DuskDeepLinkRule;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/config/DuskDeepLinkRule;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHost ()Ljava/lang/String;
 	public final fun getPath ()Ljava/lang/String;
@@ -1785,505 +1780,173 @@ public final class com/lzq/dusk/navigation/DuskDeepLinkRule {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final synthetic class com/lzq/dusk/navigation/DuskDeepLinkRule$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+public final synthetic class com/lzq/dusk/navigation/config/DuskDeepLinkRule$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskDeepLinkRule$$serializer;
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/config/DuskDeepLinkRule$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
-	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskDeepLinkRule;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/config/DuskDeepLinkRule;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
-	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskDeepLinkRule;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/config/DuskDeepLinkRule;)V
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/lzq/dusk/navigation/DuskDeepLinkRule$Companion {
+public final class com/lzq/dusk/navigation/config/DuskDeepLinkRule$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public abstract interface class com/lzq/dusk/navigation/DuskFallback {
-	public static final field Companion Lcom/lzq/dusk/navigation/DuskFallback$Companion;
+public abstract interface class com/lzq/dusk/navigation/config/DuskFallback {
+	public static final field Companion Lcom/lzq/dusk/navigation/config/DuskFallback$Companion;
 }
 
-public final class com/lzq/dusk/navigation/DuskFallback$Companion {
+public final class com/lzq/dusk/navigation/config/DuskFallback$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/lzq/dusk/navigation/DuskFallback$H5 : com/lzq/dusk/navigation/DuskFallback {
+public final class com/lzq/dusk/navigation/config/DuskFallback$H5 : com/lzq/dusk/navigation/config/DuskFallback {
 	public static final field $stable I
-	public static final field Companion Lcom/lzq/dusk/navigation/DuskFallback$H5$Companion;
+	public static final field Companion Lcom/lzq/dusk/navigation/config/DuskFallback$H5$Companion;
 	public fun <init> (Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskFallback$H5;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskFallback$H5;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskFallback$H5;
+	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/config/DuskFallback$H5;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/config/DuskFallback$H5;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/config/DuskFallback$H5;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getUrl ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final synthetic class com/lzq/dusk/navigation/DuskFallback$H5$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+public final synthetic class com/lzq/dusk/navigation/config/DuskFallback$H5$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskFallback$H5$$serializer;
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/config/DuskFallback$H5$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
-	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskFallback$H5;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/config/DuskFallback$H5;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
-	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskFallback$H5;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/config/DuskFallback$H5;)V
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/lzq/dusk/navigation/DuskFallback$H5$Companion {
+public final class com/lzq/dusk/navigation/config/DuskFallback$H5$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/lzq/dusk/navigation/DuskFallback$Home : com/lzq/dusk/navigation/DuskFallback {
+public final class com/lzq/dusk/navigation/config/DuskFallback$Home : com/lzq/dusk/navigation/config/DuskFallback {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskFallback$Home;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public final fun serializer ()Lkotlinx/serialization/KSerializer;
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/navigation/DuskFallback$Ignore : com/lzq/dusk/navigation/DuskFallback {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskFallback$Ignore;
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/config/DuskFallback$Home;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/navigation/DuskH5DestinationKt {
-	public static final fun DuskH5Destination (Lcom/lzq/dusk/navigation/DuskH5Route;Lcom/lzq/dusk/navigation/DuskNavController;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
-}
-
-public final class com/lzq/dusk/navigation/DuskH5ExternalPolicy : java/lang/Enum {
-	public static final field DENY Lcom/lzq/dusk/navigation/DuskH5ExternalPolicy;
-	public static final field OPEN_EXTERNAL Lcom/lzq/dusk/navigation/DuskH5ExternalPolicy;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskH5ExternalPolicy;
-	public static fun values ()[Lcom/lzq/dusk/navigation/DuskH5ExternalPolicy;
-}
-
-public final class com/lzq/dusk/navigation/DuskH5Route : com/lzq/dusk/navigation/DuskRoute {
+public final class com/lzq/dusk/navigation/config/DuskFallback$Ignore : com/lzq/dusk/navigation/config/DuskFallback {
 	public static final field $stable I
-	public static final field Companion Lcom/lzq/dusk/navigation/DuskH5Route$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/util/Map;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/lzq/dusk/navigation/DuskH5Route;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskH5Route;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskH5Route;
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/config/DuskFallback$Ignore;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getParams ()Ljava/util/Map;
-	public final fun getTitle ()Ljava/lang/String;
-	public final fun getUrl ()Ljava/lang/String;
 	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final synthetic class com/lzq/dusk/navigation/DuskH5Route$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskH5Route$$serializer;
-	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
-	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskH5Route;
-	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
-	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskH5Route;)V
-	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
-}
-
-public final class com/lzq/dusk/navigation/DuskH5Route$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
-}
-
-public final class com/lzq/dusk/navigation/DuskNavController {
-	public static final field $stable I
-	public final fun finish (Lcom/lzq/dusk/navigation/DuskRouteResult;)V
-	public static synthetic fun finish$default (Lcom/lzq/dusk/navigation/DuskNavController;Lcom/lzq/dusk/navigation/DuskRouteResult;ILjava/lang/Object;)V
-	public final fun getCurrent ()Lcom/lzq/dusk/navigation/DuskRoute;
-	public final fun getStack ()Ljava/util/List;
-	public final fun navigate (Lcom/lzq/dusk/navigation/DuskRoute;)V
-	public final fun pop ()Z
-	public final fun popTo (Lcom/lzq/dusk/navigation/DuskRoute;Z)Z
-	public static synthetic fun popTo$default (Lcom/lzq/dusk/navigation/DuskNavController;Lcom/lzq/dusk/navigation/DuskRoute;ZILjava/lang/Object;)Z
-	public final fun replace (Lcom/lzq/dusk/navigation/DuskRoute;)V
-	public final fun reset (Lcom/lzq/dusk/navigation/DuskRoute;)V
-	public final fun results (Lkotlinx/serialization/KSerializer;)Lkotlinx/coroutines/flow/Flow;
-}
-
-public abstract interface class com/lzq/dusk/navigation/DuskNavEvent {
-}
-
-public final class com/lzq/dusk/navigation/DuskNavEvent$DeepLinkUnattached : com/lzq/dusk/navigation/DuskNavEvent {
-	public static final field $stable I
-	public fun <init> (Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskNavEvent$DeepLinkUnattached;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskNavEvent$DeepLinkUnattached;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskNavEvent$DeepLinkUnattached;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getUri ()Ljava/lang/String;
-	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/navigation/DuskNavEvent$GuardFailed : com/lzq/dusk/navigation/DuskNavEvent {
-	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/navigation/DuskRoute;Ljava/lang/Throwable;)V
-	public final fun component1 ()Lcom/lzq/dusk/navigation/DuskRoute;
-	public final fun component2 ()Ljava/lang/Throwable;
-	public final fun copy (Lcom/lzq/dusk/navigation/DuskRoute;Ljava/lang/Throwable;)Lcom/lzq/dusk/navigation/DuskNavEvent$GuardFailed;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskNavEvent$GuardFailed;Lcom/lzq/dusk/navigation/DuskRoute;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskNavEvent$GuardFailed;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCause ()Ljava/lang/Throwable;
-	public final fun getTarget ()Lcom/lzq/dusk/navigation/DuskRoute;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/navigation/DuskNavEvent$H5ExternalOpened : com/lzq/dusk/navigation/DuskNavEvent {
-	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Z)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Z
-	public final fun copy (Ljava/lang/String;Z)Lcom/lzq/dusk/navigation/DuskNavEvent$H5ExternalOpened;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskNavEvent$H5ExternalOpened;Ljava/lang/String;ZILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskNavEvent$H5ExternalOpened;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getOpened ()Z
-	public final fun getUrl ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/navigation/DuskNavEvent$H5MessageIgnored : com/lzq/dusk/navigation/DuskNavEvent {
-	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskNavEvent$H5MessageIgnored;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskNavEvent$H5MessageIgnored;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskNavEvent$H5MessageIgnored;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getPayload ()Ljava/lang/String;
-	public final fun getType ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/navigation/DuskNavEvent$H5UrlRejected : com/lzq/dusk/navigation/DuskNavEvent {
-	public static final field $stable I
-	public fun <init> (Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskNavEvent$H5UrlRejected;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskNavEvent$H5UrlRejected;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskNavEvent$H5UrlRejected;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getUrl ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/navigation/DuskNavEvent$RedirectLimitExceeded : com/lzq/dusk/navigation/DuskNavEvent {
-	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/navigation/DuskRoute;I)V
-	public final fun component1 ()Lcom/lzq/dusk/navigation/DuskRoute;
-	public final fun component2 ()I
-	public final fun copy (Lcom/lzq/dusk/navigation/DuskRoute;I)Lcom/lzq/dusk/navigation/DuskNavEvent$RedirectLimitExceeded;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskNavEvent$RedirectLimitExceeded;Lcom/lzq/dusk/navigation/DuskRoute;IILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskNavEvent$RedirectLimitExceeded;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getLimit ()I
-	public final fun getTarget ()Lcom/lzq/dusk/navigation/DuskRoute;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public abstract interface class com/lzq/dusk/navigation/DuskNavGuard {
-	public abstract fun intercept (Lcom/lzq/dusk/navigation/DuskRoute;Lcom/lzq/dusk/navigation/DuskRoute;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public abstract interface class com/lzq/dusk/navigation/DuskNavGuardResult {
-}
-
-public final class com/lzq/dusk/navigation/DuskNavGuardResult$Cancel : com/lzq/dusk/navigation/DuskNavGuardResult {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskNavGuardResult$Cancel;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/navigation/DuskNavGuardResult$Proceed : com/lzq/dusk/navigation/DuskNavGuardResult {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskNavGuardResult$Proceed;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/navigation/DuskNavGuardResult$Redirect : com/lzq/dusk/navigation/DuskNavGuardResult {
-	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/navigation/DuskRoute;)V
-	public final fun component1 ()Lcom/lzq/dusk/navigation/DuskRoute;
-	public final fun copy (Lcom/lzq/dusk/navigation/DuskRoute;)Lcom/lzq/dusk/navigation/DuskNavGuardResult$Redirect;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskNavGuardResult$Redirect;Lcom/lzq/dusk/navigation/DuskRoute;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskNavGuardResult$Redirect;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getRoute ()Lcom/lzq/dusk/navigation/DuskRoute;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/navigation/DuskNavHostKt {
-	public static final fun DuskNavHost (Lcom/lzq/dusk/navigation/DuskNavController;Landroidx/compose/ui/Modifier;Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
-	public static final fun getLocalDuskNavController ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-	public static final fun rememberDuskNavController ([Lcom/lzq/dusk/navigation/DuskRoute;Landroidx/compose/runtime/Composer;I)Lcom/lzq/dusk/navigation/DuskNavController;
-}
-
-public final class com/lzq/dusk/navigation/DuskNavigation {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskNavigation;
-	public final fun controller (Landroidx/navigation3/runtime/NavBackStack;)Lcom/lzq/dusk/navigation/DuskNavController;
-	public final fun handleDeepLink (Landroid/net/Uri;)Z
-	public final fun navigateByPayload (Ljava/lang/String;)Z
-	public final fun parseDeepLink (Landroid/net/Uri;)Lcom/lzq/dusk/navigation/DuskRoute;
-	public final fun refreshRouteConfig ()V
-	public final fun registry ()Lcom/lzq/dusk/navigation/DuskRouteRegistry;
-	public final fun resolve (Lcom/lzq/dusk/navigation/DuskRoutePayload;)Lcom/lzq/dusk/navigation/DuskRouteResolution;
-	public final fun resolve (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRouteResolution;
-	public final fun routeConfigState ()Lkotlinx/coroutines/flow/StateFlow;
-}
-
-public final class com/lzq/dusk/navigation/DuskNavigationConfig {
+public final class com/lzq/dusk/navigation/config/DuskNavigationConfig {
 	public static final field $stable I
 	public fun <init> ()V
 	public final fun getDeepLinks ()Ljava/util/List;
-	public final fun getFallbackRoute ()Lcom/lzq/dusk/navigation/DuskRoute;
+	public final fun getFallbackRoute ()Lcom/lzq/dusk/navigation/route/DuskRoute;
 	public final fun getGuards ()Ljava/util/List;
-	public final fun getH5ExternalPolicy ()Lcom/lzq/dusk/navigation/DuskH5ExternalPolicy;
+	public final fun getH5ExternalPolicy ()Lcom/lzq/dusk/navigation/h5/DuskH5ExternalPolicy;
 	public final fun getH5Whitelist ()Ljava/util/Set;
 	public final fun getOnDecodeError ()Lkotlin/jvm/functions/Function2;
 	public final fun getOnEvent ()Lkotlin/jvm/functions/Function1;
 	public final fun getOnUnknownPage ()Lkotlin/jvm/functions/Function2;
-	public final fun getPayloadDecoder ()Lcom/lzq/dusk/navigation/DuskRoutePayloadDecoder;
-	public final fun getRegistry ()Lcom/lzq/dusk/navigation/DuskRouteRegistry;
+	public final fun getPayloadDecoder ()Lcom/lzq/dusk/navigation/payload/DuskRoutePayloadDecoder;
+	public final fun getRegistry ()Lcom/lzq/dusk/navigation/payload/DuskRouteRegistry;
 	public final fun getRouteConfigCache ()Lcom/lzq/dusk/storage/keyvalue/KeyValueStore;
-	public final fun getRouteConfigSource ()Lcom/lzq/dusk/navigation/DuskRouteConfigSource;
+	public final fun getRouteConfigSource ()Lcom/lzq/dusk/navigation/config/DuskRouteConfigSource;
 	public final fun setDeepLinks (Ljava/util/List;)V
-	public final fun setFallbackRoute (Lcom/lzq/dusk/navigation/DuskRoute;)V
+	public final fun setFallbackRoute (Lcom/lzq/dusk/navigation/route/DuskRoute;)V
 	public final fun setGuards (Ljava/util/List;)V
-	public final fun setH5ExternalPolicy (Lcom/lzq/dusk/navigation/DuskH5ExternalPolicy;)V
+	public final fun setH5ExternalPolicy (Lcom/lzq/dusk/navigation/h5/DuskH5ExternalPolicy;)V
 	public final fun setH5Whitelist (Ljava/util/Set;)V
 	public final fun setOnDecodeError (Lkotlin/jvm/functions/Function2;)V
 	public final fun setOnEvent (Lkotlin/jvm/functions/Function1;)V
 	public final fun setOnUnknownPage (Lkotlin/jvm/functions/Function2;)V
-	public final fun setPayloadDecoder (Lcom/lzq/dusk/navigation/DuskRoutePayloadDecoder;)V
-	public final fun setRegistry (Lcom/lzq/dusk/navigation/DuskRouteRegistry;)V
+	public final fun setPayloadDecoder (Lcom/lzq/dusk/navigation/payload/DuskRoutePayloadDecoder;)V
+	public final fun setRegistry (Lcom/lzq/dusk/navigation/payload/DuskRouteRegistry;)V
 	public final fun setRouteConfigCache (Lcom/lzq/dusk/storage/keyvalue/KeyValueStore;)V
-	public final fun setRouteConfigSource (Lcom/lzq/dusk/navigation/DuskRouteConfigSource;)V
+	public final fun setRouteConfigSource (Lcom/lzq/dusk/navigation/config/DuskRouteConfigSource;)V
 }
 
-public abstract interface class com/lzq/dusk/navigation/DuskRoute : androidx/navigation3/runtime/NavKey {
-}
-
-public final class com/lzq/dusk/navigation/DuskRouteConfig {
+public final class com/lzq/dusk/navigation/config/DuskRouteConfig {
 	public static final field $stable I
-	public static final field Companion Lcom/lzq/dusk/navigation/DuskRouteConfig$Companion;
-	public fun <init> (ILjava/util/List;Lcom/lzq/dusk/navigation/DuskFallback;)V
-	public synthetic fun <init> (ILjava/util/List;Lcom/lzq/dusk/navigation/DuskFallback;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public static final field Companion Lcom/lzq/dusk/navigation/config/DuskRouteConfig$Companion;
+	public fun <init> (ILjava/util/List;Lcom/lzq/dusk/navigation/config/DuskFallback;)V
+	public synthetic fun <init> (ILjava/util/List;Lcom/lzq/dusk/navigation/config/DuskFallback;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component2 ()Ljava/util/List;
-	public final fun component3 ()Lcom/lzq/dusk/navigation/DuskFallback;
-	public final fun copy (ILjava/util/List;Lcom/lzq/dusk/navigation/DuskFallback;)Lcom/lzq/dusk/navigation/DuskRouteConfig;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteConfig;ILjava/util/List;Lcom/lzq/dusk/navigation/DuskFallback;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteConfig;
+	public final fun component3 ()Lcom/lzq/dusk/navigation/config/DuskFallback;
+	public final fun copy (ILjava/util/List;Lcom/lzq/dusk/navigation/config/DuskFallback;)Lcom/lzq/dusk/navigation/config/DuskRouteConfig;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/config/DuskRouteConfig;ILjava/util/List;Lcom/lzq/dusk/navigation/config/DuskFallback;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/config/DuskRouteConfig;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getFallback ()Lcom/lzq/dusk/navigation/DuskFallback;
+	public final fun getFallback ()Lcom/lzq/dusk/navigation/config/DuskFallback;
 	public final fun getRoutes ()Ljava/util/List;
 	public final fun getVersion ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final synthetic class com/lzq/dusk/navigation/DuskRouteConfig$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+public final synthetic class com/lzq/dusk/navigation/config/DuskRouteConfig$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskRouteConfig$$serializer;
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/config/DuskRouteConfig$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
-	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskRouteConfig;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/config/DuskRouteConfig;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
-	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskRouteConfig;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/config/DuskRouteConfig;)V
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/lzq/dusk/navigation/DuskRouteConfig$Companion {
+public final class com/lzq/dusk/navigation/config/DuskRouteConfig$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/lzq/dusk/navigation/DuskRouteConfigOrigin : java/lang/Enum {
-	public static final field CACHE Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
-	public static final field DEFAULT Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
-	public static final field REMOTE Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
+public final class com/lzq/dusk/navigation/config/DuskRouteConfigOrigin : java/lang/Enum {
+	public static final field CACHE Lcom/lzq/dusk/navigation/config/DuskRouteConfigOrigin;
+	public static final field DEFAULT Lcom/lzq/dusk/navigation/config/DuskRouteConfigOrigin;
+	public static final field REMOTE Lcom/lzq/dusk/navigation/config/DuskRouteConfigOrigin;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
-	public static fun values ()[Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/navigation/config/DuskRouteConfigOrigin;
+	public static fun values ()[Lcom/lzq/dusk/navigation/config/DuskRouteConfigOrigin;
 }
 
-public abstract interface class com/lzq/dusk/navigation/DuskRouteConfigSource {
+public abstract interface class com/lzq/dusk/navigation/config/DuskRouteConfigSource {
 	public abstract fun fetch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class com/lzq/dusk/navigation/DuskRouteConfigState {
+public final class com/lzq/dusk/navigation/config/DuskRouteConfigState {
 	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;JLjava/lang/String;)V
-	public synthetic fun <init> (Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;JLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
+	public fun <init> (Lcom/lzq/dusk/navigation/config/DuskRouteConfigOrigin;JLjava/lang/String;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/navigation/config/DuskRouteConfigOrigin;JLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/lzq/dusk/navigation/config/DuskRouteConfigOrigin;
 	public final fun component2 ()J
 	public final fun component3 ()Ljava/lang/String;
-	public final fun copy (Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;JLjava/lang/String;)Lcom/lzq/dusk/navigation/DuskRouteConfigState;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteConfigState;Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;JLjava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteConfigState;
+	public final fun copy (Lcom/lzq/dusk/navigation/config/DuskRouteConfigOrigin;JLjava/lang/String;)Lcom/lzq/dusk/navigation/config/DuskRouteConfigState;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/config/DuskRouteConfigState;Lcom/lzq/dusk/navigation/config/DuskRouteConfigOrigin;JLjava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/config/DuskRouteConfigState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getError ()Ljava/lang/String;
-	public final fun getOrigin ()Lcom/lzq/dusk/navigation/DuskRouteConfigOrigin;
+	public final fun getOrigin ()Lcom/lzq/dusk/navigation/config/DuskRouteConfigOrigin;
 	public final fun getUpdatedAt ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/navigation/DuskRoutePayload {
+public final class com/lzq/dusk/navigation/config/DuskRouteRule {
 	public static final field $stable I
-	public static final field Companion Lcom/lzq/dusk/navigation/DuskRoutePayload$Companion;
-	public fun <init> (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)V
-	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Lkotlinx/serialization/json/JsonObject;
-	public final fun copy (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)Lcom/lzq/dusk/navigation/DuskRoutePayload;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRoutePayload;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRoutePayload;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getPage ()Ljava/lang/String;
-	public final fun getParams ()Lkotlinx/serialization/json/JsonObject;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final synthetic class com/lzq/dusk/navigation/DuskRoutePayload$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskRoutePayload$$serializer;
-	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
-	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskRoutePayload;
-	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
-	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskRoutePayload;)V
-	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
-}
-
-public final class com/lzq/dusk/navigation/DuskRoutePayload$Companion {
-	public final fun serializer ()Lkotlinx/serialization/KSerializer;
-}
-
-public abstract interface class com/lzq/dusk/navigation/DuskRoutePayloadDecoder {
-	public abstract fun decode (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRoutePayload;
-}
-
-public final class com/lzq/dusk/navigation/DuskRouteRegistry {
-	public static final field $stable I
-	public fun <init> ()V
-	public final fun contains (Ljava/lang/String;)Z
-	public final fun register (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
-	public final fun register (Ljava/lang/String;Lkotlinx/serialization/KSerializer;)V
-	public final fun unregister (Ljava/lang/String;)Z
-}
-
-public abstract interface class com/lzq/dusk/navigation/DuskRouteResolution {
-}
-
-public final class com/lzq/dusk/navigation/DuskRouteResolution$Ignored : com/lzq/dusk/navigation/DuskRouteResolution {
-	public static final field $stable I
-	public fun <init> (Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRouteResolution$Ignored;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteResolution$Ignored;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteResolution$Ignored;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getPage ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/navigation/DuskRouteResolution$InvalidParams : com/lzq/dusk/navigation/DuskRouteResolution {
-	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/Throwable;
-	public final fun copy (Ljava/lang/String;Ljava/lang/Throwable;)Lcom/lzq/dusk/navigation/DuskRouteResolution$InvalidParams;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteResolution$InvalidParams;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteResolution$InvalidParams;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCause ()Ljava/lang/Throwable;
-	public final fun getPage ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/navigation/DuskRouteResolution$Resolved : com/lzq/dusk/navigation/DuskRouteResolution {
-	public static final field $stable I
-	public fun <init> (Lcom/lzq/dusk/navigation/DuskRoute;)V
-	public final fun component1 ()Lcom/lzq/dusk/navigation/DuskRoute;
-	public final fun copy (Lcom/lzq/dusk/navigation/DuskRoute;)Lcom/lzq/dusk/navigation/DuskRouteResolution$Resolved;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteResolution$Resolved;Lcom/lzq/dusk/navigation/DuskRoute;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteResolution$Resolved;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getRoute ()Lcom/lzq/dusk/navigation/DuskRoute;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/navigation/DuskRouteResolution$UnknownPage : com/lzq/dusk/navigation/DuskRouteResolution {
-	public static final field $stable I
-	public fun <init> (Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRouteResolution$UnknownPage;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteResolution$UnknownPage;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteResolution$UnknownPage;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getPage ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/lzq/dusk/navigation/DuskRouteResult {
-	public static final field $stable I
-	public static final field Companion Lcom/lzq/dusk/navigation/DuskRouteResult$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRouteResult;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteResult;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteResult;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getKey ()Ljava/lang/String;
-	public final fun getPayload ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final synthetic class com/lzq/dusk/navigation/DuskRouteResult$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskRouteResult$$serializer;
-	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
-	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskRouteResult;
-	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
-	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskRouteResult;)V
-	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
-}
-
-public final class com/lzq/dusk/navigation/DuskRouteResult$Companion {
-	public final fun serializer ()Lkotlinx/serialization/KSerializer;
-}
-
-public final class com/lzq/dusk/navigation/DuskRouteRule {
-	public static final field $stable I
-	public static final field Companion Lcom/lzq/dusk/navigation/DuskRouteRule$Companion;
+	public static final field Companion Lcom/lzq/dusk/navigation/config/DuskRouteRule$Companion;
 	public fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;Ljava/util/List;)V
 	public synthetic fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -2291,8 +1954,8 @@ public final class com/lzq/dusk/navigation/DuskRouteRule {
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/util/List;
 	public final fun component5 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;Ljava/util/List;)Lcom/lzq/dusk/navigation/DuskRouteRule;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/DuskRouteRule;Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/DuskRouteRule;
+	public final fun copy (Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;Ljava/util/List;)Lcom/lzq/dusk/navigation/config/DuskRouteRule;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/config/DuskRouteRule;Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/config/DuskRouteRule;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDeepLinks ()Ljava/util/List;
 	public final fun getEnabled ()Z
@@ -2303,39 +1966,376 @@ public final class com/lzq/dusk/navigation/DuskRouteRule {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final synthetic class com/lzq/dusk/navigation/DuskRouteRule$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+public final synthetic class com/lzq/dusk/navigation/config/DuskRouteRule$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/DuskRouteRule$$serializer;
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/config/DuskRouteRule$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
-	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/DuskRouteRule;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/config/DuskRouteRule;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
-	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/DuskRouteRule;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/config/DuskRouteRule;)V
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/lzq/dusk/navigation/DuskRouteRule$Companion {
+public final class com/lzq/dusk/navigation/config/DuskRouteRule$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/lzq/dusk/navigation/JsonDuskRoutePayloadDecoder : com/lzq/dusk/navigation/DuskRoutePayloadDecoder {
+public final class com/lzq/dusk/navigation/controller/DuskNavController {
 	public static final field $stable I
-	public fun <init> ()V
-	public fun decode (Ljava/lang/String;)Lcom/lzq/dusk/navigation/DuskRoutePayload;
+	public final fun finish (Lcom/lzq/dusk/navigation/route/DuskRouteResult;)V
+	public static synthetic fun finish$default (Lcom/lzq/dusk/navigation/controller/DuskNavController;Lcom/lzq/dusk/navigation/route/DuskRouteResult;ILjava/lang/Object;)V
+	public final fun getCurrent ()Lcom/lzq/dusk/navigation/route/DuskRoute;
+	public final fun getStack ()Ljava/util/List;
+	public final fun navigate (Lcom/lzq/dusk/navigation/route/DuskRoute;)V
+	public final fun pop ()Z
+	public final fun popTo (Lcom/lzq/dusk/navigation/route/DuskRoute;Z)Z
+	public static synthetic fun popTo$default (Lcom/lzq/dusk/navigation/controller/DuskNavController;Lcom/lzq/dusk/navigation/route/DuskRoute;ZILjava/lang/Object;)Z
+	public final fun replace (Lcom/lzq/dusk/navigation/route/DuskRoute;)V
+	public final fun reset (Lcom/lzq/dusk/navigation/route/DuskRoute;)V
+	public final fun results (Lkotlinx/serialization/KSerializer;)Lkotlinx/coroutines/flow/Flow;
 }
 
-public final class com/lzq/dusk/navigation/NavigationPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
+public abstract interface class com/lzq/dusk/navigation/controller/DuskNavEvent {
+}
+
+public final class com/lzq/dusk/navigation/controller/DuskNavEvent$DeepLinkUnattached : com/lzq/dusk/navigation/controller/DuskNavEvent {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/navigation/NavigationPlugin;
-	public fun createConfig ()Lcom/lzq/dusk/navigation/DuskNavigationConfig;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/controller/DuskNavEvent$DeepLinkUnattached;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/controller/DuskNavEvent$DeepLinkUnattached;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/controller/DuskNavEvent$DeepLinkUnattached;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUri ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/controller/DuskNavEvent$GuardFailed : com/lzq/dusk/navigation/controller/DuskNavEvent {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/navigation/route/DuskRoute;Ljava/lang/Throwable;)V
+	public final fun component1 ()Lcom/lzq/dusk/navigation/route/DuskRoute;
+	public final fun component2 ()Ljava/lang/Throwable;
+	public final fun copy (Lcom/lzq/dusk/navigation/route/DuskRoute;Ljava/lang/Throwable;)Lcom/lzq/dusk/navigation/controller/DuskNavEvent$GuardFailed;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/controller/DuskNavEvent$GuardFailed;Lcom/lzq/dusk/navigation/route/DuskRoute;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/controller/DuskNavEvent$GuardFailed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Throwable;
+	public final fun getTarget ()Lcom/lzq/dusk/navigation/route/DuskRoute;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/controller/DuskNavEvent$H5ExternalOpened : com/lzq/dusk/navigation/controller/DuskNavEvent {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/lang/String;Z)Lcom/lzq/dusk/navigation/controller/DuskNavEvent$H5ExternalOpened;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/controller/DuskNavEvent$H5ExternalOpened;Ljava/lang/String;ZILjava/lang/Object;)Lcom/lzq/dusk/navigation/controller/DuskNavEvent$H5ExternalOpened;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOpened ()Z
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/controller/DuskNavEvent$H5MessageIgnored : com/lzq/dusk/navigation/controller/DuskNavEvent {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/navigation/controller/DuskNavEvent$H5MessageIgnored;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/controller/DuskNavEvent$H5MessageIgnored;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/controller/DuskNavEvent$H5MessageIgnored;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPayload ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/controller/DuskNavEvent$H5UrlRejected : com/lzq/dusk/navigation/controller/DuskNavEvent {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/controller/DuskNavEvent$H5UrlRejected;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/controller/DuskNavEvent$H5UrlRejected;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/controller/DuskNavEvent$H5UrlRejected;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/controller/DuskNavEvent$RedirectLimitExceeded : com/lzq/dusk/navigation/controller/DuskNavEvent {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/navigation/route/DuskRoute;I)V
+	public final fun component1 ()Lcom/lzq/dusk/navigation/route/DuskRoute;
+	public final fun component2 ()I
+	public final fun copy (Lcom/lzq/dusk/navigation/route/DuskRoute;I)Lcom/lzq/dusk/navigation/controller/DuskNavEvent$RedirectLimitExceeded;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/controller/DuskNavEvent$RedirectLimitExceeded;Lcom/lzq/dusk/navigation/route/DuskRoute;IILjava/lang/Object;)Lcom/lzq/dusk/navigation/controller/DuskNavEvent$RedirectLimitExceeded;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLimit ()I
+	public final fun getTarget ()Lcom/lzq/dusk/navigation/route/DuskRoute;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/deeplink/DuskDeepLink {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Lkotlin/jvm/functions/Function1;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcom/lzq/dusk/navigation/deeplink/DuskDeepLink;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/deeplink/DuskDeepLink;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/deeplink/DuskDeepLink;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBuild ()Lkotlin/jvm/functions/Function1;
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getPathPattern ()Ljava/lang/String;
+	public final fun getScheme ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/lzq/dusk/navigation/guard/DuskNavGuard {
+	public abstract fun intercept (Lcom/lzq/dusk/navigation/route/DuskRoute;Lcom/lzq/dusk/navigation/route/DuskRoute;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/lzq/dusk/navigation/guard/DuskNavGuardResult {
+}
+
+public final class com/lzq/dusk/navigation/guard/DuskNavGuardResult$Cancel : com/lzq/dusk/navigation/guard/DuskNavGuardResult {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/guard/DuskNavGuardResult$Cancel;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/guard/DuskNavGuardResult$Proceed : com/lzq/dusk/navigation/guard/DuskNavGuardResult {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/guard/DuskNavGuardResult$Proceed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/guard/DuskNavGuardResult$Redirect : com/lzq/dusk/navigation/guard/DuskNavGuardResult {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/navigation/route/DuskRoute;)V
+	public final fun component1 ()Lcom/lzq/dusk/navigation/route/DuskRoute;
+	public final fun copy (Lcom/lzq/dusk/navigation/route/DuskRoute;)Lcom/lzq/dusk/navigation/guard/DuskNavGuardResult$Redirect;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/guard/DuskNavGuardResult$Redirect;Lcom/lzq/dusk/navigation/route/DuskRoute;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/guard/DuskNavGuardResult$Redirect;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRoute ()Lcom/lzq/dusk/navigation/route/DuskRoute;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/h5/DuskH5DestinationKt {
+	public static final fun DuskH5Destination (Lcom/lzq/dusk/navigation/h5/DuskH5Route;Lcom/lzq/dusk/navigation/controller/DuskNavController;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/lzq/dusk/navigation/h5/DuskH5ExternalPolicy : java/lang/Enum {
+	public static final field DENY Lcom/lzq/dusk/navigation/h5/DuskH5ExternalPolicy;
+	public static final field OPEN_EXTERNAL Lcom/lzq/dusk/navigation/h5/DuskH5ExternalPolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/navigation/h5/DuskH5ExternalPolicy;
+	public static fun values ()[Lcom/lzq/dusk/navigation/h5/DuskH5ExternalPolicy;
+}
+
+public final class com/lzq/dusk/navigation/h5/DuskH5Route : com/lzq/dusk/navigation/route/DuskRoute {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/navigation/h5/DuskH5Route$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/lzq/dusk/navigation/h5/DuskH5Route;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/h5/DuskH5Route;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/h5/DuskH5Route;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getParams ()Ljava/util/Map;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/lzq/dusk/navigation/h5/DuskH5Route$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/h5/DuskH5Route$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/h5/DuskH5Route;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/h5/DuskH5Route;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/h5/DuskH5Route$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/host/DuskNavHostKt {
+	public static final fun DuskNavHost (Lcom/lzq/dusk/navigation/controller/DuskNavController;Landroidx/compose/ui/Modifier;Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+	public static final fun getLocalDuskNavController ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+	public static final fun rememberDuskNavController ([Lcom/lzq/dusk/navigation/route/DuskRoute;Landroidx/compose/runtime/Composer;I)Lcom/lzq/dusk/navigation/controller/DuskNavController;
+}
+
+public final class com/lzq/dusk/navigation/payload/DuskRoutePayload {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/navigation/payload/DuskRoutePayload$Companion;
+	public fun <init> (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lkotlinx/serialization/json/JsonObject;
+	public final fun copy (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)Lcom/lzq/dusk/navigation/payload/DuskRoutePayload;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/payload/DuskRoutePayload;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/payload/DuskRoutePayload;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPage ()Ljava/lang/String;
+	public final fun getParams ()Lkotlinx/serialization/json/JsonObject;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/lzq/dusk/navigation/payload/DuskRoutePayload$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/payload/DuskRoutePayload$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/payload/DuskRoutePayload;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/payload/DuskRoutePayload;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/payload/DuskRoutePayload$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class com/lzq/dusk/navigation/payload/DuskRoutePayloadDecoder {
+	public abstract fun decode (Ljava/lang/String;)Lcom/lzq/dusk/navigation/payload/DuskRoutePayload;
+}
+
+public final class com/lzq/dusk/navigation/payload/DuskRouteRegistry {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun contains (Ljava/lang/String;)Z
+	public final fun register (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public final fun register (Ljava/lang/String;Lkotlinx/serialization/KSerializer;)V
+	public final fun unregister (Ljava/lang/String;)Z
+}
+
+public abstract interface class com/lzq/dusk/navigation/payload/DuskRouteResolution {
+}
+
+public final class com/lzq/dusk/navigation/payload/DuskRouteResolution$Ignored : com/lzq/dusk/navigation/payload/DuskRouteResolution {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/payload/DuskRouteResolution$Ignored;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/payload/DuskRouteResolution$Ignored;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/payload/DuskRouteResolution$Ignored;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/payload/DuskRouteResolution$InvalidParams : com/lzq/dusk/navigation/payload/DuskRouteResolution {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Throwable;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Throwable;)Lcom/lzq/dusk/navigation/payload/DuskRouteResolution$InvalidParams;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/payload/DuskRouteResolution$InvalidParams;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/payload/DuskRouteResolution$InvalidParams;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Throwable;
+	public final fun getPage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/payload/DuskRouteResolution$Resolved : com/lzq/dusk/navigation/payload/DuskRouteResolution {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/navigation/route/DuskRoute;)V
+	public final fun component1 ()Lcom/lzq/dusk/navigation/route/DuskRoute;
+	public final fun copy (Lcom/lzq/dusk/navigation/route/DuskRoute;)Lcom/lzq/dusk/navigation/payload/DuskRouteResolution$Resolved;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/payload/DuskRouteResolution$Resolved;Lcom/lzq/dusk/navigation/route/DuskRoute;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/payload/DuskRouteResolution$Resolved;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRoute ()Lcom/lzq/dusk/navigation/route/DuskRoute;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/payload/DuskRouteResolution$UnknownPage : com/lzq/dusk/navigation/payload/DuskRouteResolution {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/lzq/dusk/navigation/payload/DuskRouteResolution$UnknownPage;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/payload/DuskRouteResolution$UnknownPage;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/payload/DuskRouteResolution$UnknownPage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/navigation/payload/JsonDuskRoutePayloadDecoder : com/lzq/dusk/navigation/payload/DuskRoutePayloadDecoder {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun decode (Ljava/lang/String;)Lcom/lzq/dusk/navigation/payload/DuskRoutePayload;
+}
+
+public final class com/lzq/dusk/navigation/plugin/NavigationPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/plugin/NavigationPlugin;
+	public fun createConfig ()Lcom/lzq/dusk/navigation/config/DuskNavigationConfig;
 	public synthetic fun createConfig ()Ljava/lang/Object;
 	public fun getDependencies ()Ljava/util/Set;
 	public fun getId ()Ljava/lang/String;
 	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
 	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
-	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/navigation/DuskNavigationConfig;)V
+	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/navigation/config/DuskNavigationConfig;)V
 	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
+}
+
+public abstract interface class com/lzq/dusk/navigation/route/DuskRoute : androidx/navigation3/runtime/NavKey {
+}
+
+public final class com/lzq/dusk/navigation/route/DuskRouteResult {
+	public static final field $stable I
+	public static final field Companion Lcom/lzq/dusk/navigation/route/DuskRouteResult$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/navigation/route/DuskRouteResult;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/navigation/route/DuskRouteResult;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/navigation/route/DuskRouteResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getPayload ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/lzq/dusk/navigation/route/DuskRouteResult$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/navigation/route/DuskRouteResult$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/lzq/dusk/navigation/route/DuskRouteResult;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/lzq/dusk/navigation/route/DuskRouteResult;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/lzq/dusk/navigation/route/DuskRouteResult$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
 public final class com/lzq/dusk/network/http/DuskEnvelope {
@@ -3387,7 +3387,19 @@ public final class com/lzq/dusk/webview/tabs/DuskCustomTabs {
 	public static synthetic fun open$default (Lcom/lzq/dusk/webview/tabs/DuskCustomTabs;Landroid/content/Context;Landroid/net/Uri;Lcom/lzq/dusk/webview/core/DuskWebViewPolicy;ILjava/lang/Object;)Z
 }
 
-public final class com/lzq/dusk/work/DuskDownloadRequest {
+public final class com/lzq/dusk/work/DuskWork {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/work/DuskWork;
+	public final fun cancel (Ljava/util/UUID;)V
+	public final fun cancelAll ()V
+	public final fun enqueueDownload (Lcom/lzq/dusk/work/download/DuskDownloadRequest;)Ljava/util/UUID;
+	public final fun enqueueOperation (Lcom/lzq/dusk/work/operation/DuskOperationRequest;)Ljava/util/UUID;
+	public final fun getConfiguration ()Landroidx/work/Configuration;
+	public final fun getPendingOperations ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun registerHandler (Ljava/lang/String;Lcom/lzq/dusk/work/operation/DuskOperationHandler;)V
+}
+
+public final class com/lzq/dusk/work/download/DuskDownloadRequest {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Landroid/net/Uri;Ljava/util/Map;Ljava/lang/String;ZZ)V
 	public synthetic fun <init> (Ljava/lang/String;Landroid/net/Uri;Ljava/util/Map;Ljava/lang/String;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -3397,8 +3409,8 @@ public final class com/lzq/dusk/work/DuskDownloadRequest {
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()Z
 	public final fun component6 ()Z
-	public final fun copy (Ljava/lang/String;Landroid/net/Uri;Ljava/util/Map;Ljava/lang/String;ZZ)Lcom/lzq/dusk/work/DuskDownloadRequest;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/work/DuskDownloadRequest;Ljava/lang/String;Landroid/net/Uri;Ljava/util/Map;Ljava/lang/String;ZZILjava/lang/Object;)Lcom/lzq/dusk/work/DuskDownloadRequest;
+	public final fun copy (Ljava/lang/String;Landroid/net/Uri;Ljava/util/Map;Ljava/lang/String;ZZ)Lcom/lzq/dusk/work/download/DuskDownloadRequest;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/work/download/DuskDownloadRequest;Ljava/lang/String;Landroid/net/Uri;Ljava/util/Map;Ljava/lang/String;ZZILjava/lang/Object;)Lcom/lzq/dusk/work/download/DuskDownloadRequest;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAllowedOverMetered ()Z
 	public final fun getExpectedSha256 ()Ljava/lang/String;
@@ -3410,9 +3422,9 @@ public final class com/lzq/dusk/work/DuskDownloadRequest {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/work/DuskDownloadWorker : androidx/work/CoroutineWorker {
+public final class com/lzq/dusk/work/download/DuskDownloadWorker : androidx/work/CoroutineWorker {
 	public static final field $stable I
-	public static final field Companion Lcom/lzq/dusk/work/DuskDownloadWorker$Companion;
+	public static final field Companion Lcom/lzq/dusk/work/download/DuskDownloadWorker$Companion;
 	public static final field ERROR_KEY Ljava/lang/String;
 	public static final field PROGRESS_KEY Ljava/lang/String;
 	public static final field TOTAL_KEY Ljava/lang/String;
@@ -3420,29 +3432,22 @@ public final class com/lzq/dusk/work/DuskDownloadWorker : androidx/work/Coroutin
 	public fun doWork (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class com/lzq/dusk/work/DuskDownloadWorker$Companion {
+public final class com/lzq/dusk/work/download/DuskDownloadWorker$Companion {
 }
 
-public final class com/lzq/dusk/work/DuskForegroundServiceType : java/lang/Enum {
-	public static final field DATA_SYNC Lcom/lzq/dusk/work/DuskForegroundServiceType;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/work/DuskForegroundServiceType;
-	public static fun values ()[Lcom/lzq/dusk/work/DuskForegroundServiceType;
-}
-
-public abstract interface class com/lzq/dusk/work/DuskOperationHandler {
+public abstract interface class com/lzq/dusk/work/operation/DuskOperationHandler {
 	public abstract fun execute-gIAlu-s (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class com/lzq/dusk/work/DuskOperationRequest {
+public final class com/lzq/dusk/work/operation/DuskOperationRequest {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/work/DuskOperationRequest;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/work/DuskOperationRequest;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/work/DuskOperationRequest;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/work/operation/DuskOperationRequest;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/work/operation/DuskOperationRequest;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/work/operation/DuskOperationRequest;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHandlerId ()Ljava/lang/String;
 	public final fun getIdempotencyKey ()Ljava/lang/String;
@@ -3451,79 +3456,87 @@ public final class com/lzq/dusk/work/DuskOperationRequest {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/work/DuskOperationWorker : androidx/work/CoroutineWorker {
+public final class com/lzq/dusk/work/operation/DuskOperationWorker : androidx/work/CoroutineWorker {
 	public static final field $stable I
-	public static final field Companion Lcom/lzq/dusk/work/DuskOperationWorker$Companion;
+	public static final field Companion Lcom/lzq/dusk/work/operation/DuskOperationWorker$Companion;
 	public static final field ERROR_KEY Ljava/lang/String;
 	public fun <init> (Landroid/content/Context;Landroidx/work/WorkerParameters;)V
 	public fun doWork (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class com/lzq/dusk/work/DuskOperationWorker$Companion {
+public final class com/lzq/dusk/work/operation/DuskOperationWorker$Companion {
 }
 
-public final class com/lzq/dusk/work/DuskPendingOperation {
+public final class com/lzq/dusk/work/operation/DuskPendingOperation {
 	public static final field $stable I
-	public fun <init> (Ljava/util/UUID;Ljava/lang/String;Lcom/lzq/dusk/work/DuskWorkState;I)V
+	public fun <init> (Ljava/util/UUID;Ljava/lang/String;Lcom/lzq/dusk/work/operation/DuskWorkState;I)V
 	public final fun component1 ()Ljava/util/UUID;
 	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Lcom/lzq/dusk/work/DuskWorkState;
+	public final fun component3 ()Lcom/lzq/dusk/work/operation/DuskWorkState;
 	public final fun component4 ()I
-	public final fun copy (Ljava/util/UUID;Ljava/lang/String;Lcom/lzq/dusk/work/DuskWorkState;I)Lcom/lzq/dusk/work/DuskPendingOperation;
-	public static synthetic fun copy$default (Lcom/lzq/dusk/work/DuskPendingOperation;Ljava/util/UUID;Ljava/lang/String;Lcom/lzq/dusk/work/DuskWorkState;IILjava/lang/Object;)Lcom/lzq/dusk/work/DuskPendingOperation;
+	public final fun copy (Ljava/util/UUID;Ljava/lang/String;Lcom/lzq/dusk/work/operation/DuskWorkState;I)Lcom/lzq/dusk/work/operation/DuskPendingOperation;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/work/operation/DuskPendingOperation;Ljava/util/UUID;Ljava/lang/String;Lcom/lzq/dusk/work/operation/DuskWorkState;IILjava/lang/Object;)Lcom/lzq/dusk/work/operation/DuskPendingOperation;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAttemptCount ()I
 	public final fun getId ()Ljava/util/UUID;
 	public final fun getIdempotencyKey ()Ljava/lang/String;
-	public final fun getState ()Lcom/lzq/dusk/work/DuskWorkState;
+	public final fun getState ()Lcom/lzq/dusk/work/operation/DuskWorkState;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/lzq/dusk/work/DuskWork {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/work/DuskWork;
-	public final fun cancel (Ljava/util/UUID;)V
-	public final fun cancelAll ()V
-	public final fun enqueueDownload (Lcom/lzq/dusk/work/DuskDownloadRequest;)Ljava/util/UUID;
-	public final fun enqueueOperation (Lcom/lzq/dusk/work/DuskOperationRequest;)Ljava/util/UUID;
-	public final fun getConfiguration ()Landroidx/work/Configuration;
-	public final fun getPendingOperations ()Lkotlinx/coroutines/flow/StateFlow;
-	public final fun registerHandler (Ljava/lang/String;Lcom/lzq/dusk/work/DuskOperationHandler;)V
+public final class com/lzq/dusk/work/operation/DuskWorkState : java/lang/Enum {
+	public static final field BLOCKED Lcom/lzq/dusk/work/operation/DuskWorkState;
+	public static final field CANCELLED Lcom/lzq/dusk/work/operation/DuskWorkState;
+	public static final field ENQUEUED Lcom/lzq/dusk/work/operation/DuskWorkState;
+	public static final field FAILED Lcom/lzq/dusk/work/operation/DuskWorkState;
+	public static final field RUNNING Lcom/lzq/dusk/work/operation/DuskWorkState;
+	public static final field SUCCEEDED Lcom/lzq/dusk/work/operation/DuskWorkState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/work/operation/DuskWorkState;
+	public static fun values ()[Lcom/lzq/dusk/work/operation/DuskWorkState;
 }
 
-public final class com/lzq/dusk/work/DuskWorkException : java/lang/IllegalStateException {
+public final class com/lzq/dusk/work/plugin/WorkPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/work/plugin/WorkPlugin;
+	public fun createConfig ()Lcom/lzq/dusk/work/runtime/WorkConfig;
+	public synthetic fun createConfig ()Ljava/lang/Object;
+	public fun getDependencies ()Ljava/util/Set;
+	public fun getId ()Ljava/lang/String;
+	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
+	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
+	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/work/runtime/WorkConfig;)V
+	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
+}
+
+public final class com/lzq/dusk/work/runtime/DuskForegroundServiceType : java/lang/Enum {
+	public static final field DATA_SYNC Lcom/lzq/dusk/work/runtime/DuskForegroundServiceType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/work/runtime/DuskForegroundServiceType;
+	public static fun values ()[Lcom/lzq/dusk/work/runtime/DuskForegroundServiceType;
+}
+
+public final class com/lzq/dusk/work/runtime/DuskWorkException : java/lang/IllegalStateException {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class com/lzq/dusk/work/DuskWorkRuntime {
+public final class com/lzq/dusk/work/runtime/DuskWorkRuntime {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/work/DuskWorkRuntime;
+	public static final field INSTANCE Lcom/lzq/dusk/work/runtime/DuskWorkRuntime;
 	public final fun getWorkManagerCreations ()I
 	public final fun isInstalled ()Z
 	public final fun reset ()V
 }
 
-public final class com/lzq/dusk/work/DuskWorkState : java/lang/Enum {
-	public static final field BLOCKED Lcom/lzq/dusk/work/DuskWorkState;
-	public static final field CANCELLED Lcom/lzq/dusk/work/DuskWorkState;
-	public static final field ENQUEUED Lcom/lzq/dusk/work/DuskWorkState;
-	public static final field FAILED Lcom/lzq/dusk/work/DuskWorkState;
-	public static final field RUNNING Lcom/lzq/dusk/work/DuskWorkState;
-	public static final field SUCCEEDED Lcom/lzq/dusk/work/DuskWorkState;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/work/DuskWorkState;
-	public static fun values ()[Lcom/lzq/dusk/work/DuskWorkState;
-}
-
-public final class com/lzq/dusk/work/WorkConfig {
+public final class com/lzq/dusk/work/runtime/WorkConfig {
 	public static final field $stable I
 	public fun <init> ()V
 	public final fun getClientProvider ()Lkotlin/jvm/functions/Function0;
 	public final fun getEnabled ()Z
-	public final fun getForegroundServiceType ()Lcom/lzq/dusk/work/DuskForegroundServiceType;
+	public final fun getForegroundServiceType ()Lcom/lzq/dusk/work/runtime/DuskForegroundServiceType;
 	public final fun getMaxDownloadRetries ()I
 	public final fun getNotificationChannelId ()Ljava/lang/String;
 	public final fun getNotificationChannelName ()Ljava/lang/String;
@@ -3532,25 +3545,12 @@ public final class com/lzq/dusk/work/WorkConfig {
 	public final fun getSmallIcon ()I
 	public final fun setClientProvider (Lkotlin/jvm/functions/Function0;)V
 	public final fun setEnabled (Z)V
-	public final fun setForegroundServiceType (Lcom/lzq/dusk/work/DuskForegroundServiceType;)V
+	public final fun setForegroundServiceType (Lcom/lzq/dusk/work/runtime/DuskForegroundServiceType;)V
 	public final fun setMaxDownloadRetries (I)V
 	public final fun setNotificationChannelId (Ljava/lang/String;)V
 	public final fun setNotificationChannelName (Ljava/lang/String;)V
 	public final fun setOperationMaxAttempts (I)V
 	public final fun setProgressNotificationEnabled (Z)V
 	public final fun setSmallIcon (I)V
-}
-
-public final class com/lzq/dusk/work/WorkPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/lzq/dusk/work/WorkPlugin;
-	public fun createConfig ()Lcom/lzq/dusk/work/WorkConfig;
-	public synthetic fun createConfig ()Ljava/lang/Object;
-	public fun getDependencies ()Ljava/util/Set;
-	public fun getId ()Ljava/lang/String;
-	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
-	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
-	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/work/WorkConfig;)V
-	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
 }
 

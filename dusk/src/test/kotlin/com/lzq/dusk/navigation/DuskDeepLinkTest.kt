@@ -11,6 +11,11 @@ package com.lzq.dusk.navigation
 
 import android.net.Uri
 import androidx.navigation3.runtime.NavBackStack
+import com.lzq.dusk.navigation.config.DuskNavigationOptions
+import com.lzq.dusk.navigation.config.DuskNavigationRuntime
+import com.lzq.dusk.navigation.controller.DuskNavEvent
+import com.lzq.dusk.navigation.deeplink.DuskDeepLink
+import com.lzq.dusk.navigation.route.DuskRoute
 import kotlinx.serialization.Serializable
 import org.junit.After
 import org.junit.Assert.assertEquals

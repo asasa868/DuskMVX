@@ -13,9 +13,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
 import com.lzq.dusk.Dusk
-import com.lzq.dusk.auth.DuskAuthResult
-import com.lzq.dusk.auth.DuskCredentialKind
-import com.lzq.dusk.auth.DuskSignInRequest
+import com.lzq.dusk.auth.model.DuskAuthResult
+import com.lzq.dusk.auth.model.DuskCredentialKind
+import com.lzq.dusk.auth.model.DuskSignInRequest
 import com.lzq.dusk.compose.media.DuskPhotoPicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

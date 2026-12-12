@@ -12,7 +12,7 @@
 package com.example.duskmvx.wanandroid.core
 
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
-import com.lzq.dusk.work.DuskOperationRequest
+import com.lzq.dusk.work.operation.DuskOperationRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow

@@ -29,19 +29,19 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.isInternal
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
 import com.lzq.dusk.Dusk
-import com.lzq.dusk.auth.DuskCredentialKind
-import com.lzq.dusk.auth.DuskSignInRequest
+import com.lzq.dusk.auth.model.DuskCredentialKind
+import com.lzq.dusk.auth.model.DuskSignInRequest
 import com.lzq.dusk.navigation.DuskNavigation
-import com.lzq.dusk.navigation.DuskRoute
-import com.lzq.dusk.navigation.DuskRouteConfigOrigin
-import com.lzq.dusk.navigation.DuskRouteResolution
+import com.lzq.dusk.navigation.config.DuskRouteConfigOrigin
+import com.lzq.dusk.navigation.payload.DuskRouteResolution
+import com.lzq.dusk.navigation.route.DuskRoute
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.*
 import org.hamcrest.Matchers.not
+import org.junit.*
 import org.junit.Assert.*
-import java.io.File
 
 /** 覆盖路由配置、页面指令、认证降级、选图与语言切换。 */
 class PlatformIntegrationDeviceTest {

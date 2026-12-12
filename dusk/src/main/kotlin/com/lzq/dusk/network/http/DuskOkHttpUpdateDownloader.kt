@@ -13,6 +13,9 @@ package com.lzq.dusk.network.http
 import com.lzq.dusk.core.update.DuskUpdateDownloader
 import com.lzq.dusk.core.update.DuskUpdateError
 import com.lzq.dusk.core.update.DuskUpdateException
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,9 +24,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
-import java.io.FileOutputStream
-import java.util.concurrent.TimeUnit
 
 /**
  * 基于 OkHttp 的安装包下载实现。

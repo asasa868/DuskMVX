@@ -9,6 +9,9 @@
  */
 package com.lzq.dusk.navigation
 
+import com.lzq.dusk.navigation.h5.DuskH5AccessPolicy
+import com.lzq.dusk.navigation.h5.DuskH5Decision
+import com.lzq.dusk.navigation.h5.DuskH5ExternalPolicy
 import com.lzq.dusk.webview.core.DuskWebViewPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

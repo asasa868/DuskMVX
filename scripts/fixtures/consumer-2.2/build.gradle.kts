@@ -188,8 +188,8 @@ tasks.register("verifyConsumerProguard") {
             val entry = zip.getEntry("proguard.txt") ?: error("Dusk 归档缺少消费者混淆规则")
             val text = zip.getInputStream(entry).bufferedReader().use { it.readText() }
             check(text.contains("com.lzq.dusk.core.plugin.DuskPlugin")) { "消费者规则缺少插件契约" }
-            check(text.contains("com.lzq.dusk.work.DuskDownloadWorker")) { "消费者规则缺少下载 Worker 保留" }
-            check(text.contains("com.lzq.dusk.work.DuskOperationWorker")) { "消费者规则缺少队列 Worker 保留" }
+            check(text.contains("com.lzq.dusk.work.download.DuskDownloadWorker")) { "消费者规则缺少下载 Worker 保留" }
+            check(text.contains("com.lzq.dusk.work.operation.DuskOperationWorker")) { "消费者规则缺少队列 Worker 保留" }
             check(listOf("com.lzq.dawn", "eventbus", "BaseApplicationLifecycle", "-dontwarn").none {
                 text.contains(it, ignoreCase = true)
             }) { "消费者规则包含 1.x 污染" }
@@ -242,7 +242,7 @@ tasks.register("verifyR8Trimming") {
             "mapping.txt 里没有映射到真实类名的 com.lzq.dusk. 框架类，裁剪报告不可信"
         }
         // 夹具实际引用了 work 能力，Worker 必须被保留；这是 2.1 与 2.0 的关键差异。
-        check(mappingText.contains("com.lzq.dusk.work.DuskDownloadWorker ->")) {
+        check(mappingText.contains("com.lzq.dusk.work.download.DuskDownloadWorker ->")) {
             "引用了 DuskWork 却未保留下载 Worker 的映射"
         }
         val facadeMapping = frameworkClassLines

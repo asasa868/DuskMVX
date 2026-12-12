@@ -28,11 +28,11 @@ import com.example.duskmvx.wanandroid.core.Feed
 import com.example.duskmvx.wanandroid.core.PageKey
 import com.example.duskmvx.wanandroid.core.WanViewModel
 import com.lzq.dusk.core.plugin.DuskConfiguration
-import com.lzq.dusk.navigation.DuskDeepLink
-import com.lzq.dusk.navigation.DuskRoute
-import com.lzq.dusk.navigation.DuskRouteConfigSource
-import com.lzq.dusk.navigation.DuskRouteRegistry
-import com.lzq.dusk.navigation.NavigationPlugin
+import com.lzq.dusk.navigation.config.DuskRouteConfigSource
+import com.lzq.dusk.navigation.deeplink.DuskDeepLink
+import com.lzq.dusk.navigation.payload.DuskRouteRegistry
+import com.lzq.dusk.navigation.plugin.NavigationPlugin
+import com.lzq.dusk.navigation.route.DuskRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable

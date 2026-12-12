@@ -13,15 +13,15 @@ package com.example.dusk.consumer22
 import android.util.Log
 import androidx.work.Configuration
 import com.lzq.dusk.DuskApplication
-import com.lzq.dusk.auth.AuthPlugin
-import com.lzq.dusk.auth.DuskAuthenticator
+import com.lzq.dusk.auth.credential.DuskAuthenticator
+import com.lzq.dusk.auth.plugin.AuthPlugin
 import com.lzq.dusk.core.plugin.DuskConfiguration
 import com.lzq.dusk.core.plugin.builtin.CorePlugin
-import com.lzq.dusk.navigation.DuskRouteConfigSource
-import com.lzq.dusk.navigation.DuskRouteRegistry
-import com.lzq.dusk.navigation.NavigationPlugin
+import com.lzq.dusk.navigation.config.DuskRouteConfigSource
+import com.lzq.dusk.navigation.payload.DuskRouteRegistry
+import com.lzq.dusk.navigation.plugin.NavigationPlugin
 import com.lzq.dusk.work.DuskWork
-import com.lzq.dusk.work.WorkPlugin
+import com.lzq.dusk.work.plugin.WorkPlugin
 
 /** 2.2 消费夹具入口：单层 `DuskApplication` + 宿主自定义 WorkManager 配置。 */
 class Consumer22Application : DuskApplication(), Configuration.Provider {

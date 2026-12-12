@@ -10,6 +10,12 @@
  */
 package com.lzq.dusk.work
 
+import com.lzq.dusk.Dusk
+import com.lzq.dusk.work.download.DuskDownloadEngine
+import com.lzq.dusk.work.runtime.DuskWorkException
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -26,9 +32,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 
 class DuskDownloadEngineTest {
     @get:Rule

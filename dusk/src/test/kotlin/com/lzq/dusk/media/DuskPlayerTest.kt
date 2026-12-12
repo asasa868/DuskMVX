@@ -13,6 +13,12 @@ package com.lzq.dusk.media
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import com.lzq.dusk.media.player.DuskEngineState
+import com.lzq.dusk.media.player.DuskMediaError
+import com.lzq.dusk.media.player.DuskMediaItem
+import com.lzq.dusk.media.player.DuskPlaybackState
+import com.lzq.dusk.media.player.DuskPlayer
+import com.lzq.dusk.media.player.PROGRESS_POLL_INTERVAL_MS
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler

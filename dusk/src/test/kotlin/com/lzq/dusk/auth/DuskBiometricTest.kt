@@ -9,6 +9,13 @@
  */
 package com.lzq.dusk.auth
 
+import com.lzq.dusk.auth.biometric.DuskBiometric
+import com.lzq.dusk.auth.biometric.DuskBiometricAvailability
+import com.lzq.dusk.auth.biometric.DuskBiometricPrompt
+import com.lzq.dusk.auth.biometric.DuskBiometricResult
+import com.lzq.dusk.auth.credential.DuskAuthOptions
+import com.lzq.dusk.auth.credential.DuskBiometricGateway
+import com.lzq.dusk.auth.model.DuskAuthError
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame

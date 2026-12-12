@@ -10,16 +10,16 @@
  */
 package com.lzq.dusk
 
+import com.lzq.dusk.auth.plugin.AuthPlugin
+import com.lzq.dusk.camera.plugin.CameraPlugin
 import com.lzq.dusk.core.plugin.DuskDefaultPlugins
 import com.lzq.dusk.core.plugin.DuskPlugin
-import com.lzq.dusk.auth.AuthPlugin
-import com.lzq.dusk.camera.CameraPlugin
-import com.lzq.dusk.media.MediaPlugin
-import com.lzq.dusk.navigation.NavigationPlugin
+import com.lzq.dusk.media.plugin.MediaPlugin
+import com.lzq.dusk.navigation.plugin.NavigationPlugin
 import com.lzq.dusk.network.http.NetworkPlugin
 import com.lzq.dusk.storage.plugin.StoragePlugin
 import com.lzq.dusk.webview.core.WebViewPlugin
-import com.lzq.dusk.work.WorkPlugin
+import com.lzq.dusk.work.plugin.WorkPlugin
 
 /** 根包内置插件登记器。 */
 internal object DuskBuiltInPlugins {

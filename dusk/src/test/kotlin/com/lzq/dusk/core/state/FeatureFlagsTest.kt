@@ -10,12 +10,12 @@
  */
 package com.lzq.dusk.core.state
 
-import com.lzq.dusk.core.state.FeatureFlagSource
 import com.lzq.dusk.core.state.FeatureFlagStore
 import com.lzq.dusk.core.state.FeatureFlags
 import com.lzq.dusk.testing.fakes.FakeDuskClock
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -27,7 +27,6 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 /** 可注入读写失败的测试开关存储。 */
 private class FakeFeatureFlagStore(

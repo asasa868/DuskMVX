@@ -14,9 +14,14 @@ import android.app.Application
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Data
-import androidx.work.hasKeyWithValueOfType
 import androidx.work.ListenableWorker
+import androidx.work.hasKeyWithValueOfType
 import androidx.work.testing.TestListenableWorkerBuilder
+import com.lzq.dusk.work.download.DuskDownloadEngine
+import com.lzq.dusk.work.download.DuskDownloadWorker
+import com.lzq.dusk.work.runtime.DuskWorkRuntime
+import com.lzq.dusk.work.runtime.WorkConfig
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -30,7 +35,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class DuskDownloadWorkerTest {

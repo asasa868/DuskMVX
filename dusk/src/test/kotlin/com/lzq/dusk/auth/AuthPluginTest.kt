@@ -13,6 +13,10 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.Dusk
 import com.lzq.dusk.DuskMVX
+import com.lzq.dusk.auth.biometric.DuskBiometric
+import com.lzq.dusk.auth.credential.DuskAuthRuntime
+import com.lzq.dusk.auth.credential.DuskAuthenticator
+import com.lzq.dusk.auth.plugin.AuthPlugin
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.PluginInstallState

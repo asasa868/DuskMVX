@@ -11,11 +11,6 @@
 package com.lzq.dusk.core.di
 
 import android.app.Application
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import java.util.concurrent.atomic.AtomicReference
 import com.lzq.dusk.core.plugin.DuskDefaultPlugins
 import com.lzq.dusk.core.plugin.DuskInitializationRuntime
 import com.lzq.dusk.core.plugin.builtin.DuskLogState
@@ -28,6 +23,11 @@ import com.lzq.dusk.core.util.DefaultDuskDispatchers
 import com.lzq.dusk.core.util.DuskClock
 import com.lzq.dusk.core.util.DuskDispatchers
 import com.lzq.dusk.core.util.SystemDuskClock
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 /**
  * 集中托管框架全部运行时基础设施。

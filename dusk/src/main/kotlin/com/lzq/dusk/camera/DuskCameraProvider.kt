@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.camera
 
+import com.lzq.dusk.camera.plugin.DuskCameraRuntime
+
 /** 相机能力门面，由 [com.lzq.dusk.Dusk.camera] 返回。 */
 object DuskCameraProvider {
     /** 相机插件是否已完成配置冻结。 */

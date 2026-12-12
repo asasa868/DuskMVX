@@ -14,6 +14,13 @@ import android.Manifest
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import com.lzq.dusk.camera.analyzer.DuskFrameAnalyzer
+import com.lzq.dusk.camera.capture.DuskCameraError
+import com.lzq.dusk.camera.capture.DuskCameraException
+import com.lzq.dusk.camera.capture.DuskCameraPermissionChecker
+import com.lzq.dusk.camera.capture.DuskCameraState
+import com.lzq.dusk.camera.config.DuskFlashMode
+import com.lzq.dusk.camera.config.DuskLens
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

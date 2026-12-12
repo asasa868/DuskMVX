@@ -11,6 +11,8 @@
 package com.lzq.dusk.media
 
 import androidx.media3.common.PlaybackException
+import com.lzq.dusk.media.player.DuskMediaError
+import com.lzq.dusk.media.player.DuskMediaErrorMapper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test

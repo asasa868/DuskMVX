@@ -18,6 +18,10 @@ import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.PluginInstallState
 import com.lzq.dusk.core.plugin.PluginSource
+import com.lzq.dusk.media.config.DuskMediaConfig
+import com.lzq.dusk.media.config.DuskMediaRuntime
+import com.lzq.dusk.media.player.DuskMediaException
+import com.lzq.dusk.media.plugin.MediaPlugin
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals

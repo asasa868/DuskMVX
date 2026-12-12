@@ -11,6 +11,10 @@
 package com.lzq.dusk.media
 
 import androidx.media3.common.Player
+import com.lzq.dusk.media.player.DuskEngineState
+import com.lzq.dusk.media.player.DuskMediaError
+import com.lzq.dusk.media.player.DuskMediaItem
+import com.lzq.dusk.media.player.DuskPlayerEngine
 
 /** 可编程的播放内核替身。 */
 internal class FakeDuskPlayerEngine : DuskPlayerEngine {

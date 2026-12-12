@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.camera
 
+import com.lzq.dusk.camera.capture.DuskYuvPacker
 import java.nio.ByteBuffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

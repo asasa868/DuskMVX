@@ -29,7 +29,6 @@ import okhttp3.RequestBody
 import okio.Buffer
 import okio.BufferedSink
 import okio.ForwardingSink
-import okio.buffer
 import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -40,6 +39,7 @@ import java.util.concurrent.atomic.AtomicLong
 import com.lzq.dusk.network.http.DuskHttpStatusException
 import com.lzq.dusk.network.http.DuskNetwork
 import com.lzq.dusk.network.http.DuskNetworkTimeoutException
+import okio.buffer
 
 /** 一次传输进度。 */
 data class DuskTransferProgress(

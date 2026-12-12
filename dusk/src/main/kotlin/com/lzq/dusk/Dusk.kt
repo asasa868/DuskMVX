@@ -11,22 +11,22 @@
 package com.lzq.dusk
 
 import com.lzq.dusk.auth.DuskAuth
-import com.lzq.dusk.auth.DuskAuthRuntime
-import com.lzq.dusk.auth.DuskBiometric
+import com.lzq.dusk.auth.biometric.DuskBiometric
+import com.lzq.dusk.auth.credential.DuskAuthRuntime
+import com.lzq.dusk.camera.DuskCameraProvider
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.di.DuskDI
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
 import com.lzq.dusk.core.system.DuskActivityContract
 import com.lzq.dusk.core.ui.DuskSnackbarDuration
-import com.lzq.dusk.core.ui.DuskToast
-import com.lzq.dusk.camera.DuskCameraProvider
 import com.lzq.dusk.core.ui.DuskThemeMode
+import com.lzq.dusk.core.ui.DuskToast
 import com.lzq.dusk.media.DuskMedia
 import com.lzq.dusk.navigation.DuskNavigation
+import kotlin.reflect.KClass
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlin.reflect.KClass
 
 /** 一行式全局门面。 */
 object Dusk {

@@ -15,6 +15,7 @@ import android.content.Intent
 import android.media.AudioManager
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.media.audio.DuskAudioFocusController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before

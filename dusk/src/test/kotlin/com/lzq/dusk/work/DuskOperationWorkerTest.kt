@@ -14,6 +14,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
+import com.lzq.dusk.work.operation.DuskOperationHandler
+import com.lzq.dusk.work.operation.DuskOperationWorker
+import com.lzq.dusk.work.runtime.DuskWorkRuntime
+import com.lzq.dusk.work.runtime.WorkConfig
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals

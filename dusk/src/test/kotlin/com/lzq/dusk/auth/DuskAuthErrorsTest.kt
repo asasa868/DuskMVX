@@ -9,6 +9,16 @@
  */
 package com.lzq.dusk.auth
 
+import com.lzq.dusk.auth.biometric.DuskBiometricAvailability
+import com.lzq.dusk.auth.biometric.DuskBiometricResult
+import com.lzq.dusk.auth.credential.DuskAuthenticator
+import com.lzq.dusk.auth.credential.toAuthenticatorMask
+import com.lzq.dusk.auth.model.DuskAuthError
+import com.lzq.dusk.auth.model.DuskAuthResult
+import com.lzq.dusk.auth.model.DuskBiometricCodes
+import com.lzq.dusk.auth.model.toAuthResult
+import com.lzq.dusk.auth.model.toBiometricAvailability
+import com.lzq.dusk.auth.model.toBiometricResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

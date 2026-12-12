@@ -14,6 +14,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.work.runtime.DuskWorkRuntime
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

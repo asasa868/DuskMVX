@@ -11,15 +11,16 @@
 package com.lzq.dusk.core.plugin.builtin
 
 import android.util.Log
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.lzq.dusk.Dusk
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.DuskPlugin
 import com.lzq.dusk.core.plugin.DuskPluginContext
 import com.lzq.dusk.core.plugin.InitStage
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** 日志级别，顺序即严重程度。 */
 enum class LogLevel { VERBOSE, DEBUG, INFO, WARN, ERROR }

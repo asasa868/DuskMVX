@@ -394,6 +394,30 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
                 }
             }
         }
+        // 能力包根只保留入口 facade，其余类型必须落在功能子包内（2.3.0 包结构整改规则）。
+        val facadeRoots = mapOf(
+            "com.lzq.dusk.navigation" to setOf("DuskNavigation"),
+            "com.lzq.dusk.auth" to setOf("DuskAuth"),
+            "com.lzq.dusk.media" to setOf("DuskMedia"),
+            "com.lzq.dusk.work" to setOf("DuskWork"),
+            "com.lzq.dusk.camera" to setOf("DuskCamera", "DuskCameraProvider"),
+        )
+        val typeDeclaration = Regex(
+            "(?m)^(?:@[^\\n]*\\n)*(?:(?:public|internal|private|protected|abstract|open|final|sealed|data|enum|value|annotation|inner)\\s+)*" +
+                "(?:fun\\s+)?(?:class|interface|object|typealias)\\s+([A-Za-z_]\\w*)"
+        )
+        sources.sortedBy { it.path }.forEach { source ->
+            val text = source.readText().replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), " ")
+                .replace(Regex("(?m)//.*$"), "")
+            val packageName = Regex("(?m)^\\s*package\\s+([\\w.]+)").find(text)?.groupValues?.get(1).orEmpty()
+            val allowed = facadeRoots[packageName] ?: return@forEach
+            typeDeclaration.findAll(text).forEach { match ->
+                val type = match.groupValues[1]
+                if (type !in allowed) {
+                    violations += "${source.relativeTo(projectDir)}：能力包根只允许入口 facade，发现 ${packageName}.$type"
+                }
+            }
+        }
         if (violations.isNotEmpty()) throw GradleException("能力包依赖越界：\n" + violations.joinToString("\n"))
         logger.lifecycle("能力包依赖边界通过，共检查 ${sources.files.size} 个源码文件")
     }

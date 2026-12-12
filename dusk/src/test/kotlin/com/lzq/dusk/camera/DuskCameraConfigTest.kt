@@ -9,6 +9,8 @@
  */
 package com.lzq.dusk.camera
 
+import com.lzq.dusk.camera.config.DuskCameraConfig
+import com.lzq.dusk.camera.config.DuskVideoQuality
 import java.util.concurrent.Executor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
