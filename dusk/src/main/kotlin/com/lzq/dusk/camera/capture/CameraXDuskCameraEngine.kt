@@ -222,18 +222,41 @@ internal class CameraXDuskCameraEngine(
                 is VideoRecordEvent.Status -> listener?.onRecordingProgress(event.recordingStats.recordedDurationNanos / NANOS_PER_MILLI)
                 is VideoRecordEvent.Finalize -> {
                     activeRecording = null
-                    if (event.hasError()) {
-                        deferred.completeExceptionally(
-                            DuskCameraException(DuskCameraError.RECORDING_FAILED, "录像失败，错误码 ${event.error}"),
-                        )
-                    } else {
-                        val uri = legacyFile?.let { FileProvider.getUriForFile(context, fileProviderAuthority, it) }
-                            ?: event.outputResults.outputUri
-                        deferred.complete(DuskCapturedVideo(uri))
+                    // 低版本回退文件转 content:// 可能因路径配置失败，此时退回系统给的输出地址。
+                    val legacyUri = legacyFile?.let {
+                        runCatching { FileProvider.getUriForFile(context, fileProviderAuthority, it) }.getOrNull()
                     }
+                    val uri = if (event.hasError()) null else legacyUri ?: event.outputResults.outputUri
+                    handleVideoFinalize(deferred, uri, if (event.hasError()) event.error else null)
                 }
             }
         }
+    }
+
+    /**
+     * 处理录像终结事件。
+     *
+     * 成功时把产物交付给等待方；失败时除了让 [stopRecording] 抛出异常，还必须
+     * 通过 [DuskCameraEngine.Listener.onError] 通知状态机，否则界面会一直停在录像中。
+     * 同一次终结只处理一次：重复事件不会再完成或通知。
+     */
+    internal fun handleVideoFinalize(
+        deferred: CompletableDeferred<DuskCapturedVideo>,
+        uri: Uri?,
+        errorCode: Int?,
+    ) {
+        if (errorCode != null || uri == null) {
+            val failure = DuskCameraException(
+                DuskCameraError.RECORDING_FAILED,
+                if (errorCode != null) "录像失败，错误码 $errorCode" else "录像结果缺少保存地址",
+            )
+            if (deferred.completeExceptionally(failure)) {
+                if (pendingVideo === deferred) pendingVideo = null
+                listener?.onError(DuskCameraError.RECORDING_FAILED, failure)
+            }
+            return
+        }
+        deferred.complete(DuskCapturedVideo(uri))
     }
 
     override suspend fun stopRecording(): DuskCapturedVideo {
