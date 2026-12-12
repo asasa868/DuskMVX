@@ -139,6 +139,9 @@ class DuskFileTransfer(
 
             override fun isOneShot(): Boolean = original.isOneShot()
 
+            // 双工请求体必须原样转发，否则 OkHttp 会按普通请求体处理，流式上传被降级。
+            override fun isDuplex(): Boolean = original.isDuplex()
+
             override fun writeTo(sink: BufferedSink) {
                 val counter = object : ForwardingSink(sink) {
                     override fun write(source: Buffer, byteCount: Long) {

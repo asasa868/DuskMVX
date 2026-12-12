@@ -12,8 +12,13 @@ package com.lzq.dusk.network.transfer
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -24,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import okio.BufferedSink
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -48,6 +54,38 @@ class DuskFileTransferTest {
     @After
     fun tearDown() {
         server.shutdown()
+    }
+
+    @Test
+    fun uploadKeepsDuplexFlagOfWrappedBody() = runBlocking {
+        var observed: Boolean? = null
+        val intercepting = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                observed = chain.request().body?.isDuplex()
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("{}".toResponseBody())
+                    .build()
+            }
+            .build()
+        val duplex = object : RequestBody() {
+            override fun contentType() = "application/octet-stream".toMediaType()
+
+            override fun isDuplex(): Boolean = true
+
+            override fun writeTo(sink: BufferedSink) {
+                sink.writeUtf8("duplex-body")
+            }
+        }
+
+        DuskFileTransfer(intercepting).upload(
+            Request.Builder().url("https://example.com/upload").post(duplex).build(),
+        ).toList()
+
+        assertTrue("包装后的请求体必须保留 duplex 标记", observed == true)
     }
 
     @Test
