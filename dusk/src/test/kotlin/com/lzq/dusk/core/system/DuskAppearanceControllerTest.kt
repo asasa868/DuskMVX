@@ -157,5 +157,22 @@ class DuskAppearanceControllerTest {
         assertEquals(listOf("zh-CN"), controller.appLocales.value)
     }
 
+    @Test
+    fun clearingCustomLocaleAfterSystemChangeRestoresLatestSystemLanguage() {
+        val controller = DuskAppearanceController()
+        controller.attach(application)
+        controller.setAppLocales(listOf("zh-CN"))
+        val configuration = android.content.res.Configuration().apply {
+            setLocale(Locale.forLanguageTag("fr-FR"))
+        }
+
+        // 自定义语言期间系统语言发生变化：清除偏好时必须回到最新的系统语言。
+        controller.onConfigurationChanged(configuration)
+        controller.setAppLocales(emptyList())
+
+        assertEquals("fr-FR", controller.systemLocaleTag.value)
+        assertEquals(Locale.forLanguageTag("fr-FR"), Locale.getDefault())
+    }
+
     private fun preferences() = application.getSharedPreferences("dusk.appearance", Context.MODE_PRIVATE)
 }

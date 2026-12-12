@@ -119,8 +119,9 @@ class DuskAppearanceController(
     /**
      * 同步系统配置变化。
      *
-     * 只更新「系统当前状态」，不改写宿主显式设置的主题模式与语言偏好；
-     * 未设置逐应用语言时顺带记录系统默认语言，供之后清空偏好时恢复。
+     * 只更新「系统当前状态」，不改写宿主显式设置的主题模式与语言偏好。
+     * 系统默认语言始终跟随系统更新：自定义语言期间系统语言也可能变化，
+     * 清空偏好时必须恢复到最新的系统语言，而不是设置自定义语言之前的旧值。
      */
     fun onConfigurationChanged(configuration: Configuration) {
         systemDarkFlow.value = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -129,7 +130,7 @@ class DuskAppearanceController(
         if (current != null) {
             val tag = current.toLanguageTag()
             systemLocaleFlow.value = tag
-            if (appLocalesFlow.value.isEmpty()) systemDefaultTag = tag
+            systemDefaultTag = tag
         }
     }
 
