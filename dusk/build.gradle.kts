@@ -130,6 +130,16 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.browser)
+    // 媒体能力：HLS/DASH 自适应流、宿主 OkHttp 复用与后台会话；transformer/cast/cronet 不引入。
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.hls)
+    implementation(libs.androidx.media3.exoplayer.dash)
+    implementation(libs.androidx.media3.datasource.okhttp)
+    // MediaSessionService 出现在 DuskMediaSessionService 的公开基类签名中，消费端必须可见。
+    api(libs.androidx.media3.session)
+    implementation(libs.androidx.media3.ui)
+    // 进程级前后台回调，用于可配的后台自动暂停/恢复。
+    implementation(libs.androidx.lifecycle.process)
     // Worker 公开继承 CoroutineWorker，WorkManager 类型进入公开 ABI，消费端需要可见。
     api(libs.androidx.work.runtime.ktx)
     api(platform(libs.bom)) // 统一 Compose 版本，公开 API 依赖其类型
