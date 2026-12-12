@@ -24,6 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -61,23 +63,30 @@ internal class DuskDownloadEngine(
         resume: Boolean,
         expectedSha256: String?,
         onProgress: suspend (downloaded: Long, total: Long?) -> Unit,
-    ): File = withContext(Dispatchers.IO) {
-        partFile.parentFile?.mkdirs()
-        val existing = if (resume && partFile.isFile) partFile.length() else 0L
-        try {
-            fetch(url, partFile, headers, existing, onProgress, allowRestart = true)
-            verifyChecksum(partFile, expectedSha256)
-        } catch (cancelled: CancellationException) {
-            // 取消说明这次任务不会再有下一次尝试，半截文件没有复用价值。
-            partFile.delete()
-            throw cancelled
-        } catch (error: Throwable) {
-            // 连接被取消触发的中断优先按取消处理，避免被包装成下载失败。
-            currentCoroutineContext().ensureActive()
-            if (error is DuskWorkException) throw error
-            throw DuskWorkException("下载失败：${error.message ?: error.javaClass.simpleName}", error)
+    ): File {
+        // 同一个 .part 文件必须串行写入：两路并发各写各的偏移会互相截断，
+        // 续传长度也会读到对方写到一半的内容。锁按文件路径登记，进程内全局共享。
+        val lock = partLocks.computeIfAbsent(partFile.absolutePath) { Mutex() }
+        return lock.withLock {
+            withContext(Dispatchers.IO) {
+                partFile.parentFile?.mkdirs()
+                val existing = if (resume && partFile.isFile) partFile.length() else 0L
+                try {
+                    fetch(url, partFile, headers, existing, onProgress, allowRestart = true)
+                    verifyChecksum(partFile, expectedSha256)
+                } catch (cancelled: CancellationException) {
+                    // 取消说明这次任务不会再有下一次尝试，半截文件没有复用价值。
+                    partFile.delete()
+                    throw cancelled
+                } catch (error: Throwable) {
+                    // 连接被取消触发的中断优先按取消处理，避免被包装成下载失败。
+                    currentCoroutineContext().ensureActive()
+                    if (error is DuskWorkException) throw error
+                    throw DuskWorkException("下载失败：${error.message ?: error.javaClass.simpleName}", error)
+                }
+                partFile
+            }
         }
-        partFile
     }
 
     /** 发起请求并按响应码决定续传、重写还是失败；416 时丢掉半成品再下一次。 */
@@ -197,11 +206,49 @@ internal class DuskDownloadEngine(
         /** 下载临时目录，位于应用缓存目录下，系统可在空间紧张时回收。 */
         const val DOWNLOAD_DIRECTORY: String = "dusk-work/downloads"
 
-        /** 由地址推导 `.part` 文件；同一地址始终映射到同一文件，续传才能命中。 */
-        fun partFile(context: Context, url: String): File = File(
+        /**
+         * 由一次下载的完整身份推导 `.part` 文件。
+         *
+         * 只用地址做键会让「同地址、不同目标/不同身份头/不同摘要」的下载共用同一个半成品，
+         * 续传时拼出别人的内容。因此把地址、目标 Uri、期望摘要与全部请求头一起纳入键：
+         * 同一份输入始终映射到同一文件（续传能命中），任一维度不同就是不同文件。
+         * 请求头按名称（忽略大小写）与值排序，顺序不同不影响结果；`Range` 由引擎自行追加，不参与。
+         *
+         * @param headers 本次下载的附加请求头。
+         * @param target 目标 Uri 的字符串形式，为空表示只按其余维度区分。
+         * @param expectedSha256 期望的 SHA-256 摘要，为空表示不校验。
+         */
+        fun partFile(
+            context: Context,
+            url: String,
+            headers: Map<String, String> = emptyMap(),
+            target: String? = null,
+            expectedSha256: String? = null,
+        ): File = File(
             File(context.cacheDir, DOWNLOAD_DIRECTORY),
-            sha256Hex(url).take(PART_NAME_LENGTH) + PART_SUFFIX,
+            sha256Hex(partKey(url, headers, target, expectedSha256)).take(PART_NAME_LENGTH) + PART_SUFFIX,
         )
+
+        /** 拼出稳定的 .part 键：各维度分段写入，避免不同组合拼出同一字符串。 */
+        private fun partKey(
+            url: String,
+            headers: Map<String, String>,
+            target: String?,
+            expectedSha256: String?,
+        ): String = buildString {
+            append(KEY_VERSION).append('\n')
+            append(url).append('\n')
+            append(target.orEmpty()).append('\n')
+            append(expectedSha256.orEmpty().trim().lowercase()).append('\n')
+            headers.entries
+                .filterNot { (name, _) -> name.equals(HEADER_RANGE, ignoreCase = true) }
+                .map { (name, value) -> name.lowercase() to value }
+                .sortedWith(compareBy({ it.first }, { it.second }))
+                .forEach { (name, value) -> append(name).append(':').append(value).append('\n') }
+        }
+
+        /** 同一 .part 文件的写锁，进程内共享；条目只与下载路径数量同阶，不主动回收。 */
+        private val partLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
     }
 }
 
@@ -240,6 +287,9 @@ private const val PART_NAME_LENGTH = 32
 
 /** `.part` 文件后缀。 */
 private const val PART_SUFFIX = ".part"
+
+/** `.part` 键格式版本；键维度变化时递增，避免旧半成品被错误复用。 */
+private const val KEY_VERSION = "v2"
 
 /** 续传请求头名称。 */
 private const val HEADER_RANGE = "Range"

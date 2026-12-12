@@ -182,6 +182,36 @@ class DuskDownloadEngineTest {
     }
 
     @Test
+    fun concurrentDownloadsOfSamePartFileAreSerialized() = runBlocking {
+        val body = "a".repeat(64 * 1024)
+        server.enqueue(MockResponse().setBody(body).throttleBody(8 * 1024, 20, TimeUnit.MILLISECONDS))
+        server.enqueue(MockResponse().setBody(body).throttleBody(8 * 1024, 20, TimeUnit.MILLISECONDS))
+        val part = File(temporaryFolder.newFolder("concurrent"), "payload.part")
+        val events = java.util.Collections.synchronizedList(mutableListOf<String>())
+
+        val first = launch(Dispatchers.IO) {
+            engine.download(server.url("/file").toString(), part, emptyMap(), resume = true, expectedSha256 = null) { _, _ ->
+                events += "first"
+            }
+        }
+        val second = launch(Dispatchers.IO) {
+            engine.download(server.url("/file").toString(), part, emptyMap(), resume = true, expectedSha256 = null) { _, _ ->
+                events += "second"
+            }
+        }
+        first.join()
+        second.join()
+
+        assertEquals("并发写同一 .part 后内容必须完整", body.length.toLong(), part.length())
+        // 未串行时两路进度会交替出现；串行后事件按任务分段连续。
+        val runs = events.toList().fold(mutableListOf<String>()) { acc, event ->
+            if (acc.lastOrNull() != event) acc += event
+            acc
+        }
+        assertEquals("同一 .part 的并发下载必须串行执行，实际进度序列：$runs", 2, runs.size)
+    }
+
+    @Test
     fun cancellationDeletesPartialFile() = runBlocking {
         server.enqueue(
             MockResponse()

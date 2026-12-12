@@ -73,7 +73,7 @@ class DuskDownloadWorkerTest {
         assertEquals("目标文件内容必须完整", body, target.readText())
         assertEquals(1L, result.outputData.getLong(DuskDownloadWorker.PROGRESS_KEY, -1L))
         assertEquals(1L, result.outputData.getLong(DuskDownloadWorker.TOTAL_KEY, -1L))
-        assertFalse("完成后必须删除 .part 临时文件", DuskDownloadEngine.partFile(application, url).exists())
+        assertFalse("完成后必须删除 .part 临时文件", partFileOf(url, Uri.fromFile(target)).exists())
     }
 
     @Test
@@ -116,9 +116,13 @@ class DuskDownloadWorkerTest {
         assertTrue(
             result.outputData.getString(DuskDownloadWorker.ERROR_KEY).orEmpty().contains("503"),
         )
-        assertFalse("最终失败后不得残留 .part 文件", DuskDownloadEngine.partFile(application, url).exists())
+        assertFalse("最终失败后不得残留 .part 文件", partFileOf(url, Uri.fromFile(target)).exists())
         assertFalse("最终失败时调用方不应看到半截目标文件", target.exists())
     }
+
+    /** 按 Worker 的入参语义推导 .part 文件，供清理断言使用。 */
+    private fun partFileOf(url: String, target: Uri, headers: Map<String, String> = emptyMap(), sha256: String? = null): File =
+        DuskDownloadEngine.partFile(application, url, headers, target.toString(), sha256)
 
     /** 用测试构造器直接驱动 Worker，避免依赖真实调度。 */
     private fun worker(url: String, target: Uri, attempt: Int): DuskDownloadWorker =

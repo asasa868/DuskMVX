@@ -47,7 +47,14 @@ class DuskDownloadWorker(
         val headers = decodeHeaders(inputData.getNullableStringArray(INPUT_HEADERS))
         val expectedSha256 = inputData.getString(INPUT_SHA256)
         val resume = inputData.getBoolean(INPUT_RESUME, true)
-        val partFile = DuskDownloadEngine.partFile(applicationContext, url)
+        // .part 键必须包含本次下载的完整身份，避免同地址不同请求共用半成品。
+        val partFile = DuskDownloadEngine.partFile(
+            context = applicationContext,
+            url = url,
+            headers = headers,
+            target = target.toString(),
+            expectedSha256 = expectedSha256,
+        )
         val title = DOWNLOAD_TITLE
         val summary = Uri.parse(url).host ?: url
         var shownPercent = UNKNOWN_PERCENT
