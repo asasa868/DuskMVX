@@ -134,25 +134,14 @@ python3 scripts/release_gate.py central \
 - 本轮为标签规则集新形态（保护删除 / 更新、不拦截创建）下的首次发布，标签创建一次通过，未走恢复流程。
 - 暮光阅读默认依赖已回填公开 `2.1.0`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
-### 2.2.0 — 待发布（正式发布流程中）
+### 2.2.0 — 2026-12-12
 
-- 目标坐标 `com.github.asasa868:DuskMVX:2.2.0`（JitPack，唯一制品不变）；`PUBLISH_VERSION` 已切到 `2.2.0`，截至本节填写时**尚未发布**，公开坐标仍为 2.1.0。
-- 候选范围：Navigation 3 强类型导航与分栏、深链、H5 一等目的地、后端路由配置与页面指令、凭据登录与生物识别、系统 Photo Picker、逐应用语言列表；2.1 公开 API 零删除。
-
-发布前须完成：
-
-- [ ] 持续集成 library / examples / consumer 三个作业在同提交上全绿（`consumer` 作业继续覆盖 `consumer-2.0` 与 `consumer-2.1` 兼容）。
-- [ ] `bash gradlew :dusk:verifyCandidate` 与 `JITPACK=true bash gradlew :dusk:verifyCandidate` 均通过。
-- [ ] 用候选仓库构建 `scripts/fixtures/consumer-2.2`：单测、Debug、R8 Release、`verifySingleCoordinate`、`reportPomDependencies`、`verifyConsumerProguard`、`verifyR8Trimming` 全部通过；POM 新增 `navigation3-runtime` / `navigation3-ui`（`compile` 作用域），`credentials` / `biometric` 仅以 `runtime` 作用域出现。
-- [ ] 发布工作流候选作业（夹具已切到 `consumer-2.2`）通过，候选清单绑定提交与 AAR SHA-256；设备回归覆盖 API 26 / 34 / 37。
-- [ ] `python3 scripts/doc_snippets.py --check` 与脚本单测全绿；两篇 2.2 文档代码块同源绑定到 `consumer-2.2`。
-
-发布后待填：
-
-- [ ] 公开坐标、发布时间（UTC 与北京时间）、标签名与指向提交。
-- [ ] 公开 AAR 字节数与 SHA-256、`-sources.jar` 字节数与 SHA-256、与 JitPack 的逐字节核对结果。
-- [ ] JitPack 是否提供 `.module`；POM 直接依赖条数与候选是否一致。
-- [ ] 示例回填：把 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 切到公开 `2.2.0`，examples 任务按公开坐标重新验证；README 的依赖示例与「当前公开版本」措辞同步更新。
+- 公开坐标 `com.github.asasa868:DuskMVX:2.2.0`（JitPack）；发布于 2026-12-11T23:56:24Z（北京时间 2026-12-12 07:56），标签 `2.2.0` 指向提交 `a5f21c0`。
+- 发布前以同提交候选通过发布工作流的候选作业：唯一制品编译、单测、Lint、包边界与接口基线，示例 Debug / R8 / 单测，Android 17（API 37.2）设备回归，`consumer-2.2` 外部消费夹具（单测、Debug、R8 Release、单坐标、POM 依赖、消费者混淆规则与 R8 裁剪），候选清单绑定提交与 AAR SHA-256（运行 [48898020024](https://github.com/asasa868/DuskMVX/actions/runs/48898020024)）。
+- 公开 AAR SHA-256：`532d71a31030d1ca1bf2414aaf23a80f07aef9bb40256a0e66b74e9e7a8bf685`（1014395 字节）；`-sources.jar` 221500 字节，SHA-256 `57c0134c3ced52fc8f78e2ed242b5a619a81783a87d9060447624e7d4a47791c`；二者与 JitPack 逐字节一致；JitPack 服务端不提供 `.module`（HTTP 404），消费端回退到 POM；POM 35 条直接依赖与候选一致。Release 附件归档候选 `pom`（8627 字节）与 `module`（13125 字节）。
+- 标签规则集新形态（保护删除 / 更新、不拦截创建）下标签一次创建成功，未走恢复流程。
+- 变更范围与升级要点见[2.1 → 2.2 升级指南](dusk-2.2-upgrade-from-2.1.zh-CN.md)：Navigation 3 强类型导航与分栏、深链、H5 一等目的地、后端路由配置与页面指令、凭据登录与生物识别、系统 Photo Picker、逐应用语言列表；2.1 公开 API 零删除。用法见[2.2 导航、H5、后端路由与认证](dusk-2.2-navigation-auth.zh-CN.md)。
+- 暮光阅读默认依赖已回填公开 `2.2.0`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
 ### 2.0.0-rc01 — 2026-12-11
 

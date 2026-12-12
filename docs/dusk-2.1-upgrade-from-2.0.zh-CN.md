@@ -341,7 +341,7 @@ override val workManagerConfiguration: Configuration
 
 ## 6. 回退到 2.0.0
 
-2.1 尚未发布时，回退就是把开发期依赖切回 2.0.0 并还原 import：
+回退就是把依赖切回 2.0.0 并还原 import：
 
 1. 依赖坐标版本改回 `2.0.0`；示例工程把 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 填成 `com.github.asasa868:DuskMVX:2.0.0`（见第 7 节）。
 2. 按第 4 节对照表反向替换 import（新包 → 旧包）；根包类型无需改动。

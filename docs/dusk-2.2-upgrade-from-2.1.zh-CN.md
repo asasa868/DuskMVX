@@ -1,6 +1,6 @@
 # 从 DuskMVX 2.1 升级到 2.2
 
-> **适用版本**：2.1.0 → 2.2（`2.2.0`，正式发布流程中；发布前公开坐标仍为 2.1.0）。制品与坐标不变，仍是唯一制品 `com.github.asasa868:DuskMVX`，命名空间 `com.lzq.dusk`。
+> **适用版本**：2.1.0 → 2.2（`2.2.0`，已发布）。制品与坐标不变，仍是唯一制品 `com.github.asasa868:DuskMVX`，命名空间 `com.lzq.dusk`。
 >
 > 2.2 是**源码级兼容**的次版本：公开 API 只增不删，2.1 的公开类型零删除、零改名。新增 `com.lzq.dusk.navigation`、`com.lzq.dusk.auth` 两个能力包与 `com.lzq.dusk.compose.media` 选图配方；导航与认证插件随内置插件默认安装，安装期零副作用。用法见[2.2 导航、H5、后端路由与认证](dusk-2.2-navigation-auth.zh-CN.md)，本文 Kotlin 代码块同源绑定到[外部消费夹具](../scripts/fixtures/consumer-2.2/)。
 

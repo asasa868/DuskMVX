@@ -2,9 +2,9 @@
 
 [![](https://jitpack.io/v/asasa868/DuskMVX.svg)](https://jitpack.io/#asasa868/DuskMVX)
 
-DuskMVX 2.1 是面向 Android 的 Compose + Kotlin + 协程开发框架（**当前公开版本仍为 2.1.0**，公开坐标 `com.github.asasa868:DuskMVX:2.1.0`）。整个框架只发布一个制品 `com.github.asasa868:DuskMVX`，页面以多 Activity + Compose 组织，初始化采用插件式装配：内置插件默认全部添加并使用安全默认值，宿主只覆写需要调整的部分。2.1 新增离线优先资源、指数退避重试、多来源功能开关、应用内安全更新与后台下载 / 离线队列，公开包按能力子域重排。
+DuskMVX 是面向 Android 的 Compose + Kotlin + 协程开发框架（**当前公开版本为 2.2.0**，公开坐标 `com.github.asasa868:DuskMVX:2.2.0`）。整个框架只发布一个制品 `com.github.asasa868:DuskMVX`，页面以多 Activity + Compose 组织，初始化采用插件式装配：内置插件默认全部添加并使用安全默认值，宿主只覆写需要调整的部分。2.1 新增离线优先资源、指数退避重试、多来源功能开关、应用内安全更新与后台下载 / 离线队列，公开包按能力子域重排。
 
-2.2（`2.2.0`）已进入正式发布流程（尚未发布，依赖坐标继续使用 2.1.0）：新增 Navigation 3 强类型导航与分栏、`dusk://` 深链、H5 一等目的地、后端路由配置与「页面 + 参数」指令、凭据登录与生物识别、系统 Photo Picker 与逐应用语言列表。用法见[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)，升级步骤见[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)。
+2.2（`2.2.0`）已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.2.0`）：新增 Navigation 3 强类型导航与分栏、`dusk://` 深链、H5 一等目的地、后端路由配置与「页面 + 参数」指令、凭据登录与生物识别、系统 Photo Picker 与逐应用语言列表。用法见[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)，升级步骤见[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)。
 
 - 包名 `com.lzq.dusk.*`，最低系统 API 26。
 - 一次接入即获得初始化、日志、崩溃、网络、存储、WebView 六类内置能力，不需要 KSP、注解处理器或模块代理。
@@ -61,7 +61,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.github.asasa868:DuskMVX:2.1.0")
+    implementation("com.github.asasa868:DuskMVX:2.2.0")
 }
 ```
 
@@ -162,7 +162,7 @@ override fun content() {
 
 它同时是 2.0 配方的可执行来源：单层 `DuskApplication`、`DuskComposeActivity` 与自适应 Compose 布局、`DuskNetwork` 执行接口、Coil 3 复用宿主 `OkHttpClient`、`DuskSafeWebView` 阅读页与 JUnit 4/5 测试基座。
 
-2.1 开发期示例通过 `includeBuild` 消费仓库内 `:dusk`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 留空），持续集成的 examples 任务按这一模式验证；发布 2.1.0 后填回公开坐标即切回公开制品。构建与验证：
+示例默认按公开坐标 `com.github.asasa868:DuskMVX:2.2.0` 消费（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按这一模式验证；需要验证仓库内未发布改动时清空该行即回落到 `includeBuild` 复合构建。构建与验证：
 
 ```bash
 bash gradlew -p examples/wanandroid \
@@ -206,8 +206,8 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
-| [2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md) | 强类型路由与分栏、守卫链与结果回传、深链、H5 一等目的地与 JSBridge 互跳、后端路由配置三级合并、页面指令与解码逃生口、凭据登录与生物识别、Photo Picker、逐应用语言（2.2.0 正式发布流程中） |
-| [2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md) | 新增依赖与包、公开 API 清单、行为变化、回退 2.1.0 步骤与验收清单（2.2.0 正式发布流程中） |
+| [2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md) | 强类型路由与分栏、守卫链与结果回传、深链、H5 一等目的地与 JSBridge 互跳、后端路由配置三级合并、页面指令与解码逃生口、凭据登录与生物识别、Photo Picker、逐应用语言（2.2.0 已发布） |
+| [2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md) | 新增依赖与包、公开 API 清单、行为变化、回退 2.1.0 步骤与验收清单（2.2.0 已发布） |
 | [2.1 离线优先、应用内更新与后台任务](docs/dusk-2.1-offline-first.zh-CN.md) | `OfflineFirstResource` 三策略、`RetryPolicy`、`FeatureFlags`、`DuskUpdate` / `DuskUpdater`、`DuskWork` 下载与离线队列、WorkManager 按需初始化 |
 | [2.0 → 2.1 升级指南](docs/dusk-2.1-upgrade-from-2.0.zh-CN.md) | 新增能力、行为变化、包结构重排全量对照表、POM 新增依赖、WorkManager 迁移与回退 2.0.0 |
 | [2.0 快速入门](docs/dusk-2.0-quick-start.zh-CN.md) | 零配置启动、App Startup 协作、Coil 3、单飞刷新、进程恢复、DuskDI 与 JUnit 4/5 测试基座 |
