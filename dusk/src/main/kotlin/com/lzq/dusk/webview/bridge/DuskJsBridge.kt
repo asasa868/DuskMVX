@@ -49,6 +49,15 @@ class DuskJsBridge(
     private val origins: Set<String> = allowedOrigins.mapNotNull { normalizeOrigin(it) }.toSet()
 
     /**
+     * 交给 `WebMessageListener` 的来源规则。
+     *
+     * 白名单为空时桥本身拒绝一切来源，这里用通配规则保证桥对象能注入主页面，
+     * 每条消息仍由 [onMessage] 按真实来源逐条拒绝。
+     */
+    internal val webMessageOriginRules: Set<String>
+        get() = origins.ifEmpty { setOf("*") }
+
+    /**
      * 处理一条 JS 消息。
      *
      * @param origin 当前页来源，通常取 `WebView.url` 的规范化结果。

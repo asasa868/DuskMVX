@@ -18,7 +18,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.view.ViewGroup
-import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -82,15 +81,21 @@ object DuskWebViews {
         applySettings(webView, settings, policy, systemDark)
         // JS 桥运行在独立线程，不能直接读 WebView；页面地址在主线程回调里缓存后共享。
         val pageUrl = PageUrl()
+        // 桥要先于页面加载装好：token 通道还需要在页面事件里注入主框架包装脚本。
+        val jsTransport = jsBridge?.let { bridge ->
+            installJsBridgeTransport(webView, { pageUrl.value }, bridge)
+        }
         webView.webViewClient = createClient(
             policy,
             onRenderProcessGone,
             onPageStarted = { url ->
                 pageUrl.value = url
+                jsTransport?.onMainFrameStarted()
                 onPageStarted?.invoke()
             },
             onPageFinished = { url ->
                 pageUrl.value = url
+                jsTransport?.onMainFrameFinished()
                 onPageFinished?.invoke()
             },
             onPageError = onPageError,
@@ -102,9 +107,6 @@ object DuskWebViews {
                     DuskWebViewDownloadRequest(url, userAgent, contentDisposition, mimeType, contentLength),
                 )
             }
-        }
-        if (jsBridge != null) {
-            webView.addJavascriptInterface(DuskJsInterface(pageUrl, jsBridge), JS_INTERFACE_NAME)
         }
         return webView
     }
@@ -281,24 +283,5 @@ object DuskWebViews {
     private class PageUrl {
         @Volatile
         var value: String? = null
-    }
-
-    private class DuskJsInterface(
-        private val pageUrl: PageUrl,
-        private val bridge: DuskJsBridge,
-    ) {
-        private val main = Handler(Looper.getMainLooper())
-
-        @JavascriptInterface
-        fun postMessage(raw: String) {
-            // WebView 的方法只允许主线程调用，这里只读主线程缓存的地址判断来源。
-            val origin = DuskJsBridge.normalizeOrigin(pageUrl.value.orEmpty())
-            if (Looper.myLooper() == Looper.getMainLooper()) {
-                bridge.onMessage(origin, raw)
-            } else {
-                // 处理器会操作导航栈与界面状态，统一切回主线程执行。
-                main.post { bridge.onMessage(origin, raw) }
-            }
-        }
     }
 }

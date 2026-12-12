@@ -165,6 +165,11 @@ dependencies {
     debugImplementation(libs.ui.test.manifest)
     // 仅测试使用，绝不进入生产 POM。
     testImplementation(libs.androidx.work.testing)
+    // 仪器测试：JS 桥跨域防护与渲染进程崩溃只能在内核真实运行时验证。
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.okhttp.mockwebserver)
 }
 
 val publishVersion = providers.gradleProperty("PUBLISH_VERSION").get()
