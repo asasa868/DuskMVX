@@ -1709,6 +1709,8 @@ public final class com/lzq/dusk/debug/DuskDebug {
 	public static final field INSTANCE Lcom/lzq/dusk/debug/DuskDebug;
 	public final fun clearBaseUrl ()Z
 	public final fun clearRecords ()V
+	public final fun dataStoreEntries (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun dataStoreNames ()Ljava/util/List;
 	public final fun diBindings ()Ljava/util/List;
 	public final fun exportDiagnostics ()Ljava/lang/String;
 	public final fun getCaptureActive ()Z
@@ -1716,7 +1718,27 @@ public final class com/lzq/dusk/debug/DuskDebug {
 	public final fun initializationSnapshot ()Lcom/lzq/dusk/core/plugin/DuskInitializationSnapshot;
 	public final fun overrideFlag (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun records ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun roomDatabaseNames ()Ljava/util/List;
+	public final fun roomRows (Ljava/lang/String;Ljava/lang/String;I)Ljava/util/List;
+	public static synthetic fun roomRows$default (Lcom/lzq/dusk/debug/DuskDebug;Ljava/lang/String;Ljava/lang/String;IILjava/lang/Object;)Ljava/util/List;
+	public final fun roomTables (Ljava/lang/String;)Ljava/util/List;
 	public final fun setBaseUrl (Ljava/lang/String;)Z
+}
+
+public final class com/lzq/dusk/debug/data/DuskDataStoreEntry {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/debug/data/DuskDataStoreEntry;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/debug/data/DuskDataStoreEntry;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/debug/data/DuskDataStoreEntry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/debug/di/DuskDIBinding {
@@ -1761,6 +1783,12 @@ public final class com/lzq/dusk/debug/network/DuskNetworkRecord {
 	public final fun getUrl ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/debug/panel/ComposableSingletons$DuskDebugLocalDataSectionKt {
+	public static final field INSTANCE Lcom/lzq/dusk/debug/panel/ComposableSingletons$DuskDebugLocalDataSectionKt;
+	public fun <init> ()V
+	public final fun getLambda$-61752327$dusk ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class com/lzq/dusk/debug/panel/ComposableSingletons$DuskDebugPanelKt {
@@ -3362,6 +3390,7 @@ public final class com/lzq/dusk/storage/plugin/DuskStorageRuntime {
 	public final fun isInstalled ()Z
 	public final fun keyValueStore (Landroid/content/Context;)Lcom/lzq/dusk/storage/keyvalue/KeyValueStore;
 	public final fun options ()Lcom/lzq/dusk/storage/plugin/DuskStorageOptions;
+	public final fun registerDatabase (Ljava/lang/String;Landroidx/room/RoomDatabase;)V
 	public final fun reset ()V
 	public final fun roomBuilder (Landroid/content/Context;Ljava/lang/Class;Ljava/lang/String;)Landroidx/room/RoomDatabase$Builder;
 }

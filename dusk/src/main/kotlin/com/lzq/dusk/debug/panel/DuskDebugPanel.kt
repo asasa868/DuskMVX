@@ -5,8 +5,8 @@
  * @version 2.4.0
  * @description: Compose 调试面板
  *
- * 展示抓包、插件快照、依赖绑定与功能开关覆盖，支持清空与脱敏导出；
- * 只依赖 core、network 与 Compose，不触碰导航、媒体或存储实现。
+ * 展示抓包、本地数据（DataStore / Room）、插件快照、依赖绑定与功能开关覆盖，
+ * 支持清空、刷新、敏感值遮罩与脱敏导出；不触碰导航、媒体等能力实现。
  */
 package com.lzq.dusk.debug.panel
 
@@ -174,5 +174,7 @@ fun DuskDebugPanel(modifier: Modifier = Modifier) {
                 modifier = Modifier.testTag("debug-flag-apply"),
             ) { Text("写入") }
         }
+
+        DuskDebugLocalDataSection()
     }
 }

@@ -114,6 +114,8 @@ dependencies {
     api(libs.androidx.datastore.preferences) // 出现在公开 API 签名中，必须对消费端可见
     api(libs.androidx.room.runtime) // 出现在公开 API 签名中，必须对消费端可见
     implementation(libs.androidx.room.ktx)
+    // 仅测试源需要 Room 编译器：设备无关的 in-memory 数据库用于调试本地数据用例。
+    kspTest(libs.androidx.room.compiler)
     // 仅使用二进制密钥格式，禁止引入旧文本序列化实现。
     api(libs.tink.android) {
         exclude(group = "com.google.code.gson", module = "gson")
@@ -396,8 +398,8 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             "com.lzq.dusk.telemetry" to listOf("com.lzq.dusk.camera", "com.lzq.dusk.media", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.auth", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "androidx.work", "androidx.webkit", "androidx.browser"),
             // 推送包只复用内核：不得触碰其它能力包、网络栈、界面、数据库与 WebView。
             "com.lzq.dusk.push" to listOf("com.lzq.dusk.camera", "com.lzq.dusk.media", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.auth", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.compose", "androidx.room", "androidx.datastore", "androidx.work", "android.webkit", "androidx.webkit", "androidx.browser"),
-            // 调试包可复用内核、网络与 Compose；不得反向依赖其它能力包、数据库与 WebView。
-            "com.lzq.dusk.debug" to listOf("com.lzq.dusk.camera", "com.lzq.dusk.media", "com.lzq.dusk.storage", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.auth", "com.lzq.dusk.testing", "retrofit2", "androidx.room", "androidx.datastore", "androidx.work", "androidx.webkit", "androidx.browser"),
+            // 调试包可复用内核、网络、存储与 Compose；不得反向依赖其它能力包与 WebView。
+            "com.lzq.dusk.debug" to listOf("com.lzq.dusk.camera", "com.lzq.dusk.media", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.auth", "com.lzq.dusk.testing", "retrofit2", "androidx.room", "androidx.datastore", "androidx.work", "androidx.webkit", "androidx.browser"),
         )
         val violations = mutableListOf<String>()
         sources.sortedBy { it.path }.forEach { source ->

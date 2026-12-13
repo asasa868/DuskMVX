@@ -14,6 +14,7 @@ import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.DuskInitializationRuntime
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
 import com.lzq.dusk.core.state.FeatureFlags
+import com.lzq.dusk.debug.data.DuskDataStoreEntry
 import com.lzq.dusk.debug.di.DuskDIBinding
 import com.lzq.dusk.debug.network.DuskNetworkRecord
 import com.lzq.dusk.network.http.DuskNetworkDebugEvent
@@ -21,14 +22,19 @@ import com.lzq.dusk.network.http.DuskNetworkDebugHooks
 import com.lzq.dusk.network.http.DuskNetworkDebugObserver
 import com.lzq.dusk.network.http.DuskNetworkDebugPhase
 import com.lzq.dusk.network.http.DuskNetworkRuntime
+import com.lzq.dusk.storage.plugin.DuskStorageRuntime
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 /** 调试运行时，仅包内与测试可见。 */
 internal object DebugRuntime {
@@ -36,6 +42,8 @@ internal object DebugRuntime {
     private const val MAX_PREVIEW_BYTES = 64 * 1024
     private const val DEFAULT_CAPTURE_LIMIT = 200
     private const val DEFAULT_PREVIEW_BYTES = 1024
+    private const val DEFAULT_ROW_LIMIT = 100
+    private const val MAX_ROW_LIMIT = 500
 
     private val lock = Any()
     private val nextId = AtomicLong(0)
@@ -133,6 +141,60 @@ internal object DebugRuntime {
         return existed
     }
 
+    /** 已创建的 DataStore 名称；未启用时为空。 */
+    fun dataStoreNames(): List<String> = when {
+        !effective -> emptyList()
+        else -> DuskStorageRuntime.dataStoreSnapshot().keys.toList()
+    }
+
+    /** 读取指定 DataStore 的全部键值；未启用或名称不存在时为空。 */
+    suspend fun dataStoreEntries(name: String): List<DuskDataStoreEntry> {
+        if (!effective) return emptyList()
+        val store = DuskStorageRuntime.dataStoreSnapshot()[name] ?: return emptyList()
+        return withContext(Dispatchers.IO) {
+            store.data.first().asMap()
+                .map { (key, value) ->
+                    DuskDataStoreEntry(
+                        key = key.name,
+                        value = dataStoreText(value),
+                        type = dataStoreType(value),
+                    )
+                }
+                .sortedBy { it.key }
+        }
+    }
+
+    /** 已登记的 Room 数据库名称；未启用时为空。 */
+    fun roomDatabaseNames(): List<String> = when {
+        !effective -> emptyList()
+        else -> DuskStorageRuntime.databaseSnapshot().keys.toList()
+    }
+
+    /** 指定数据库的业务表；未启用或数据库未登记时为空。 */
+    fun roomTables(name: String): List<String> {
+        if (!effective) return emptyList()
+        return runBlocking(Dispatchers.IO) {
+            runCatching { DuskStorageRuntime.debugTables(name) }.getOrDefault(emptyList())
+        }
+    }
+
+    /**
+     * 读取指定表的前 [limit] 行。
+     *
+     * BLOB 只显示字节数，NULL 显示为 `null`；表名必须来自 sqlite_master 枚举结果，
+     * 避免把外部输入直接拼进 SQL。
+     */
+    fun roomRows(name: String, table: String, limit: Int = DEFAULT_ROW_LIMIT): List<Map<String, String?>> {
+        if (!effective) return emptyList()
+        val bounded = when {
+            limit <= 0 -> DEFAULT_ROW_LIMIT
+            else -> limit.coerceAtMost(MAX_ROW_LIMIT)
+        }
+        return runBlocking(Dispatchers.IO) {
+            runCatching { DuskStorageRuntime.debugRows(name, table, bounded) }.getOrDefault(emptyList())
+        }
+    }
+
     /** 导出脱敏诊断文本。 */
     fun exportDiagnostics(): String {
         if (!effective) return "DuskMVX 调试未启用\n"
@@ -186,8 +248,47 @@ internal object DebugRuntime {
                 }
                 appendLine()
             }
+            appendLine("[本地数据]（只含名称、表名与计数，不含任何原始值）")
+            val storeNames = dataStoreNames()
+            appendLine("DataStore：${storeNames.size} 个")
+            storeNames.forEach { name ->
+                appendLine("- $name | 键数=${dataStoreEntryCount(name)}")
+            }
+            val databaseNames = roomDatabaseNames()
+            appendLine("Room：${databaseNames.size} 个")
+            databaseNames.forEach { name ->
+                val tables = runCatching {
+                    runBlocking(Dispatchers.IO) { DuskStorageRuntime.debugTables(name) }
+                }.getOrDefault(emptyList())
+                appendLine("- $name | 表数=${tables.size} | 表=${tables.joinToString(",")}")
+            }
         }
     }
+
+    /** 当前是否是需要打码的敏感键名。 */
+    internal fun isSensitiveKey(name: String): Boolean = SENSITIVE_NAME.containsMatchIn(name)
+
+    private fun dataStoreEntryCount(name: String): Int {
+        val store = DuskStorageRuntime.dataStoreSnapshot()[name] ?: return 0
+        return runCatching { runBlocking(Dispatchers.IO) { store.data.first().asMap().size } }.getOrDefault(0)
+    }
+
+    private fun dataStoreText(value: Any): String = when (value) {
+        is Set<*> -> value.joinToString(",")
+        else -> value.toString()
+    }
+
+    private fun dataStoreType(value: Any): String = when (value) {
+        is Boolean -> "Boolean"
+        is Int -> "Int"
+        is Long -> "Long"
+        is Float -> "Float"
+        is Double -> "Double"
+        is String -> "String"
+        is Set<*> -> "Set"
+        else -> value::class.simpleName ?: "Unknown"
+    }
+
 
     private fun resetInternal() {
         effective = false

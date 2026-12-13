@@ -6,11 +6,13 @@
  * @description: 调试能力入口
  *
  * 所有能力只在 `Core.debug == true` 且未显式关闭时可用；Release 构建下
- * 本门面恒为关闭状态，不挂载拦截器、不缓冲抓包、不允许 Base URL 覆盖。
+ * 本门面恒为关闭状态，不挂载拦截器、不缓冲抓包、不允许 Base URL 覆盖，
+ * 本地数据枚举也一律返回空列表。
  */
 package com.lzq.dusk.debug
 
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
+import com.lzq.dusk.debug.data.DuskDataStoreEntry
 import com.lzq.dusk.debug.di.DuskDIBinding
 import com.lzq.dusk.debug.network.DuskNetworkRecord
 import com.lzq.dusk.debug.plugin.DebugRuntime
@@ -46,6 +48,22 @@ object DuskDebug {
 
     /** 清除运行期 Base URL；原有覆盖不存在时返回 false。 */
     fun clearBaseUrl(): Boolean = DebugRuntime.clearBaseUrl()
+
+    /** 已创建的 DataStore 名称；未启用时为空列表。 */
+    fun dataStoreNames(): List<String> = DebugRuntime.dataStoreNames()
+
+    /** 读取指定 DataStore 的全部键值；未启用时为空列表。 */
+    suspend fun dataStoreEntries(name: String): List<DuskDataStoreEntry> = DebugRuntime.dataStoreEntries(name)
+
+    /** 已登记的 Room 数据库名称；未启用时为空列表。 */
+    fun roomDatabaseNames(): List<String> = DebugRuntime.roomDatabaseNames()
+
+    /** 指定数据库的业务表；未启用或数据库未登记时为空列表。 */
+    fun roomTables(name: String): List<String> = DebugRuntime.roomTables(name)
+
+    /** 读取指定表的前 [limit] 行；上限 500，非正数按 100 处理。 */
+    fun roomRows(name: String, table: String, limit: Int = 100): List<Map<String, String?>> =
+        DebugRuntime.roomRows(name, table, limit)
 
     /** 导出脱敏诊断文本，可交给系统分享。 */
     fun exportDiagnostics(): String = DebugRuntime.exportDiagnostics()
