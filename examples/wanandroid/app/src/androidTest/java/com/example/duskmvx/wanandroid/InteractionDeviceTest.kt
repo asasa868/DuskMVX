@@ -54,7 +54,13 @@ class InteractionDeviceTest {
             // API 26 上普通 shell 广播飞行模式会打崩 system_server；有 root 时按系统设置加广播，
             // 新系统用连通性命令，取不到 root 才退回直接关射频。
             val rooted=device.executeShellCommand("su 0 id").contains("uid=0")
-            if(android.os.Build.VERSION.SDK_INT>=30) device.executeShellCommand("cmd connectivity airplane-mode enable")
+            if(android.os.Build.VERSION.SDK_INT>=30) {
+                device.executeShellCommand("cmd connectivity airplane-mode enable")
+                // 部分模拟器在飞行模式生效后几毫秒内就用虚拟网卡重新验证网络，离线窗口短到轮询抓不到；
+                // 显式关闭 Wi-Fi 与移动数据让断网状态保持到断言完成，finally 会按原状态恢复。
+                device.executeShellCommand("svc wifi disable")
+                device.executeShellCommand("svc data disable")
+            }
             else if(rooted) {
                 device.executeShellCommand("su 0 settings put global airplane_mode_on 1")
                 device.executeShellCommand("su 0 am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true")
