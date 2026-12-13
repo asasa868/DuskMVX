@@ -83,6 +83,7 @@ androidx-dynamicanimation = "1.1.0"
 androidx-swiperefreshlayout = "1.2.0"
 androidx-navigation = "2.10.2"
 androidx-media3 = "1.11.1"
+androidx-metrics = "1.0.0"
 androidx-camera = "1.7.0"
 androidx-exifinterface = "1.4.2"
 
@@ -188,6 +189,7 @@ androidx-appcompat-resources = { module = "androidx.appcompat:appcompat-resource
 androidx-activity = { module = "androidx.activity:activity", version.ref = "androidx-activity" }
 androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "androidx-activity" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "androidx-exifinterface" }
+androidx-metrics-performance = { module = "androidx.metrics:metrics-performance", version.ref = "androidx-metrics" }
 
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidx-test-core" }
 androidx-test-core-ktx = { module = "androidx.test:core-ktx", version.ref = "androidx-test-core" }

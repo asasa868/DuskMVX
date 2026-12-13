@@ -42,6 +42,7 @@ public final class com/lzq/dusk/Dusk {
 	public final fun snackbar (Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/core/ui/DuskSnackbarDuration;)V
 	public static synthetic fun snackbar$default (Lcom/lzq/dusk/Dusk;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/core/ui/DuskSnackbarDuration;ILjava/lang/Object;)V
 	public final fun snapshot ()Lcom/lzq/dusk/core/plugin/DuskInitializationSnapshot;
+	public final fun telemetry ()Lcom/lzq/dusk/telemetry/DuskTelemetry;
 	public final fun to (Lcom/lzq/dusk/core/system/DuskActivityContract;Ljava/lang/Object;)Z
 	public final fun toast (Ljava/lang/String;Z)V
 	public static synthetic fun toast$default (Lcom/lzq/dusk/Dusk;Ljava/lang/String;ZILjava/lang/Object;)V
@@ -820,6 +821,7 @@ public final class com/lzq/dusk/core/plugin/BuiltInPluginIds {
 	public static final field NAVIGATION Ljava/lang/String;
 	public static final field NETWORK Ljava/lang/String;
 	public static final field STORAGE Ljava/lang/String;
+	public static final field TELEMETRY Ljava/lang/String;
 	public static final field WEBVIEW Ljava/lang/String;
 	public static final field WORK Ljava/lang/String;
 }
@@ -1714,6 +1716,64 @@ public final class com/lzq/dusk/media/config/DuskMediaConfig {
 }
 
 public final class com/lzq/dusk/media/config/DuskMediaConfig$Companion {
+}
+
+public final class com/lzq/dusk/media/image/DuskExif {
+	public static final field $stable I
+	public fun <init> (IIILjava/lang/String;Ljava/lang/Double;Ljava/lang/Double;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun copy (IIILjava/lang/String;Ljava/lang/Double;Ljava/lang/Double;)Lcom/lzq/dusk/media/image/DuskExif;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/media/image/DuskExif;IIILjava/lang/String;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lcom/lzq/dusk/media/image/DuskExif;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDateTime ()Ljava/lang/String;
+	public final fun getHeight ()I
+	public final fun getLatitude ()Ljava/lang/Double;
+	public final fun getLongitude ()Ljava/lang/Double;
+	public final fun getOrientation ()I
+	public final fun getWidth ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/media/image/DuskImageCompressOptions {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (IILcom/lzq/dusk/media/image/DuskImageFormat;)V
+	public synthetic fun <init> (IILcom/lzq/dusk/media/image/DuskImageFormat;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Lcom/lzq/dusk/media/image/DuskImageFormat;
+	public final fun copy (IILcom/lzq/dusk/media/image/DuskImageFormat;)Lcom/lzq/dusk/media/image/DuskImageCompressOptions;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/media/image/DuskImageCompressOptions;IILcom/lzq/dusk/media/image/DuskImageFormat;ILjava/lang/Object;)Lcom/lzq/dusk/media/image/DuskImageCompressOptions;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFormat ()Lcom/lzq/dusk/media/image/DuskImageFormat;
+	public final fun getMaxDimension ()I
+	public final fun getQuality ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/media/image/DuskImageFormat : java/lang/Enum {
+	public static final field JPEG Lcom/lzq/dusk/media/image/DuskImageFormat;
+	public static final field WEBP Lcom/lzq/dusk/media/image/DuskImageFormat;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/media/image/DuskImageFormat;
+	public static fun values ()[Lcom/lzq/dusk/media/image/DuskImageFormat;
+}
+
+public final class com/lzq/dusk/media/image/DuskImages {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/media/image/DuskImages;
+	public final fun compress (Landroid/content/Context;Landroid/net/Uri;Lcom/lzq/dusk/media/image/DuskImageCompressOptions;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun compress$default (Lcom/lzq/dusk/media/image/DuskImages;Landroid/content/Context;Landroid/net/Uri;Lcom/lzq/dusk/media/image/DuskImageCompressOptions;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun readExif (Landroid/content/Context;Landroid/net/Uri;)Lcom/lzq/dusk/media/image/DuskExif;
+	public final fun rotateByExif (Landroid/content/Context;Landroid/net/Uri;Lcom/lzq/dusk/media/image/DuskImageCompressOptions;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun rotateByExif$default (Lcom/lzq/dusk/media/image/DuskImages;Landroid/content/Context;Landroid/net/Uri;Lcom/lzq/dusk/media/image/DuskImageCompressOptions;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class com/lzq/dusk/media/player/DuskMediaError : java/lang/Enum {
@@ -3210,6 +3270,87 @@ public final class com/lzq/dusk/storage/room/DuskRoomViolation : java/lang/Enum 
 	public final fun getMessage ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/storage/room/DuskRoomViolation;
 	public static fun values ()[Lcom/lzq/dusk/storage/room/DuskRoomViolation;
+}
+
+public final class com/lzq/dusk/telemetry/DuskTelemetry {
+	public static final field $stable I
+	public final fun addSink (Lcom/lzq/dusk/telemetry/event/DuskAnalyticsSink;)V
+	public final fun getConsent ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun removeSink (Lcom/lzq/dusk/telemetry/event/DuskAnalyticsSink;)V
+	public final fun reportCrash (Ljava/lang/Throwable;Ljava/util/Map;)V
+	public static synthetic fun reportCrash$default (Lcom/lzq/dusk/telemetry/DuskTelemetry;Ljava/lang/Throwable;Ljava/util/Map;ILjava/lang/Object;)V
+	public final fun reportFullyDrawn ()V
+	public final fun screen (Ljava/lang/String;Ljava/util/Map;)V
+	public static synthetic fun screen$default (Lcom/lzq/dusk/telemetry/DuskTelemetry;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)V
+	public final fun setConsent (Z)V
+	public final fun track (Ljava/lang/String;Ljava/util/Map;)V
+	public static synthetic fun track$default (Lcom/lzq/dusk/telemetry/DuskTelemetry;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)V
+}
+
+public final class com/lzq/dusk/telemetry/compose/DuskExposureKt {
+	public static final fun duskExposure (Landroidx/compose/ui/Modifier;Ljava/lang/String;Ljava/util/Map;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
+}
+
+public abstract interface class com/lzq/dusk/telemetry/crash/DuskCrashReporter {
+	public abstract fun report (Ljava/lang/Throwable;Ljava/util/Map;)V
+	public static synthetic fun report$default (Lcom/lzq/dusk/telemetry/crash/DuskCrashReporter;Ljava/lang/Throwable;Ljava/util/Map;ILjava/lang/Object;)V
+}
+
+public final class com/lzq/dusk/telemetry/crash/DuskCrashReporter$DefaultImpls {
+	public static synthetic fun report$default (Lcom/lzq/dusk/telemetry/crash/DuskCrashReporter;Ljava/lang/Throwable;Ljava/util/Map;ILjava/lang/Object;)V
+}
+
+public abstract interface class com/lzq/dusk/telemetry/event/DuskAnalyticsSink {
+	public abstract fun track (Lcom/lzq/dusk/telemetry/event/DuskTelemetryEvent;)V
+}
+
+public final class com/lzq/dusk/telemetry/event/DuskTelemetryEvent {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;J)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun component4 ()J
+	public final fun copy (Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;J)Lcom/lzq/dusk/telemetry/event/DuskTelemetryEvent;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/telemetry/event/DuskTelemetryEvent;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JILjava/lang/Object;)Lcom/lzq/dusk/telemetry/event/DuskTelemetryEvent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAtMillis ()J
+	public final fun getCommon ()Ljava/util/Map;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getProperties ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/telemetry/plugin/TelemetryConfig {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun getConsent ()Z
+	public final fun getCrashReporter ()Lcom/lzq/dusk/telemetry/crash/DuskCrashReporter;
+	public final fun getEnabled ()Ljava/lang/Boolean;
+	public final fun getExposureMinVisibleMillis ()J
+	public final fun getJankStatsEnabled ()Z
+	public final fun getSinks ()Ljava/util/List;
+	public final fun setConsent (Z)V
+	public final fun setCrashReporter (Lcom/lzq/dusk/telemetry/crash/DuskCrashReporter;)V
+	public final fun setEnabled (Ljava/lang/Boolean;)V
+	public final fun setExposureMinVisibleMillis (J)V
+	public final fun setJankStatsEnabled (Z)V
+	public final fun setSinks (Ljava/util/List;)V
+}
+
+public final class com/lzq/dusk/telemetry/plugin/TelemetryPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/telemetry/plugin/TelemetryPlugin;
+	public fun createConfig ()Lcom/lzq/dusk/telemetry/plugin/TelemetryConfig;
+	public synthetic fun createConfig ()Ljava/lang/Object;
+	public fun getDependencies ()Ljava/util/Set;
+	public fun getId ()Ljava/lang/String;
+	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
+	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
+	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/telemetry/plugin/TelemetryConfig;)V
+	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
 }
 
 public final class com/lzq/dusk/testing/fakes/FakeDuskClock : com/lzq/dusk/core/util/DuskClock {

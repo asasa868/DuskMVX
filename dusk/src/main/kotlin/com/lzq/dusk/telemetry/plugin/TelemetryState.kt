@@ -1,0 +1,207 @@
+/**
+ * @projectName com.lzq.dusk.telemetry
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/13
+ * @version 2.4.0
+ * @description: 埋点运行时状态
+ *
+ * 所有公开入口都先经过「已安装 + 已启用 + 已同意」三重门控；
+ * 同意前的事件直接丢弃，不做缓存也不补发。
+ */
+package com.lzq.dusk.telemetry.plugin
+
+import android.app.Activity
+import android.app.Application
+import android.view.Window
+import com.lzq.dusk.telemetry.crash.DuskCrashReporter
+import com.lzq.dusk.telemetry.event.DuskAnalyticsSink
+import com.lzq.dusk.telemetry.event.DuskTelemetryEvent
+import com.lzq.dusk.telemetry.jank.DuskJankEngine
+import com.lzq.dusk.telemetry.jank.DuskJankMonitor
+import com.lzq.dusk.telemetry.jank.JankStatsEngine
+import java.util.Collections
+import java.util.WeakHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * 埋点运行时状态。
+ *
+ * @param clock 事件时间戳时钟，测试可注入固定时钟。
+ * @param jankEngineFactory 帧引擎工厂，空值使用真实 JankStats；测试注入假引擎。
+ */
+internal class TelemetryState(
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val jankEngineFactory: ((Window) -> DuskJankEngine)? = null,
+) {
+    private val mutableConsent = MutableStateFlow(false)
+    private val sinks = CopyOnWriteArrayList<DuskAnalyticsSink>()
+    private val fullyDrawnActivities = Collections.newSetFromMap(WeakHashMap<Activity, Boolean>())
+
+    @Volatile
+    private var installed = false
+
+    @Volatile
+    private var enabled = false
+
+    @Volatile
+    private var jankStatsEnabled = true
+
+    @Volatile
+    private var crashReporter: DuskCrashReporter? = null
+
+    @Volatile
+    private var exposureMinVisibleMillis = DEFAULT_EXPOSURE_MIN_VISIBLE_MILLIS
+
+    @Volatile
+    private var monitor: DuskJankMonitor? = null
+
+    @Volatile
+    private var currentActivity: () -> Activity? = { null }
+
+    @Volatile
+    private var isForeground: () -> Boolean = { false }
+
+    /** 当前同意状态，供 Compose 订阅并在同意变化后立即取消或启动计时。 */
+    val consent: StateFlow<Boolean> = mutableConsent.asStateFlow()
+
+    /** 曝光判定阈值，转成纳秒供帧时钟使用。 */
+    internal val exposureMinVisibleNanos: Long
+        get() = exposureMinVisibleMillis * NANOS_PER_MILLI
+
+    /** 冻结插件配置并启动帧监控；未启用或未同意时只登记状态，不挂载任何帧回调。 */
+    @Synchronized
+    internal fun install(
+        application: Application,
+        config: TelemetryConfig,
+        currentActivity: () -> Activity?,
+        isForeground: () -> Boolean,
+    ) {
+        resetLocked()
+        installed = true
+        enabled = config.enabled ?: true
+        jankStatsEnabled = config.jankStatsEnabled
+        exposureMinVisibleMillis = config.exposureMinVisibleMillis.coerceAtLeast(0L)
+        crashReporter = config.crashReporter
+        sinks.addAll(config.sinks.toList())
+        mutableConsent.value = config.consent
+        this.currentActivity = currentActivity
+        this.isForeground = isForeground
+        if (jankStatsEnabled) {
+            val created = DuskJankMonitor(
+                application = application,
+                currentActivity = { this.currentActivity() },
+                isForeground = { this.isForeground() },
+                isAllowed = { isJankAllowed() },
+                emit = ::emitJank,
+                engineFactory = jankEngineFactory ?: { window -> JankStatsEngine(window) },
+            )
+            monitor = created
+            created.start()
+        }
+    }
+
+    /** 清空全部运行时状态并停止帧监控，供插件回滚与测试隔离使用。 */
+    @Synchronized
+    internal fun reset() {
+        resetLocked()
+    }
+
+    private fun resetLocked() {
+        monitor?.stop()
+        monitor = null
+        installed = false
+        enabled = false
+        jankStatsEnabled = true
+        crashReporter = null
+        exposureMinVisibleMillis = DEFAULT_EXPOSURE_MIN_VISIBLE_MILLIS
+        currentActivity = { null }
+        isForeground = { false }
+        sinks.clear()
+        mutableConsent.value = false
+        synchronized(fullyDrawnActivities) { fullyDrawnActivities.clear() }
+    }
+
+    /** 更新同意状态；打开时若已在前台会立刻挂载，关闭时立刻卸载。 */
+    fun setConsent(granted: Boolean) {
+        if (mutableConsent.value == granted) return
+        mutableConsent.value = granted
+        monitor?.refresh()
+    }
+
+    /** 注册事件下游，重复注册同一实例会被忽略。 */
+    fun addSink(sink: DuskAnalyticsSink) {
+        if (sinks.none { it === sink }) sinks.add(sink)
+    }
+
+    /** 移除事件下游。 */
+    fun removeSink(sink: DuskAnalyticsSink) {
+        sinks.removeAll { it === sink }
+    }
+
+    /** 发送一条普通事件。 */
+    fun track(name: String, properties: Map<String, String>) {
+        deliver(name, properties)
+    }
+
+    /** 发送一条页面事件，事件名统一为 `dusk.screen.<name>`。 */
+    fun screen(name: String, properties: Map<String, String>) {
+        deliver(SCREEN_PREFIX + name, properties)
+    }
+
+    /** 对当前前台活动调用一次系统 TTFD 标记，同一活动实例只调用一次。 */
+    fun reportFullyDrawn() {
+        if (!installed || !enabled) return
+        val activity = currentActivity() ?: return
+        val first = synchronized(fullyDrawnActivities) { fullyDrawnActivities.add(activity) }
+        if (first) activity.reportFullyDrawn()
+    }
+
+    /** 把崩溃交给宿主上报器；上报器异常被吞掉，绝不影响崩溃现场。 */
+    fun reportCrash(throwable: Throwable, context: Map<String, String>) {
+        if (!installed || !enabled) return
+        val reporter = crashReporter ?: return
+        runCatching { reporter.report(throwable, context.toMap()) }
+    }
+
+    /** 发送曝光事件，属性中固定包含 key。 */
+    fun trackExposure(key: String, properties: Map<String, String>) {
+        deliver(EXPOSURE_EVENT, properties + (KEY_PROPERTY to key))
+    }
+
+    private fun deliver(name: String, properties: Map<String, String>) {
+        if (!installed || !enabled || !mutableConsent.value) return
+        val event = DuskTelemetryEvent(
+            name = name,
+            properties = properties.toMap(),
+            common = emptyMap(),
+            atMillis = clock(),
+        )
+        sinks.forEach { sink -> runCatching { sink.track(event) } }
+    }
+
+    private fun isJankAllowed(): Boolean = installed && enabled && jankStatsEnabled && mutableConsent.value
+
+    private fun emitJank(frameDurationNanos: Long, isJank: Boolean) {
+        deliver(
+            JANK_EVENT,
+            mapOf(
+                FRAME_DURATION_PROPERTY to String.format(java.util.Locale.ROOT, "%.2f", frameDurationNanos / NANOS_PER_MILLI.toDouble()),
+                IS_JANK_PROPERTY to isJank.toString(),
+            ),
+        )
+    }
+
+    private companion object {
+        const val DEFAULT_EXPOSURE_MIN_VISIBLE_MILLIS = 500L
+        const val NANOS_PER_MILLI = 1_000_000L
+        const val SCREEN_PREFIX = "dusk.screen."
+        const val EXPOSURE_EVENT = "dusk.exposure"
+        const val JANK_EVENT = "dusk.jank"
+        const val KEY_PROPERTY = "key"
+        const val FRAME_DURATION_PROPERTY = "frameDurationMs"
+        const val IS_JANK_PROPERTY = "isJank"
+    }
+}

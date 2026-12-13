@@ -22,4 +22,5 @@ object BuiltInPluginIds {
     const val AUTH: String = "dusk.auth"
     const val MEDIA: String = "dusk.media"
     const val CAMERA: String = "dusk.camera"
+    const val TELEMETRY: String = "dusk.telemetry"
 }

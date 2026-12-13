@@ -24,6 +24,8 @@ import com.lzq.dusk.core.ui.DuskSnackbarDuration
 import com.lzq.dusk.core.ui.DuskThemeMode
 import com.lzq.dusk.core.ui.DuskToast
 import com.lzq.dusk.media.DuskMedia
+import com.lzq.dusk.telemetry.DuskTelemetry
+import com.lzq.dusk.telemetry.plugin.TelemetryRuntime
 import com.lzq.dusk.navigation.DuskNavigation
 import kotlin.reflect.KClass
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -172,6 +174,9 @@ object Dusk {
 
     /** 通用文件分享入口：只允许分享应用内部 `share` 目录中的文件。 */
     fun share(): DuskShare = DuskShare
+
+    /** 埋点入口：默认随 DEFERRED 阶段激活，激活前所有发送调用静默丢弃。 */
+    fun telemetry(): DuskTelemetry = TelemetryRuntime.current()
 
     /** 相机能力入口：取景、拍照与录像。 */
     fun camera(): DuskCameraProvider = DuskCameraProvider

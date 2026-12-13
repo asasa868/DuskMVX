@@ -37,6 +37,7 @@ object DuskDefaultPlugins {
         BuiltInPluginIds.AUTH,
         BuiltInPluginIds.MEDIA,
         BuiltInPluginIds.CAMERA,
+        BuiltInPluginIds.TELEMETRY,
     ))
 
     /** 返回当前已注册的内置插件实例，顺序稳定且不可修改。 */
