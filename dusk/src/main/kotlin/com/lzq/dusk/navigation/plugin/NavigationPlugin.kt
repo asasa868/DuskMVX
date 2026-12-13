@@ -10,10 +10,15 @@
  */
 package com.lzq.dusk.navigation.plugin
 
+import android.util.Log
+import androidx.core.net.toUri
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.DuskPlugin
 import com.lzq.dusk.core.plugin.DuskPluginContext
 import com.lzq.dusk.core.plugin.InitStage
+import com.lzq.dusk.core.system.DuskUriRouter
+import com.lzq.dusk.core.system.DuskUriRouters
+import com.lzq.dusk.navigation.DuskNavigation
 import com.lzq.dusk.navigation.config.DuskNavigationConfig
 import com.lzq.dusk.navigation.config.DuskNavigationRuntime
 
@@ -29,6 +34,18 @@ object NavigationPlugin : DuskPlugin<DuskNavigationConfig> {
 
     override fun install(context: DuskPluginContext, config: DuskNavigationConfig) {
         DuskNavigationRuntime.install(config.snapshot(), context.application)
-        context.onRollback { DuskNavigationRuntime.reset() }
+        // 深链桥把 core 的 URI 注册表接到导航分发；解析或导航异常只降级为未命中。
+        val router = DuskUriRouter { raw ->
+            runCatching { DuskNavigation.handleDeepLink(raw.toUri()) }
+                .onFailure { Log.w(TAG, "深链路由失败：$raw", it) }
+                .getOrDefault(false)
+        }
+        DuskUriRouters.register(router)
+        context.onRollback {
+            DuskUriRouters.unregister(router)
+            DuskNavigationRuntime.reset()
+        }
     }
+
+    private const val TAG: String = "DuskNavigation"
 }

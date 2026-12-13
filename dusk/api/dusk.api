@@ -29,6 +29,7 @@ public final class com/lzq/dusk/Dusk {
 	public final fun navigation ()Lcom/lzq/dusk/navigation/DuskNavigation;
 	public final fun notifications ()Lcom/lzq/dusk/core/notification/DuskNotificationChannels;
 	public final fun offAll (Lcom/lzq/dusk/core/system/DuskActivityContract;Ljava/lang/Object;)Z
+	public final fun push ()Lcom/lzq/dusk/push/DuskPush;
 	public final fun put (Lkotlin/reflect/KClass;Ljava/lang/Object;Ljava/lang/String;)V
 	public static synthetic fun put$default (Lcom/lzq/dusk/Dusk;Lkotlin/reflect/KClass;Ljava/lang/Object;Ljava/lang/String;ILjava/lang/Object;)V
 	public final fun remove (Lkotlin/reflect/KClass;Ljava/lang/String;)Z
@@ -820,6 +821,7 @@ public final class com/lzq/dusk/core/plugin/BuiltInPluginIds {
 	public static final field MEDIA Ljava/lang/String;
 	public static final field NAVIGATION Ljava/lang/String;
 	public static final field NETWORK Ljava/lang/String;
+	public static final field PUSH Ljava/lang/String;
 	public static final field STORAGE Ljava/lang/String;
 	public static final field TELEMETRY Ljava/lang/String;
 	public static final field WEBVIEW Ljava/lang/String;
@@ -1416,6 +1418,18 @@ public final class com/lzq/dusk/core/system/DuskNetworkType : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/core/system/DuskNetworkType;
 	public static fun values ()[Lcom/lzq/dusk/core/system/DuskNetworkType;
+}
+
+public abstract interface class com/lzq/dusk/core/system/DuskUriRouter {
+	public abstract fun route (Ljava/lang/String;)Z
+}
+
+public final class com/lzq/dusk/core/system/DuskUriRouters {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/core/system/DuskUriRouters;
+	public final fun register (Lcom/lzq/dusk/core/system/DuskUriRouter;)V
+	public final fun route (Ljava/lang/String;)Z
+	public final fun unregister (Lcom/lzq/dusk/core/system/DuskUriRouter;)V
 }
 
 public final class com/lzq/dusk/core/system/LocalNetworkPermission {
@@ -2985,6 +2999,76 @@ public final class com/lzq/dusk/network/transfer/DuskTransferProgress {
 	public final fun getTotalBytes ()Ljava/lang/Long;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/push/DuskPush {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/push/DuskPush;
+	public final fun client ()Lcom/lzq/dusk/push/client/DuskPushClient;
+	public final fun notificationPermission ()Ljava/lang/String;
+}
+
+public abstract interface class com/lzq/dusk/push/adapter/DuskPushChannelAdapter {
+	public abstract fun getClicks ()Lkotlinx/coroutines/flow/SharedFlow;
+	public abstract fun getId ()Ljava/lang/String;
+	public abstract fun getMessages ()Lkotlinx/coroutines/flow/SharedFlow;
+	public abstract fun getToken ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun register (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun unregister (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/push/client/DuskPushClient {
+	public static final field $stable I
+	public final fun getClicks ()Lkotlinx/coroutines/flow/SharedFlow;
+	public final fun getMessages ()Lkotlinx/coroutines/flow/SharedFlow;
+	public final fun getTokens ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun handleClickUri (Ljava/lang/String;)Z
+	public final fun register (Lcom/lzq/dusk/push/adapter/DuskPushChannelAdapter;)V
+	public final fun requestNotificationPermission (Lcom/lzq/dusk/core/system/PermissionRequester;Lkotlin/jvm/functions/Function1;)V
+	public final fun unregister (Ljava/lang/String;)V
+}
+
+public final class com/lzq/dusk/push/event/DuskPushMessage {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/Map;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;)Lcom/lzq/dusk/push/event/DuskPushMessage;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/push/event/DuskPushMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/push/event/DuskPushMessage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getChannelId ()Ljava/lang/String;
+	public final fun getClickUri ()Ljava/lang/String;
+	public final fun getData ()Ljava/util/Map;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/push/plugin/PushConfig {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun getAutoRouteClicks ()Z
+	public final fun getEnabled ()Ljava/lang/Boolean;
+	public final fun setAutoRouteClicks (Z)V
+	public final fun setEnabled (Ljava/lang/Boolean;)V
+}
+
+public final class com/lzq/dusk/push/plugin/PushPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/push/plugin/PushPlugin;
+	public fun createConfig ()Lcom/lzq/dusk/push/plugin/PushConfig;
+	public synthetic fun createConfig ()Ljava/lang/Object;
+	public fun getDependencies ()Ljava/util/Set;
+	public fun getId ()Ljava/lang/String;
+	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
+	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
+	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/push/plugin/PushConfig;)V
+	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
 }
 
 public final class com/lzq/dusk/session/DuskCookieJar : okhttp3/CookieJar {
