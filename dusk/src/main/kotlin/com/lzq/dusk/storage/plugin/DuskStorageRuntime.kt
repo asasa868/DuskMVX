@@ -11,6 +11,7 @@
 package com.lzq.dusk.storage.plugin
 
 import android.content.Context
+import android.database.Cursor
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -57,6 +58,7 @@ object DuskStorageRuntime {
     private var options: DuskStorageOptions? = null
     private var cachedStore: KeyValueStore? = null
     private val dataStores = HashMap<DataStoreKey, DataStore<Preferences>>()
+    private val databases = LinkedHashMap<String, RoomDatabase>()
     private val creations = AtomicInteger(0)
 
     /** 是否已由插件完成策略冻结。 */
@@ -100,6 +102,75 @@ object DuskStorageRuntime {
                 factory?.invoke(host, name) ?: createDefaultDataStore(host, name)
             }
         }
+    }
+
+    /**
+     * 登记一个已打开的数据库，调试能力据此枚举表与行。
+     *
+     * 持有强引用，避免调试期间数据库被回收；[reset] 时统一清空。
+     * 同名重复登记以最后一次为准。
+     */
+    fun registerDatabase(name: String, database: RoomDatabase) {
+        require(name.isNotBlank()) { "数据库名称不得为空" }
+        synchronized(lock) { databases[name] = database }
+    }
+
+    /** 已创建的 DataStore 只读快照：名称 → 实例，供调试枚举；不会触发新实例创建。 */
+    internal fun dataStoreSnapshot(): Map<String, DataStore<Preferences>> = synchronized(lock) {
+        dataStores.entries
+            .sortedBy { it.key.name }
+            .associate { (key, store) -> key.name to store }
+    }
+
+    /** 已登记数据库的只读快照：名称 → 实例，按名称排序。 */
+    internal fun databaseSnapshot(): Map<String, RoomDatabase> = synchronized(lock) {
+        databases.toSortedMap()
+    }
+
+    /**
+     * 调试用：枚举已登记数据库的业务表。
+     *
+     * Room 类型只出现在存储侧，调试包只消费字符串结果，公开 API 不暴露 `androidx.room`。
+     */
+    internal fun debugTables(name: String): List<String> {
+        val database = databaseSnapshot()[name] ?: return emptyList()
+        return queryBusinessTables(database)
+    }
+
+    /** 调试用：读取指定表的前 [limit] 行，BLOB 只返回字节数，NULL 返回 `null` 文本。 */
+    internal fun debugRows(name: String, table: String, limit: Int): List<Map<String, String?>> {
+        val database = databaseSnapshot()[name] ?: return emptyList()
+        val bounded = limit.coerceIn(1, 500)
+        if (table !in queryBusinessTables(database)) return emptyList()
+        val identifier = "\"" + table.replace("\"", "\"\"") + "\""
+        return database.openHelper.writableDatabase
+            .query("SELECT * FROM $identifier LIMIT $bounded")
+            .use { cursor ->
+                val columns = cursor.columnNames
+                buildList {
+                    while (cursor.moveToNext()) {
+                        add(columns.associateWith { column -> cursorCell(cursor, cursor.getColumnIndexOrThrow(column)) })
+                    }
+                }
+            }
+    }
+
+    private fun queryBusinessTables(database: RoomDatabase): List<String> =
+        database.openHelper.writableDatabase
+            .query(
+                "SELECT name FROM sqlite_master WHERE type='table'" +
+                    " AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'room_%' ORDER BY name",
+            )
+            .use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.getString(0))
+                }
+            }
+
+    private fun cursorCell(cursor: Cursor, index: Int): String = when (cursor.getType(index)) {
+        Cursor.FIELD_TYPE_NULL -> "null"
+        Cursor.FIELD_TYPE_BLOB -> "<BLOB ${cursor.getBlob(index).size} bytes>"
+        else -> cursor.getString(index) ?: "null"
     }
 
     /** 创建宿主数据库的 Room 构建器，未配置工厂时给出明确错误。 */
@@ -147,6 +218,7 @@ object DuskStorageRuntime {
             options = null
             cachedStore = null
             dataStores.clear()
+            databases.clear()
             creations.set(0)
         }
     }
