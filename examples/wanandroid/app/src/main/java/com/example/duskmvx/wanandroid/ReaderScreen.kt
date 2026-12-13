@@ -26,6 +26,7 @@ import com.lzq.dusk.webview.core.DuskWebViewPolicy
 import com.lzq.dusk.webview.core.DuskWebViewSettings
 import com.lzq.dusk.webview.core.DuskWebViews
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,7 +62,15 @@ fun ReaderScreen(model: WanViewModel, destination: ReaderDestination, back: () -
         TopAppBar(title = { Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }, navigationIcon = { IconButton(goBack, Modifier.testTag(WanTestTags.BACK)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回") } }, actions = {
             val selected = state.favoriteOverrides[current.link] ?: model.isFavorite(current)
             FilledIconToggleButton(selected, { model.favorite(current) }, modifier = Modifier.testTag(WanTestTags.FAVORITE + current.id)) { Icon(if (selected) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, "收藏文章") }
-            IconButton({ runCatching { context.startActivity(shareTextIntent(title + "\n" + current.link)) }.onFailure { model.notice("暂时无法分享") } }, Modifier.testTag("reader-share")) { Icon(Icons.Rounded.Share, "分享") }
+            // 把正文导出到 FileProvider 暴露的 cache/share，再交给系统分享面板；接收方读取的是文件而不是剪贴板文本。
+            IconButton({
+                runCatching {
+                    val directory = Dusk.share().cacheDirectory(context).apply { mkdirs() }
+                    val file = File(directory, "article-${current.id}.txt")
+                    file.writeText(cached?.html?.takeIf { it.isNotBlank() } ?: (title + "\n" + current.link))
+                    context.startActivity(Dusk.share().intent(context, listOf(file), "text/plain", "分享文章"))
+                }.onFailure { model.notice("暂时无法分享") }
+            }, Modifier.testTag("reader-share")) { Icon(Icons.Rounded.Share, "分享") }
             Box {
                 IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "更多阅读选项") }
                 DropdownMenu(menu, { menu = false }) {
