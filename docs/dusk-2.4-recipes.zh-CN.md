@@ -281,23 +281,30 @@ fun DuskConfiguration.Builder.installCrashReporting(
 
 Bugly / Crashlytics 的 SDK 初始化仍由宿主在 `Application.onCreate` 完成，`reporter` 内只调用 SDK 的上报 API，不要再向外抛异常。
 
+主线还交付了独立的崩溃上报 SPI `DuskCrashReporter`：把实现挂到 `TelemetryConfig.crashReporter` 后，`Dusk.telemetry().reportCrash(throwable, context)` 会把异常显式交给它（埋点未安装或未启用时静默丢弃）。这条链路只做转发、不替换系统处理器，与上面的 `CrashConfig.listener` 互不干扰，宿主可只选一条，也可让 `listener` 同时写 Bugly 与 `reportCrash`。
+
 ### 6.2 推送接入（FCM / 极光 / 友盟）
 
-> **契约状态**：本分支（`asasa868/dusk-24-recipes`）不包含 `DuskPushChannelAdapter` 与 `DuskCrashReporter`，它们由 2.4 主线（M2–M5）在 `:dusk` 中交付。本节只描述宿主侧适配形状，**不可**作为已发布 API 使用；主线合流后应把下面的伪代码替换为绑定真实契约的代码块。
+> **契约状态**：`DuskPushChannelAdapter`、`DuskPushMessage`、`DuskPushClient` 与 `DuskCrashReporter` 已随 2.4 主线（M2–M5）合入 `:dusk`，本节引用的是已发布契约。可运行的真实形状见 `examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/PushDemo.kt` 的 `FakePushAdapter`。
 
-宿主侧适配器需要完成三件事（伪代码，非编译围栏）：
+宿主侧适配器实现 `DuskPushChannelAdapter` 的六个成员，注册、注销、权限申请与点击路由统一由 `DuskPushClient` 汇聚：
 
 ```text
 实现 DuskPushChannelAdapter：
-  - channelId / channelName：与 CorePlugin 的通知渠道配置保持一致
-  - onTokenChanged(token)：把厂商 token 交给宿主自己的推送服务端注册
-  - onMessageReceived(payload)：解析业务字段后交给页面路由或离线队列
+  - id：通道稳定标识，同一客户端内唯一
+  - token: StateFlow<String?>：当前 Token，空值表示尚未就绪
+  - messages / clicks: SharedFlow<DuskPushMessage>：透传消息与点击事件
+  - suspend register() / unregister()：向厂商 SDK 注册与注销，失败由客户端记录
 
 接入步骤：
-  1. 宿主在 Application.onCreate 初始化 FCM / 极光 / 友盟 SDK
-  2. 把适配器实例注册给框架（主线契约提供注册入口后）
-  3. 通知权限走 PermissionRequester（Android 13+ POST_NOTIFICATIONS）
+  1. 在 DuskConfiguration.Builder 中 install(PushPlugin)，插件默认 DEFERRED
+  2. 隐私同意后调用 Dusk.activateDeferred()，再用 Dusk.push().client().register(adapter) 注册通道
+  3. 通知权限用 client.requestNotificationPermission(requester, onResult)；API 33 以下直接回调 GRANTED
+  4. 点击事件默认按 DuskPushMessage.clickUri 交给 core URI 注册表（PushConfig.autoRouteClicks 默认 true）；
+     需要自定义时关闭该开关并自行消费 client.clicks
 ```
+
+`Dusk.push()` 返回 `DuskPush`，`DuskPush.client()` 在插件未安装、已回滚或 `PushConfig.enabled = false` 时抛 `IllegalStateException`，因此必须放在 `activateDeferred()` 之后调用。
 
 ### 6.3 合规声明
 
