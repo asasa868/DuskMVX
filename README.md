@@ -26,7 +26,7 @@ DuskMVX 是面向 Android 的 Compose + Kotlin + 协程开发框架（**当前�
 | update · 2.1 | `DuskUpdate.updater(source)` 与 `DuskUpdater`：查询、OkHttp 下载、SHA-256 / 包名 / `versionCode` 三重校验、FileProvider 安装；宿主声明 `REQUEST_INSTALL_PACKAGES` |
 | work · 2.1 | `WorkPlugin` 与 `DuskWork`：断点续传下载、离线写队列（幂等键去重、指数退避、恢复网络重放）、前台服务进度通知；WorkManager 按需初始化 |
 | network | 组合式 `DuskNetwork` 与 `DuskNetwork.Builder`；信封声明 `DuskEnvelopeFields`；结果分类 `Success` / `ApiFailure` / `NetworkFailure` / `SerializationFailure`；kotlinx.serialization；`DuskSseClient`、`DuskWebSocketClient`、`DuskFileTransfer`、并发单飞刷新的 `DuskTokenAuthenticator` |
-| storage | `KeyValueStore` 契约；`DataStoreKeyValueStore`；基于 Google Tink AEAD 的 `EncryptedKeyValueStore`；加密 Cookie 会话在 2.4 开发中；Room 经 `DuskStorageRuntime` 注册，Release 强制禁止主线程查询；实例首次取用时才创建 |
+| storage | `KeyValueStore` 契约；`DataStoreKeyValueStore`；基于 Google Tink AEAD 的 `EncryptedKeyValueStore`；`DuskCookieJar` 加密 Cookie 会话（Tink 加密、多域隔离、登出清除）；Room 经 `DuskStorageRuntime` 注册，Release 强制禁止主线程查询；实例首次取用时才创建 |
 | compose | `DuskComposeActivity` 与全局浮层宿主 `DuskOverlayHost`；`Dusk.snackbar` / `dialog` / `showLoading` 统一投递，`Dusk.toast` 提供系统 Toast 兜底（无浮层订阅者时 `Dusk.snackbar` 自动降级）；`DuskAppTheme`；主题模式与逐应用语言走 `Dusk.themeMode` / `Dusk.setLocale`；`DuskScreenHost` 统一生命周期收集、效果消费与曝光去重 |
 | webview | `DuskSafeWebView`（Compose `AndroidView` 承载）；`DuskWebViewPolicy` 默认拒绝混合内容、SSL 错误一律取消、关闭本地文件访问；`DuskJsBridge`；渲染进程崩溃恢复与 `DuskCustomTabs` 兜底 |
 | testing | 纯 Kotlin 测试基座 `DuskTestHarness`，按用例隔离容器、依赖、网络、存储、WebView 与浮层事件源；`FakeKeyValueStore`、`FakeNetworkMonitor`、`FakePermissionRequester`、`FakeDuskClock`、`DuskEventRecorder` |
