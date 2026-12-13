@@ -10,7 +10,7 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "DuskWanAndroid"
-include(":app", ":core")
+include(":app", ":core", ":benchmark", ":hilt-demo", ":recipes")
 
 // 2.0 依赖切换点：与 gradle.properties 的 duskPublicCoordinate 配套。
 // 留空 -> 用仓库内 :dusk 复合构建；填写公开坐标 -> 直接解析公开归档，不再挂复合构建。
