@@ -50,6 +50,8 @@ dependencies {
     implementation("androidx.test.ext:junit:1.3.0")
     implementation("androidx.test:runner:1.7.0")
     implementation("androidx.test.uiautomator:uiautomator:2.4.1")
+    // MMKV 只出现在基准模块，绝不进入 :dusk。
+    implementation("com.tencent:mmkv:2.4.3")
     // 直接复用框架公开的 KeyValueStore / DataStoreKeyValueStore 契约。
     implementation(duskCoordinate)
 }
