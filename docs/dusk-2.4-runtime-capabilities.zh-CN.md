@@ -1,6 +1,6 @@
 # DuskMVX 2.4 运行时能力
 
-> **适用版本**：2.4（`2.4.0`，开发中）。本文覆盖 2.4 新增的八项运行时能力：加密 Cookie 会话、通知渠道、通用文件分享、域名容灾、图片压缩与 EXIF、埋点、推送与调试；工程配方与本文件互补，见[2.4 工程配方与基准](dusk-2.4-recipes.zh-CN.md)。
+> **适用版本**：2.4（`2.4.0`，2026-12-14 已发布，公开坐标 `com.github.asasa868:DuskMVX:2.4.0`，见 [Release](https://github.com/asasa868/DuskMVX/releases/tag/2.4.0)）。本文覆盖 2.4 新增的八项运行时能力：加密 Cookie 会话、通知渠道、通用文件分享、域名容灾、图片压缩与 EXIF、埋点、推送与调试；工程配方与本文件互补，见[2.4 工程配方与基准](dusk-2.4-recipes.zh-CN.md)。
 >
 > 本文全部 Kotlin 代码块同源绑定到可编译的[外部消费夹具](../scripts/fixtures/consumer-2.4/)与[暮光阅读示例](../examples/wanandroid/)，由 `python3 scripts/doc_snippets.py --check` 在持续集成中校验；手动修改文档代码块会直接失败。
 

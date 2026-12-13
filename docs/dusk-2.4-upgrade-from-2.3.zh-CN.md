@@ -1,12 +1,12 @@
 # 从 DuskMVX 2.3 升级到 2.4
 
-> **适用版本**：2.3.2 → 2.4（`2.4.0`，开发中）。制品与坐标不变，仍是唯一制品 `com.github.asasa868:DuskMVX`，命名空间 `com.lzq.dusk`。
+> **适用版本**：2.3.2 → 2.4（`2.4.0`，2026-12-14 已发布，公开坐标 `com.github.asasa868:DuskMVX:2.4.0`，见 [Release](https://github.com/asasa868/DuskMVX/releases/tag/2.4.0)）。制品与坐标不变，仍是唯一制品 `com.github.asasa868:DuskMVX`，命名空间 `com.lzq.dusk`。
 >
 > 2.4 是**源码级兼容**的次版本：公开 API 只增不减（`dusk.api` 相对 2.3.2 新增 522 行基线、0 删除），没有包移动或改名。新增能力见[2.4 运行时能力](dusk-2.4-runtime-capabilities.zh-CN.md)，工程配方见[2.4 工程配方与基准](dusk-2.4-recipes.zh-CN.md)。本文 Kotlin 代码块同源绑定到[外部消费夹具](../scripts/fixtures/consumer-2.4/)。
 
 ## 1. 升级概览
 
-| 项 | 2.3.2 | 2.4（`2.4.0` 开发中） |
+| 项 | 2.3.2 | 2.4（`2.4.0`） |
 | --- | --- | --- |
 | 制品与坐标 | `com.github.asasa868:DuskMVX` | 不变 |
 | 源码兼容 | — | 兼容：公开 API 只增不减，无包移动、无成员签名变化 |

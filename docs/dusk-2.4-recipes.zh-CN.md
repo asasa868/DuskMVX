@@ -1,6 +1,6 @@
 # DuskMVX 2.4 工程配方与基准
 
-> **适用版本**：2.4（`2.4.0`，开发中）。本文属于 2.4 的**工程配方线（M6a）**，只覆盖示例、基准与宿主接入配方；`dusk/src/**` 的能力改动由主线（M2–M5）交付。
+> **适用版本**：2.4（`2.4.0`，2026-12-14 已发布，公开坐标 `com.github.asasa868:DuskMVX:2.4.0`，见 [Release](https://github.com/asasa868/DuskMVX/releases/tag/2.4.0)）。本文属于 2.4 的**工程配方线（M6a）**，只覆盖示例、基准与宿主接入配方；`dusk/src/**` 的能力改动由主线（M2–M5）交付。
 >
 > 本文新增的 Kotlin 代码块全部同源绑定到 `examples/wanandroid` 下可编译的源码，由 `python3 scripts/doc_snippets.py --check` 校验；无法编译的三方 SDK 片段使用非 `kotlin` 围栏并显式标注。
 

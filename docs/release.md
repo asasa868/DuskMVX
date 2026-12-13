@@ -167,6 +167,15 @@ python3 scripts/release_gate.py central \
 - 变更范围：2 项 P2 缺陷修复——网络成功码集合在配置边界冻结；阿拉伯语等 RTL 语言在 Compose 层随 `appLocales` 切换布局方向（示例清单声明 `android:supportsRtl`，语言与外观文档同步），详见 [CHANGELOG](../CHANGELOG.md)。
 - 暮光阅读默认依赖已回填公开 `2.3.2`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
 
+### 2.4.0 — 2026-12-14
+
+- 公开坐标 `com.github.asasa868:DuskMVX:2.4.0`（JitPack，唯一制品不变）；发布于 2026-12-13T18:17:45Z（北京时间 2026-12-14 02:17），标签 `2.4.0` 指向提交 `7fb7c7f298fc07b6ec153b040f4e72defe160839`；GitHub Release 已发布（非草稿、非预发布），见 https://github.com/asasa868/DuskMVX/releases/tag/2.4.0 。
+- 发布前以同提交候选通过发布工作流的候选与发布两个作业：唯一制品编译、单测、Lint、包边界与接口基线，examples 复合构建，`consumer-2.4` 外部消费夹具（运行 [49141695455](https://github.com/asasa868/DuskMVX/actions/runs/49141695455)）；release 作业经人工审核后创建标签、轮询 JitPack 通过并创建 Release。
+- 公开 `Dusk-2.4.0.aar` 1458030 字节，SHA-256 `f5e80a2ef291856dcbfed2e98a400cb58d58be1ca6e582e14379c9e5c2bf066d`；`Dusk-2.4.0-sources.jar` 352186 字节，SHA-256 `9817f7430a23d739df556e8fd41e20898a81ab01a13403d0d30dc80fb957cd6e`；二者与 JitPack 逐字节一致；JitPack 服务端不提供 `.module`（HTTP 404），消费端回退到 POM；POM 依赖 51 条（50 条直接依赖 + 1 条 Compose BOM 受管导入）与发布附件、仓库内候选三者一致（JitPack 将 POM 坐标改写为 `com.github.asasa868:DuskMVX`，属预期）。Release 附件归档 `Dusk-2.4.0.module`（15789 字节）与 `Dusk-2.4.0.pom`（11396 字节）。
+- 标签一次创建成功，未走恢复流程。
+- 变更范围：2.4 次版本，公开 API 只增不减（`dusk.api` 新增 522 行基线、0 删除，无包移动或改名），新增加密 Cookie 会话、通知渠道、通用文件分享、域名容灾、图片压缩与 EXIF、强类型埋点（含 Compose 曝光与 JankStats/TTFD）、厂商无关推送抽象与调试能力包，并补齐 Baseline Profile 基准、MMKV `KeyValueStore` 基准、Hilt `@IntoSet`、定位 / 分享 / 支付 `DEFERRED` 插件模板与三方适配器配方，详见 [CHANGELOG](../CHANGELOG.md)。用法见[2.4 运行时能力](dusk-2.4-runtime-capabilities.zh-CN.md)与[2.4 工程配方与基准](dusk-2.4-recipes.zh-CN.md)，升级步骤见[2.3 → 2.4 升级指南](dusk-2.4-upgrade-from-2.3.zh-CN.md)。
+- 暮光阅读默认依赖已回填公开 `2.4.0`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
+
 ### 2.0.0-rc01 — 2026-12-11
 
 - 标签指向提交 `128bf70`；JitPack 的 `.pom` / `.aar` / `-sources.jar` 可下载，不提供 `.module`，消费端回退到 POM。

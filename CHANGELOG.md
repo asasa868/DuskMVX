@@ -1,6 +1,36 @@
 # Changelog
 
-当前公开版本为 2.3.2，于 2026-12-12 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.3.2`（JitPack）。2.3.1、2.3.0 与 2.2.0 于 2026-12-12 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
+当前公开版本为 2.4.0，于 2026-12-14 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.4.0`（JitPack）。2.3.2、2.3.1、2.3.0 与 2.2.0 于 2026-12-12 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
+
+## 2.4.0 — 2026-12-14
+
+> 2.4.0 是 2.3.2 的次版本：公开 API 只增不减（`dusk.api` 相对 2.3.2 新增 522 行基线、0 删除），没有包移动或改名。公开坐标 `com.github.asasa868:DuskMVX:2.4.0`（JitPack）。
+
+### 状态
+
+- 已发布：2026-12-14（UTC 2026-12-13T18:17:45Z，北京时间 2026-12-14 02:17），标签 `2.4.0` 指向提交 `7fb7c7f`；GitHub Release 已发布（非草稿、非预发布），见 https://github.com/asasa868/DuskMVX/releases/tag/2.4.0 ，JitPack 构建通过。
+- 发布验证：同提交 `7fb7c7f` 的发布运行 [49141695455](https://github.com/asasa868/DuskMVX/actions/runs/49141695455) 成功，候选与发布两个作业均通过；release 作业经人工审核后创建标签、轮询 JitPack 通过并创建 Release。
+- 公开 `Dusk-2.4.0.aar` 1458030 字节，SHA-256 `f5e80a2ef291856dcbfed2e98a400cb58d58be1ca6e582e14379c9e5c2bf066d`；`Dusk-2.4.0-sources.jar` 352186 字节，SHA-256 `9817f7430a23d739df556e8fd41e20898a81ab01a13403d0d30dc80fb957cd6e`；二者与 JitPack 逐字节一致；JitPack 服务端不提供 `.module`（HTTP 404），消费端回退到 POM；POM 依赖 51 条（50 条直接依赖 + 1 条 Compose BOM 受管导入）与发布附件、仓库内候选三者一致。Release 附件归档 `Dusk-2.4.0.module`（15789 字节）与 `Dusk-2.4.0.pom`（11396 字节）。
+- 发布前验证（本工作树，同提交）：`:dusk:test` 648 例（0 失败 / 0 错误 / 7 例 POSIX-only FileProvider 用例按设计跳过，macOS 本机补跑 13 例全通过）、Lint（0 错误，19 条 Warning / 4 条 Hint）、BCV（`duskApiCheck` 零漂移）、包边界（210 个源码文件）、`buildSrc:test`（9 例）、`assembleRelease`；`verifyCandidate` JITPACK 形态（20 个文件 / 51 条依赖）；`consumer-2.4` 外部消费夹具（单测 14 例、R8 与混淆规则校验）；examples 仓库内复合构建（`:core` 119 例、`:app` 7 例、Debug / R8 Release / Lint / 基准与配方模块）；文档同源校验（17 份文档，漂移 0、断链 0）与发布脚本测试（89 例）。
+- 设备回归：Android 8.0 / 14 / 17（API 26 / 34 / 37）三台标准模拟器各 103 条用例零失败、零错误、零跳过。API 34 首轮受长时会话启动未稳干扰出现 2 条与本改动无关的时序失败，冷启动后整套复跑全通过。
+
+### 新增能力
+
+- session：加密 Cookie 会话 `DuskCookieJar`——密文落盘、密钥集在 Android Keystore、多域隔离，直接实现 OkHttp `CookieJar` 契约，取代宿主自建持久化。
+- network：域名容灾 `DuskFailoverPolicy`——主域连接失败按声明顺序切备用域并保留路径 / 查询 / 请求头，切域强制 `Cache-Control: no-store`；非幂等请求不重放但仍开熔断，冷却期跳过主域并半开探测恢复。另有仅 Debug 生效的抓包观察者与 Base URL 覆盖钩子。
+- core：通知渠道与分组 `Dusk.notifications()`；通用文件分享 `Dusk.share()`（独立 FileProvider 子类 + 临时读授权）；URI 路由注册表与导航深链桥。
+- media：图片压缩与 EXIF 读取 `DuskImages`，输出统一写入 `cache/dusk-images`，原图只读不改写。
+- telemetry：强类型埋点总线 `Dusk.telemetry()`——两阶段同意门控（同意前事件丢弃且不回填）、Compose 曝光统计、JankStats 与 TTFD（仅在已同意且前台时挂载）。
+- push：厂商无关推送抽象 `Dusk.push()`——`DuskPushChannelAdapter` / `DuskPushMessage` / `DuskPushClient` 契约与 `DEFERRED` 插件，激活前零注册并按队列排队。
+- debug：调试能力包 `Dusk.debug()`——脱敏导出、本地数据面板、DataStore 与 Room 登记枚举；`Core.debug=false`（Release）时全部关闭，不登记钩子、不建缓冲、枚举返回空。
+- 工程配方（示例与文档，不进入制品）：Baseline Profile 与冷启动宏基准模板、MMKV `KeyValueStore` 基准与 16 KB 页对齐结论、Hilt + KSP `@IntoSet` 示范、定位 / 分享 / 支付 `DEFERRED` 插件模板、Bugly / Crashlytics 与推送适配器配方；暮光阅读示例接入全部 2.4 能力的可运行演示。
+
+### 兼容性
+
+- 公开 API 只增不减，`duskApiCheck` 基线新增 522 行、零删除；无包移动或改名，2.3.2 的调用点无需改动。
+- 未配置任何 2.4 能力时行为与 2.3.2 一致：容灾关闭、埋点未同意即丢弃、推送未激活、调试仅在 Debug 变体生效。
+- 无新增权限；通知权限仍由宿主在需要时声明并申请 `POST_NOTIFICATIONS`。
+- 会话数据格式为 Tink 密文，回退到 2.3.2 后没有读取方，需要清空会话并让用户重新登录。
 
 ## 2.3.2 — 2026-12-12
 
