@@ -38,6 +38,11 @@ override fun configureDusk(builder: DuskConfiguration.Builder) {
             file { enabled = false; saveDays = 7 }
         }
         install(CrashPlugin) { enabled = !BuildConfig.DEBUG }
+        // 推送默认 DEFERRED：示例同样在 onCreate 中激活；激活前不注册任何通道。
+        install(PushPlugin) {
+            enabled = true
+            autoRouteClicks = true
+        }
         // 埋点默认 DEFERRED：示例在 onCreate 中显式激活；同意前不发送任何事件或掉帧数据。
         install(TelemetryPlugin) {
             enabled = true

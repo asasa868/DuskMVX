@@ -47,6 +47,9 @@ fun SettingsScreen(
     val locales by Dusk.appLocales.collectAsStateWithLifecycle()
     val consent by Dusk.telemetry().consent.collectAsStateWithLifecycle()
     val telemetryEvents by TelemetryDemo.events.collectAsStateWithLifecycle()
+    val pushMessages by PushDemo.messages.collectAsStateWithLifecycle()
+    val pushClicks by PushDemo.clicks.collectAsStateWithLifecycle()
+    var pushStatus by remember { mutableStateOf("未注册") }
     var imageResult by remember { mutableStateOf("未开始") }
     val scope = rememberCoroutineScope()
     val pickSingle = DuskPhotoPicker.rememberLauncher(maxItems = 1) { picked = it.size }
@@ -89,6 +92,9 @@ fun SettingsScreen(
                 }.getOrElse { "压缩失败：" + it.message }
             }
         },Modifier.testTag(WanTestTags.SETTINGS+"image-compress")){Text("图片压缩示例")};Text(imageResult,Modifier.testTag(WanTestTags.SETTINGS+"image-compress-result"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
+        item {HorizontalDivider();Text("推送演示",style=MaterialTheme.typography.titleMedium);Text("厂商无关通道：注册后发透传消息，点击 dusk://article/3 直达文章页。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+        item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){TextButton({pushStatus=runCatching{PushDemo.register()}.fold({"已注册"},{"不可用"})},Modifier.testTag(WanTestTags.SETTINGS+"push-register")){Text("注册通道")};TextButton({pushStatus=runCatching{PushDemo.unregister()}.fold({"已注销"},{"不可用"})},Modifier.testTag(WanTestTags.SETTINGS+"push-unregister")){Text("注销")};Text(pushStatus,Modifier.testTag(WanTestTags.SETTINGS+"push-state"),style=MaterialTheme.typography.bodyMedium)}}
+        item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){TextButton({PushDemo.sendMessage()},Modifier.testTag(WanTestTags.SETTINGS+"push-send")){Text("发透传消息")};TextButton({PushDemo.sendClick(3)},Modifier.testTag(WanTestTags.SETTINGS+"push-click")){Text("模拟点击")};Text("消息 "+pushMessages.size+" / 点击 "+pushClicks.size,Modifier.testTag(WanTestTags.SETTINGS+"push-events"),style=MaterialTheme.typography.bodyMedium)}}
         item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){TextButton({Dusk.setAppLocales(listOf("zh-CN"))},Modifier.testTag("locale-zh")){Text("中文")};TextButton({Dusk.setAppLocales(listOf("en"))},Modifier.testTag("locale-en")){Text("English")};TextButton({Dusk.setAppLocales(listOf("ar"))},Modifier.testTag("locale-ar")){Text("العربية")};Text(locales.joinToString(","),Modifier.testTag("locale-state"))}}
         item {Text(stringResource(R.string.dusk_demo_locale_sample),Modifier.testTag("locale-sample"),style=MaterialTheme.typography.bodyLarge)}
         item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){TextButton({scope.launch{authText=Dusk.auth().signIn(DuskSignInRequest(kind=DuskCredentialKind.PASSKEY,requestJson="{}")).label()}},Modifier.testTag("auth-signin")){Text("无密登录")};Text(authText,Modifier.testTag("auth-result"),style=MaterialTheme.typography.bodyMedium)}}

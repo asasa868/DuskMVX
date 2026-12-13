@@ -38,6 +38,7 @@ import com.lzq.dusk.network.http.DuskNetwork
 import com.lzq.dusk.network.http.DuskNetworkLogLevel
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 import com.lzq.dusk.network.http.NetworkPlugin
+import com.lzq.dusk.push.plugin.PushPlugin
 import com.lzq.dusk.session.DuskCookieJar
 import com.lzq.dusk.session.DuskSession
 import com.lzq.dusk.storage.plugin.DuskStorageRuntime
@@ -111,6 +112,11 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
                 file { enabled = false; saveDays = 7 }
             }
             install(CrashPlugin) { enabled = !BuildConfig.DEBUG }
+            // 推送默认 DEFERRED：示例同样在 onCreate 中激活；激活前不注册任何通道。
+            install(PushPlugin) {
+                enabled = true
+                autoRouteClicks = true
+            }
             // 埋点默认 DEFERRED：示例在 onCreate 中显式激活；同意前不发送任何事件或掉帧数据。
             install(TelemetryPlugin) {
                 enabled = true
@@ -134,8 +140,9 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        // 埋点插件是 DEFERRED：示例在启动后显式激活，未激活前的发送调用全部丢弃。
+        // 推送与埋点插件都是 DEFERRED：示例在启动后显式激活，未激活前不注册通道、不接收事件。
         Dusk.activateDeferred()
+        PushDemo.start()
         val plain = DuskStorageRuntime.keyValueStore(this)
         storage = WanStorage(plain, appScope)
         cookies = DuskSession.encrypted(this, appScope)
