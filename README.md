@@ -226,6 +226,8 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 | 文档 | 内容 |
 | --- | --- |
 | [2.4 工程配方与基准](docs/dusk-2.4-recipes.zh-CN.md) | Baseline Profile + Macrobenchmark 模板、MMKV `KeyValueStore` 基准与 16 KB 结论、Hilt `@IntoSet` 示范、定位/分享/支付 `DEFERRED` 插件模板、Bugly/Crashlytics 与推送适配器配方（2.4 开发中） |
+| [2.4 运行时能力](docs/dusk-2.4-runtime-capabilities.zh-CN.md) | 加密 Cookie 会话、通知渠道、通用文件分享、域名容灾、图片压缩与 EXIF、埋点、推送与调试的安全约定与用法（2.4 开发中） |
+| [2.3 → 2.4 升级指南](docs/dusk-2.4-upgrade-from-2.3.zh-CN.md) | 新增可选接入项、清单合并注意点、Cookie 会话迁移、容灾默认行为、同意时机、适配器注册与回退 2.3.2 步骤（2.4 开发中） |
 | [2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md) | `DuskPlayer` 状态机/缓存/请求头/音频焦点/MediaSession/`DuskPlayerSurface`、`DuskCamera` 预览/MediaStore 拍照录像/Exif/权限/零 SDK 帧分析 SPI（2.3.2 已发布） |
 | [2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md) | 源码级不兼容说明、14 条 Media3/CameraX 新增依赖、清单合并项、回退 2.2.0 步骤与验收清单（2.3.2 已发布） |
 | [2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md) | 五大能力包拆分功能子包的 119 条类型与 6 条顶层函数 FQCN 全量对照表（2.3.2 已发布） |

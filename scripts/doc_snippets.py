@@ -22,6 +22,9 @@ DEFAULT_MANAGED_DOCS = [
     "docs/dusk-2.2-upgrade-from-2.1.zh-CN.md",
     "docs/dusk-2.3-media-camera.zh-CN.md",
     "docs/dusk-2.3-upgrade-from-2.2.zh-CN.md",
+    "docs/dusk-2.4-runtime-capabilities.zh-CN.md",
+    "docs/dusk-2.4-upgrade-from-2.3.zh-CN.md",
+    "docs/dusk-2.4-recipes.zh-CN.md",
 ]
 
 REGION_START_RE = re.compile(r"^\s*//\s*region\s+snippet:([A-Za-z0-9._-]+)\s*$")
