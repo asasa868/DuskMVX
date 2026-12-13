@@ -14,6 +14,7 @@ package com.lzq.dusk.network.http
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.CookieJar
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -74,6 +75,7 @@ class DuskNetwork internal constructor(
         timeouts(options.timeouts)
         logLevel(options.logLevel)
         options.clientProvider?.let { withClient(it) }
+        options.cookieJar?.let { cookieJar(it) }
         options.interceptors.forEach { addInterceptor(it) }
         options.retrofitFactory?.let { retrofitFactory(it) }
         ioDispatcher(options.ioDispatcher)
@@ -87,6 +89,7 @@ class DuskNetwork internal constructor(
         .readTimeout(options.timeouts.read)
         .writeTimeout(options.timeouts.write)
         .callTimeout(options.timeouts.call)
+        .apply { options.cookieJar?.let { cookieJar(it) } }
         .apply { options.interceptors.forEach { addInterceptor(it) } }
         .apply {
             if (options.logLevel != DuskNetworkLogLevel.NONE) {
@@ -112,6 +115,7 @@ class DuskNetwork internal constructor(
         private var timeouts: DuskNetworkTimeouts = DuskNetworkTimeouts()
         private var logLevel: DuskNetworkLogLevel = DuskNetworkLogLevel.NONE
         private var clientProvider: (() -> OkHttpClient)? = null
+        private var cookieJar: CookieJar? = null
         private val interceptors = mutableListOf<okhttp3.Interceptor>()
         private var retrofitFactory: ((OkHttpClient, String) -> Retrofit)? = null
         private var ioDispatcher = kotlinx.coroutines.Dispatchers.IO
@@ -128,11 +132,18 @@ class DuskNetwork internal constructor(
         /** 设置日志级别。 */
         fun logLevel(value: DuskNetworkLogLevel): Builder = apply { logLevel = value }
 
-        /** 直接复用宿主客户端实例，认证、请求头与代理全部继承。 */
+        /**
+         * 直接复用宿主客户端实例，认证、请求头与代理全部继承。
+         *
+         * 此路径不会改写宿主客户端的 CookieJar，[cookieJar] 需由宿主自行配置。
+         */
         fun withClient(client: OkHttpClient): Builder = apply { clientProvider = { client } }
 
         /** 延迟复用宿主客户端，首次发请求时才调用工厂。 */
         fun withClient(provider: () -> OkHttpClient): Builder = apply { clientProvider = provider }
+
+        /** 设置持久化 Cookie 容器，只作用于框架自建客户端。 */
+        fun cookieJar(value: CookieJar): Builder = apply { cookieJar = value }
 
         /** 追加一个拦截器。 */
         fun addInterceptor(interceptor: okhttp3.Interceptor): Builder = apply { interceptors += interceptor }
@@ -153,8 +164,8 @@ class DuskNetwork internal constructor(
         fun allowNullData(value: Boolean): Builder = apply { allowNullData = value }
 
         /** 冻结配置并创建客户端包装，此步骤不实例化 `OkHttpClient`。 */
-        fun build(): DuskNetwork = DuskNetwork(
-            DuskNetworkOptions(
+        fun build(): DuskNetwork {
+            val frozen = DuskNetworkOptions(
                 baseUrl = baseUrl,
                 timeouts = timeouts,
                 logLevel = logLevel,
@@ -165,8 +176,10 @@ class DuskNetwork internal constructor(
                 envelopeFields = envelopeFields,
                 successCodes = successCodes,
                 allowNullData = allowNullData,
-            ),
-        )
+            )
+            frozen.cookieJar = cookieJar
+            return DuskNetwork(frozen)
+        }
     }
 
     companion object {

@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import okhttp3.CookieJar
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -72,6 +73,15 @@ class DuskNetworkOptions(
      * 构造时复制为独立集合，调用方在构造后修改传入的可变集合不会改变运行期配置。
      */
     val successCodes: Set<Int> = successCodes.toSet()
+
+    /**
+     * 持久化 Cookie 容器；为空表示不持久化会话。
+     *
+     * 作为独立属性而不是构造参数，是为了保持既有构造器签名不变（二进制兼容）；
+     * 由 [DuskNetwork.Builder] 在冻结阶段写入一次，运行期不再修改。
+     */
+    var cookieJar: CookieJar? = null
+        internal set
 
     init {
         require(this.successCodes.isNotEmpty()) { "成功业务码集合不得为空" }

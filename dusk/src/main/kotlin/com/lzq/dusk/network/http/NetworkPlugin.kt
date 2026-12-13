@@ -15,6 +15,7 @@ import com.lzq.dusk.core.plugin.DuskPlugin
 import com.lzq.dusk.core.plugin.DuskPluginContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import okhttp3.CookieJar
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -51,22 +52,29 @@ class NetworkConfig {
     /** 成功业务码下是否允许业务数据为空，默认关闭。 */
     var allowNullData: Boolean = false
 
+    /** 持久化 Cookie 容器，只作用于框架自建客户端；复用宿主客户端时由宿主自行配置。 */
+    var cookieJar: CookieJar? = null
+
     /** 统一错误回调，仅接收非成功结果。 */
     var errorHandler: ((DuskHttpResult<*>) -> Unit)? = null
 
     /** 冻结为不可变配置，后续宿主修改不会影响运行时。 */
-    internal fun snapshot(): DuskNetworkOptions = DuskNetworkOptions(
-        baseUrl = baseUrl,
-        timeouts = timeouts,
-        logLevel = logLevel,
-        clientProvider = clientProvider,
-        interceptors = interceptors.toList(),
-        retrofitFactory = retrofitFactory,
-        ioDispatcher = ioDispatcher,
-        envelopeFields = envelopeFields,
-        successCodes = successCodes,
-        allowNullData = allowNullData,
-    )
+    internal fun snapshot(): DuskNetworkOptions {
+        val frozen = DuskNetworkOptions(
+            baseUrl = baseUrl,
+            timeouts = timeouts,
+            logLevel = logLevel,
+            clientProvider = clientProvider,
+            interceptors = interceptors.toList(),
+            retrofitFactory = retrofitFactory,
+            ioDispatcher = ioDispatcher,
+            envelopeFields = envelopeFields,
+            successCodes = successCodes,
+            allowNullData = allowNullData,
+        )
+        frozen.cookieJar = cookieJar
+        return frozen
+    }
 }
 
 /** 内置网络插件。 */

@@ -27,6 +27,7 @@ public final class com/lzq/dusk/Dusk {
 	public static synthetic fun lazyPut$default (Lcom/lzq/dusk/Dusk;Lkotlin/reflect/KClass;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
 	public final fun media ()Lcom/lzq/dusk/media/DuskMedia;
 	public final fun navigation ()Lcom/lzq/dusk/navigation/DuskNavigation;
+	public final fun notifications ()Lcom/lzq/dusk/core/notification/DuskNotificationChannels;
 	public final fun offAll (Lcom/lzq/dusk/core/system/DuskActivityContract;Ljava/lang/Object;)Z
 	public final fun put (Lkotlin/reflect/KClass;Ljava/lang/Object;Ljava/lang/String;)V
 	public static synthetic fun put$default (Lcom/lzq/dusk/Dusk;Lkotlin/reflect/KClass;Ljava/lang/Object;Ljava/lang/String;ILjava/lang/Object;)V
@@ -719,6 +720,91 @@ public final class com/lzq/dusk/core/di/DuskDI {
 
 public final class com/lzq/dusk/core/di/DuskDI$Companion {
 	public final fun scopeKeyOf (Landroidx/lifecycle/LifecycleOwner;)Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/core/notification/DuskChannelOutcome : java/lang/Enum {
+	public static final field CREATED Lcom/lzq/dusk/core/notification/DuskChannelOutcome;
+	public static final field EXISTS Lcom/lzq/dusk/core/notification/DuskChannelOutcome;
+	public static final field IMPORTANCE_LOWERED Lcom/lzq/dusk/core/notification/DuskChannelOutcome;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/core/notification/DuskChannelOutcome;
+	public static fun values ()[Lcom/lzq/dusk/core/notification/DuskChannelOutcome;
+}
+
+public final class com/lzq/dusk/core/notification/DuskDefaultChannel : java/lang/Enum {
+	public static final field CALL Lcom/lzq/dusk/core/notification/DuskDefaultChannel;
+	public static final field DOWNLOAD Lcom/lzq/dusk/core/notification/DuskDefaultChannel;
+	public static final field MEDIA Lcom/lzq/dusk/core/notification/DuskDefaultChannel;
+	public static final field MESSAGE Lcom/lzq/dusk/core/notification/DuskDefaultChannel;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/core/notification/DuskDefaultChannel;
+	public static fun values ()[Lcom/lzq/dusk/core/notification/DuskDefaultChannel;
+}
+
+public final class com/lzq/dusk/core/notification/DuskNotificationChannelSnapshot {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;ILjava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;ILjava/lang/String;)Lcom/lzq/dusk/core/notification/DuskNotificationChannelSnapshot;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/core/notification/DuskNotificationChannelSnapshot;Ljava/lang/String;ILjava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/core/notification/DuskNotificationChannelSnapshot;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getGroupId ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getImportance ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/core/notification/DuskNotificationChannelSpec {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/core/notification/DuskNotificationImportance;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/core/notification/DuskNotificationImportance;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/lzq/dusk/core/notification/DuskNotificationImportance;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Z
+	public final fun component8 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/core/notification/DuskNotificationImportance;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)Lcom/lzq/dusk/core/notification/DuskNotificationChannelSpec;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/core/notification/DuskNotificationChannelSpec;Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/core/notification/DuskNotificationImportance;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZILjava/lang/Object;)Lcom/lzq/dusk/core/notification/DuskNotificationChannelSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getGroupId ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getImportance ()Lcom/lzq/dusk/core/notification/DuskNotificationImportance;
+	public final fun getLights ()Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getSoundUri ()Ljava/lang/String;
+	public final fun getVibration ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/core/notification/DuskNotificationChannels {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/core/notification/DuskNotificationChannels;
+	public final fun createGroup (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun delete (Ljava/lang/String;)V
+	public final fun deleteGroup (Ljava/lang/String;)V
+	public final fun ensure (Lcom/lzq/dusk/core/notification/DuskNotificationChannelSpec;)Lcom/lzq/dusk/core/notification/DuskChannelOutcome;
+	public final fun ensureDefaults ()V
+	public final fun find (Ljava/lang/String;)Lcom/lzq/dusk/core/notification/DuskNotificationChannelSnapshot;
+	public final fun getDefaults ()Ljava/util/Map;
+}
+
+public final class com/lzq/dusk/core/notification/DuskNotificationImportance : java/lang/Enum {
+	public static final field DEFAULT Lcom/lzq/dusk/core/notification/DuskNotificationImportance;
+	public static final field HIGH Lcom/lzq/dusk/core/notification/DuskNotificationImportance;
+	public static final field LOW Lcom/lzq/dusk/core/notification/DuskNotificationImportance;
+	public static final field MIN Lcom/lzq/dusk/core/notification/DuskNotificationImportance;
+	public static final field NONE Lcom/lzq/dusk/core/notification/DuskNotificationImportance;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/core/notification/DuskNotificationImportance;
+	public static fun values ()[Lcom/lzq/dusk/core/notification/DuskNotificationImportance;
 }
 
 public final class com/lzq/dusk/core/plugin/BuiltInPluginIds {
@@ -2512,6 +2598,7 @@ public final class com/lzq/dusk/network/http/DuskNetwork$Builder {
 	public final fun allowNullData (Z)Lcom/lzq/dusk/network/http/DuskNetwork$Builder;
 	public final fun baseUrl (Ljava/lang/String;)Lcom/lzq/dusk/network/http/DuskNetwork$Builder;
 	public final fun build ()Lcom/lzq/dusk/network/http/DuskNetwork;
+	public final fun cookieJar (Lokhttp3/CookieJar;)Lcom/lzq/dusk/network/http/DuskNetwork$Builder;
 	public final fun envelopeFields (Lcom/lzq/dusk/network/http/DuskEnvelopeFields;)Lcom/lzq/dusk/network/http/DuskNetwork$Builder;
 	public final fun ioDispatcher (Lkotlinx/coroutines/CoroutineDispatcher;)Lcom/lzq/dusk/network/http/DuskNetwork$Builder;
 	public final fun logLevel (Lcom/lzq/dusk/network/http/DuskNetworkLogLevel;)Lcom/lzq/dusk/network/http/DuskNetwork$Builder;
@@ -2548,6 +2635,7 @@ public final class com/lzq/dusk/network/http/DuskNetworkOptions {
 	public final fun getAllowNullData ()Z
 	public final fun getBaseUrl ()Ljava/lang/String;
 	public final fun getClientProvider ()Lkotlin/jvm/functions/Function0;
+	public final fun getCookieJar ()Lokhttp3/CookieJar;
 	public final fun getEnvelopeFields ()Lcom/lzq/dusk/network/http/DuskEnvelopeFields;
 	public final fun getInterceptors ()Ljava/util/List;
 	public final fun getIoDispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
@@ -2625,6 +2713,7 @@ public final class com/lzq/dusk/network/http/NetworkConfig {
 	public final fun getAllowNullData ()Z
 	public final fun getBaseUrl ()Ljava/lang/String;
 	public final fun getClientProvider ()Lkotlin/jvm/functions/Function0;
+	public final fun getCookieJar ()Lokhttp3/CookieJar;
 	public final fun getEnvelopeFields ()Lcom/lzq/dusk/network/http/DuskEnvelopeFields;
 	public final fun getErrorHandler ()Lkotlin/jvm/functions/Function1;
 	public final fun getInterceptors ()Ljava/util/List;
@@ -2636,6 +2725,7 @@ public final class com/lzq/dusk/network/http/NetworkConfig {
 	public final fun setAllowNullData (Z)V
 	public final fun setBaseUrl (Ljava/lang/String;)V
 	public final fun setClientProvider (Lkotlin/jvm/functions/Function0;)V
+	public final fun setCookieJar (Lokhttp3/CookieJar;)V
 	public final fun setEnvelopeFields (Lcom/lzq/dusk/network/http/DuskEnvelopeFields;)V
 	public final fun setErrorHandler (Lkotlin/jvm/functions/Function1;)V
 	public final fun setInterceptors (Ljava/util/List;)V
@@ -2775,6 +2865,25 @@ public final class com/lzq/dusk/network/transfer/DuskTransferProgress {
 	public final fun getTotalBytes ()Ljava/lang/Long;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/session/DuskCookieJar : okhttp3/CookieJar {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/storage/keyvalue/KeyValueStore;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/storage/keyvalue/KeyValueStore;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun clear ()V
+	public final fun clear (Ljava/lang/String;)V
+	public final fun flush (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun hydrate (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun loadForRequest (Lokhttp3/HttpUrl;)Ljava/util/List;
+	public fun saveFromResponse (Lokhttp3/HttpUrl;Ljava/util/List;)V
+}
+
+public final class com/lzq/dusk/session/DuskSession {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/session/DuskSession;
+	public final fun encrypted (Landroid/content/Context;Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;)Lcom/lzq/dusk/session/DuskCookieJar;
+	public static synthetic fun encrypted$default (Lcom/lzq/dusk/session/DuskSession;Landroid/content/Context;Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/session/DuskCookieJar;
 }
 
 public abstract class com/lzq/dusk/storage/crypto/DuskCryptoException : java/lang/Exception {

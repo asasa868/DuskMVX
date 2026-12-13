@@ -1,0 +1,39 @@
+/**
+ * @projectName com.lzq.dusk.session
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/13 05:35
+ * @version 2.4.0
+ * @description: 加密 Cookie 会话工厂
+ *
+ * 复用 storage 的 DataStore 键值存储与 Tink 密钥集约定：会话密文落盘，
+ * 密钥集由 Android Keystore 托管，密钥集名称随会话存储名称隔离。
+ */
+package com.lzq.dusk.session
+
+import android.content.Context
+import com.lzq.dusk.storage.crypto.DuskTink
+import com.lzq.dusk.storage.keyvalue.DataStoreKeyValueStore
+import com.lzq.dusk.storage.keyvalue.EncryptedKeyValueStore
+import com.lzq.dusk.storage.plugin.DuskStorageRuntime
+import kotlinx.coroutines.CoroutineScope
+
+/** 加密 Cookie 会话入口。 */
+object DuskSession {
+    /**
+     * 创建默认加密会话容器。
+     *
+     * 底层使用独立的 Preferences DataStore（按 [name] 区分），外层包一层 Tink AEAD；
+     * 密钥集沿用 storage 的 Android Keystore 托管方式，并按 [name] 派生独立密钥集名称。
+     *
+     * @param context 宿主上下文，内部只保留应用上下文。
+     * @param scope 异步落盘使用的作用域，推荐与应用同生命周期。
+     * @param name 会话存储名称，同时决定 DataStore 文件名与密钥集名称。
+     */
+    fun encrypted(context: Context, scope: CoroutineScope, name: String = "dusk.cookies"): DuskCookieJar {
+        require(name.isNotBlank()) { "会话存储名称不得为空" }
+        val application = context.applicationContext ?: context
+        val store = DataStoreKeyValueStore(DuskStorageRuntime.dataStore(application, name))
+        val keyset = DuskTink.openAndroidKeyset(application, "${name}_keyset")
+        return DuskCookieJar(EncryptedKeyValueStore(store, keyset), scope)
+    }
+}

@@ -388,6 +388,8 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             "com.lzq.dusk.media" to listOf("com.lzq.dusk.camera", "com.lzq.dusk.storage", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.auth", "com.lzq.dusk.testing", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit", "androidx.browser", "androidx.work"),
             // 相机包只复用内核与 Compose 界面；媒体栈、网络、存储、后台、导航、认证与测试基座一律禁止。
             "com.lzq.dusk.camera" to listOf("com.lzq.dusk.media", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.work", "com.lzq.dusk.navigation", "com.lzq.dusk.auth", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "android.webkit", "androidx.webkit", "androidx.browser", "androidx.work", "androidx.media3"),
+            // 会话包只复用内核、存储与 OkHttp 契约；界面、其它能力包、测试基座与数据库实现一律禁止。
+            "com.lzq.dusk.session" to listOf("com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.auth", "com.lzq.dusk.media", "com.lzq.dusk.camera", "com.lzq.dusk.testing", "retrofit2", "androidx.compose", "androidx.room", "androidx.datastore", "androidx.work", "android.webkit", "androidx.webkit", "androidx.browser"),
         )
         val violations = mutableListOf<String>()
         sources.sortedBy { it.path }.forEach { source ->
@@ -409,6 +411,8 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             "com.lzq.dusk.media" to setOf("DuskMedia"),
             "com.lzq.dusk.work" to setOf("DuskWork"),
             "com.lzq.dusk.camera" to setOf("DuskCamera", "DuskCameraProvider"),
+            // Cookie 容器的公开包由 E1 §4.1 契约固定，因此根包同时允许入口 facade 与该实现类。
+            "com.lzq.dusk.session" to setOf("DuskSession", "DuskCookieJar"),
         )
         val typeDeclaration = Regex(
             "(?m)^(?:@[^\\n]*\\n)*(?:(?:public|internal|private|protected|abstract|open|final|sealed|data|enum|value|annotation|inner)\\s+)*" +
