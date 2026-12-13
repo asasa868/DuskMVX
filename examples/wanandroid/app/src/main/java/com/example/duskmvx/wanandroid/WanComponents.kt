@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import com.lzq.dusk.telemetry.compose.duskExposure
 
 /** 原始文本只在渲染边界去除网页标签，数据层仍保留服务端原文。 */
 fun plainText(text: String): String = android.text.Html.fromHtml(text, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
@@ -39,7 +40,7 @@ fun ArticleCard(article: Article, onOpen: () -> Unit, onFavorite: () -> Unit, mo
     val category=remember(article.superChapterName,article.category){plainText(article.superChapterName.ifBlank { "精选阅读" }+if(article.category.isNotBlank()) " / "+article.category else "")}
     var quick by remember {mutableStateOf(false)}
     val corner by animateDpAsState(if(selected) 14.dp else 28.dp, spring(dampingRatio=0.7f), label="收藏形状")
-    Card(modifier=modifier.fillMaxWidth().testTag(WanTestTags.ARTICLE+article.id).combinedClickable(onClick=onOpen,onLongClick={quick=true}),
+    Card(modifier=modifier.fillMaxWidth().duskExposure("article-"+article.id, mapOf("feed" to "list")).testTag(WanTestTags.ARTICLE+article.id).combinedClickable(onClick=onOpen,onLongClick={quick=true}),
         shape=MaterialTheme.shapes.large, colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerLow)) {
         if(!noImages && article.envelopePic.isNotBlank()) AsyncImage(model=article.envelopePic,contentDescription=null,contentScale=ContentScale.Crop,modifier=Modifier.fillMaxWidth().aspectRatio(2.1f))
         Column(Modifier.padding(start=16.dp,end=12.dp,top=12.dp,bottom=6.dp)) {

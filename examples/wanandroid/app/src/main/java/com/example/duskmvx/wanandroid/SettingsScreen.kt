@@ -1,6 +1,9 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.example.duskmvx.wanandroid
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -17,6 +20,11 @@ import com.lzq.dusk.auth.model.DuskAuthResult
 import com.lzq.dusk.auth.model.DuskCredentialKind
 import com.lzq.dusk.auth.model.DuskSignInRequest
 import com.lzq.dusk.compose.media.DuskPhotoPicker
+import com.lzq.dusk.media.image.DuskImageCompressOptions
+import com.lzq.dusk.media.image.DuskImages
+import com.lzq.dusk.telemetry.compose.duskExposure
+import java.io.File
+import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,6 +45,9 @@ fun SettingsScreen(
     var biometric by remember { mutableStateOf("") }
     var picked by remember { mutableIntStateOf(-1) }
     val locales by Dusk.appLocales.collectAsStateWithLifecycle()
+    val consent by Dusk.telemetry().consent.collectAsStateWithLifecycle()
+    val telemetryEvents by TelemetryDemo.events.collectAsStateWithLifecycle()
+    var imageResult by remember { mutableStateOf("未开始") }
     val scope = rememberCoroutineScope()
     val pickSingle = DuskPhotoPicker.rememberLauncher(maxItems = 1) { picked = it.size }
     val pickMultiple = DuskPhotoPicker.rememberLauncher(maxItems = 3) { picked = it.size }
@@ -58,6 +69,26 @@ fun SettingsScreen(
         item {Text("正文字号 "+value.textZoom+"%");Slider(value.textZoom.toFloat(),{zoom->model.storage.previewTextZoom(zoom.toInt())},onValueChangeFinished={model.storage.persistSettings()},valueRange=100f..145f,steps=8,modifier=Modifier.testTag(WanTestTags.SETTINGS+"zoom"))}
         item {MenuRow("清除缓存","当前占用 "+(cache/1024)+" KB",{model.action{withContext(Dispatchers.IO){check(cleanInternalCache(context)){ "缓存清理失败，请重试" }};revision++;model.notice("缓存已清除")}},Modifier.testTag(WanTestTags.SETTINGS+"cache"))}
         item {HorizontalDivider();Text("平台能力示例",style=MaterialTheme.typography.titleMedium);Text("导航、认证、选图与逐应用语言均来自 DuskMVX 2.2.0。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+        // 埋点默认 DEFERRED 且同意关闭：开关打开后事件与曝光才真正进入 Sink。
+        item {Box(Modifier.duskExposure("settings.telemetry")){SettingSwitch("埋点同意","同意前不发送事件与掉帧数据",consent,"telemetry-consent"){Dusk.telemetry().setConsent(it)}}}
+        item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){TextButton({Dusk.telemetry().track("demo.settings.tap",mapOf("source" to "settings"))},Modifier.testTag(WanTestTags.SETTINGS+"telemetry-send")){Text("发送测试埋点")};Text("事件 "+telemetryEvents.size,Modifier.testTag(WanTestTags.SETTINGS+"telemetry-count"),style=MaterialTheme.typography.bodyMedium)}}
+        item {Text(if(telemetryEvents.isEmpty())"最近事件：无" else "最近事件："+telemetryEvents.takeLast(3).joinToString{it.name},style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+        item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){TextButton({
+            scope.launch {
+                imageResult = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val source = File(context.cacheDir, "image-demo.jpg")
+                        val bitmap = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888)
+                        Canvas(bitmap).drawColor(0xFF3366CC.toInt())
+                        FileOutputStream(source).use { output -> bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output) }
+                        bitmap.recycle()
+                        val output = DuskImages.compress(context, Uri.fromFile(source), DuskImageCompressOptions(maxDimension = 200))
+                        val compressed = File(requireNotNull(output.path))
+                        "压缩完成 " + source.length() / 1024 + "KB -> " + compressed.length() / 1024 + "KB"
+                    }
+                }.getOrElse { "压缩失败：" + it.message }
+            }
+        },Modifier.testTag(WanTestTags.SETTINGS+"image-compress")){Text("图片压缩示例")};Text(imageResult,Modifier.testTag(WanTestTags.SETTINGS+"image-compress-result"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
         item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){TextButton({Dusk.setAppLocales(listOf("zh-CN"))},Modifier.testTag("locale-zh")){Text("中文")};TextButton({Dusk.setAppLocales(listOf("en"))},Modifier.testTag("locale-en")){Text("English")};TextButton({Dusk.setAppLocales(listOf("ar"))},Modifier.testTag("locale-ar")){Text("العربية")};Text(locales.joinToString(","),Modifier.testTag("locale-state"))}}
         item {Text(stringResource(R.string.dusk_demo_locale_sample),Modifier.testTag("locale-sample"),style=MaterialTheme.typography.bodyLarge)}
         item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){TextButton({scope.launch{authText=Dusk.auth().signIn(DuskSignInRequest(kind=DuskCredentialKind.PASSKEY,requestJson="{}")).label()}},Modifier.testTag("auth-signin")){Text("无密登录")};Text(authText,Modifier.testTag("auth-result"),style=MaterialTheme.typography.bodyMedium)}}

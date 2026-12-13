@@ -94,6 +94,13 @@ override fun configureDusk(builder: DuskConfiguration.Builder) {
             file { enabled = false; saveDays = 7 }
         }
         install(CrashPlugin) { enabled = !BuildConfig.DEBUG }
+        // 埋点默认 DEFERRED：示例在 onCreate 中显式激活；同意前不发送任何事件或掉帧数据。
+        install(TelemetryPlugin) {
+            enabled = true
+            consent = false
+            jankStatsEnabled = true
+            sinks.add(DuskAnalyticsSink { event -> TelemetryDemo.record(event) })
+        }
         install(NetworkPlugin) {
             envelopeFields = DuskEnvelopeFields(code = "errorCode", message = "errorMsg", data = "data")
             successCodes = setOf(0)
