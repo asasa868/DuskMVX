@@ -2,11 +2,11 @@
 
 [![](https://jitpack.io/v/asasa868/DuskMVX.svg)](https://jitpack.io/#asasa868/DuskMVX)
 
-DuskMVX 是面向 Android 的 Compose + Kotlin + 协程开发框架（**当前公开版本为 2.3.2**，公开坐标 `com.github.asasa868:DuskMVX:2.3.2`）。整个框架只发布一个制品 `com.github.asasa868:DuskMVX`，页面以多 Activity + Compose 组织，初始化采用插件式装配：内置插件默认全部添加并使用安全默认值，宿主只覆写需要调整的部分。2.1 新增离线优先资源、指数退避重试、多来源功能开关、应用内安全更新与后台下载 / 离线队列，公开包按能力子域重排。
+DuskMVX 是面向 Android 的 Compose + Kotlin + 协程开发框架（**当前公开版本为 2.4.0**，公开坐标 `com.github.asasa868:DuskMVX:2.4.0`）。整个框架只发布一个制品 `com.github.asasa868:DuskMVX`，页面以多 Activity + Compose 组织，初始化采用插件式装配：内置插件默认全部添加并使用安全默认值，宿主只覆写需要调整的部分。2.1 新增离线优先资源、指数退避重试、多来源功能开关、应用内安全更新与后台下载 / 离线队列，公开包按能力子域重排。
 
 2.2（`2.2.0`）已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.2.0`）：新增 Navigation 3 强类型导航与分栏、`dusk://` 深链、H5 一等目的地、后端路由配置与「页面 + 参数」指令、凭据登录与生物识别、系统 Photo Picker 与逐应用语言列表。用法见[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)，升级步骤见[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)。
 
-2.3（`2.3.0`）已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.3.0`）：新增基于 Media3 的 `com.lzq.dusk.media` 音视频播放套件与基于 CameraX 的 `com.lzq.dusk.camera` 相机套件，并将 `navigation` / `auth` / `media` / `work` / `camera` 五个能力包按功能拆分为子包。用法见[2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md)，升级步骤见[2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md)，全量 FQCN 对照见[2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md)。2.3.1 是 2.3.0 的补丁版本（12 项依赖刷新 + 19 项缺陷修复，公开 API 零变更），已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.3.1`）。2.3.2 是 2.3.1 的补丁版本（成功码集合冻结与阿拉伯语 RTL 两项 P2 修复，公开 API 零变更），已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.3.2`），详见 [CHANGELOG](CHANGELOG.md)。
+2.3（`2.3.0`）已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.3.0`）：新增基于 Media3 的 `com.lzq.dusk.media` 音视频播放套件与基于 CameraX 的 `com.lzq.dusk.camera` 相机套件，并将 `navigation` / `auth` / `media` / `work` / `camera` 五个能力包按功能拆分为子包。用法见[2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md)，升级步骤见[2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md)，全量 FQCN 对照见[2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md)。2.3.1 是 2.3.0 的补丁版本（12 项依赖刷新 + 19 项缺陷修复，公开 API 零变更），已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.3.1`）。2.3.2 是 2.3.1 的补丁版本（成功码集合冻结与阿拉伯语 RTL 两项 P2 修复，公开 API 零变更），已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.3.2`）。2.4（`2.4.0`）已正式发布（2026-12-14，公开坐标 `com.github.asasa868:DuskMVX:2.4.0`）：新增加密 Cookie 会话、通知渠道、通用文件分享、域名容灾、图片压缩与 EXIF、强类型埋点与 Compose 曝光、厂商无关推送抽象和调试能力包，公开 API 只增不减。用法见[2.4 运行时能力](docs/dusk-2.4-runtime-capabilities.zh-CN.md)，工程配方见[2.4 工程配方与基准](docs/dusk-2.4-recipes.zh-CN.md)，升级步骤见[2.3 → 2.4 升级指南](docs/dusk-2.4-upgrade-from-2.3.zh-CN.md)，详见 [CHANGELOG](CHANGELOG.md)。
 
 - 包名 `com.lzq.dusk.*`，最低系统 API 26。
 - 一次接入即获得初始化、日志、崩溃、网络、存储、WebView 六类内置能力，不需要 KSP、注解处理器或模块代理。
@@ -65,7 +65,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.github.asasa868:DuskMVX:2.3.2")
+    implementation("com.github.asasa868:DuskMVX:2.4.0")
 }
 ```
 
@@ -181,7 +181,7 @@ override fun content() {
 
 它同时是 2.0 配方的可执行来源：单层 `DuskApplication`、`DuskComposeActivity` 与自适应 Compose 布局、`DuskNetwork` 执行接口、Coil 3 复用宿主 `OkHttpClient`、`DuskSafeWebView` 阅读页与 JUnit 4/5 测试基座。
 
-示例默认按公开坐标消费（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 已回填 `com.github.asasa868:DuskMVX:2.3.2`），examples 任务按公开坐标模式验证；需要验证仓库内未发布改动时清空该行即回落到 `includeBuild` 复合构建。构建与验证：
+示例默认按公开坐标消费（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 已回填 `com.github.asasa868:DuskMVX:2.4.0`），examples 任务按公开坐标模式验证；需要验证仓库内未发布改动时清空该行即回落到 `includeBuild` 复合构建。构建与验证：
 
 ```bash
 bash gradlew -p examples/wanandroid \
@@ -225,9 +225,9 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
-| [2.4 工程配方与基准](docs/dusk-2.4-recipes.zh-CN.md) | Baseline Profile + Macrobenchmark 模板、MMKV `KeyValueStore` 基准与 16 KB 结论、Hilt `@IntoSet` 示范、定位/分享/支付 `DEFERRED` 插件模板、Bugly/Crashlytics 与推送适配器配方（2.4 开发中） |
-| [2.4 运行时能力](docs/dusk-2.4-runtime-capabilities.zh-CN.md) | 加密 Cookie 会话、通知渠道、通用文件分享、域名容灾、图片压缩与 EXIF、埋点、推送与调试的安全约定与用法（2.4 开发中） |
-| [2.3 → 2.4 升级指南](docs/dusk-2.4-upgrade-from-2.3.zh-CN.md) | 新增可选接入项、清单合并注意点、Cookie 会话迁移、容灾默认行为、同意时机、适配器注册与回退 2.3.2 步骤（2.4 开发中） |
+| [2.4 工程配方与基准](docs/dusk-2.4-recipes.zh-CN.md) | Baseline Profile + Macrobenchmark 模板、MMKV `KeyValueStore` 基准与 16 KB 结论、Hilt `@IntoSet` 示范、定位/分享/支付 `DEFERRED` 插件模板、Bugly/Crashlytics 与推送适配器配方（2.4.0 已发布） |
+| [2.4 运行时能力](docs/dusk-2.4-runtime-capabilities.zh-CN.md) | 加密 Cookie 会话、通知渠道、通用文件分享、域名容灾、图片压缩与 EXIF、埋点、推送与调试的安全约定与用法（2.4.0 已发布） |
+| [2.3 → 2.4 升级指南](docs/dusk-2.4-upgrade-from-2.3.zh-CN.md) | 新增可选接入项、清单合并注意点、Cookie 会话迁移、容灾默认行为、同意时机、适配器注册与回退 2.3.2 步骤（2.4.0 已发布） |
 | [2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md) | `DuskPlayer` 状态机/缓存/请求头/音频焦点/MediaSession/`DuskPlayerSurface`、`DuskCamera` 预览/MediaStore 拍照录像/Exif/权限/零 SDK 帧分析 SPI（2.3.2 已发布） |
 | [2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md) | 源码级不兼容说明、14 条 Media3/CameraX 新增依赖、清单合并项、回退 2.2.0 步骤与验收清单（2.3.2 已发布） |
 | [2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md) | 五大能力包拆分功能子包的 119 条类型与 6 条顶层函数 FQCN 全量对照表（2.3.2 已发布） |
