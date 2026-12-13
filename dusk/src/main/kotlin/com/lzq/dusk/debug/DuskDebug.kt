@@ -1,0 +1,52 @@
+/**
+ * @projectName com.lzq.dusk.debug
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/13
+ * @version 2.4.0
+ * @description: 调试能力入口
+ *
+ * 所有能力只在 `Core.debug == true` 且未显式关闭时可用；Release 构建下
+ * 本门面恒为关闭状态，不挂载拦截器、不缓冲抓包、不允许 Base URL 覆盖。
+ */
+package com.lzq.dusk.debug
+
+import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
+import com.lzq.dusk.debug.di.DuskDIBinding
+import com.lzq.dusk.debug.network.DuskNetworkRecord
+import com.lzq.dusk.debug.plugin.DebugRuntime
+import kotlinx.coroutines.flow.StateFlow
+
+/** 调试能力门面。 */
+object DuskDebug {
+    /** 当前是否启用调试能力。 */
+    val enabled: Boolean
+        get() = DebugRuntime.enabled
+
+    /** 是否已挂载抓包拦截器；客户端在插件安装前已创建时为 false。 */
+    val captureActive: Boolean
+        get() = DebugRuntime.captureActive
+
+    /** 最近抓包记录，严格受 `captureLimit` 限制。 */
+    fun records(): StateFlow<List<DuskNetworkRecord>> = DebugRuntime.records()
+
+    /** 清空抓包记录。 */
+    fun clearRecords() = DebugRuntime.clearRecords()
+
+    /** 返回初始化快照；未启用时为空。 */
+    fun initializationSnapshot(): DuskInitializationSnapshot? = DebugRuntime.initializationSnapshot()
+
+    /** 返回依赖绑定快照；未启用时为空列表，且永不包含实例值。 */
+    fun diBindings(): List<DuskDIBinding> = DebugRuntime.diBindings()
+
+    /** 写入或清除一个功能开关调试覆盖；未启用或宿主未登记开关中心时无动作。 */
+    fun overrideFlag(key: String, value: String?) = DebugRuntime.overrideFlag(key, value)
+
+    /** 运行期切换 Base URL；未启用或 network 插件未安装时返回 false。 */
+    fun setBaseUrl(url: String): Boolean = DebugRuntime.setBaseUrl(url)
+
+    /** 清除运行期 Base URL；原有覆盖不存在时返回 false。 */
+    fun clearBaseUrl(): Boolean = DebugRuntime.clearBaseUrl()
+
+    /** 导出脱敏诊断文本，可交给系统分享。 */
+    fun exportDiagnostics(): String = DebugRuntime.exportDiagnostics()
+}

@@ -23,6 +23,7 @@ import com.lzq.dusk.core.system.DuskActivityContract
 import com.lzq.dusk.core.ui.DuskSnackbarDuration
 import com.lzq.dusk.core.ui.DuskThemeMode
 import com.lzq.dusk.core.ui.DuskToast
+import com.lzq.dusk.debug.DuskDebug
 import com.lzq.dusk.media.DuskMedia
 import com.lzq.dusk.push.DuskPush
 import com.lzq.dusk.telemetry.DuskTelemetry
@@ -181,6 +182,9 @@ object Dusk {
 
     /** 推送能力入口：客户端、通知权限与点击深链。 */
     fun push(): DuskPush = DuskPush
+
+    /** 调试能力入口：抓包、插件/DI 内省、开关覆盖与诊断导出；Release 下恒为关闭。 */
+    fun debug(): DuskDebug = DuskDebug
 
     /** 相机能力入口：取景、拍照与录像。 */
     fun camera(): DuskCameraProvider = DuskCameraProvider

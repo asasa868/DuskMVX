@@ -24,4 +24,5 @@ object BuiltInPluginIds {
     const val CAMERA: String = "dusk.camera"
     const val TELEMETRY: String = "dusk.telemetry"
     const val PUSH: String = "dusk.push"
+    const val DEBUG: String = "dusk.debug"
 }

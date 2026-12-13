@@ -7,6 +7,7 @@ public final class com/lzq/dusk/Dusk {
 	public final fun biometric ()Lcom/lzq/dusk/auth/biometric/DuskBiometric;
 	public final fun camera ()Lcom/lzq/dusk/camera/DuskCameraProvider;
 	public final fun container ()Lcom/lzq/dusk/core/di/DuskContainer;
+	public final fun debug ()Lcom/lzq/dusk/debug/DuskDebug;
 	public final fun di ()Lcom/lzq/dusk/core/di/DuskDI;
 	public final fun dialog (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
 	public static synthetic fun dialog$default (Lcom/lzq/dusk/Dusk;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)V
@@ -816,6 +817,7 @@ public final class com/lzq/dusk/core/plugin/BuiltInPluginIds {
 	public static final field CAMERA Ljava/lang/String;
 	public static final field CORE Ljava/lang/String;
 	public static final field CRASH Ljava/lang/String;
+	public static final field DEBUG Ljava/lang/String;
 	public static final field INSTANCE Lcom/lzq/dusk/core/plugin/BuiltInPluginIds;
 	public static final field LOGGING Ljava/lang/String;
 	public static final field MEDIA Ljava/lang/String;
@@ -1700,6 +1702,103 @@ public final class com/lzq/dusk/core/util/SystemDuskClock : com/lzq/dusk/core/ut
 	public static final field $stable I
 	public fun <init> ()V
 	public fun nowMillis ()J
+}
+
+public final class com/lzq/dusk/debug/DuskDebug {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/debug/DuskDebug;
+	public final fun clearBaseUrl ()Z
+	public final fun clearRecords ()V
+	public final fun diBindings ()Ljava/util/List;
+	public final fun exportDiagnostics ()Ljava/lang/String;
+	public final fun getCaptureActive ()Z
+	public final fun getEnabled ()Z
+	public final fun initializationSnapshot ()Lcom/lzq/dusk/core/plugin/DuskInitializationSnapshot;
+	public final fun overrideFlag (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun records ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun setBaseUrl (Ljava/lang/String;)Z
+}
+
+public final class com/lzq/dusk/debug/di/DuskDIBinding {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/lzq/dusk/debug/di/DuskDIBinding;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/debug/di/DuskDIBinding;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/debug/di/DuskDIBinding;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKind ()Ljava/lang/String;
+	public final fun getTag ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/debug/network/DuskNetworkRecord {
+	public static final field $stable I
+	public fun <init> (JLjava/lang/String;Ljava/lang/String;Ljava/lang/Integer;JLjava/util/Map;Ljava/util/Map;Ljava/lang/String;J)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()J
+	public final fun component6 ()Ljava/util/Map;
+	public final fun component7 ()Ljava/util/Map;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()J
+	public final fun copy (JLjava/lang/String;Ljava/lang/String;Ljava/lang/Integer;JLjava/util/Map;Ljava/util/Map;Ljava/lang/String;J)Lcom/lzq/dusk/debug/network/DuskNetworkRecord;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/debug/network/DuskNetworkRecord;JLjava/lang/String;Ljava/lang/String;Ljava/lang/Integer;JLjava/util/Map;Ljava/util/Map;Ljava/lang/String;JILjava/lang/Object;)Lcom/lzq/dusk/debug/network/DuskNetworkRecord;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAtMillis ()J
+	public final fun getBodyPreview ()Ljava/lang/String;
+	public final fun getDurationMillis ()J
+	public final fun getId ()J
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getRequestHeaders ()Ljava/util/Map;
+	public final fun getResponseHeaders ()Ljava/util/Map;
+	public final fun getStatusCode ()Ljava/lang/Integer;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/debug/panel/ComposableSingletons$DuskDebugPanelKt {
+	public static final field INSTANCE Lcom/lzq/dusk/debug/panel/ComposableSingletons$DuskDebugPanelKt;
+	public fun <init> ()V
+	public final fun getLambda$-362875877$dusk ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-678127869$dusk ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1414486042$dusk ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1781170052$dusk ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$2079459012$dusk ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/lzq/dusk/debug/panel/DuskDebugPanelKt {
+	public static final fun DuskDebugPanel (Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/lzq/dusk/debug/plugin/DebugConfig {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun getCaptureBodyPreviewBytes ()I
+	public final fun getCaptureLimit ()I
+	public final fun getEnabled ()Ljava/lang/Boolean;
+	public final fun setCaptureBodyPreviewBytes (I)V
+	public final fun setCaptureLimit (I)V
+	public final fun setEnabled (Ljava/lang/Boolean;)V
+}
+
+public final class com/lzq/dusk/debug/plugin/DebugPlugin : com/lzq/dusk/core/plugin/DuskPlugin {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/debug/plugin/DebugPlugin;
+	public fun createConfig ()Lcom/lzq/dusk/debug/plugin/DebugConfig;
+	public synthetic fun createConfig ()Ljava/lang/Object;
+	public fun getDependencies ()Ljava/util/Set;
+	public fun getId ()Ljava/lang/String;
+	public fun getProcessPolicy ()Lcom/lzq/dusk/core/plugin/ProcessPolicy;
+	public fun getStage ()Lcom/lzq/dusk/core/plugin/InitStage;
+	public fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Lcom/lzq/dusk/debug/plugin/DebugConfig;)V
+	public synthetic fun install (Lcom/lzq/dusk/core/plugin/DuskPluginContext;Ljava/lang/Object;)V
 }
 
 public final class com/lzq/dusk/media/DuskMedia {

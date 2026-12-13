@@ -66,6 +66,7 @@ object DuskNetworkRuntime {
             network = null
             errorHandler = null
             initializations.set(0)
+            DuskNetworkDebugHooks.reset()
         }
     }
 }

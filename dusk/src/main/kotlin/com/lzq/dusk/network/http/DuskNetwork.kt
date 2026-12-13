@@ -39,10 +39,13 @@ class DuskNetwork internal constructor(
      * Retrofit 与信封请求共用的调用工厂。
      *
      * 配置容灾时用 [DuskFailoverCallFactory] 包装客户端，且只创建一次以复用熔断状态；
-     * 未配置时直接返回客户端，保持原有行为。
+     * 最外层始终套一层调试覆盖工厂，覆盖值与主域名匹配时改写 URL 并跳过容灾重放，
+     * 保证调试环境切换绝对优先。未登记覆盖时行为与原实现一致。
      */
     private val callFactoryLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        options.failover?.let { DuskFailoverCallFactory(client, it) } ?: client
+        val primary: okhttp3.Call.Factory =
+            options.failover?.let { DuskFailoverCallFactory(client, it) } ?: client
+        DuskDebugBaseUrlCallFactory(primary, client, options.baseUrl)
     }
 
     private val callFactory: okhttp3.Call.Factory
@@ -111,6 +114,10 @@ class DuskNetwork internal constructor(
             if (options.logLevel != DuskNetworkLogLevel.NONE) {
                 addInterceptor(HttpLoggingInterceptor().apply { level = options.logLevel.toOkHttpLevel() })
             }
+        }
+        // 抓包拦截器只在调试插件于首次创建前登记观察者时挂载；宿主复用自有客户端时不可用。
+        .apply {
+            if (DuskNetworkDebugHooks.observer != null) addInterceptor(DuskNetworkDebugInterceptor())
         }
         .build()
 

@@ -24,10 +24,10 @@ class DuskContractsTest {
         val expected = listOf(BuiltInPluginIds.CORE, BuiltInPluginIds.LOGGING, BuiltInPluginIds.CRASH,
             BuiltInPluginIds.NETWORK, BuiltInPluginIds.STORAGE, BuiltInPluginIds.WEBVIEW,
             BuiltInPluginIds.WORK, BuiltInPluginIds.NAVIGATION, BuiltInPluginIds.AUTH, BuiltInPluginIds.MEDIA, BuiltInPluginIds.CAMERA,
-            BuiltInPluginIds.TELEMETRY, BuiltInPluginIds.PUSH)
+            BuiltInPluginIds.TELEMETRY, BuiltInPluginIds.PUSH, BuiltInPluginIds.DEBUG)
 
         assertEquals(expected, DuskDefaultPlugins.ids)
-        assertEquals(13, DuskDefaultPlugins.ids.toSet().size)
+        assertEquals(14, DuskDefaultPlugins.ids.toSet().size)
         expected.forEach { assertTrue(DuskDefaultPlugins.contains(it)) }
         assertFalse(DuskDefaultPlugins.contains("unknown"))
     }

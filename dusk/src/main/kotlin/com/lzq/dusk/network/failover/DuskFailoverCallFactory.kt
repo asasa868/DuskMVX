@@ -17,7 +17,7 @@ import kotlin.reflect.KClass
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.EventListener
-import okhttp3.HttpUrl.Companion.toHttpUrl
+import com.lzq.dusk.network.http.rewriteRequestBaseUrl
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
@@ -142,20 +142,9 @@ private fun Request.canReplayOnBackup(policy: DuskFailoverPolicy): Boolean {
 }
 
 /** 把原始请求改写到备用地址，保留路径、查询参数与请求头，并禁用缓存。 */
-private fun backupRequest(original: Request, backupBaseUrl: String): Request {
-    val base = backupBaseUrl.toHttpUrl()
-    val prefix = base.encodedPath.trimEnd('/')
-    val url = base.newBuilder()
-        .encodedPath(prefix + original.url.encodedPath)
-        .query(original.url.query)
-        .build()
-    return original.newBuilder()
-        .url(url)
-        // Host 必须由新地址重新生成，沿用旧值会破坏虚拟主机路由与 TLS SNI。
-        .removeHeader("Host")
-        .header("Cache-Control", "no-store")
-        .build()
-}
+/** 备用地址改写与调试覆盖共用同一实现，Host 由新地址重新生成。 */
+private fun backupRequest(original: Request, backupBaseUrl: String): Request =
+    rewriteRequestBaseUrl(original, backupBaseUrl)
 
 /** 把多次尝试包装成一个标准 [Call]，同步与异步路径共用同一套熔断判定。 */
 private class DuskFailoverCall(

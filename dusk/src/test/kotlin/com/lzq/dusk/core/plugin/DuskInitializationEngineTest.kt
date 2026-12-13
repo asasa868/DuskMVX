@@ -82,6 +82,7 @@ class DuskInitializationEngineTest {
             BuiltInPluginIds.AUTH,
             BuiltInPluginIds.MEDIA,
             BuiltInPluginIds.CAMERA,
+            BuiltInPluginIds.DEBUG,
         )
         builtIns.forEach { id ->
             val plugin = snapshot.plugins.getValue(id)
@@ -90,7 +91,7 @@ class DuskInitializationEngineTest {
             assertEquals(InitStage.STARTUP, plugin.stage)
             assertTrue("耗时必须非负：$id", plugin.durationMs >= 0L)
         }
-        assertEquals(11, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+        assertEquals(12, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
         assertRedacted(snapshot)
     }
 

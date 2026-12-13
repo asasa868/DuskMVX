@@ -396,6 +396,8 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             "com.lzq.dusk.telemetry" to listOf("com.lzq.dusk.camera", "com.lzq.dusk.media", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.auth", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.room", "androidx.datastore", "androidx.work", "androidx.webkit", "androidx.browser"),
             // 推送包只复用内核：不得触碰其它能力包、网络栈、界面、数据库与 WebView。
             "com.lzq.dusk.push" to listOf("com.lzq.dusk.camera", "com.lzq.dusk.media", "com.lzq.dusk.network", "com.lzq.dusk.storage", "com.lzq.dusk.compose", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.auth", "com.lzq.dusk.testing", "okhttp3", "retrofit2", "androidx.compose", "androidx.room", "androidx.datastore", "androidx.work", "android.webkit", "androidx.webkit", "androidx.browser"),
+            // 调试包可复用内核、网络与 Compose；不得反向依赖其它能力包、数据库与 WebView。
+            "com.lzq.dusk.debug" to listOf("com.lzq.dusk.camera", "com.lzq.dusk.media", "com.lzq.dusk.storage", "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work", "com.lzq.dusk.auth", "com.lzq.dusk.testing", "retrofit2", "androidx.room", "androidx.datastore", "androidx.work", "androidx.webkit", "androidx.browser"),
         )
         val violations = mutableListOf<String>()
         sources.sortedBy { it.path }.forEach { source ->
@@ -421,6 +423,7 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             "com.lzq.dusk.session" to setOf("DuskSession", "DuskCookieJar"),
             "com.lzq.dusk.telemetry" to setOf("DuskTelemetry"),
             "com.lzq.dusk.push" to setOf("DuskPush"),
+            "com.lzq.dusk.debug" to setOf("DuskDebug"),
         )
         val typeDeclaration = Regex(
             "(?m)^(?:@[^\\n]*\\n)*(?:(?:public|internal|private|protected|abstract|open|final|sealed|data|enum|value|annotation|inner)\\s+)*" +

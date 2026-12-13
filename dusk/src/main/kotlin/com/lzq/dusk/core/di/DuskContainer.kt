@@ -13,6 +13,7 @@ package com.lzq.dusk.core.di
 import android.app.Application
 import com.lzq.dusk.core.plugin.DuskDefaultPlugins
 import com.lzq.dusk.core.plugin.DuskInitializationRuntime
+import com.lzq.dusk.core.state.FeatureFlags
 import com.lzq.dusk.core.plugin.builtin.DuskLogState
 import com.lzq.dusk.core.system.DuskActivityTracker
 import com.lzq.dusk.core.system.DuskAppearanceController
@@ -91,6 +92,9 @@ class DuskContainer(
     /** 当前生效的日志配置，未安装 `Logging` 插件时为空。 */
     internal var logState: DuskLogState? = null
 
+    /** 宿主登记的功能开关中心，供调试能力内省与覆盖；为空时调试面板不提供开关编辑。 */
+    internal var featureFlags: FeatureFlags? = null
+
     private val memoryTrimFlow = MutableSharedFlow<Int>(
         replay = 0,
         extraBufferCapacity = MEMORY_TRIM_BUFFER,
@@ -119,6 +123,7 @@ class DuskContainer(
         toastEnabled = true
         application = null
         logState = null
+        featureFlags = null
     }
 
     companion object {

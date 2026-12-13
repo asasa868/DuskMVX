@@ -81,12 +81,13 @@ class DuskBuiltInPluginsTest {
             BuiltInPluginIds.AUTH,
             BuiltInPluginIds.MEDIA,
             BuiltInPluginIds.CAMERA,
+            BuiltInPluginIds.DEBUG,
         ).forEach { id ->
             val plugin = snapshot.plugins.getValue(id)
             assertEquals(PluginSource.DEFAULT, plugin.source)
             assertEquals(PluginInstallState.INSTALLED, plugin.state)
         }
-        assertEquals(11, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+        assertEquals(12, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
 
         assertTrue(DuskNetworkRuntime.isInstalled)
         assertTrue(DuskStorageRuntime.isInstalled)
@@ -152,6 +153,6 @@ class DuskBuiltInPluginsTest {
 
         val snapshot = DuskMVX.initialize(application)
 
-        assertEquals(11, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+        assertEquals(12, snapshot.plugins.values.count { it.state == PluginInstallState.INSTALLED })
     }
 }

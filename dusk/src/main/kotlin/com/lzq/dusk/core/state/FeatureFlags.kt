@@ -61,6 +61,9 @@ class FeatureFlags(
     /** 当前生效的开关快照。 */
     val values: StateFlow<Map<String, String>> = stateFlow.asStateFlow()
 
+    /** 返回当前调试覆盖的副本，供诊断导出使用。 */
+    internal fun overrideSnapshot(): Map<String, String> = synchronized(gate) { overrides.toMap() }
+
     /**
      * 读取布尔开关。
      *

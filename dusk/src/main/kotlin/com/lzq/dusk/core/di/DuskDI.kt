@@ -84,6 +84,25 @@ class DuskDI {
     fun size(): Int = bindings.size
 
     /**
+     * 返回全部绑定的脱敏快照。
+     *
+     * 只包含类型全名、tag 与绑定种类，绝不解析或读取实例值。
+     */
+    internal fun bindingSnapshot(): List<DuskDIBindingInfo> = bindings.entries
+        .map { (key, binding) ->
+            DuskDIBindingInfo(
+                type = key.type.qualifiedName ?: key.type.java.name,
+                tag = key.tag,
+                kind = when (binding) {
+                    is Binding.Instance -> "INSTANCE"
+                    is Binding.LazyValue -> "LAZY"
+                    is Binding.Factory -> "FACTORY"
+                },
+            )
+        }
+        .sortedWith(compareBy({ it.type }, { it.tag ?: "" }))
+
+    /**
      * 清理某个作用域下的全部绑定。
      *
      * 作用域键由 [scopeKeyOf] 生成，页面销毁时自动回收，避免长生命周期容器持有页面对象。
@@ -166,6 +185,13 @@ class DuskDI {
             "${owner.javaClass.name}@${Integer.toHexString(System.identityHashCode(owner))}"
     }
 }
+
+/** 一条不含实例值的绑定快照，供调试内省使用。 */
+internal data class DuskDIBindingInfo(
+    val type: String,
+    val tag: String?,
+    val kind: String,
+)
 
 /** 以具体类型注册实例的便捷扩展。 */
 inline fun <reified T : Any> DuskDI.put(instance: T, tag: String? = null) = put(T::class, instance, tag)
