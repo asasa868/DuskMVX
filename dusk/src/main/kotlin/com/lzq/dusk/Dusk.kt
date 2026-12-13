@@ -24,6 +24,7 @@ import com.lzq.dusk.core.ui.DuskSnackbarDuration
 import com.lzq.dusk.core.ui.DuskThemeMode
 import com.lzq.dusk.core.ui.DuskToast
 import com.lzq.dusk.media.DuskMedia
+import com.lzq.dusk.push.DuskPush
 import com.lzq.dusk.telemetry.DuskTelemetry
 import com.lzq.dusk.telemetry.plugin.TelemetryRuntime
 import com.lzq.dusk.navigation.DuskNavigation
@@ -177,6 +178,9 @@ object Dusk {
 
     /** 埋点入口：默认随 DEFERRED 阶段激活，激活前所有发送调用静默丢弃。 */
     fun telemetry(): DuskTelemetry = TelemetryRuntime.current()
+
+    /** 推送能力入口：客户端、通知权限与点击深链。 */
+    fun push(): DuskPush = DuskPush
 
     /** 相机能力入口：取景、拍照与录像。 */
     fun camera(): DuskCameraProvider = DuskCameraProvider
