@@ -41,15 +41,12 @@ JITPACK=true bash gradlew :dusk:verifyCandidate
 ```bash
 bash gradlew :dusk:publishReleasePublicationToMavenLocal \
   -PPUBLISH_GROUP_ID=com.github.asasa868 -PPUBLISH_ARTIFACT_ID=DuskMVX
-bash gradlew --project-dir scripts/fixtures/consumer-2.0 \
-  testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
-  verifyConsumerProguard verifyR8Trimming
-bash gradlew --project-dir scripts/fixtures/consumer-2.1 \
+bash gradlew --project-dir scripts/fixtures/consumer-2.4 \
   testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
   verifyConsumerProguard verifyR8Trimming
 ```
 
-证据固定在 `scripts/fixtures/consumer-2.0/build/` 与 `scripts/fixtures/consumer-2.1/build/`：
+当前版本使用 `consumer-2.4` 夹具；`consumer-2.0`、`consumer-2.1`、`consumer-2.2`、`consumer-2.3` 保留为已发布版本的历史消费记录，不再作为本次升级的默认演练对象。证据固定在 `scripts/fixtures/consumer-2.4/build/`：
 
 | 证据 | 路径 | 校验内容 |
 | --- | --- | --- |
@@ -88,7 +85,7 @@ python3 scripts/release_gate.py jitpack \
 外部消费夹具可用 `-PduskRepository=https://jitpack.io` 指向公开渠道复验同一单坐标：
 
 ```bash
-bash gradlew --project-dir scripts/fixtures/consumer-2.0 -PduskVersion="$release_version" \
+bash gradlew --project-dir scripts/fixtures/consumer-2.4 -PduskVersion="$release_version" \
   -PduskRepository=https://jitpack.io \
   testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
   verifyConsumerProguard verifyR8Trimming
