@@ -18,7 +18,6 @@ import com.example.duskmvx.wanandroid.core.FavoriteRequest
 import com.example.duskmvx.wanandroid.core.FavoriteSync
 import com.example.duskmvx.wanandroid.core.WanClient
 import com.example.duskmvx.wanandroid.core.WanEndpointApi
-import com.example.duskmvx.wanandroid.core.WanCookieJar
 import com.example.duskmvx.wanandroid.core.WanFailure
 import com.example.duskmvx.wanandroid.core.WanFeatureFlags
 import com.example.duskmvx.wanandroid.core.WanGateway
@@ -39,9 +38,9 @@ import com.lzq.dusk.network.http.DuskNetwork
 import com.lzq.dusk.network.http.DuskNetworkLogLevel
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 import com.lzq.dusk.network.http.NetworkPlugin
+import com.lzq.dusk.session.DuskCookieJar
+import com.lzq.dusk.session.DuskSession
 import com.lzq.dusk.storage.plugin.DuskStorageRuntime
-import com.lzq.dusk.storage.crypto.DuskTink
-import com.lzq.dusk.storage.keyvalue.EncryptedKeyValueStore
 import com.lzq.dusk.work.DuskWork
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -63,8 +62,8 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
     lateinit var storage: WanStorage
         private set
 
-    /** 加密会话容器：登录 Cookie 使用 Tink 加密后落盘。 */
-    lateinit var cookies: WanCookieJar
+    /** 加密会话容器：登录 Cookie 使用框架的 Tink 加密会话落盘。 */
+    lateinit var cookies: DuskCookieJar
         private set
 
     /** 离线收藏队列：断网收藏先落本地，恢复网络后由 `DuskWork` 自动重放。 */
@@ -127,9 +126,8 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         val plain = DuskStorageRuntime.keyValueStore(this)
-        val secret = EncryptedKeyValueStore(plain, DuskTink.openAndroidKeyset(this))
         storage = WanStorage(plain, appScope)
-        cookies = WanCookieJar(secret, appScope)
+        cookies = DuskSession.encrypted(this, appScope)
         collectionIds = FavoriteCollectionIds(plain, appScope)
         favoriteGateway = DuskFavoriteGateway(plain, appScope, DuskWork::enqueueOperation, collectionIds)
         featureFlags = WanFeatureFlags.create(plain)
@@ -145,7 +143,7 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
         featureFlags.setOfflineReading(storage.settings.value.offlineReading)
         appScope.launch { featureFlags.load() }
         Dusk.lazyPut<WanStorage> { storage }
-        Dusk.lazyPut<WanCookieJar> { cookies }
+        Dusk.lazyPut<DuskCookieJar> { cookies }
         // 请求入口跟随服务地址变化，必须按需创建；缓存单例会在调试地址切换后继续打旧地址。
         Dusk.factory<WanClient> { client }
         Dusk.factory<ArticleRepository> { WanRepository(gateway()) }

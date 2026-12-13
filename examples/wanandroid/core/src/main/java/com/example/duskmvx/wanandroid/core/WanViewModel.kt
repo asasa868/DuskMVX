@@ -14,6 +14,7 @@ package com.example.duskmvx.wanandroid.core
 import com.lzq.dusk.core.state.DuskViewModel
 import com.lzq.dusk.core.state.OfflineFirstResource
 import com.lzq.dusk.core.plugin.builtin.DuskLog
+import com.lzq.dusk.session.DuskCookieJar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -92,7 +93,7 @@ private enum class TaskPolicy {
 /** 页面任务统一使用公开控制器，网络不在构造函数内启动。 */
 class WanViewModel(
     val client: WanClient,
-    private val cookies: WanCookieJar,
+    private val cookies: DuskCookieJar,
     private val favorites: FavoriteGateway = ImmediateFavoriteGateway(client.api),
     private val flags: WanFeatureFlags = WanFeatureFlags.inMemory(),
 ) : DuskViewModel<WanState, WanEffect>(WanState(collected = client.storage.user.value.collectIds.orEmpty().toSet())) {

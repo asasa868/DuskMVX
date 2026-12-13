@@ -11,6 +11,7 @@
 package com.example.duskmvx.wanandroid.core
 
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
+import com.lzq.dusk.session.DuskCookieJar
 import com.lzq.dusk.testing.fakes.FakeKeyValueStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +63,7 @@ internal fun testStorage(store: KeyValueStore = FakeKeyValueStore()): WanStorage
 internal fun testCookies(
     store: KeyValueStore = FakeKeyValueStore(),
     now: () -> Long = System::currentTimeMillis,
-): WanCookieJar = WanCookieJar(store, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), now)
+): DuskCookieJar = DuskCookieJar(store, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), now)
 
 /** 模型装配：登录用户、内存存储与假接口。 */
 internal fun testModel(

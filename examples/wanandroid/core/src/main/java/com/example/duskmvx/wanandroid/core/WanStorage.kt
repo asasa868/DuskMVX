@@ -3,9 +3,9 @@
  * @author Lzq
  * @date : Created by Lzq on 2026/12/10
  * @version 2.0.0
- * @description: 会话容器与本地存储
+ * @description: 本地存储
  *
- * 2.0 用 DataStore 承载设置、历史与搜索，用 Tink 加密的键值存储承载会话 Cookie；
+ * 2.0 用 DataStore 承载设置、历史与搜索；加密会话容器已迁到框架的 `DuskCookieJar`，
  * 读写都走 `KeyValueStore` 契约，单元测试可直接注入内存实现，不再依赖 SharedPreferences。
  */
 package com.example.duskmvx.wanandroid.core
@@ -19,100 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
-import okhttp3.Cookie
-import okhttp3.CookieJar
-import okhttp3.HttpUrl
 import java.time.LocalTime
-import java.util.concurrent.atomic.AtomicBoolean
-
-/**
- * 会话按域、路径、名称合并，过期项不会恢复，退出时清空。
- *
- * OkHttp 的读取是同步的，因此首次读取时一次性水合到内存，写入异步落盘；
- * 存储实现由宿主注入，生产使用 Tink 加密实现，测试使用内存实现。
- */
-class WanCookieJar(
-    private val store: KeyValueStore,
-    private val scope: CoroutineScope,
-    private val now: () -> Long = System::currentTimeMillis,
-) : CookieJar {
-    @Serializable
-    private data class StoredCookie(val source: String, val value: String)
-
-    private val values = mutableListOf<Pair<String, Cookie>>()
-    private val hydrated = AtomicBoolean(false)
-    private val writeLock = Any()
-    private var lastWrite: Job? = null
-
-    /** 从持久化存储恢复会话，可重复调用。 */
-    suspend fun hydrate() {
-        val raw = runCatching { store.read(KEY_COOKIES) }.getOrNull() ?: return
-        val stored = runCatching {
-            WanJson.decodeFromString(ListSerializer(StoredCookie.serializer()), raw)
-        }.getOrDefault(emptyList())
-        synchronized(this) {
-            stored.forEach { item ->
-                val url = runCatching { HttpUrl.Builder().scheme("https").host(item.source).build() }.getOrNull()
-                if (url != null) {
-                    Cookie.parse(url, item.value)?.takeIf { it.expiresAt > now() }?.let { values += item.source to it }
-                }
-            }
-        }
-    }
-
-    /** 保存服务器返回的会话，同时移除同键旧值及已过期值。 */
-    @Synchronized
-    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        ensureHydrated()
-        cookies.forEach { cookie ->
-            values.removeAll { (_, old) -> old.name == cookie.name && old.domain == cookie.domain && old.path == cookie.path }
-            if (cookie.expiresAt > now()) values += url.host to cookie
-        }
-        persist()
-    }
-
-    /** 仅向匹配地址发送有效凭据，防止跨域泄露。 */
-    @Synchronized
-    override fun loadForRequest(url: HttpUrl): List<Cookie> {
-        ensureHydrated()
-        values.removeAll { it.second.expiresAt <= now() }
-        return values.map { it.second }.filter { it.matches(url) }
-    }
-
-    /** 退出登录后立即清空内存会话，异步写入磁盘。 */
-    @Synchronized
-    fun clear() {
-        values.clear()
-        persist()
-    }
-
-    /** 等待挂起的写入完成，供关闭前与单元测试使用。 */
-    suspend fun flush() {
-        val job = synchronized(writeLock) { lastWrite }
-        job?.join()
-    }
-
-    private fun ensureHydrated() {
-        if (hydrated.compareAndSet(false, true)) runBlocking { hydrate() }
-    }
-
-    private fun persist() {
-        val payload = values.map { (source, cookie) -> StoredCookie(source, cookie.toString()) }
-        val text = WanJson.encodeToString(ListSerializer(StoredCookie.serializer()), payload)
-        synchronized(writeLock) {
-            val previous = lastWrite
-            lastWrite = scope.launch {
-                previous?.join()
-                store.write(KEY_COOKIES, text)
-            }
-        }
-    }
-
-    private companion object {
-        /** 加密存储中的会话键。 */
-        const val KEY_COOKIES = "session-cookies"
-    }
-}
 
 /** 界面设置始终保存完整快照，重建后恢复相同效果。 */
 @Serializable

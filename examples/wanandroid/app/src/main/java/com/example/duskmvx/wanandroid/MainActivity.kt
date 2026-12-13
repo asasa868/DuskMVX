@@ -22,13 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.duskmvx.wanandroid.core.WanCookieJar
 import com.example.duskmvx.wanandroid.core.WanClient
 import com.example.duskmvx.wanandroid.core.WanViewModel
 import com.example.duskmvx.wanandroid.core.ui.WanTheme
 import com.lzq.dusk.Dusk
 import com.lzq.dusk.compose.activity.DuskComposeActivity
 import com.lzq.dusk.find
+import com.lzq.dusk.session.DuskCookieJar
 
 /** 暮光阅读首页。 */
 class MainActivity : DuskComposeActivity() {
@@ -46,7 +46,7 @@ class MainActivity : DuskComposeActivity() {
         val factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                return WanViewModel(Dusk.find<WanClient>(), Dusk.find<WanCookieJar>(), app.favoriteGateway, app.featureFlags) as T
+                return WanViewModel(Dusk.find<WanClient>(), Dusk.find<DuskCookieJar>(), app.favoriteGateway, app.featureFlags) as T
             }
         }
         model = ViewModelProvider(this, factory)[WanViewModel::class.java]
