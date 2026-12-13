@@ -11,6 +11,8 @@
  */
 package com.lzq.dusk.network.http
 
+import com.lzq.dusk.network.failover.DuskFailoverCallFactory
+import com.lzq.dusk.network.failover.DuskFailoverPolicy
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -32,6 +34,19 @@ class DuskNetwork internal constructor(
     }
 
     private val retrofitLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) { buildRetrofit() }
+
+    /**
+     * Retrofit 与信封请求共用的调用工厂。
+     *
+     * 配置容灾时用 [DuskFailoverCallFactory] 包装客户端，且只创建一次以复用熔断状态；
+     * 未配置时直接返回客户端，保持原有行为。
+     */
+    private val callFactoryLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        options.failover?.let { DuskFailoverCallFactory(client, it) } ?: client
+    }
+
+    private val callFactory: okhttp3.Call.Factory
+        get() = callFactoryLazy.value
 
     /** 当前使用的 OkHttp 客户端，首次读取时才创建。 */
     val client: OkHttpClient
@@ -59,7 +74,7 @@ class DuskNetwork internal constructor(
         dataSerializer: KSerializer<T>,
         successCodes: Set<Int> = options.successCodes,
     ): DuskHttpResult<T> = DuskHttpResults.execute(
-        callFactory = client,
+        callFactory = callFactory,
         request = request,
         dataSerializer = dataSerializer,
         successCodes = successCodes,
@@ -76,6 +91,7 @@ class DuskNetwork internal constructor(
         logLevel(options.logLevel)
         options.clientProvider?.let { withClient(it) }
         options.cookieJar?.let { cookieJar(it) }
+        options.failover?.let { failover(it) }
         options.interceptors.forEach { addInterceptor(it) }
         options.retrofitFactory?.let { retrofitFactory(it) }
         ioDispatcher(options.ioDispatcher)
@@ -101,10 +117,11 @@ class DuskNetwork internal constructor(
     private fun buildRetrofit(): Retrofit {
         require(options.baseUrl.isNotEmpty()) { "调用 Retrofit 服务前必须配置非空基础地址" }
         val normalized = if (options.baseUrl.endsWith('/')) options.baseUrl else options.baseUrl + "/"
+        // 自定义 Retrofit 工厂会自行创建 Retrofit，容灾包装需由宿主在该工厂内部接入。
         options.retrofitFactory?.let { return it(client, normalized) }
         return Retrofit.Builder()
             .baseUrl(normalized)
-            .client(client)
+            .callFactory(callFactory)
             .addConverterFactory(DEFAULT_JSON.asConverterFactory("application/json".toMediaType()))
             .build()
     }
@@ -116,6 +133,7 @@ class DuskNetwork internal constructor(
         private var logLevel: DuskNetworkLogLevel = DuskNetworkLogLevel.NONE
         private var clientProvider: (() -> OkHttpClient)? = null
         private var cookieJar: CookieJar? = null
+        private var failover: DuskFailoverPolicy? = null
         private val interceptors = mutableListOf<okhttp3.Interceptor>()
         private var retrofitFactory: ((OkHttpClient, String) -> Retrofit)? = null
         private var ioDispatcher = kotlinx.coroutines.Dispatchers.IO
@@ -144,6 +162,14 @@ class DuskNetwork internal constructor(
 
         /** 设置持久化 Cookie 容器，只作用于框架自建客户端。 */
         fun cookieJar(value: CookieJar): Builder = apply { cookieJar = value }
+
+        /**
+         * 设置域名容灾策略。
+         *
+         * 容灾包装在 Call 层，[withClient] 复用的宿主客户端同样生效；但 Cookie 按真实请求地址匹配，
+         * 主备域名不同时不会互相携带 Cookie，需要会话的接口应由宿主显式携带会话请求头。
+         */
+        fun failover(value: DuskFailoverPolicy): Builder = apply { failover = value }
 
         /** 追加一个拦截器。 */
         fun addInterceptor(interceptor: okhttp3.Interceptor): Builder = apply { interceptors += interceptor }
@@ -178,6 +204,7 @@ class DuskNetwork internal constructor(
                 allowNullData = allowNullData,
             )
             frozen.cookieJar = cookieJar
+            frozen.failover = failover
             return DuskNetwork(frozen)
         }
     }

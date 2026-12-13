@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.network.http
 
+import com.lzq.dusk.network.failover.DuskFailoverPolicy
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlin.time.Duration
@@ -81,6 +82,15 @@ class DuskNetworkOptions(
      * 由 [DuskNetwork.Builder] 在冻结阶段写入一次，运行期不再修改。
      */
     var cookieJar: CookieJar? = null
+        internal set
+
+    /**
+     * 域名容灾策略；为空表示所有请求只走基础地址。
+     *
+     * 同样作为独立属性而不是构造参数，保持既有构造器签名不变（二进制兼容）；
+     * 由 [DuskNetwork.Builder] 在冻结阶段写入一次，运行期不再修改。
+     */
+    var failover: DuskFailoverPolicy? = null
         internal set
 
     init {

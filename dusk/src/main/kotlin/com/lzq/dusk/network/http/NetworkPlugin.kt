@@ -13,6 +13,7 @@ package com.lzq.dusk.network.http
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.DuskPlugin
 import com.lzq.dusk.core.plugin.DuskPluginContext
+import com.lzq.dusk.network.failover.DuskFailoverPolicy
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import okhttp3.CookieJar
@@ -55,6 +56,9 @@ class NetworkConfig {
     /** 持久化 Cookie 容器，只作用于框架自建客户端；复用宿主客户端时由宿主自行配置。 */
     var cookieJar: CookieJar? = null
 
+    /** 域名容灾策略，由网络插件在构建客户端时冻结。 */
+    var failover: DuskFailoverPolicy? = null
+
     /** 统一错误回调，仅接收非成功结果。 */
     var errorHandler: ((DuskHttpResult<*>) -> Unit)? = null
 
@@ -73,6 +77,7 @@ class NetworkConfig {
             allowNullData = allowNullData,
         )
         frozen.cookieJar = cookieJar
+        frozen.failover = failover
         return frozen
     }
 }
