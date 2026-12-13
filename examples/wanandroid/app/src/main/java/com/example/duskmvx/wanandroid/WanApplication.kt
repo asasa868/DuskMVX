@@ -29,6 +29,7 @@ import com.lzq.dusk.DuskApplication
 import com.lzq.dusk.core.plugin.builtin.CorePlugin
 import com.lzq.dusk.core.plugin.builtin.CrashPlugin
 import com.lzq.dusk.core.plugin.DuskConfiguration
+import com.lzq.dusk.core.state.FeatureFlags
 import com.lzq.dusk.core.plugin.builtin.LogLevel
 import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
 import com.lzq.dusk.factory
@@ -149,6 +150,8 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
         collectionIds = FavoriteCollectionIds(plain, appScope)
         favoriteGateway = DuskFavoriteGateway(plain, appScope, DuskWork::enqueueOperation, collectionIds)
         featureFlags = WanFeatureFlags.create(plain)
+        // 登记到依赖容器，调试面板才能读取并写入功能开关覆盖。
+        Dusk.put(FeatureFlags::class, featureFlags.delegate)
         registerFavoriteHandler()
         // 启动时一次性水合，保证首屏读取到的就是上次退出前的快照。
         runBlocking(Dispatchers.IO) {

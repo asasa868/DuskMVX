@@ -23,6 +23,9 @@ import kotlinx.coroutines.flow.StateFlow
  * @param flags 框架开关中心。
  */
 class WanFeatureFlags(private val flags: FeatureFlags) {
+    /** 框架开关中心，宿登记到 DI 后由调试面板写入覆盖。 */
+    val delegate: FeatureFlags get() = flags
+
     /** 当前生效的开关快照。 */
     val values: StateFlow<Map<String, String>> get() = flags.values
 

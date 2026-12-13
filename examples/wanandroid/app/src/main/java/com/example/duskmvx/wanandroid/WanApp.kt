@@ -33,6 +33,7 @@ import androidx.navigation.compose.*
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
 import com.lzq.dusk.Dusk
+import com.lzq.dusk.debug.panel.DuskDebugPanel
 import com.lzq.dusk.navigation.DuskNavigation
 import com.lzq.dusk.navigation.h5.DuskH5Destination
 import com.lzq.dusk.navigation.h5.DuskH5Route
@@ -193,6 +194,7 @@ fun WanApp(
                                 model,
                                 onOpenHelp = { WanLinks.helpUrl?.let { nav.navigate(DuskH5Route(it)) } },
                                 onOpenExternal = { nav.navigate(DuskH5Route(WanLinks.EXTERNAL_HELP_URL)) },
+                                onOpenDebugPanel = { nav.navigate(DebugPanelRoute) },
                             )
                         }
                     }
@@ -209,6 +211,7 @@ fun WanApp(
                         }
                     }
                     entry<MediaLabRoute> { SecondaryPage("媒体实验室", { nav.pop() }) { MediaLabScreen() } }
+                    entry<DebugPanelRoute> { SecondaryPage("调试面板", { nav.pop() }) { DuskDebugPanel(Modifier.fillMaxSize()) } }
                     entry<CameraLabRoute> { SecondaryPage("相机实验室", { nav.pop() }) { CameraLabScreen() } }
                     entry<DuskH5Route> { route -> DuskH5Destination(route, nav) }
                 }

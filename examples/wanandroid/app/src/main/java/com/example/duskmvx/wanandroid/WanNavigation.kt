@@ -73,6 +73,10 @@ data object AboutRoute : DuskRoute
 @Serializable
 data object MediaLabRoute : DuskRoute
 
+/** 调试面板。 */
+@Serializable
+data object DebugPanelRoute : DuskRoute
+
 /** 相机实验室。 */
 @Serializable
 data object CameraLabRoute : DuskRoute

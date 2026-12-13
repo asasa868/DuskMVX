@@ -20,6 +20,7 @@ import com.lzq.dusk.auth.model.DuskAuthResult
 import com.lzq.dusk.auth.model.DuskCredentialKind
 import com.lzq.dusk.auth.model.DuskSignInRequest
 import com.lzq.dusk.compose.media.DuskPhotoPicker
+import com.lzq.dusk.debug.DuskDebug
 import com.lzq.dusk.media.image.DuskImageCompressOptions
 import com.lzq.dusk.media.image.DuskImages
 import com.lzq.dusk.telemetry.compose.duskExposure
@@ -35,6 +36,7 @@ fun SettingsScreen(
     model: WanViewModel,
     onOpenHelp: () -> Unit = {},
     onOpenExternal: () -> Unit = {},
+    onOpenDebugPanel: () -> Unit = {},
 ) {
     val value by model.storage.settings.collectAsStateWithLifecycle()
     val context=LocalContext.current
@@ -100,6 +102,7 @@ fun SettingsScreen(
         item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){TextButton({scope.launch{authText=Dusk.auth().signIn(DuskSignInRequest(kind=DuskCredentialKind.PASSKEY,requestJson="{}")).label()}},Modifier.testTag("auth-signin")){Text("无密登录")};Text(authText,Modifier.testTag("auth-result"),style=MaterialTheme.typography.bodyMedium)}}
         item {Text("生物识别：" + biometric,Modifier.testTag("biometric-state"),style=MaterialTheme.typography.bodyMedium)}
         item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){TextButton({pickSingle.launch()},Modifier.testTag("pick-single")){Text("选择图片")};TextButton({pickMultiple.launch()},Modifier.testTag("pick-multi")){Text("选择多张")};Text("已选 " + picked,Modifier.testTag("pick-result"),style=MaterialTheme.typography.bodyMedium)}}
+        if (DuskDebug.enabled) item {MenuRow("调试面板","抓包、插件、依赖与开关覆盖",onOpenDebugPanel,Modifier.testTag(WanTestTags.SETTINGS+"debug-panel"))}
         if (WanLinks.helpUrl != null) item {MenuRow("帮助与反馈","H5 容器页，可回跳原生文章",onOpenHelp,Modifier.testTag("open-help"))}
         if (BuildConfig.DEBUG) item {MenuRow("打开站外页面","验证 H5 白名单拒绝域外地址",onOpenExternal,Modifier.testTag("open-external"))}
         item {Text("暮光阅读 · DuskMVX 2.2.0\n接口：玩安卓开放接口\nCompose、AndroidX、Coil 等组件遵循各自开源许可。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
