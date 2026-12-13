@@ -51,6 +51,16 @@ bash gradlew -p examples/wanandroid \
 
 `core` 单元测试覆盖 53 个接口契约、信封解析、存储迁移、会话过期、分页并发、进程恢复与 2.0 配方；`app/src/androidTest` 覆盖五个一级页、阅读器、账号、设置、交互、浅深色与宽屏布局。
 
+## 2.4 工程配方模块
+
+| 模块 | 作用 | 命令 |
+| --- | --- | --- |
+| `benchmark/` | Baseline Profile 生成、冷启动宏基准、MMKV / DataStore 微基准 | `:app:generateBaselineProfile`、`:benchmark:connectedNonMinifiedReleaseAndroidTest` |
+| `hilt-demo/` | 独立 app，演示 Hilt + KSP 的 `@IntoSet` 多绑定，与主 app 隔离 | `:hilt-demo:assembleDebug` |
+| `recipes/` | 定位 / 分享 / 支付 `DuskPlugin` 模板（`DEFERRED`）与崩溃上报配方 | `:recipes:assembleDebug`、`:recipes:testDebugUnitTest` |
+
+配方说明与实测数字见 [2.4 工程配方与基准](../../docs/dusk-2.4-recipes.zh-CN.md)。
+
 ## 运行边界
 
 无图模式停止列表和轮播图片请求；浏览历史和设置离线可用，账号内容需要网络会话。接口可能维护或限流，页面保留重试入口，不把业务失败伪装为空列表。调试包的明文 HTTP 只对 `127.0.0.1`/`localhost` 放行；发布包禁止明文流量。

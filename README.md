@@ -225,6 +225,7 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
+| [2.4 工程配方与基准](docs/dusk-2.4-recipes.zh-CN.md) | Baseline Profile + Macrobenchmark 模板、MMKV `KeyValueStore` 基准与 16 KB 结论、Hilt `@IntoSet` 示范、定位/分享/支付 `DEFERRED` 插件模板、Bugly/Crashlytics 与推送适配器配方（2.4 开发中） |
 | [2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md) | `DuskPlayer` 状态机/缓存/请求头/音频焦点/MediaSession/`DuskPlayerSurface`、`DuskCamera` 预览/MediaStore 拍照录像/Exif/权限/零 SDK 帧分析 SPI（2.3.2 已发布） |
 | [2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md) | 源码级不兼容说明、14 条 Media3/CameraX 新增依赖、清单合并项、回退 2.2.0 步骤与验收清单（2.3.2 已发布） |
 | [2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md) | 五大能力包拆分功能子包的 119 条类型与 6 条顶层函数 FQCN 全量对照表（2.3.2 已发布） |
