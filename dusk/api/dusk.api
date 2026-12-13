@@ -36,6 +36,7 @@ public final class com/lzq/dusk/Dusk {
 	public final fun setAppLocales (Ljava/util/List;)V
 	public final fun setLocale (Ljava/lang/String;)V
 	public final fun setThemeMode (Lcom/lzq/dusk/core/ui/DuskThemeMode;)V
+	public final fun share ()Lcom/lzq/dusk/core/share/DuskShare;
 	public final fun showLoading (Ljava/lang/String;)V
 	public static synthetic fun showLoading$default (Lcom/lzq/dusk/Dusk;Ljava/lang/String;ILjava/lang/Object;)V
 	public final fun snackbar (Ljava/lang/String;Ljava/lang/String;Lcom/lzq/dusk/core/ui/DuskSnackbarDuration;)V
@@ -1127,9 +1128,25 @@ public final class com/lzq/dusk/core/provider/DuskMediaFileProvider : androidx/c
 	public fun <init> ()V
 }
 
+public final class com/lzq/dusk/core/provider/DuskShareFileProvider : androidx/core/content/FileProvider {
+	public static final field $stable I
+	public fun <init> ()V
+}
+
 public final class com/lzq/dusk/core/provider/DuskUpdateFileProvider : androidx/core/content/FileProvider {
 	public static final field $stable I
 	public fun <init> ()V
+}
+
+public final class com/lzq/dusk/core/share/DuskShare {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/core/share/DuskShare;
+	public final fun cacheDirectory (Landroid/content/Context;)Ljava/io/File;
+	public final fun filesDirectory (Landroid/content/Context;)Ljava/io/File;
+	public final fun intent (Landroid/content/Context;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
+	public static synthetic fun intent$default (Lcom/lzq/dusk/core/share/DuskShare;Landroid/content/Context;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Landroid/content/Intent;
+	public final fun revoke (Landroid/content/Context;Ljava/util/List;)V
+	public final fun uri (Landroid/content/Context;Ljava/io/File;)Landroid/net/Uri;
 }
 
 public class com/lzq/dusk/core/state/DuskViewModel : androidx/lifecycle/ViewModel {
@@ -2434,6 +2451,45 @@ public final class com/lzq/dusk/navigation/route/DuskRouteResult$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class com/lzq/dusk/network/failover/DuskFailoverCallFactory : okhttp3/Call$Factory {
+	public static final field $stable I
+	public fun <init> (Lokhttp3/Call$Factory;Lcom/lzq/dusk/network/failover/DuskFailoverPolicy;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lokhttp3/Call$Factory;Lcom/lzq/dusk/network/failover/DuskFailoverPolicy;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun newCall (Lokhttp3/Request;)Lokhttp3/Call;
+}
+
+public final class com/lzq/dusk/network/failover/DuskFailoverFailure : java/lang/Enum {
+	public static final field CONNECT Lcom/lzq/dusk/network/failover/DuskFailoverFailure;
+	public static final field DNS Lcom/lzq/dusk/network/failover/DuskFailoverFailure;
+	public static final field TIMEOUT Lcom/lzq/dusk/network/failover/DuskFailoverFailure;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/network/failover/DuskFailoverFailure;
+	public static fun values ()[Lcom/lzq/dusk/network/failover/DuskFailoverFailure;
+}
+
+public final class com/lzq/dusk/network/failover/DuskFailoverPolicy {
+	public static final field $stable I
+	public fun <init> (Ljava/util/List;Ljava/util/Set;JJILjava/lang/String;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/Set;JJILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/Set;
+	public final fun component3 ()J
+	public final fun component4 ()J
+	public final fun component5 ()I
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (Ljava/util/List;Ljava/util/Set;JJILjava/lang/String;)Lcom/lzq/dusk/network/failover/DuskFailoverPolicy;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/network/failover/DuskFailoverPolicy;Ljava/util/List;Ljava/util/Set;JJILjava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/network/failover/DuskFailoverPolicy;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBackupBaseUrls ()Ljava/util/List;
+	public final fun getCooldownMillis ()J
+	public final fun getFailureTypes ()Ljava/util/Set;
+	public final fun getIdempotencyHeader ()Ljava/lang/String;
+	public final fun getMaxAttempts ()I
+	public final fun getProbeIntervalMillis ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/lzq/dusk/network/http/DuskEnvelope {
 	public static final field $stable I
 	public static final field Companion Lcom/lzq/dusk/network/http/DuskEnvelope$Companion;
@@ -2600,6 +2656,7 @@ public final class com/lzq/dusk/network/http/DuskNetwork$Builder {
 	public final fun build ()Lcom/lzq/dusk/network/http/DuskNetwork;
 	public final fun cookieJar (Lokhttp3/CookieJar;)Lcom/lzq/dusk/network/http/DuskNetwork$Builder;
 	public final fun envelopeFields (Lcom/lzq/dusk/network/http/DuskEnvelopeFields;)Lcom/lzq/dusk/network/http/DuskNetwork$Builder;
+	public final fun failover (Lcom/lzq/dusk/network/failover/DuskFailoverPolicy;)Lcom/lzq/dusk/network/http/DuskNetwork$Builder;
 	public final fun ioDispatcher (Lkotlinx/coroutines/CoroutineDispatcher;)Lcom/lzq/dusk/network/http/DuskNetwork$Builder;
 	public final fun logLevel (Lcom/lzq/dusk/network/http/DuskNetworkLogLevel;)Lcom/lzq/dusk/network/http/DuskNetwork$Builder;
 	public final fun retrofitFactory (Lkotlin/jvm/functions/Function2;)Lcom/lzq/dusk/network/http/DuskNetwork$Builder;
@@ -2637,6 +2694,7 @@ public final class com/lzq/dusk/network/http/DuskNetworkOptions {
 	public final fun getClientProvider ()Lkotlin/jvm/functions/Function0;
 	public final fun getCookieJar ()Lokhttp3/CookieJar;
 	public final fun getEnvelopeFields ()Lcom/lzq/dusk/network/http/DuskEnvelopeFields;
+	public final fun getFailover ()Lcom/lzq/dusk/network/failover/DuskFailoverPolicy;
 	public final fun getInterceptors ()Ljava/util/List;
 	public final fun getIoDispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
 	public final fun getLogLevel ()Lcom/lzq/dusk/network/http/DuskNetworkLogLevel;
@@ -2716,6 +2774,7 @@ public final class com/lzq/dusk/network/http/NetworkConfig {
 	public final fun getCookieJar ()Lokhttp3/CookieJar;
 	public final fun getEnvelopeFields ()Lcom/lzq/dusk/network/http/DuskEnvelopeFields;
 	public final fun getErrorHandler ()Lkotlin/jvm/functions/Function1;
+	public final fun getFailover ()Lcom/lzq/dusk/network/failover/DuskFailoverPolicy;
 	public final fun getInterceptors ()Ljava/util/List;
 	public final fun getIoDispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
 	public final fun getLogLevel ()Lcom/lzq/dusk/network/http/DuskNetworkLogLevel;
@@ -2728,6 +2787,7 @@ public final class com/lzq/dusk/network/http/NetworkConfig {
 	public final fun setCookieJar (Lokhttp3/CookieJar;)V
 	public final fun setEnvelopeFields (Lcom/lzq/dusk/network/http/DuskEnvelopeFields;)V
 	public final fun setErrorHandler (Lkotlin/jvm/functions/Function1;)V
+	public final fun setFailover (Lcom/lzq/dusk/network/failover/DuskFailoverPolicy;)V
 	public final fun setInterceptors (Ljava/util/List;)V
 	public final fun setIoDispatcher (Lkotlinx/coroutines/CoroutineDispatcher;)V
 	public final fun setLogLevel (Lcom/lzq/dusk/network/http/DuskNetworkLogLevel;)V

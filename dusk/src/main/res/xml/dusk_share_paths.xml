@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    通用文件分享的暴露范围，只允许应用内部缓存与私有文件目录下的 share 子目录。
+    不要在这里追加其它目录：任何被暴露的文件都可能被外部应用读取。
+-->
+<paths>
+    <cache-path name="dusk_share_cache" path="share/" />
+    <files-path name="dusk_share_files" path="share/" />
+</paths>

@@ -89,5 +89,19 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/dusk_update_paths" />
         </provider>
+
+        <!--
+            通用文件分享把宿主暂存的文本、图片等文件以 content:// 交给其它应用；
+            路径表只包含 cache/share 与 files/share，与媒体、更新两套 Provider 互不影响。
+        -->
+        <provider
+            android:name="com.lzq.dusk.core.provider.DuskShareFileProvider"
+            android:authorities="${applicationId}.dusk.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/dusk_share_paths" />
+        </provider>
     </application>
 </manifest>

@@ -18,6 +18,7 @@ import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.di.DuskDI
 import com.lzq.dusk.core.notification.DuskNotificationChannels
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
+import com.lzq.dusk.core.share.DuskShare
 import com.lzq.dusk.core.system.DuskActivityContract
 import com.lzq.dusk.core.ui.DuskSnackbarDuration
 import com.lzq.dusk.core.ui.DuskThemeMode
@@ -168,6 +169,9 @@ object Dusk {
 
     /** 通知能力入口：渠道与分组管理。 */
     fun notifications(): DuskNotificationChannels = DuskNotificationChannels
+
+    /** 通用文件分享入口：只允许分享应用内部 `share` 目录中的文件。 */
+    fun share(): DuskShare = DuskShare
 
     /** 相机能力入口：取景、拍照与录像。 */
     fun camera(): DuskCameraProvider = DuskCameraProvider
