@@ -30,7 +30,15 @@ class DuskNetwork internal constructor(
 ) {
     private val clientLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         onClientInitialized?.invoke()
-        options.clientProvider?.invoke() ?: buildClient()
+        when (val provided = options.clientProvider?.invoke()) {
+            null -> buildClient()
+            // 宿主客户端不可变：调试抓包只在副本上追加拦截器，不改变调用方持有的实例。
+            else -> if (DuskNetworkDebugHooks.observer != null) {
+                provided.newBuilder().addInterceptor(DuskNetworkDebugInterceptor()).build()
+            } else {
+                provided
+            }
+        }
     }
 
     private val retrofitLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) { buildRetrofit() }
