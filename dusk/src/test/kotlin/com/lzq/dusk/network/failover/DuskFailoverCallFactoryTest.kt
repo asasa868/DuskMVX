@@ -165,16 +165,22 @@ class DuskFailoverCallFactoryTest {
 
     @Test
     fun tlsFailureDoesNotSwitch() {
-        val primary = MockWebServer().apply { start() }
+        // 用只接受后立即关闭的裸 socket 构造确定性的 TLS 失败，避免 MockWebServer 对 TLS 握手静默挂起直到读超时。
+        val socket = ServerSocket(0)
+        val closer = Thread { runCatching { socket.accept().close() } }.apply {
+            isDaemon = true
+            start()
+        }
         try {
             val factory = DuskFailoverCallFactory(client(), policy(backup)) { 1_000_000L }
 
             assertThrows(IOException::class.java) {
-                factory.newCall(Request.Builder().url("https://127.0.0.1:${primary.port}/v1/items").build()).execute()
+                factory.newCall(Request.Builder().url("https://127.0.0.1:${socket.localPort}/v1/items").build()).execute()
             }
             assertEquals("TLS/证书失败不得切换到备用地址", 0, backup.requestCount)
         } finally {
-            primary.shutdown()
+            socket.close()
+            closer.interrupt()
         }
     }
 
