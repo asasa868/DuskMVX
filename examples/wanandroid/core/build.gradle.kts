@@ -35,8 +35,30 @@ tasks.register("verifyPublishedCoordinate") {
     doLast {
         val reports = layout.buildDirectory.dir("reports/identity").get().asFile.apply { mkdirs() }
         val localMode = duskPublicCoordinate.isBlank()
-        rootProject.subprojects.forEach { module ->
-            listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").forEach { name ->
+        // 只校验真正声明了 Dusk 单坐标的模块：示例工程里的 hilt-demo 等模块刻意不依赖 Dusk，
+        // 没有可校验的依赖身份；工程依赖（app -> core）要递归跟进，避免漏检间接使用者。
+        fun usesDusk(project: org.gradle.api.Project, seen: MutableSet<String> = mutableSetOf()): Boolean {
+            if (!seen.add(project.path)) return false
+            val dependencies = project.configurations.flatMap { it.dependencies }
+            val declared = dependencies.any { dependency ->
+                (dependency.group == "io.github.asasa868" && dependency.name == "dusk-local") ||
+                    (dependency.group == "com.github.asasa868" && dependency.name == "DuskMVX")
+            }
+            if (declared) return true
+            return dependencies
+                .filterIsInstance<org.gradle.api.artifacts.ProjectDependency>()
+                .any { dependency -> usesDusk(rootProject.project(dependency.path), seen) }
+        }
+        rootProject.subprojects.filter(::usesDusk).forEach { module ->
+            // com.android.test 模块（benchmark）只有基准变体的运行时配置，不存在 debug/release；
+            // 按实际存在的主变体 RuntimeClasspath 逐个校验，既不漏检也不假设配置名。
+            val runtimeClasspaths = module.configurations.names
+                .filter { it.endsWith("RuntimeClasspath") && !it.contains("AndroidTest") && !it.contains("UnitTest") }
+                .sorted()
+            check(runtimeClasspaths.isNotEmpty()) {
+                "模块 ${module.name} 没有任何主变体 RuntimeClasspath 配置，无法校验依赖身份"
+            }
+            runtimeClasspaths.forEach { name ->
                 // allComponents 对未解析的依赖不抛错，只会少一个组件，所以两种模式都要自己断言解析结果。
                 val components = module.configurations.getByName(name).incoming.resolutionResult.allComponents
                 val publishedArchives = components
