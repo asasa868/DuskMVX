@@ -4,6 +4,8 @@ plugins {
     id("androidx.baselineprofile")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    // 2.4 本地数据演示：示例自己的 Room 库用 KSP 编译，处理器只进本模块。
+    id("com.google.devtools.ksp")
 }
 android {
     namespace = "com.example.duskmvx.wanandroid"
@@ -20,6 +22,8 @@ android {
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "consumer-rules.pro")
     } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    // Robolectric 单测需要读取示例资源；Room 与调试面板用例都在 JVM 内完成。
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
 dependencies {
     // 消费端声明 Profile 生产模块；缺这一条时 generateBaselineProfile 只会空跑。
@@ -40,6 +44,10 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
     implementation("androidx.browser:browser:1.10.0")
     implementation("androidx.webkit:webkit:1.18.0")
+    // Room 只出现在示例模块，版本与仓库 gradle/libs.versions.toml 的 androidx-room 保持一致。
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("org.junit.jupiter:junit-jupiter-api:5.13.4")

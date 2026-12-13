@@ -1,8 +1,6 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.example.duskmvx.wanandroid
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -15,17 +13,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import com.example.duskmvx.wanandroid.data.WanDemoLocalData
 import com.lzq.dusk.Dusk
 import com.lzq.dusk.auth.model.DuskAuthResult
 import com.lzq.dusk.auth.model.DuskCredentialKind
 import com.lzq.dusk.auth.model.DuskSignInRequest
 import com.lzq.dusk.compose.media.DuskPhotoPicker
+import com.lzq.dusk.core.share.DuskShare
 import com.lzq.dusk.debug.DuskDebug
 import com.lzq.dusk.media.image.DuskImageCompressOptions
 import com.lzq.dusk.media.image.DuskImages
 import com.lzq.dusk.telemetry.compose.duskExposure
 import java.io.File
-import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,9 +53,14 @@ fun SettingsScreen(
     var pushStatus by remember { mutableStateOf("未注册") }
     var imageResult by remember { mutableStateOf("未开始") }
     val scope = rememberCoroutineScope()
+    val app = remember { context.applicationContext as WanApplication }
+    var sessionCount by remember { mutableIntStateOf(SessionDemo.count(app.cookies)) }
+    var roomRows by remember { mutableIntStateOf(0) }
+    var shareStatus by remember { mutableStateOf("未开始") }
     val pickSingle = DuskPhotoPicker.rememberLauncher(maxItems = 1) { picked = it.size }
     val pickMultiple = DuskPhotoPicker.rememberLauncher(maxItems = 3) { picked = it.size }
     LaunchedEffect(Unit) { biometric = Dusk.biometric().canAuthenticate().name }
+    LaunchedEffect(Unit) { sessionCount = SessionDemo.count(app.cookies); roomRows = withContext(Dispatchers.IO) { app.demoDatabase.readingNotes().count() } }
     LaunchedEffect(revision){cache=withContext(Dispatchers.IO){context.cacheDir.walkTopDown().filter{it.isFile}.sumOf{it.length()}}}
     fun hour(minutes:Int)="%02d:%02d".format(minutes/60,minutes%60)
     LazyColumn(Modifier.fillMaxSize().testTag("settings-list"),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -73,7 +77,7 @@ fun SettingsScreen(
         item {SettingSwitch("首页显示置顶","收起的置顶分组仍可随时展开",value.showTop,"top"){enabled->model.storage.updateSettings{it.copy(showTop=enabled)}}}
         item {Text("正文字号 "+value.textZoom+"%");Slider(value.textZoom.toFloat(),{zoom->model.storage.previewTextZoom(zoom.toInt())},onValueChangeFinished={model.storage.persistSettings()},valueRange=100f..145f,steps=8,modifier=Modifier.testTag(WanTestTags.SETTINGS+"zoom"))}
         item {MenuRow("清除缓存","当前占用 "+(cache/1024)+" KB",{model.action{withContext(Dispatchers.IO){check(cleanInternalCache(context)){ "缓存清理失败，请重试" }};revision++;model.notice("缓存已清除")}},Modifier.testTag(WanTestTags.SETTINGS+"cache"))}
-        item {HorizontalDivider();Text("平台能力示例",style=MaterialTheme.typography.titleMedium);Text("导航、认证、选图与逐应用语言均来自 DuskMVX 2.2.0。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+        item {HorizontalDivider();Text("平台能力示例",style=MaterialTheme.typography.titleMedium);Text("导航、认证、选图、图片与逐应用语言均来自 DuskMVX 2.4.0。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         // 埋点默认 DEFERRED 且同意关闭：开关打开后事件与曝光才真正进入 Sink。
         item {Box(Modifier.duskExposure("settings.telemetry")){SettingSwitch("埋点同意","同意前不发送事件与掉帧数据",consent,"telemetry-consent"){Dusk.telemetry().setConsent(it)}}}
         item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){TextButton({Dusk.telemetry().track("demo.settings.tap",mapOf("source" to "settings"))},Modifier.testTag(WanTestTags.SETTINGS+"telemetry-send")){Text("发送测试埋点")};Text("事件 "+telemetryEvents.size,Modifier.testTag(WanTestTags.SETTINGS+"telemetry-count"),style=MaterialTheme.typography.bodyMedium)}}
@@ -82,18 +86,26 @@ fun SettingsScreen(
             scope.launch {
                 imageResult = runCatching {
                     withContext(Dispatchers.IO) {
-                        val source = File(context.cacheDir, "image-demo.jpg")
-                        val bitmap = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888)
-                        Canvas(bitmap).drawColor(0xFF3366CC.toInt())
-                        FileOutputStream(source).use { output -> bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output) }
-                        bitmap.recycle()
+                        val source = WanImageDemo.createDemoImage(context)
                         val output = DuskImages.compress(context, Uri.fromFile(source), DuskImageCompressOptions(maxDimension = 200))
                         val compressed = File(requireNotNull(output.path))
                         "压缩完成 " + source.length() / 1024 + "KB -> " + compressed.length() / 1024 + "KB"
                     }
                 }.getOrElse { "压缩失败：" + it.message }
             }
-        },Modifier.testTag(WanTestTags.SETTINGS+"image-compress")){Text("图片压缩示例")};Text(imageResult,Modifier.testTag(WanTestTags.SETTINGS+"image-compress-result"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
+        },Modifier.testTag(WanTestTags.SETTINGS+"image-compress")){Text("图片压缩示例")};TextButton({
+            scope.launch {
+                imageResult = runCatching {
+                    withContext(Dispatchers.IO) {
+                        WanImageDemo.formatExif(DuskImages.readExif(context, Uri.fromFile(WanImageDemo.createDemoImage(context))))
+                    }
+                }.getOrElse { "EXIF 读取失败：" + it.message }
+            }
+        },Modifier.testTag(WanTestTags.SETTINGS+"image-exif")){Text("读取 EXIF")};Text(imageResult,Modifier.testTag(WanTestTags.SETTINGS+"image-compress-result"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
+        item {HorizontalDivider();Text("2.4 运行时能力",style=MaterialTheme.typography.titleMedium);Text("加密会话、本地数据面板、通用文件分享与图片 EXIF 均来自 DuskMVX 2.4.0。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+        item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){TextButton({SessionDemo.seed(app.cookies);sessionCount=SessionDemo.count(app.cookies)},Modifier.testTag(WanTestTags.SETTINGS+"session-seed")){Text("写入示例 Cookie")};TextButton({SessionDemo.clear(app.cookies);sessionCount=0},Modifier.testTag(WanTestTags.SETTINGS+"session-clear")){Text("清空会话")};Text("会话 "+sessionCount+" 条",Modifier.testTag(WanTestTags.SETTINGS+"session-count"),style=MaterialTheme.typography.bodyMedium)}}
+        item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){TextButton({scope.launch{roomRows=withContext(Dispatchers.IO){WanDemoLocalData.append(app.demoDatabase)}}},Modifier.testTag(WanTestTags.SETTINGS+"room-append")){Text("写入示例行")};Text("本地数据：wanandroid / "+roomRows+" 行",Modifier.testTag(WanTestTags.SETTINGS+"room-count"),style=MaterialTheme.typography.bodyMedium)}}
+        item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){TextButton({shareStatus=runCatching{val directory=DuskShare.cacheDirectory(context).apply{mkdirs()};val file=File(directory,"dusk-share-demo.txt").apply{writeText("暮光阅读 2.4 分享示例")};context.startActivity(DuskShare.intent(context,listOf(file),"text/plain","分享暮光示例"));"已打开分享面板"}.getOrElse{"分享失败："+it.message}},Modifier.testTag(WanTestTags.SETTINGS+"share-file")){Text("分享示例文件")};Text(shareStatus,Modifier.testTag(WanTestTags.SETTINGS+"share-state"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
         item {HorizontalDivider();Text("推送演示",style=MaterialTheme.typography.titleMedium);Text("厂商无关通道：注册后发透传消息，点击 dusk://article/3 直达文章页。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){TextButton({pushStatus=runCatching{PushDemo.register()}.fold({"已注册"},{"不可用"})},Modifier.testTag(WanTestTags.SETTINGS+"push-register")){Text("注册通道")};TextButton({pushStatus=runCatching{PushDemo.unregister()}.fold({"已注销"},{"不可用"})},Modifier.testTag(WanTestTags.SETTINGS+"push-unregister")){Text("注销")};Text(pushStatus,Modifier.testTag(WanTestTags.SETTINGS+"push-state"),style=MaterialTheme.typography.bodyMedium)}}
         item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){TextButton({PushDemo.sendMessage()},Modifier.testTag(WanTestTags.SETTINGS+"push-send")){Text("发透传消息")};TextButton({PushDemo.sendClick(3)},Modifier.testTag(WanTestTags.SETTINGS+"push-click")){Text("模拟点击")};Text("消息 "+pushMessages.size+" / 点击 "+pushClicks.size,Modifier.testTag(WanTestTags.SETTINGS+"push-events"),style=MaterialTheme.typography.bodyMedium)}}
@@ -105,7 +117,7 @@ fun SettingsScreen(
         if (DuskDebug.enabled) item {MenuRow("调试面板","抓包、插件、依赖与开关覆盖",onOpenDebugPanel,Modifier.testTag(WanTestTags.SETTINGS+"debug-panel"))}
         if (WanLinks.helpUrl != null) item {MenuRow("帮助与反馈","H5 容器页，可回跳原生文章",onOpenHelp,Modifier.testTag("open-help"))}
         if (BuildConfig.DEBUG) item {MenuRow("打开站外页面","验证 H5 白名单拒绝域外地址",onOpenExternal,Modifier.testTag("open-external"))}
-        item {Text("暮光阅读 · DuskMVX 2.2.0\n接口：玩安卓开放接口\nCompose、AndroidX、Coil 等组件遵循各自开源许可。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+        item {Text("暮光阅读 · DuskMVX 2.4.0\n接口：玩安卓开放接口\nCompose、AndroidX、Coil 等组件遵循各自开源许可。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     }
     time?.let {field->val minute=if(field=="start")value.nightStart else value.nightEnd;val picker=rememberTimePickerState(minute/60,minute%60,true)
         VibrantTimePickerDialog({time=null},confirmButton={TextButton({val next=picker.hour*60+picker.minute;model.storage.updateSettings{if(field=="start")it.copy(nightStart=next)else it.copy(nightEnd=next)};time=null}){Text("确定")}},dismissButton={TextButton({time=null}){Text("取消")}}){TimePicker(picker)}

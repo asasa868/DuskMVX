@@ -24,6 +24,8 @@ import com.example.duskmvx.wanandroid.core.WanGateway
 import com.example.duskmvx.wanandroid.core.WanRepository
 import com.example.duskmvx.wanandroid.core.WanStorage
 import com.example.duskmvx.wanandroid.core.safeWebUrl
+import com.example.duskmvx.wanandroid.data.WanDemoDatabase
+import com.example.duskmvx.wanandroid.data.WanDemoLocalData
 import com.lzq.dusk.Dusk
 import com.lzq.dusk.DuskApplication
 import com.lzq.dusk.core.plugin.builtin.CorePlugin
@@ -76,6 +78,10 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
 
     /** 功能开关：离线阅读默认开启，设置页开关以调试覆盖生效。 */
     lateinit var featureFlags: WanFeatureFlags
+        private set
+
+    /** 本地 Room 演示库：启动即登记，调试面板「本地数据」据此展示表与行。 */
+    lateinit var demoDatabase: WanDemoDatabase
         private set
 
     /** 站外收藏返回的记录编号，跨进程保留以支持取消收藏。 */
@@ -146,17 +152,27 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
         PushDemo.start()
         val plain = DuskStorageRuntime.keyValueStore(this)
         storage = WanStorage(plain, appScope)
+        // region snippet:sample.cookie-create
         cookies = DuskSession.encrypted(this, appScope)
+        // endregion
         collectionIds = FavoriteCollectionIds(plain, appScope)
         favoriteGateway = DuskFavoriteGateway(plain, appScope, DuskWork::enqueueOperation, collectionIds)
         featureFlags = WanFeatureFlags.create(plain)
+        // region snippet:sample.room-register
+        // 2.4 本地数据：打开示例 Room 库并登记，随后异步写入示例行。
+        demoDatabase = WanDemoLocalData.open(this)
+        WanDemoLocalData.register(demoDatabase)
+        appScope.launch { WanDemoLocalData.seed(demoDatabase) }
+        // endregion
         // 登记到依赖容器，调试面板才能读取并写入功能开关覆盖。
         Dusk.put(FeatureFlags::class, featureFlags.delegate)
         registerFavoriteHandler()
         // 启动时一次性水合，保证首屏读取到的就是上次退出前的快照。
         runBlocking(Dispatchers.IO) {
             storage.hydrate()
+            // region snippet:sample.cookie-hydrate
             cookies.hydrate()
+            // endregion
             collectionIds.hydrate()
             favoriteGateway.hydrate()
         }
