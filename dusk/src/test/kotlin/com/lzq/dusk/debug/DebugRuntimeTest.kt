@@ -24,6 +24,7 @@ import com.lzq.dusk.network.http.DuskNetworkOptions
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -128,6 +129,26 @@ class DebugRuntimeTest {
         assertEquals("yes", record.responseHeaders["X-Response"])
         assertTrue(record.bodyPreview.orEmpty().contains("\"id\":2"))
         assertTrue(record.durationMillis >= 0)
+    }
+
+    @Test
+    fun captureWorksWithHostProvidedClient() = runBlocking {
+        val hostClient = OkHttpClient()
+        DuskNetworkRuntime.install(
+            DuskNetworkOptions(baseUrl = server.url("/").toString(), clientProvider = { hostClient }),
+            null,
+        )
+        installDebug(isDebug = true)
+        server.enqueue(jsonResponse(4, "host"))
+
+        DuskNetworkRuntime.network().execute(
+            request = Request.Builder().url(server.url("/v1/items").toString()).build(),
+            dataSerializer = DebugPayload.serializer(),
+        )
+
+        val record = DuskDebug.records().value.single()
+        assertEquals(200, record.statusCode)
+        assertTrue("宿主客户端也必须在调试构建下被抓包", record.bodyPreview.orEmpty().contains("\"id\":4"))
     }
 
     @Test
