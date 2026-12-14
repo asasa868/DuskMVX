@@ -96,6 +96,11 @@ dependencies {
     compileOnly(libs.ui.tooling.preview)
     debugImplementation(libs.androidx.ui.tooling)
     testImplementation(libs.junit4)
+    // 组件行为只能在组合中验证；以下依赖只进入测试与 debug 变体，不改变发布 POM。
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.ui.test.junit4)
+    debugImplementation(libs.ui.test.manifest)
 }
 
 val publishVersion = providers.gradleProperty("PUBLISH_VERSION").get()
