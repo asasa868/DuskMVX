@@ -116,11 +116,14 @@ class ForwardingTest(unittest.TestCase):
             member.type = self.archive_type
             member.size = len(payload) if member.isfile() else 0
             archive.addfile(member, io.BytesIO(payload) if member.isfile() else None)
-            if self.archive_member == "dusk/api/dusk.api":
-                directory = tarfile.TarInfo("dusk/api")
+            api_baselines = {"dusk/api/dusk.api": ("dusk", "dusk.api"),
+                             "dusk-ui/api/dusk-ui.api": ("dusk-ui", "dusk-ui.api")}
+            if self.archive_member in api_baselines:
+                module, baseline = api_baselines[self.archive_member]
+                directory = tarfile.TarInfo(module + "/api")
                 directory.type = tarfile.DIRTYPE
                 archive.addfile(directory)
-                extracted = tarfile.TarInfo("dusk/build/abi/generated/dusk.api")
+                extracted = tarfile.TarInfo(module + "/build/abi/generated/" + baseline)
                 extracted.size = len(payload)
                 archive.addfile(extracted, io.BytesIO(payload))
         return 0
@@ -293,6 +296,40 @@ class ForwardingTest(unittest.TestCase):
                 self.archive_member = path
                 self.assertEqual(0, self.invoke([":dusk:verifyCandidate"]))
                 self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
+
+    def test_dusk_ui_artifacts_and_api_baseline_are_returned(self):
+        for path in ("dusk-ui/build/reports/result.txt", "dusk-ui/api/dusk-ui.api"):
+            with self.subTest(path=path):
+                self.archive_member = path
+                self.assertEqual(0, self.invoke([":dusk-ui:verifyCandidate"]))
+                self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
+
+    def test_ui_api_update_promotes_only_verified_remote_baseline(self):
+        self.archive_member = "dusk-ui/api/dusk-ui.api"
+        self.assertEqual(0, self.invoke([":dusk-ui:duskApiUpdate"]))
+        self.assertEqual(b"result", (self.root / "dusk-ui/api/dusk-ui.api").read_bytes())
+
+    def test_missing_remote_ui_api_never_overwrites_existing_baseline(self):
+        baseline = self.root / "dusk-ui/api/dusk-ui.api"
+        baseline.parent.mkdir(parents=True)
+        baseline.write_bytes(b"existing ui baseline")
+        with self.assertRaises(ValueError):
+            self.invoke([":dusk-ui:duskApiUpdate"])
+        self.assertEqual(b"existing ui baseline", baseline.read_bytes())
+
+    def test_consumer_2_5_report_paths_are_returned(self):
+        for path in ("scripts/fixtures/consumer-2.5/build/reports/result.txt",
+                     "scripts/fixtures/consumer-2.5/build/test-results/result.xml"):
+            with self.subTest(path=path):
+                self.archive_member = path
+                self.assertEqual(0, self.invoke(["help"]))
+                self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
+
+    def test_ui_sources_outside_report_allowlist_are_rejected(self):
+        self.archive_member = "dusk-ui/src/main/kotlin/com/lzq/dusk/ui/DuskUi.kt"
+        with self.assertRaises(ValueError):
+            self.invoke(["help"])
+        self.assertFalse(list((self.root / "build/wbuild").glob("*/reports.tgz")))
 
     def test_api_update_promotes_only_verified_remote_baseline(self):
         self.archive_member = "dusk/api/dusk.api"

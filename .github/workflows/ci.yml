@@ -1,4 +1,4 @@
-name: 单制品构建与示例接入
+name: 双制品构建与示例接入
 
 on:
   workflow_dispatch:
@@ -28,13 +28,15 @@ jobs:
       - name: 安装项目固定 Android 工具
         run: |
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
-      - name: 单制品编译、单测、Lint、包边界与接口基线
+      - name: 双制品编译、单测、Lint、包边界与接口基线
         run: |
-          bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease :dusk:verifyPackageBoundaries :dusk:duskApiCheck :buildSrc:test --no-daemon --stacktrace
+          bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease :dusk:verifyPackageBoundaries :dusk:duskApiCheck \
+            :dusk-ui:testDebugUnitTest :dusk-ui:lintDebug :dusk-ui:assembleRelease :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck \
+            :buildSrc:test --no-daemon --stacktrace
       - name: 候选制品校验（Maven 与 JitPack 两种形态）
         run: |
-          bash gradlew :dusk:verifyCandidate --no-daemon --stacktrace
-          JITPACK=true bash gradlew :dusk:verifyCandidate --no-daemon --stacktrace
+          bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace
+          JITPACK=true bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace
       - name: 校验脚本单测与文档同源
         run: |
           python3 -m unittest discover -s scripts/tests -p 'test_*.py'

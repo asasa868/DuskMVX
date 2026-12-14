@@ -1,4 +1,4 @@
-name: 单制品候选验证与发布门禁
+name: 双制品候选验证与发布门禁
 on:
   workflow_dispatch:
     inputs:
@@ -38,10 +38,13 @@ jobs:
           bash gradlew --version
           python3 -m unittest discover -s scripts/tests -p 'test_*.py'
           python3 scripts/doc_snippets.py --check
-      - name: 唯一制品编译、单测、Lint、包边界与接口基线
+      - name: 双制品编译、单测、Lint、包边界与接口基线
         run: |
           set -euo pipefail
-          bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease :dusk:verifyPackageBoundaries :dusk:duskApiCheck :buildSrc:test --stacktrace
+          bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease \
+            :dusk:verifyPackageBoundaries :dusk:duskApiCheck \
+            :dusk-ui:testDebugUnitTest :dusk-ui:lintDebug :dusk-ui:assembleRelease \
+            :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck :buildSrc:test --stacktrace
       - name: 暮光阅读示例 Debug、R8 与单测
         run: |
           set -euo pipefail
@@ -71,40 +74,48 @@ jobs:
             device-logcat.txt
           if-no-files-found: ignore
       - name: 候选产物检查
-        run: bash gradlew :dusk:verifyCandidate -PpublishPassword="$CANDIDATE_SENTINEL" -PcredentialSentinel="$CANDIDATE_SENTINEL" --stacktrace
-      - name: 发布单坐标到 mavenLocal 并验证外部消费者
+        run: bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate \
+          -PpublishPassword="$CANDIDATE_SENTINEL" -PcredentialSentinel="$CANDIDATE_SENTINEL" --stacktrace
+      - name: 发布双坐标到 mavenLocal 并验证外部消费者
         run: |
           set -euo pipefail
           version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
-          bash gradlew :dusk:publishReleasePublicationToMavenLocal \
-            -PPUBLISH_GROUP_ID=com.github.asasa868 -PPUBLISH_ARTIFACT_ID=DuskMVX -PPUBLISH_VERSION="$version" --stacktrace
-          bash gradlew --project-dir scripts/fixtures/consumer-2.4 -PduskVersion="$version" \
+          bash gradlew :dusk:publishReleasePublicationToMavenLocal :dusk-ui:publishReleasePublicationToMavenLocal \
+            -PPUBLISH_GROUP_ID=com.github.asasa868 -PPUBLISH_ARTIFACT_ID=DuskMVX \
+            -PPUBLISH_UI_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_UI_ARTIFACT_ID=ui \
+            -PPUBLISH_VERSION="$version" --stacktrace
+          bash gradlew --project-dir scripts/fixtures/consumer-2.5 -PduskVersion="$version" \
             testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
             verifyConsumerProguard verifyR8Trimming --stacktrace
           mkdir -p candidate-evidence/reports/consumer
-          cp -R scripts/fixtures/consumer-2.4/build/test-results candidate-evidence/reports/consumer/
-          cp scripts/fixtures/consumer-2.4/build/reports/consumer-dependencies.txt candidate-evidence/reports/consumer/
-          cp scripts/fixtures/consumer-2.4/build/reports/pom-dependencies.txt candidate-evidence/reports/consumer/
-          cp scripts/fixtures/consumer-2.4/build/outputs/mapping/release/mapping.txt candidate-evidence/reports/consumer/r8-mapping.txt
-          cp scripts/fixtures/consumer-2.4/build/outputs/mapping/release/usage.txt candidate-evidence/reports/consumer/r8-usage.txt
-          cp scripts/fixtures/consumer-2.4/proguard-rules.pro candidate-evidence/reports/consumer/proguard-rules.pro
+          cp -R scripts/fixtures/consumer-2.5/build/test-results candidate-evidence/reports/consumer/
+          cp scripts/fixtures/consumer-2.5/build/reports/consumer-dependencies.txt candidate-evidence/reports/consumer/
+          cp scripts/fixtures/consumer-2.5/build/reports/pom-dependencies.txt candidate-evidence/reports/consumer/
+          cp scripts/fixtures/consumer-2.5/build/reports/ui-pom-dependencies.txt candidate-evidence/reports/consumer/
+          cp scripts/fixtures/consumer-2.5/build/outputs/mapping/release/mapping.txt candidate-evidence/reports/consumer/r8-mapping.txt
+          cp scripts/fixtures/consumer-2.5/build/outputs/mapping/release/usage.txt candidate-evidence/reports/consumer/r8-usage.txt
+          cp scripts/fixtures/consumer-2.5/proguard-rules.pro candidate-evidence/reports/consumer/proguard-rules.pro
       - name: 绑定候选提交与产物
         run: |
           set -euo pipefail
           version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
-          mkdir -p candidate-evidence/repository candidate-evidence/reports
+          mkdir -p candidate-evidence/repository candidate-evidence/reports/dusk candidate-evidence/reports/dusk-ui
           cp -R dusk/build/candidate-repository/. candidate-evidence/repository/
-          mkdir -p candidate-evidence/reports/dusk
+          cp -R dusk-ui/build/candidate-repository/. candidate-evidence/repository/
           test -d dusk/build/test-results
           cp -R dusk/build/test-results candidate-evidence/reports/dusk/
+          test -d dusk-ui/build/test-results
+          cp -R dusk-ui/build/test-results candidate-evidence/reports/dusk-ui/
           mkdir -p candidate-evidence/reports/buildSrc
           test -d buildSrc/build/test-results
           cp -R buildSrc/build/test-results candidate-evidence/reports/buildSrc/
           test -d examples/wanandroid/app/build/outputs/androidTest-results/connected
           mkdir -p candidate-evidence/reports/dusk-device/test-results
           cp -R examples/wanandroid/app/build/outputs/androidTest-results/connected/. candidate-evidence/reports/dusk-device/test-results/
-          cp -R dusk/build/reports/lint-results-debug.* candidate-evidence/reports/
-          cp dusk/build/reports/candidate-validation.txt candidate-evidence/reports/
+          cp -R dusk/build/reports/lint-results-debug.* candidate-evidence/reports/dusk/
+          cp dusk/build/reports/candidate-validation.txt candidate-evidence/reports/dusk/
+          cp -R dusk-ui/build/reports/lint-results-debug.* candidate-evidence/reports/dusk-ui/
+          cp dusk-ui/build/reports/candidate-validation.txt candidate-evidence/reports/dusk-ui/
           python3 scripts/release_gate.py record --root candidate-evidence --manifest candidate-evidence/manifest.json --commit "$GITHUB_SHA" --version "$version" --check build=passed --check tests=passed --check lint=passed --check candidate=passed --check consumer=passed
       - uses: actions/upload-artifact@v7
         with:
@@ -202,6 +213,9 @@ jobs:
             --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom' \
             --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.aar' \
             --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}-sources.jar' \
+            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}.pom' \
+            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}.aar' \
+            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}-sources.jar' \
             --timeout 1800 --interval 30
       - name: 创建正式发布
         uses: ncipollo/release-action@v1

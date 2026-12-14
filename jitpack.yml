@@ -10,4 +10,6 @@ before_install:
       yes | "$SDKMANAGER" "platforms;android-37.2" "build-tools;37.0.0" >/dev/null
     fi
 install:
-  - CI=true bash gradlew :dusk:verifyCandidate :dusk:publishReleasePublicationToMavenLocal -PPUBLISH_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_ARTIFACT_ID=dusk "-PPUBLISH_VERSION=$VERSION" --stacktrace
+  # 双制品：主库与 UI 同版本发布。JitPack 按模块坐标暴露 com.github.asasa868.DuskMVX:dusk 与 :ui，
+  # UI 的 POM 依赖由 Gradle 映射为主库的实际发布坐标。
+  - CI=true bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate :dusk:publishReleasePublicationToMavenLocal :dusk-ui:publishReleasePublicationToMavenLocal -PPUBLISH_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_ARTIFACT_ID=dusk -PPUBLISH_UI_ARTIFACT_ID=ui "-PPUBLISH_VERSION=$VERSION" --stacktrace

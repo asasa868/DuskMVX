@@ -12,7 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 REQUIRED_CHECKS = {"build", "tests", "lint", "candidate", "consumer"}
-REQUIRED_TEST_MODULES = ("dusk", "dusk-device")
+REQUIRED_TEST_MODULES = ("dusk", "dusk-device", "dusk-ui")
 COMMIT_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 VERSION_PATTERN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z][0-9A-Za-z.-]*)?$")
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
@@ -171,8 +171,17 @@ def read_text_evidence(path):
     return text
 
 
+CONSUMER_HEADERS = {"version", "coordinate", "sha256", "uiCoordinate", "uiSha256"}
+
+
+def is_dusk_family(item):
+    """判断坐标是否属于本仓库发布的 Dusk 制品族；JitPack 模块坐标使用点号分组。"""
+    group = item.partition(":")[0]
+    return group == SINGLE_GROUP or group.startswith(SINGLE_GROUP + ".")
+
+
 def verify_single_coordinate(text, version):
-    """确认消费者只解析单制品坐标，且不携带 1.x 归档、处理器或任何测试库。"""
+    """确认消费者只解析主库坐标与可选的 UI 坐标，且不携带 1.x 归档、处理器或测试库。"""
     validate_version(version)
     expected = SINGLE_GROUP + ":" + SINGLE_ARTIFACT + ":" + version
     headers = {}
@@ -182,7 +191,7 @@ def verify_single_coordinate(text, version):
         if not line or line.startswith("["):
             continue
         key, separator, value = line.partition("=")
-        if separator and key in {"version", "coordinate", "sha256"}:
+        if separator and key in CONSUMER_HEADERS:
             if key in headers:
                 raise GateError("消费者报告字段重复：" + key)
             headers[key] = value.strip()
@@ -195,19 +204,35 @@ def verify_single_coordinate(text, version):
     if headers.get("version") != version:
         raise GateError("消费者报告版本与发布版本不一致")
     if headers.get("coordinate") != expected:
-        raise GateError("消费者报告坐标不是单制品坐标")
+        raise GateError("消费者报告坐标不是主库坐标")
     if not SHA256_PATTERN.fullmatch(headers.get("sha256", "")):
         raise GateError("消费者报告缺少归档 SHA-256")
-    dusk = sorted({item for item in coordinates if item.startswith(SINGLE_GROUP + ":" + SINGLE_ARTIFACT)})
-    if dusk != [expected]:
-        raise GateError("消费者必须只解析唯一 Dusk 坐标")
+    expected_family = {expected}
+    ui_coordinate = headers.get("uiCoordinate")
+    if ui_coordinate is not None:
+        ui_group, ui_separator, ui_rest = ui_coordinate.partition(":")
+        ui_artifact, ui_version_separator, ui_version = ui_rest.partition(":")
+        if (not ui_separator or not ui_artifact or not ui_version_separator
+                or ui_version != version or not ui_group.startswith(SINGLE_GROUP)):
+            raise GateError("消费者报告 UI 坐标格式或版本非法")
+        if not SHA256_PATTERN.fullmatch(headers.get("uiSha256", "")):
+            raise GateError("消费者报告缺少 UI 归档 SHA-256")
+        expected_family.add(ui_coordinate)
+    family = {item for item in coordinates if is_dusk_family(item)}
+    if family != expected_family:
+        raise GateError("消费者解析到的 Dusk 坐标与报告不一致：" + ", ".join(sorted(family)))
     leaks = [item for item in coordinates
              if any(marker in item for marker in FORBIDDEN_CONSUMER_MARKERS)]
     if leaks:
         raise GateError("消费者混入 1.x 归档、处理器或测试库：" + ", ".join(leaks))
     if any(item.endswith("-ksp") or ":ksp:" in item for item in coordinates):
         raise GateError("消费者不得携带 KSP 分类器")
-    return {"coordinate": expected, "sha256": headers["sha256"], "dependencyCount": len(set(coordinates))}
+    evidence = {"coordinate": expected, "sha256": headers["sha256"],
+                "dependencyCount": len(set(coordinates))}
+    if ui_coordinate is not None:
+        evidence["uiCoordinate"] = ui_coordinate
+        evidence["uiSha256"] = headers["uiSha256"]
+    return evidence
 
 
 def retained_framework_classes(mapping):
@@ -257,36 +282,44 @@ def verify_consumer_proguard(text):
     return {"directives": 0}
 
 
-def verify_consumer_artifact(root, sha256):
-    """确认夹具实际消费的归档与候选包内唯一 AAR 逐字节一致。"""
+def verify_consumer_artifact(root, sha256, ui_sha256=None):
+    """确认夹具实际消费的归档与候选包内 AAR 逐字节一致；双坐标时必须恰好两个不同 AAR。"""
     root = Path(root)
     artifacts = [path for path in root.rglob("*.aar")
                  if "reports" not in path.relative_to(root).parts]
-    if len(artifacts) != 1:
-        raise GateError("候选包必须包含唯一 AAR 才能绑定消费者摘要")
-    digest = hashlib.sha256(artifacts[0].read_bytes()).hexdigest()
-    if digest != sha256:
-        raise GateError("消费者实际消费的归档与候选 AAR 摘要不一致")
-    return digest
+    expected = [sha256] if ui_sha256 is None else [sha256, ui_sha256]
+    if len(artifacts) != len(expected):
+        raise GateError("候选包 AAR 数量必须与消费者坐标数量一致：" + str(len(expected)))
+    digests = [hashlib.sha256(path.read_bytes()).hexdigest() for path in artifacts]
+    for digest, label in zip(expected, ("主库", "UI")):
+        if digests.count(digest) != 1:
+            raise GateError("消费者实际消费的" + label + "归档与候选 AAR 摘要不一致")
+    if len(set(expected)) != len(expected):
+        raise GateError("主库与 UI 的归档摘要不得相同")
+    return digests
 
 
 def consumer_evidence(root, version):
-    """汇总消费者单坐标、R8 裁剪与混淆规则证据，供候选清单绑定与复核。"""
+    """汇总消费者双坐标、R8 裁剪与混淆规则证据，供候选清单绑定与复核。"""
     consumer = Path(root) / "reports" / "consumer"
     single = verify_single_coordinate(read_text_evidence(consumer / "consumer-dependencies.txt"), version)
-    verify_consumer_artifact(root, single["sha256"])
+    verify_consumer_artifact(root, single["sha256"], single.get("uiSha256"))
     trimming = verify_r8_trimming(
         read_text_evidence(consumer / "r8-mapping.txt"),
         read_text_evidence(consumer / "r8-usage.txt"),
     )
     proguard = verify_consumer_proguard(read_text_evidence(consumer / "proguard-rules.pro"))
-    return {
+    evidence = {
         "coordinate": single["coordinate"],
         "sha256": single["sha256"],
         "dependencies": single["dependencyCount"],
         "trimmed": trimming["trimmed"],
         "proguardDirectives": proguard["directives"],
     }
+    if "uiCoordinate" in single:
+        evidence["uiCoordinate"] = single["uiCoordinate"]
+        evidence["uiSha256"] = single["uiSha256"]
+    return evidence
 
 
 def validate_release_tag(tag, version):

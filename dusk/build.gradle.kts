@@ -182,8 +182,12 @@ val mavenArtifactId = providers.gradleProperty("PUBLISH_ARTIFACT_ID").get()
 require(listOf(publishVersion, mavenGroupId, mavenArtifactId).all { it.isNotBlank() }) {
     "发布坐标不得为空"
 }
-require(publishVersion == ProjectConfigs.versionName) {
-    "PUBLISH_VERSION 与 ProjectConfigs.versionName 必须保持一致"
+// JitPack 以提交哈希（或标签）作为 $VERSION，渠道构建的版本由请求决定；
+// 仅该场景允许版本与开发版本号不一致，普通构建与正式标签仍强制一致。
+val jitpackCommitVersion = System.getenv("JITPACK") == "true" &&
+    Regex("^[0-9a-f]{7,40}$").matches(publishVersion)
+require(publishVersion == ProjectConfigs.versionName || jitpackCommitVersion) {
+    "PUBLISH_VERSION 与 ProjectConfigs.versionName 必须保持一致（JitPack 提交哈希构建除外）"
 }
 
 afterEvaluate {

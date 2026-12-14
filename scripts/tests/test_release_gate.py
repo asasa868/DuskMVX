@@ -75,6 +75,23 @@ class ReleaseGateTest(unittest.TestCase):
             "sha256=" + self.candidate_digest + "\n",
             encoding="utf-8")
 
+    def write_dual_consumer_report(self, consumer):
+        """写入双坐标消费者报告：主库与 UI 各一份归档摘要。"""
+        (self.root / "candidate-ui.aar").write_bytes(b"candidate-ui")
+        ui_digest = hashlib.sha256(b"candidate-ui").hexdigest()
+        (consumer / "consumer-dependencies.txt").write_text(
+            "version=" + VERSION + "\n"
+            "coordinate=" + COORDINATE + "\n"
+            "uiCoordinate=com.github.asasa868.DuskMVX:ui:" + VERSION + "\n"
+            "[debugRuntimeClasspath]\n"
+            ":fixture:unspecified\n"
+            + COORDINATE + "\n"
+            "com.github.asasa868.DuskMVX:ui:" + VERSION + "\n"
+            "androidx.core:core-ktx:1.19.1\n"
+            "sha256=" + self.candidate_digest + "\n"
+            "uiSha256=" + ui_digest + "\n",
+            encoding="utf-8")
+
     def record(self):
         return gate.record_candidate(self.root, self.manifest, COMMIT, CHECKS, VERSION)
 
@@ -150,6 +167,54 @@ class ReleaseGateTest(unittest.TestCase):
 
         (self.root / "candidate.aar").write_bytes(b"candidate")
         (self.root / "another.aar").write_bytes(b"candidate")
+        with self.assertRaises(gate.GateError):
+            self.record()
+
+    def test_dual_coordinate_consumer_is_recorded_and_verified(self):
+        self.write_dual_consumer_report(self.root / "reports" / "consumer")
+
+        expected = self.record()
+        actual = gate.verify_candidate(self.root, self.manifest, COMMIT, VERSION)
+
+        self.assertEqual(expected, actual)
+        self.assertEqual("com.github.asasa868.DuskMVX:ui:" + VERSION,
+                         actual["consumer"]["uiCoordinate"])
+        self.assertEqual(hashlib.sha256(b"candidate-ui").hexdigest(),
+                         actual["consumer"]["uiSha256"])
+
+    def test_ui_archive_must_match_candidate_artifact(self):
+        self.write_dual_consumer_report(self.root / "reports" / "consumer")
+        (self.root / "candidate-ui.aar").write_bytes(b"tampered")
+
+        with self.assertRaises(gate.GateError):
+            self.record()
+
+    def test_ui_coordinate_version_must_match_release_version(self):
+        self.write_dual_consumer_report(self.root / "reports" / "consumer")
+        report = self.root / "reports" / "consumer" / "consumer-dependencies.txt"
+        report.write_text(report.read_text(encoding="utf-8").replace(
+            "uiCoordinate=com.github.asasa868.DuskMVX:ui:" + VERSION,
+            "uiCoordinate=com.github.asasa868.DuskMVX:ui:9.9.9"), encoding="utf-8")
+
+        with self.assertRaises(gate.GateError):
+            self.record()
+
+    def test_missing_ui_archive_digest_is_rejected(self):
+        self.write_dual_consumer_report(self.root / "reports" / "consumer")
+        report = self.root / "reports" / "consumer" / "consumer-dependencies.txt"
+        report.write_text(report.read_text(encoding="utf-8").replace(
+            "uiSha256=" + hashlib.sha256(b"candidate-ui").hexdigest(), "uiSha256=abc"),
+            encoding="utf-8")
+
+        with self.assertRaises(gate.GateError):
+            self.record()
+
+    def test_extra_ui_coordinate_in_classpath_is_rejected(self):
+        self.write_dual_consumer_report(self.root / "reports" / "consumer")
+        report = self.root / "reports" / "consumer" / "consumer-dependencies.txt"
+        report.write_text(report.read_text(encoding="utf-8") + "com.github.asasa868.DuskMVX:other:"
+                          + VERSION + "\n", encoding="utf-8")
+
         with self.assertRaises(gate.GateError):
             self.record()
 

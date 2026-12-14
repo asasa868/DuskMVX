@@ -19,6 +19,36 @@ SECRET_NAMES = {'local.properties', 'credentials.properties', 'secrets.propertie
 SENSITIVE_PROPERTY = re.compile(r'password|passwd|passphrase|pwd|token|secret|credential|privatekey|apikey|accesskey|signingkey|username', re.IGNORECASE)
 TEST_SENTINEL = re.compile(r'SENTINEL_DUSKMVX_[A-Za-z0-9_-]{8,128}')
 
+# 回传报告的允许路径：只收接口基线、候选仓库、测试与 Lint 证据，防止任意远端文件落地。
+REPORT_PREFIXES = (
+    'dusk/build/', 'dusk/api/',
+    'dusk-ui/build/', 'dusk-ui/api/',
+    'dawn/build/',
+    'examples/modules/app/build/', 'examples/modules/login/build/', 'examples/modules/main-compose/build/',
+    'auto-service-ksp/build/',
+    'buildSrc/build/',
+    'examples/wanandroid/app/build/', 'examples/wanandroid/core/build/',
+    'examples/wanandroid/benchmark/build/', 'examples/wanandroid/hilt-demo/build/',
+    'examples/wanandroid/recipes/build/',
+    'scripts/api-metadata/build/',
+    'scripts/fixtures/consumer-2.0/build/', 'scripts/fixtures/consumer-2.1/build/',
+    'scripts/fixtures/consumer-2.2/build/', 'scripts/fixtures/consumer-2.3/build/',
+    'scripts/fixtures/consumer-2.4/build/', 'scripts/fixtures/consumer-2.5/build/',
+)
+# 模块 → 接口基线文件名；只有显式 duskApiUpdate 且远端校验一致时才回填本地。
+API_BASELINES = {'dusk': 'dusk.api', 'dusk-ui': 'dusk-ui.api'}
+
+
+def report_path_allowed(member):
+    """判断远端报告成员是否允许落地：仅接口基线目录与白名单前缀，目录与普通文件可选。"""
+    name = member.name
+    if not (member.isfile() or member.isdir()):
+        return False
+    for module in API_BASELINES:
+        if name == module + '/api' and member.isdir():
+            return True
+    return name.startswith(REPORT_PREFIXES)
+
 
 def credential_arguments_allowed(arguments):
     """在创建日志或连接前拒绝认证参数；候选测试只接受显式且完全相等的虚构哨兵。"""
@@ -170,33 +200,23 @@ def main(arguments):
             with tarfile.open(part, 'r:gz') as source:
                 for member in source.getmembers():
                     target = (artifact / member.name).resolve()
-                    if (not target.is_relative_to(artifact.resolve())
-                            or not (member.isfile() or member.isdir())
-                            or not (member.name == 'dusk/api' and member.isdir() or member.name.startswith(('dusk/build/', 'dusk/api/', 'dawn/build/', 'examples/modules/app/build/', 'auto-service-ksp/build/',
-                                                           'examples/modules/login/build/', 'examples/modules/main-compose/build/', 'buildSrc/build/',
-                                                           'examples/wanandroid/app/build/',
-                                                           'examples/wanandroid/core/build/',
-                                                           'examples/wanandroid/benchmark/build/',
-                                                           'examples/wanandroid/hilt-demo/build/',
-                                                           'examples/wanandroid/recipes/build/',
-                                                           'scripts/api-metadata/build/',
-                                                           'scripts/fixtures/consumer-2.0/build/',
-                                                           'scripts/fixtures/consumer-2.1/build/',
-                                                           'scripts/fixtures/consumer-2.2/build/',
-                                                           'scripts/fixtures/consumer-2.3/build/',
-                                                           'scripts/fixtures/consumer-2.4/build/')))):
+                    if not target.is_relative_to(artifact.resolve()) or not report_path_allowed(member):
                         code = code or 1
                         raise ValueError('报告包含不安全路径或文件类型')
                 source.extractall(artifact)
             part.replace(artifact / 'reports.tgz')
-            if code == 0 and ':dusk:duskApiUpdate' in arguments:
-                generated = artifact / 'dusk/api/dusk.api'
-                extracted = artifact / 'dusk/build/abi/generated/dusk.api'
-                if not generated.is_file() or not generated.stat().st_size or generated.read_bytes() != extracted.read_bytes():
+            for module, baseline in API_BASELINES.items():
+                if code != 0 or f':{module}:duskApiUpdate' not in arguments:
+                    continue
+                generated = artifact / module / 'api' / baseline
+                extracted = artifact / module / 'build' / 'abi' / 'generated' / baseline
+                if (not generated.is_file() or not generated.stat().st_size
+                        or not extracted.is_file()
+                        or generated.read_bytes() != extracted.read_bytes()):
                     raise ValueError('远端接口基线缺失、为空或与提取结果不一致')
-                baseline = root / 'dusk/api/dusk.api'
-                baseline.parent.mkdir(parents=True, exist_ok=True)
-                baseline.write_bytes(generated.read_bytes())
+                target_baseline = root / module / 'api' / baseline
+                target_baseline.parent.mkdir(parents=True, exist_ok=True)
+                target_baseline.write_bytes(generated.read_bytes())
         elif code == 0:
             code = copied
         return code
