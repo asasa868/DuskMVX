@@ -1,0 +1,8 @@
+{
+  "mainAarBytes": 1800000,
+  "uiAarBytes": 750000,
+  "releaseApkBytes": 7500000,
+  "startupJitOnly": 2000,
+  "startupWithBaselineProfile": 1800,
+  "peakRssAnonKb": 98304
+}

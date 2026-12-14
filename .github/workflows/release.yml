@@ -62,7 +62,10 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash scripts/ci_device_tests.sh
+          script: |
+            bash scripts/ci_device_tests.sh
+            bash gradlew -p examples/wanandroid :benchmark:connectedBenchmarkReleaseAndroidTest -PduskStartupGate=true -Pandroid.testInstrumentationRunnerArguments.class=com.example.duskmvx.wanandroid.benchmark.StartupBenchmark --stacktrace
+            python3 scripts/performance_gate.py
       - name: 保存设备回归报告
         if: always()
         uses: actions/upload-artifact@v7
@@ -71,6 +74,8 @@ jobs:
           path: |
             examples/wanandroid/app/build/outputs/androidTest-results/connected/
             examples/wanandroid/app/build/reports/androidTests/connected/
+            examples/wanandroid/benchmark/build/outputs/androidTest-results/
+            examples/wanandroid/benchmark/build/outputs/connected_android_test_additional_output/**/*benchmarkData.json
             device-logcat.txt
           if-no-files-found: ignore
       - name: 校验双制品与外部消费，保留两种渠道证据
