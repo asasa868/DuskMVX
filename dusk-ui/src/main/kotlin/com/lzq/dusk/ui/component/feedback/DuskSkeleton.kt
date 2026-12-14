@@ -58,7 +58,7 @@ fun DuskSkeleton(
     avatarSize: Dp = 40.dp,
     animated: Boolean = true,
 ) {
-    val alpha = if (animated) {
+    val alpha = if (animated && !com.lzq.dusk.ui.token.duskReducedMotion()) {
         val transition = rememberInfiniteTransition(label = "DuskSkeleton")
         val animatedAlpha by transition.animateFloat(
             initialValue = 0.25f,

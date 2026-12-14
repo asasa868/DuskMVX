@@ -438,6 +438,11 @@ public final class com/lzq/dusk/ui/token/DuskMotion {
 	public final fun getStandard ()Landroidx/compose/animation/core/Easing;
 }
 
+public final class com/lzq/dusk/ui/token/DuskReducedMotionKt {
+	public static final fun duskReducedMotion (Landroidx/compose/runtime/Composer;I)Z
+	public static final fun getLocalDuskReducedMotion ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public final class com/lzq/dusk/ui/token/DuskShapes {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dusk/ui/token/DuskShapes;
