@@ -213,6 +213,7 @@ jobs:
             --url "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/$RELEASE_TAG" \
             --commit "$GITHUB_SHA" \
             --tag "$RELEASE_TAG" \
+            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom' \
             --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}.pom' \
             --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}.aar' \
             --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}-sources.jar' \

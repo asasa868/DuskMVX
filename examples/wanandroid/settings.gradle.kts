@@ -6,7 +6,8 @@ dependencyResolutionManagement {
         exclusiveContent {
             forRepository { maven { name = "duskPublished"; url = uri("https://jitpack.io") } }
             filter {
-                // 2.5 起 JitPack 多模块仓库把主库与 UI 发布成模块坐标，仓库级坐标只剩聚合 POM。
+                // 2.5 起 JitPack 多模块仓库同时提供模块坐标；仓库级坐标是聚合 POM，
+                // 主库与 UI 经模块坐标传递进来，两种写法都要能解析。
                 includeModule("com.github.asasa868", "DuskMVX")
                 includeModule("com.github.asasa868.DuskMVX", "dusk")
                 includeModule("com.github.asasa868.DuskMVX", "ui")

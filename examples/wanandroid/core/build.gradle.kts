@@ -19,6 +19,7 @@ val duskCoordinate = duskPublicCoordinate.ifBlank { duskLocalCoordinate }
 // 候选仓库与历史版本是 com.github.asasa868:DuskMVX；校验按开关实际填写的组名与工件名比对。
 val publishedGroup = duskPublicCoordinate.substringBefore(':')
 val publishedName = duskPublicCoordinate.split(':').getOrElse(1) { "" }
+val publishedVersion = duskPublicCoordinate.substringAfterLast(':')
 val publishedFamily = setOf(
     "com.github.asasa868:DuskMVX",
     "com.github.asasa868.DuskMVX:dusk",
@@ -86,8 +87,19 @@ tasks.register("verifyPublishedCoordinate") {
                             component.id.displayName.contains("dusk", true)
                     }) { "本地模式未解析到 :dusk 复合构建：${module.name}/$name" }
                 } else {
-                    check(publishedArchives == listOf(duskPublicCoordinate)) {
-                        "公开模式解析到的主库坐标必须恰好是开关指定的 $duskPublicCoordinate，" +
+                    // 仓库级坐标是聚合 POM：主库与 UI 以模块坐标作为传递依赖进入类路径，属于预期；
+                    // 模块坐标则只应出现它自己。
+                    val expectedPublished = if (duskPublicCoordinate == "com.github.asasa868:DuskMVX:$publishedVersion") {
+                        listOf(
+                            duskPublicCoordinate,
+                            "com.github.asasa868.DuskMVX:dusk:$publishedVersion",
+                            "com.github.asasa868.DuskMVX:ui:$publishedVersion",
+                        ).sorted()
+                    } else {
+                        listOf(duskPublicCoordinate)
+                    }
+                    check(publishedArchives == expectedPublished) {
+                        "公开模式解析到的 Dusk 坐标必须恰好是开关 $duskPublicCoordinate 对应的集合 ${expectedPublished.joinToString(", ")}，" +
                             "实际为 ${publishedArchives.joinToString(", ").ifEmpty { "空，说明该依赖未解析或被排除" }}：${module.name}/$name"
                     }
                 }

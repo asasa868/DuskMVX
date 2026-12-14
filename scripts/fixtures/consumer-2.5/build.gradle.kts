@@ -13,9 +13,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
 }
 
-// 双制品：主库坐标与可选 UI 坐标版本必须一致。默认取 JitPack 上实测可用的模块形态
-// （多模块仓库的 com.github.asasa868:DuskMVX 只剩聚合 POM，不再带 AAR）；
-// 演练其他渠道时由命令行覆盖为对应坐标。
+// 双制品：主库坐标与可选 UI 坐标版本必须一致。默认取 JitPack 模块坐标，便于按 @aar 直接取归档；
+// 仓库级坐标（com.github.asasa868:DuskMVX）是聚合 POM、本体为空 jar，主库与 UI 经模块坐标传递，
+// 它可用但取不到 @aar，需要验证该写法时用 -PduskCoordinate 覆盖并只跑编译与单测。
 // region snippet:consumer25.coordinate
 val duskVersion = providers.gradleProperty("duskVersion").get()
 val duskCoordinate = providers.gradleProperty("duskCoordinate").orNull?.takeIf { it.isNotBlank() }
