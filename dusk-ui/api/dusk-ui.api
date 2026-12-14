@@ -257,6 +257,77 @@ public final class com/lzq/dusk/ui/icon/DuskIcons {
 	public final fun getVisibilityOff ()Landroidx/compose/ui/graphics/vector/ImageVector;
 }
 
+public final class com/lzq/dusk/ui/page/ComposableSingletons$DuskAboutPageScaffoldKt {
+	public static final field INSTANCE Lcom/lzq/dusk/ui/page/ComposableSingletons$DuskAboutPageScaffoldKt;
+	public fun <init> ()V
+	public final fun getLambda$-1095924259$dusk_ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1836285049$dusk_ui ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/lzq/dusk/ui/page/ComposableSingletons$DuskDetailPageScaffoldKt {
+	public static final field INSTANCE Lcom/lzq/dusk/ui/page/ComposableSingletons$DuskDetailPageScaffoldKt;
+	public fun <init> ()V
+	public final fun getLambda$-1155791835$dusk_ui ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/lzq/dusk/ui/page/ComposableSingletons$DuskFormPageScaffoldKt {
+	public static final field INSTANCE Lcom/lzq/dusk/ui/page/ComposableSingletons$DuskFormPageScaffoldKt;
+	public fun <init> ()V
+	public final fun getLambda$-1566233081$dusk_ui ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/lzq/dusk/ui/page/ComposableSingletons$DuskListPageScaffoldKt {
+	public static final field INSTANCE Lcom/lzq/dusk/ui/page/ComposableSingletons$DuskListPageScaffoldKt;
+	public fun <init> ()V
+	public final fun getLambda$-1614800407$dusk_ui ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/lzq/dusk/ui/page/ComposableSingletons$DuskLoginPageScaffoldKt {
+	public static final field INSTANCE Lcom/lzq/dusk/ui/page/ComposableSingletons$DuskLoginPageScaffoldKt;
+	public fun <init> ()V
+	public final fun getLambda$-862999257$dusk_ui ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/lzq/dusk/ui/page/ComposableSingletons$DuskSearchPageScaffoldKt {
+	public static final field INSTANCE Lcom/lzq/dusk/ui/page/ComposableSingletons$DuskSearchPageScaffoldKt;
+	public fun <init> ()V
+	public final fun getLambda$-1827491161$dusk_ui ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/lzq/dusk/ui/page/ComposableSingletons$DuskSettingsPageScaffoldKt {
+	public static final field INSTANCE Lcom/lzq/dusk/ui/page/ComposableSingletons$DuskSettingsPageScaffoldKt;
+	public fun <init> ()V
+	public final fun getLambda$149350501$dusk_ui ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/lzq/dusk/ui/page/DuskAboutPageScaffoldKt {
+	public static final fun DuskAboutPageScaffold (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+}
+
+public final class com/lzq/dusk/ui/page/DuskDetailPageScaffoldKt {
+	public static final fun DuskDetailPageScaffold (Ljava/lang/String;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/lzq/dusk/ui/page/DuskFormPageScaffoldKt {
+	public static final fun DuskFormPageScaffold (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function3;ZZLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/lzq/dusk/ui/page/DuskListPageScaffoldKt {
+	public static final fun DuskListPageScaffold (Ljava/lang/String;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lcom/lzq/dusk/compose/page/DuskPageState;ZLkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
+}
+
+public final class com/lzq/dusk/ui/page/DuskLoginPageScaffoldKt {
+	public static final fun DuskLoginPageScaffold (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/lang/String;Lkotlin/jvm/functions/Function2;ZZLjava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+}
+
+public final class com/lzq/dusk/ui/page/DuskSearchPageScaffoldKt {
+	public static final fun DuskSearchPageScaffold (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcom/lzq/dusk/compose/page/DuskPageState;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
+}
+
+public final class com/lzq/dusk/ui/page/DuskSettingsPageScaffoldKt {
+	public static final fun DuskSettingsPageScaffold (Ljava/lang/String;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class com/lzq/dusk/ui/theme/DuskThemeKt {
 	public static final fun DuskTheme (ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun DuskUiTheme (Lcom/lzq/dusk/core/ui/DuskThemeMode;ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
