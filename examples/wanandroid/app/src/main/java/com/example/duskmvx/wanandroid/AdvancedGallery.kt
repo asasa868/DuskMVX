@@ -121,6 +121,7 @@ private fun GalleryImages() {
 
 @Composable
 internal fun NoteForm(modifier: Modifier, close: () -> Unit) {
+    // region snippet:gallery.noteForm
     val form = remember {
         DuskFormController().apply {
             register("title", "", DuskFormRule.required("请输入标题"), DuskFormRule.matches(Regex(".{2,40}"), "标题需要二至四十字"))
@@ -142,4 +143,5 @@ internal fun NoteForm(modifier: Modifier, close: () -> Unit) {
         }
         if (saved.isNotEmpty()) DuskBanner("已提交《$saved》")
     }
+    // endregion
 }
