@@ -129,6 +129,12 @@ public final class com/lzq/dusk/ui/component/feedback/DuskLoadingKt {
 	public static final fun DuskLoading-6a0pyJM (Landroidx/compose/ui/Modifier;Ljava/lang/String;FLandroidx/compose/runtime/Composer;II)V
 }
 
+public final class com/lzq/dusk/ui/component/feedback/DuskNoticesKt {
+	public static final fun DuskAccordion (Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun DuskBanner (Ljava/lang/String;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun DuskTooltip (Ljava/lang/String;Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class com/lzq/dusk/ui/component/feedback/DuskProgressBarKt {
 	public static final fun DuskProgressBar (Landroidx/compose/ui/Modifier;Ljava/lang/Float;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)V
 }
