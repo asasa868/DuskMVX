@@ -105,13 +105,21 @@ class GalleryDeviceTest {
         compose.waitUntilEvidence(5000) { compose.onAllNodesWithText("这是提示弹窗").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("知道了").performClick()
 
-        // 七个模板逐个打开、截图并返回。
-        for (key in listOf("list", "detail", "form", "settings", "search", "login", "about")) {
+        // 阅读计划和七个模板逐个打开、截图并返回。
+        for (key in listOf("plan", "list", "detail", "form", "settings", "search", "login", "about")) {
             galleryScrollTo(hasTestTag(WanTestTags.GALLERY_TEMPLATE + key))
             compose.onNodeWithTag(WanTestTags.GALLERY_TEMPLATE + key).performClick()
             compose.waitUntilEvidence(10000) { compose.onAllNodesWithTag(WanTestTags.GALLERY_DEMO + key).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag(WanTestTags.GALLERY_DEMO + key).assertIsDisplayed()
             capture("m4-gallery-template-$key")
+            if (key == "form") {
+                compose.onNodeWithText("提交").performClick()
+                compose.onAllNodes(hasSetTextAction())[0].assertIsFocused().performTextInput("读书笔记")
+                compose.onAllNodes(hasSetTextAction())[1].performTextInput("阅读正文")
+                compose.onNodeWithText("提交").performClick()
+                compose.onNodeWithText("已提交《读书笔记》").assertExists()
+                capture("form-submitted")
+            }
             closeTemplate(key)
         }
     }
@@ -140,6 +148,7 @@ class GalleryDeviceTest {
         capture("m4-page-settings")
         compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag(WanTestTags.SETTINGS + "dynamic"))
         compose.onNodeWithTag(WanTestTags.SETTINGS + "dynamic").assertIsDisplayed()
+            .assertWidthIsEqualTo(56.dp).assertContentDescriptionEquals("动态取色")
         compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag(WanTestTags.SETTINGS + "zoom"))
         compose.onNodeWithTag(WanTestTags.SETTINGS + "zoom").assertIsDisplayed()
         capture("m4-page-settings-scrolled")
@@ -200,6 +209,7 @@ class GalleryDeviceTest {
             compose.waitUntilEvidence(15000) { com.lzq.dusk.Dusk.appLocales.value == listOf("ar") }
             backToRoot()
             openGallery()
+            assertEquals(androidx.compose.ui.unit.LayoutDirection.Rtl, compose.onNodeWithTag(WanTestTags.GALLERY).fetchSemanticsNode().layoutInfo.layoutDirection)
             capture("m4-gallery-rtl")
             // 图标镜像由 dusk-ui 的结构化单测保证，这里只留 RTL 截图基线。
             galleryScrollTo(hasTestTag(WanTestTags.GALLERY_TEMPLATE + "list"))
