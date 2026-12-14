@@ -120,9 +120,11 @@ class RecoveryModel(val saved: SavedStateHandle) : DuskViewModel<Unit, Unit>(Uni
     }
 
     init {
+        // region snippet:reliability.cursor
         pages.restoreThrough(saved["cursor"] ?: 1)
         viewModelScope.launch {
             pages.state.collect { if (it.page > 0) saved["cursor"] = it.page }
         }
+        // endregion
     }
 }
