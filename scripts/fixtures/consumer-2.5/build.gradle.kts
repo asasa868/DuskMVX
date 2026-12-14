@@ -13,9 +13,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
 }
 
-// 双制品：主库坐标与可选 UI 坐标版本必须一致。默认取 JitPack 模块坐标，便于按 @aar 直接取归档；
-// 仓库级坐标（com.github.asasa868:DuskMVX）是聚合 POM、本体为空 jar，主库与 UI 经模块坐标传递，
-// 它可用但取不到 @aar，需要验证该写法时用 -PduskCoordinate 覆盖并只跑编译与单测。
+// 默认直接依赖主库与界面库，聚合模式仅声明仓库级坐标。
 // region snippet:consumer25.coordinate
 val duskVersion = providers.gradleProperty("duskVersion").get()
 val duskCoordinate = providers.gradleProperty("duskCoordinate").orNull?.takeIf { it.isNotBlank() }
@@ -23,6 +21,11 @@ val duskCoordinate = providers.gradleProperty("duskCoordinate").orNull?.takeIf {
 val duskUiCoordinate = providers.gradleProperty("duskUiCoordinate").orNull?.takeIf { it.isNotBlank() }
     ?: "com.github.asasa868.DuskMVX:ui:$duskVersion"
 // endregion
+
+val aggregate = providers.gradleProperty("duskAggregate").orNull == "true"
+val aggregateCoordinate = "com.github.asasa868:DuskMVX:$duskVersion"
+require(duskCoordinate == "com.github.asasa868.DuskMVX:dusk:$duskVersion" &&
+    duskUiCoordinate == "com.github.asasa868.DuskMVX:ui:$duskVersion") { "两个模块必须使用同版本渠道坐标" }
 
 android {
     namespace = "com.example.dusk.consumer25"
@@ -56,13 +59,21 @@ android {
     }
 }
 
-// region snippet:consumer25.dependency
-dependencies {
-    implementation(duskCoordinate)
-    // 可选 UI 制品：宿主按需追加一行即可，未引入时主库依赖图不变。
-    implementation(duskUiCoordinate)
+if (aggregate) {
+    // region snippet:consumer25.aggregate
+    dependencies {
+        implementation("com.github.asasa868:DuskMVX:$duskVersion")
+    }
+    // endregion
+} else {
+    // region snippet:consumer25.dependency
+    dependencies {
+        implementation(duskCoordinate)
+        // 可选 UI 制品：宿主按需追加一行即可，未引入时主库依赖图不变。
+        implementation(duskUiCoordinate)
+    }
+    // endregion
 }
-// endregion
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
@@ -117,32 +128,17 @@ tasks.register("verifySingleCoordinate") {
             "com.lzq.dawn", "auto-service-ksp", "com.google.devtools.ksp",
             "com.google.auto.service", "org.junit", "kotlinx-coroutines-test", "robolectric",
         )
+        val expected = setOfNotNull(duskCoordinate, duskUiCoordinate, aggregateCoordinate.takeIf { aggregate })
         val resolved = mutableSetOf<String>()
         for (name in listOf("debugCompileClasspath", "debugRuntimeClasspath", "releaseRuntimeClasspath")) {
             val ids = configurations.getByName(name).incoming.resolutionResult.allComponents
                 .mapNotNull { it.moduleVersion?.toString() }
                 .sorted()
+            val family = ids.filter { it.startsWith("com.github.asasa868:") || it.startsWith("com.github.asasa868.DuskMVX:") }
+            check(family == expected.sorted()) { "$name 预期 $expected，实际 $family" }
             lines += "[$name]"
             lines += ids
             resolved += ids
-        }
-        // 主库坐标形态随渠道不同：JitPack 多模块仓库是 com.github.asasa868.DuskMVX:dusk，
-        // 候选仓库与 Maven Central 是 com.github.asasa868:DuskMVX / io.github.asasa868:Dusk。
-        val duskCoordinates = resolved.filter {
-            it.startsWith("com.github.asasa868:DuskMVX") || it.startsWith("com.github.asasa868.DuskMVX:dusk:")
-        }
-        check(duskCoordinates == listOf(duskCoordinate)) {
-            "消费端必须只解析唯一主库坐标 $duskCoordinate，实际：$duskCoordinates"
-        }
-        val duskUiCoordinates = resolved.filter { it.startsWith("com.github.asasa868.DuskMVX:ui:") }
-        check(duskUiCoordinates == listOf(duskUiCoordinate)) {
-            "消费端必须只解析唯一 UI 坐标 $duskUiCoordinate，实际：$duskUiCoordinates"
-        }
-        // JitPack 模块形态下，UI POM 对主库的依赖是 com.github.asasa868.DuskMVX:dusk；
-        // 它与消费端主坐标形态不同，但版本必须一致且必须真实解析成功。
-        val uiMainModules = resolved.filter { it.startsWith("com.github.asasa868.DuskMVX:dusk:") }
-        check(uiMainModules.isEmpty() || uiMainModules == listOf("com.github.asasa868.DuskMVX:dusk:$duskVersion")) {
-            "UI POM 主库模块依赖版本必须与消费版本 $duskVersion 一致，实际：$uiMainModules"
         }
         check(resolved.none { id -> forbidden.any { id.startsWith(it) } }) {
             "消费端混入 1.x 归档、处理器或测试库：${resolved.filter { id -> forbidden.any { id.startsWith(it) } }}"
@@ -260,7 +256,7 @@ tasks.register("reportPomDependencies") {
         uiLines += "uiCoordinate=$duskUiCoordinate"
         uiLines += "uiPomDependencies=${uiDependencies.length}"
         val uiDependencyCoordinates = mutableListOf<String>()
-        val uiMainVersions = mutableSetOf<String>()
+        val uiMainDependencies = mutableListOf<String>()
         for (index in 0 until uiDependencies.length) {
             val dependency = uiDependencies.item(index)
             val fields = (0 until dependency.childNodes.length).map { dependency.childNodes.item(it) }
@@ -272,14 +268,12 @@ tasks.register("reportPomDependencies") {
             uiLines += coordinate + ":" + value("version")
             if (group == "com.github.asasa868" && artifact == "DuskMVX" ||
                 group == "com.github.asasa868.DuskMVX" && artifact == "dusk") {
-                uiMainVersions += value("version")
+                check(value("scope").ifEmpty { "compile" } == "compile") { "主库必须对编译可见" }
+                uiMainDependencies += coordinate + ":" + value("version")
             }
         }
-        check(uiMainVersions.isNotEmpty()) {
-            "UI POM 未声明主库依赖：${uiDependencyCoordinates.joinToString(", ")}"
-        }
-        check(uiMainVersions == setOf(duskVersion)) {
-            "UI POM 主库依赖版本必须与消费版本 $duskVersion 一致，实际：$uiMainVersions"
+        check(uiMainDependencies == listOf(duskCoordinate)) {
+            "界面库必须只依赖本次主库 $duskCoordinate，实际 $uiMainDependencies"
         }
         listOf("media3", "camera", "material-icons-extended").forEach { marker ->
             check(uiDependencyCoordinates.none { it.contains(marker, ignoreCase = true) }) {

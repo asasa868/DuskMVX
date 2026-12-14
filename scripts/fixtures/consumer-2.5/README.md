@@ -11,14 +11,9 @@
 | UI（可选） | `com.github.asasa868.DuskMVX:ui:$duskVersion` | JitPack 模块坐标；`ui` 为 `dusk-ui` 的发布工件名，自动带同版本主库 |
 | 仓库级（兼容写法） | `com.github.asasa868:DuskMVX:$duskVersion` | 2.5 起是聚合 POM：本体 265 字节空 jar，主库与 UI 以模块坐标传递进来；实测纯坐标声明可编译运行，但会连带 UI。写入后不能加 `@aar` 选择器 |
 
-夹具默认验证前两种模块坐标（`verifySingleCoordinate` 会按 `@aar` 取归档，仓库级坐标没有 `@aar`）；
-仓库级写法的编译兼容性单独用 `-PduskCoordinate=com.github.asasa868:DuskMVX:$duskVersion` 跑
-`assembleDebug testDebugUnitTest` 验证，不启用归档取证任务。
+默认直接声明两个模块。加上 `-PduskAggregate=true` 时只声明仓库级坐标，编译与运行类路径都必须解析到聚合入口和两个同版模块。归档取证始终从模块坐标取两个 AAR。两种模式均运行下方完整任务。
 
-`duskVersion` 默认取 `gradle.properties` 的 `2.5.0`，发布演练时由 `-PduskVersion` 覆盖；本地
-`mavenLocal` 演练要显式传入候选仓库形态的坐标（见发布手册第 2 节）。
-主库与 UI 的版本必须一致；UI 的 POM 对主库依赖由 Gradle 映射为主库的实际发布坐标，
-夹具在编译期与 `verifySingleCoordinate` 中都会解析该传递依赖。
+`duskVersion` 默认取 `gradle.properties` 的 `2.5.0`。用 `-PduskRepository` 指定候选仓库，见[发布手册](../../../docs/release.md)。
 
 ## 任务
 

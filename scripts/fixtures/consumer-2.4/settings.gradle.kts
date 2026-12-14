@@ -20,7 +20,12 @@ dependencyResolutionManagement {
                     maven { url = uri(repository) }
                 }
             }
-            filter { includeModule("com.github.asasa868", "DuskMVX") }
+            filter {
+                includeModule("com.github.asasa868", "DuskMVX")
+                // 升级演练时，仓库级坐标传递的两个模块也必须来自同一候选仓库。
+                includeModule("com.github.asasa868.DuskMVX", "dusk")
+                includeModule("com.github.asasa868.DuskMVX", "ui")
+            }
         }
         google()
         mavenCentral()
