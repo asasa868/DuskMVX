@@ -32,13 +32,21 @@ jobs:
         run: |
           bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease :dusk:verifyPackageBoundaries :dusk:duskApiCheck \
             :dusk-ui:testDebugUnitTest :dusk-ui:lintDebug :dusk-ui:assembleRelease :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck \
-            :buildSrc:test --no-daemon --stacktrace
-      - name: 核对 Roborazzi 四种配置的逐图比对记录
+            :buildSrc:test --no-daemon --stacktrace --configuration-cache
+      - name: 核对文件共享测试与四种截图配置
         run: |
           python3 - <<'PY'
           import re
           import xml.etree.ElementTree as ET
           from pathlib import Path
+
+          results = Path('dusk/build/test-results/testDebugUnitTest')
+          for name in ('DuskShareTest', 'DuskUpdateFileProviderTest'):
+              report, = results.glob(f'TEST-*.{name}.xml')
+              suite = ET.parse(report).getroot()
+              if int(suite.get('tests', 0)) == 0 or suite.get('skipped') != '0':
+                  raise SystemExit(f'{name} 必须在 Linux 完整执行')
+              print(f"{name} 通过 {suite.get('tests')} 项，零跳过")
 
           module = Path('dusk-ui')
           report = module / 'build/test-results/testDebugUnitTest/TEST-com.lzq.dusk.ui.visual.DuskVisualTest.xml'
