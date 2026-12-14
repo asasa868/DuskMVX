@@ -12,7 +12,17 @@ object ProjectConfigs {
     const val compileSdkMinor = 2
     const val targetSdk = 37
     const val versionCode = 4
-    const val versionName = "2.6.0"
+    // 单独读取受版本控制的值，避免 JitPack 的命令行哈希覆盖运行时语义版本。
+    fun versionName(rootDir: java.io.File): String {
+        val properties = java.util.Properties()
+        rootDir.resolve("gradle.properties").inputStream().use { properties.load(it) }
+        return properties.getProperty("PUBLISH_VERSION").also {
+            require(it != null && it.matches(Regex("""[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.+-]+)?"""))) {
+                "根 gradle.properties 缺少有效的 PUBLISH_VERSION"
+            }
+        }
+    }
+
     const val applicationId = "com.lzq.dusk"
     const val namespace = "com.lzq.dusk"
     const val resourcePrefix = "dusk_"

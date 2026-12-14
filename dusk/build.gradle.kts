@@ -187,8 +187,33 @@ require(listOf(publishVersion, mavenGroupId, mavenArtifactId).all { it.isNotBlan
 // 仅该场景允许版本与开发版本号不一致，普通构建与正式标签仍强制一致。
 val jitpackCommitVersion = System.getenv("JITPACK") == "true" &&
     Regex("^[0-9a-f]{7,40}$").matches(publishVersion)
-require(publishVersion == ProjectConfigs.versionName || jitpackCommitVersion) {
+val developmentVersion = ProjectConfigs.versionName(rootDir)
+require(publishVersion == developmentVersion || jitpackCommitVersion) {
     "PUBLISH_VERSION 与 ProjectConfigs.versionName 必须保持一致（JitPack 提交哈希构建除外）"
+}
+
+// 生成内部常量，保持 DuskVersion.CURRENT 的 Kotlin const 契约和现有公开 ABI。
+abstract class GenerateRuntimeVersion : DefaultTask() {
+    @get:Input abstract val runtimeVersion: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val file = outputDir.file("com/lzq/dusk/core/util/RuntimeVersion.kt").get().asFile
+        file.parentFile.mkdirs()
+        file.writeText("""
+            package com.lzq.dusk.core.util
+
+            internal const val RUNTIME_VERSION: String = "${runtimeVersion.get()}"
+        """.trimIndent() + "\n")
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val generator = tasks.register<GenerateRuntimeVersion>("generate${variant.name.replaceFirstChar { it.uppercase() }}RuntimeVersion") {
+        runtimeVersion.set(developmentVersion)
+    }
+    variant.sources.kotlin!!.addGeneratedSourceDirectory(generator, GenerateRuntimeVersion::outputDir)
 }
 
 afterEvaluate {

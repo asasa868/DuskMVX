@@ -31,6 +31,8 @@
 
 ## 版本号规则
 
+主库和 UI 库的构建与运行时版本只维护根 `gradle.properties` 中的 `PUBLISH_VERSION`。构建时由它生成 `DuskVersion.CURRENT` 所用的常量，`DuskUi.VERSION` 直接引用该常量。JitPack 提交哈希仅改变发布坐标，运行时仍使用该提交的语义版本。普通构建和正式标签的版本覆盖必须与根文件一致。
+
 版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)：
 
 | 版本位 | 允许的变更 |
