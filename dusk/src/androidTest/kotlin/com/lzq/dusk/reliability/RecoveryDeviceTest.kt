@@ -47,7 +47,9 @@ class RecoveryDeviceTest {
     private fun awaitDeath(old: Int) {
         val end = SystemClock.elapsedRealtime() + 12_000
         while (SystemClock.elapsedRealtime() < end) {
-            device.findObject(By.res("android", "aerr_close"))?.click()
+            val close = device.findObject(By.res("android", "aerr_close"))
+            if (close != null) close.click()
+            else if (device.currentPackageName == "android") device.pressBack()
             if (device.executeShellCommand("pidof " + context.packageName + ":recovery").trim() != old.toString()) return
             SystemClock.sleep(150)
         }
