@@ -367,9 +367,9 @@ val duskApiDump by tasks.registering(kotlinx.validation.KotlinApiBuildTask::clas
 
 val duskApiValidate by tasks.registering {
     dependsOn(duskApiDump)
+    val generated = layout.buildDirectory.file("abi/generated/dusk.api").get().asFile
+    val golden = layout.projectDirectory.file("api/dusk.api").asFile
     doLast {
-        val generated = layout.buildDirectory.file("abi/generated/dusk.api").get().asFile
-        val golden = layout.projectDirectory.file("api/dusk.api").asFile
         if (!generated.isFile || generated.length() == 0L) throw GradleException("生成的 ABI 为空或缺失")
         if (!golden.isFile || golden.length() == 0L) throw GradleException("golden ABI 为空或缺失")
     }
@@ -393,6 +393,7 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
     description = "检查生产源码的能力包依赖方向与禁用依赖"
     val sources = fileTree("src/main") { include("**/*.kt", "**/*.java") }
     inputs.files(sources)
+    val moduleDirectory = layout.projectDirectory.asFile
     doLast {
         // 全局红线：历史包袱、商业 SDK 与任何测试库都不允许出现在生产源码中。
         val global = listOf(
@@ -441,7 +442,7 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             Regex("\\bimport\\s+(?:static\\s+)?([\\w.*]+)").findAll(text).forEach { match ->
                 val imported = match.groupValues[1]
                 if (forbidden.any { imported == it || imported.startsWith("$it.") }) {
-                    violations += "${source.relativeTo(projectDir)}：$packageName 导入 $imported"
+                    violations += "${source.relativeTo(moduleDirectory)}：$packageName 导入 $imported"
                 }
             }
         }
@@ -470,7 +471,7 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             typeDeclaration.findAll(text).forEach { match ->
                 val type = match.groupValues[1]
                 if (type !in allowed) {
-                    violations += "${source.relativeTo(projectDir)}：能力包根只允许入口 facade，发现 ${packageName}.$type"
+                    violations += "${source.relativeTo(moduleDirectory)}：能力包根只允许入口 facade，发现 ${packageName}.$type"
                 }
             }
         }

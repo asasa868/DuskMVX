@@ -249,9 +249,9 @@ val duskApiDump by tasks.registering(kotlinx.validation.KotlinApiBuildTask::clas
 
 val duskApiValidate by tasks.registering {
     dependsOn(duskApiDump)
+    val generated = layout.buildDirectory.file("abi/generated/dusk-ui.api").get().asFile
+    val golden = layout.projectDirectory.file("api/dusk-ui.api").asFile
     doLast {
-        val generated = layout.buildDirectory.file("abi/generated/dusk-ui.api").get().asFile
-        val golden = layout.projectDirectory.file("api/dusk-ui.api").asFile
         if (!generated.isFile || generated.length() == 0L) throw GradleException("生成的 ABI 为空或缺失")
         if (!golden.isFile || golden.length() == 0L) throw GradleException("golden ABI 为空或缺失")
     }
@@ -275,6 +275,7 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
     description = "检查 UI 制品不得反向依赖重型能力包，且包根只保留入口 facade"
     val sources = fileTree("src/main") { include("**/*.kt", "**/*.java") }
     inputs.files(sources)
+    val moduleDirectory = layout.projectDirectory.asFile
     doLast {
         // UI 层只允许消费主库的公开基础能力；媒体、相机、推送等重型能力一律禁止。
         val forbiddenPackages = listOf(
@@ -301,7 +302,7 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             Regex("\\bimport\\s+(?:static\\s+)?([\\w.*]+)").findAll(text).forEach { match ->
                 val imported = match.groupValues[1]
                 if (strict.any { imported == it || imported.startsWith("$it.") }) {
-                    violations += "${source.relativeTo(projectDir)}：UI 制品禁止导入 $imported"
+                    violations += "${source.relativeTo(moduleDirectory)}：UI 制品禁止导入 $imported"
                 }
             }
         }
@@ -319,7 +320,7 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             typeDeclaration.findAll(text).forEach { match ->
                 val type = match.groupValues[1]
                 if (type !in allowedRootTypes) {
-                    violations += "${source.relativeTo(projectDir)}：UI 包根只允许入口 facade，发现 $packageName.$type"
+                    violations += "${source.relativeTo(moduleDirectory)}：UI 包根只允许入口 facade，发现 $packageName.$type"
                 }
             }
         }
