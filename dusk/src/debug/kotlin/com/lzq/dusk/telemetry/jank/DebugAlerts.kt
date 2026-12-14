@@ -70,3 +70,6 @@ internal class DebugAlerts(
         sent = null
     }
 }
+
+/** 发布构建编译期关闭调试入口。 */
+internal const val DEBUG_TOOLS = true

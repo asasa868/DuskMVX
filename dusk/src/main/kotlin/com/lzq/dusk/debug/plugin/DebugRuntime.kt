@@ -78,6 +78,7 @@ internal object DebugRuntime {
 
     /** 按生效判定安装调试能力。 */
     fun install(container: DuskContainer, config: DebugConfig) {
+        if (!com.lzq.dusk.telemetry.jank.DEBUG_TOOLS) return
         resetInternal()
         this.container = container
         effective = container.isDebug && (config.enabled ?: true)

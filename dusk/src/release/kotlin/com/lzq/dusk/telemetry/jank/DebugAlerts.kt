@@ -15,3 +15,6 @@ internal class DebugAlerts(stallMillis: Long, frameMillis: Long, emit: (String, 
     fun frame(nanos: Long) = Unit
     fun stop() = Unit
 }
+
+/** 发布构建编译期关闭调试入口。 */
+internal const val DEBUG_TOOLS = false
