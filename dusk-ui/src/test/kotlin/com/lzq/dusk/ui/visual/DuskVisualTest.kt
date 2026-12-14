@@ -65,6 +65,8 @@ class DuskVisualTest {
         var scene by mutableStateOf("")
         val record = java.lang.Boolean.getBoolean("roborazzi.test.record")
         val folder = File(if (record) "build/outputs/dusk-screenshots" else "src/test/screenshots")
+        // 原生文字栅格化在 Linux 与 Windows 上有少量色阶差异，逐图保留严格比对。
+        val linux = System.getProperty("os.name") == "Linux"
         compose.setContent {
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (mode == "rtl") LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -83,7 +85,9 @@ class DuskVisualTest {
         for (name in listOf("controls", "pickers", "media", "list", "detail", "form", "settings", "search", "login", "about")) {
             compose.runOnIdle { scene = name }
             compose.waitForIdle()
-            val target = File(folder, "$name-$mode.png")
+            val shared = File(folder, "$name-$mode.png")
+            val linuxImage = File(folder, "linux/${shared.name}")
+            val target = if (linux && (record || linuxImage.isFile)) linuxImage else shared
             if (!record) check(target.isFile) { "缺少截图 $target" }
             try {
                 compose.onNodeWithTag("frame").captureRoboImage(target.absolutePath)
