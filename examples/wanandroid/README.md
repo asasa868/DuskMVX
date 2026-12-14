@@ -1,16 +1,14 @@
-# 暮光阅读（DuskMVX 2.5.0）
+# 暮光阅读（DuskMVX 2.6.0 开发版）
 
-示例默认使用 JitPack 的 2.5.0 聚合入口。主库 `com.github.asasa868.DuskMVX:dusk:2.5.0` 和界面库 `com.github.asasa868.DuskMVX:ui:2.5.0` 由同一个版本号控制。
+示例默认通过复合构建联调仓库源码。公开版仍为 2.5.0，旧版接入见[升级指南](../../docs/dusk-2.5-upgrade-from-2.4.zh-CN.md)。
 
 ```properties
 duskLocalCoordinate=io.github.asasa868:dusk-local:2.0.0
 duskUiLocalCoordinate=io.github.asasa868:dusk-ui-local:2.0.0
-duskPublicCoordinate=com.github.asasa868:DuskMVX:2.5.0
+duskPublicCoordinate=
 ```
 
-运行 `:core:verifyPublishedCoordinate` 可核对依赖。使用上述配置时，消费 Dusk 的各模块应解析到聚合入口、主库和界面库，三者均为 2.5.0。仅需主库的宿主可见[升级指南](../../docs/dusk-2.5-upgrade-from-2.4.zh-CN.md)。
-
-联调仓库源码时，在构建命令中追加 `-PduskPublicCoordinate=`。`settings.gradle.kts` 会启用复合构建，将两个本地占位坐标分别替换为 `:dusk` 和 `:dusk-ui`。此时校验任务会拒绝任何公开的 Dusk 归档。
+运行 `:core:verifyPublishedCoordinate` 可验证本地占位坐标解析到两个源码模块，防止混入公开版归档。
 
 ## 功能入口
 
