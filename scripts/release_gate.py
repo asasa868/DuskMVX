@@ -184,6 +184,9 @@ def verify_single_coordinate(text, version):
     """确认消费者只解析主库坐标与可选的 UI 坐标，且不携带 1.x 归档、处理器或测试库。"""
     validate_version(version)
     expected = SINGLE_GROUP + ":" + SINGLE_ARTIFACT + ":" + version
+    dual = tuple(map(int, version.split(".")[:2])) >= (2, 5)
+    if dual:
+        expected = "com.github.asasa868.DuskMVX:dusk:" + version
     headers = {}
     coordinates = []
     for raw in text.splitlines():
@@ -209,6 +212,8 @@ def verify_single_coordinate(text, version):
         raise GateError("消费者报告缺少归档 SHA-256")
     expected_family = {expected}
     ui_coordinate = headers.get("uiCoordinate")
+    if dual and ui_coordinate != "com.github.asasa868.DuskMVX:ui:" + version:
+        raise GateError("双制品消费者必须解析同版界面库模块")
     if ui_coordinate is not None:
         ui_group, ui_separator, ui_rest = ui_coordinate.partition(":")
         ui_artifact, ui_version_separator, ui_version = ui_rest.partition(":")
@@ -458,6 +463,30 @@ def probe_url(url, timeout=30):
     return False
 
 
+def verify_aggregate_pom(data, version):
+    """核对仓库级入口及其直接依赖，防止依赖管理或间接依赖掩盖缺失模块。"""
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as error:
+        raise GateError("聚合描述文件格式错误") from error
+
+    def field(node, name, default=""):
+        return node.findtext("{*}" + name, default).strip()
+
+    def coordinate(node):
+        return tuple(field(node, name) for name in ("groupId", "artifactId", "version"))
+
+    if coordinate(root) != (SINGLE_GROUP, SINGLE_ARTIFACT, version):
+        raise GateError("仓库级坐标不匹配")
+    actual = [coordinate(node) + (field(node, "type"), field(node, "scope", "compile"),
+                                  field(node, "optional", "false"), field(node, "classifier"))
+              for node in root.findall("{*}dependencies/{*}dependency")]
+    expected = [("com.github.asasa868.DuskMVX", name, version, "aar", "compile", "false", "")
+                for name in ("dusk", "ui")]
+    if sorted(actual) != expected:
+        raise GateError("聚合入口必须直接依赖同版主库与界面库归档")
+
+
 def fetch_jitpack(url, commit, tag, module=None, artifacts=(), timeout=0, interval=0):
     if not url.startswith("https://jitpack.io/api/builds/"):
         raise GateError("只允许查询指定发布渠道")
@@ -479,6 +508,12 @@ def fetch_jitpack(url, commit, tag, module=None, artifacts=(), timeout=0, interv
             resolved = [artifact.replace("{version}", version).replace("{tag}", tag)
                         for artifact in artifacts]
             if all(probe_url(artifact) for artifact in resolved):
+                if any("/ui/" in artifact for artifact in resolved):
+                    if sorted(result["modules"]) != ["dusk", "ui"]:
+                        raise GateError("渠道模块清单不匹配")
+                    aggregate = f"https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom"
+                    with urlopen(aggregate, timeout=30) as response:
+                        verify_aggregate_pom(response.read(), version)
                 return result
             last_error = "构建产物尚不可下载"
         except GateError as error:

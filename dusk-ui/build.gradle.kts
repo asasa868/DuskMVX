@@ -104,12 +104,13 @@ dependencies {
 }
 
 val publishVersion = providers.gradleProperty("PUBLISH_VERSION").get()
-val mavenGroupId = providers.gradleProperty("PUBLISH_GROUP_ID").get()
-val mavenMainArtifactId = providers.gradleProperty("PUBLISH_ARTIFACT_ID").get()
-val mavenArtifactId = providers.gradleProperty("PUBLISH_UI_ARTIFACT_ID").orNull?.takeIf { it.isNotBlank() } ?: "Dusk-ui"
+val jitpack = System.getenv("JITPACK") == "true"
+val mavenGroupId = if (jitpack) CandidateCoordinateContract.MODULE_GROUP else providers.gradleProperty("PUBLISH_GROUP_ID").get()
+val mavenMainArtifactId = if (jitpack) "dusk" else providers.gradleProperty("PUBLISH_ARTIFACT_ID").get()
+val mavenArtifactId = if (jitpack) "ui" else providers.gradleProperty("PUBLISH_UI_ARTIFACT_ID").orNull?.takeIf { it.isNotBlank() } ?: "Dusk-ui"
 // 渠道可能要求 UI 与主库分属不同组名（JitPack 的模块形态为 com.github.asasa868.DuskMVX:ui），
 // 默认与主库同组，只有显式参数才拆分。
-val uiGroupId = providers.gradleProperty("PUBLISH_UI_GROUP_ID").orNull?.takeIf { it.isNotBlank() } ?: mavenGroupId
+val uiGroupId = if (jitpack) mavenGroupId else providers.gradleProperty("PUBLISH_UI_GROUP_ID").orNull?.takeIf { it.isNotBlank() } ?: mavenGroupId
 require(listOf(publishVersion, mavenGroupId, mavenMainArtifactId, mavenArtifactId, uiGroupId).all { it.isNotBlank() }) {
     "发布坐标不得为空"
 }
@@ -331,7 +332,8 @@ val verifyCandidate = tasks.register("verifyCandidate") {
         val candidate = layout.buildDirectory.dir("candidate-repository").get().asFile
         val sentinel = providers.gradleProperty("credentialSentinel").orElse("SENTINEL_DUSKMVX_13_9f82c").get()
         val files = candidate.walkTopDown().filter { it.isFile }.toList()
-        val requiredSuffixes = if (System.getenv("JITPACK") == "true") {
+        val requiredSuffixes = if (jitpack) {
+            check(files.none { it.extension == "module" }) { "渠道候选不得包含模块元数据" }
             listOf(".aar", ".pom", "-sources.jar")
         } else {
             listOf(".aar", ".pom", ".module", "-sources.jar")
@@ -381,7 +383,9 @@ val verifyCandidate = tasks.register("verifyCandidate") {
         }
         // UI 制品的 POM 必须把主库依赖固定为同一个发布坐标，JitPack 上的模块坐标由构建参数决定。
         val mainCoordinate = "$mavenGroupId:$mavenMainArtifactId:$publishVersion"
-        val mainDependencies = dependencyCoordinates.filter { it == mainCoordinate }
+        val mainDependencies = dependencyCoordinates.filter {
+            it.substringBeforeLast(':') == "$mavenGroupId:$mavenMainArtifactId"
+        }
         check(mainDependencies == listOf(mainCoordinate)) { "UI POM 对主库依赖坐标必须恰好是 $mainCoordinate，实际 $dependencyCoordinates" }
         val leaks = dependencyCoordinates.filter { dependency -> blacklist.any { dependency.contains(it, ignoreCase = true) } }
         check(leaks.isEmpty()) { "发布依赖命中黑名单：$leaks" }

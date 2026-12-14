@@ -177,8 +177,9 @@ dependencies {
 }
 
 val publishVersion = providers.gradleProperty("PUBLISH_VERSION").get()
-val mavenGroupId = providers.gradleProperty("PUBLISH_GROUP_ID").get()
-val mavenArtifactId = providers.gradleProperty("PUBLISH_ARTIFACT_ID").get()
+val jitpack = System.getenv("JITPACK") == "true"
+val mavenGroupId = if (jitpack) CandidateCoordinateContract.MODULE_GROUP else providers.gradleProperty("PUBLISH_GROUP_ID").get()
+val mavenArtifactId = if (jitpack) "dusk" else providers.gradleProperty("PUBLISH_ARTIFACT_ID").get()
 require(listOf(publishVersion, mavenGroupId, mavenArtifactId).all { it.isNotBlank() }) {
     "发布坐标不得为空"
 }
@@ -463,13 +464,15 @@ tasks.matching { it.name == "publishReleasePublicationToCandidateRepository" }.c
 
 val verifyCandidate = tasks.register("verifyCandidate") {
     group = "verification"
-    description = "检查唯一候选制品、敏感信息、发布元数据与依赖边界"
-    dependsOn("publishReleasePublicationToCandidateRepository", verifyPackageBoundaries, duskApiCheck)
+    description = "检查主库与界面库候选制品、敏感信息、发布元数据与依赖边界"
+    dependsOn("publishReleasePublicationToCandidateRepository", verifyPackageBoundaries, duskApiCheck, ":dusk-ui:verifyCandidate")
+    val uiBuild = project(":dusk-ui").layout.buildDirectory
     doLast {
         val candidate = layout.buildDirectory.dir("candidate-repository").get().asFile
         val sentinel = providers.gradleProperty("credentialSentinel").orElse("SENTINEL_DUSKMVX_13_9f82c").get()
         val files = candidate.walkTopDown().filter { it.isFile }.toList()
-        val requiredSuffixes = if (System.getenv("JITPACK") == "true") {
+        val requiredSuffixes = if (jitpack) {
+            check(files.none { it.extension == "module" }) { "渠道候选不得包含模块元数据" }
             listOf(".aar", ".pom", "-sources.jar")
         } else {
             listOf(".aar", ".pom", ".module", "-sources.jar")
@@ -511,6 +514,9 @@ val verifyCandidate = tasks.register("verifyCandidate") {
                 fields.singleOrNull { it.nodeName == field }?.textContent?.trim().orEmpty()
             }
         }
+        check(dependencyCoordinates.none { it.substringBeforeLast(':') in setOf(
+            "com.github.asasa868.DuskMVX:ui", "io.github.asasa868:Dusk-ui",
+        ) }) { "主库不得反向依赖界面库" }
         val leaks = dependencyCoordinates.filter { dependency -> blacklist.any { dependency.contains(it, ignoreCase = true) } }
         check(leaks.isEmpty()) { "发布依赖命中黑名单：$leaks" }
         val runtimeCoordinates = configurations.getByName("releaseRuntimeClasspath").resolvedConfiguration.resolvedArtifacts.map {
@@ -538,7 +544,16 @@ val verifyCandidate = tasks.register("verifyCandidate") {
         }
         val report = layout.buildDirectory.file("reports/candidate-validation.txt").get().asFile
         report.parentFile.mkdirs()
-        report.writeText("坐标=$mavenGroupId:$mavenArtifactId:$publishVersion\n文件数=${files.size}\n依赖数=${dependencies.length}\n唯一制品、哨兵、发布元数据、消费者规则、依赖黑名单与接口基线通过\n" + dependencyCoordinates.joinToString("\n") + "\n实际运行依赖：\n" + runtimeCoordinates.joinToString("\n"))
+        val mainReport = "坐标=$mavenGroupId:$mavenArtifactId:$publishVersion\n文件数=${files.size}\n依赖数=${dependencies.length}\n主库制品、哨兵、发布元数据、消费者规则、依赖黑名单与接口基线通过\n" + dependencyCoordinates.joinToString("\n") + "\n实际运行依赖：\n" + runtimeCoordinates.joinToString("\n")
+        val uiReport = uiBuild.file("reports/candidate-validation.txt").get().asFile.readText()
+        val coordinates = CandidateCoordinateContract.validate(mainReport, uiReport, publishVersion)
+        if (jitpack) {
+            val repository = report.parentFile.resolve("jitpack-repository")
+            candidate.copyRecursively(repository, overwrite = true)
+            uiBuild.dir("candidate-repository").get().asFile.copyRecursively(repository, overwrite = true)
+            CandidateCoordinateContract.stageAggregate(repository, coordinates, publishVersion)
+        }
+        report.writeText("$mainReport\n界面库=${coordinates.ui}\n双制品版本及依赖一致\n")
     }
 }
 

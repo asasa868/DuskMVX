@@ -73,24 +73,24 @@ jobs:
             examples/wanandroid/app/build/reports/androidTests/connected/
             device-logcat.txt
           if-no-files-found: ignore
-      - name: 候选产物检查
-        run: bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate \
-          -PpublishPassword="$CANDIDATE_SENTINEL" -PcredentialSentinel="$CANDIDATE_SENTINEL" --stacktrace
-      - name: 发布双坐标到 mavenLocal 并验证外部消费者
+      - name: 校验双制品与外部消费，保留两种渠道证据
         run: |
           set -euo pipefail
-          version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
-          bash gradlew :dusk:publishReleasePublicationToMavenLocal :dusk-ui:publishReleasePublicationToMavenLocal \
-            -PPUBLISH_GROUP_ID=com.github.asasa868 -PPUBLISH_ARTIFACT_ID=DuskMVX \
-            -PPUBLISH_UI_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_UI_ARTIFACT_ID=ui \
-            -PPUBLISH_VERSION="$version" --stacktrace
-          # 夹具默认用 JitPack 模块坐标；本地演练显式指向 mavenLocal 里的候选仓库形态。
-          bash gradlew --project-dir scripts/fixtures/consumer-2.5 -PduskVersion="$version" \
-            -PduskCoordinate="com.github.asasa868:DuskMVX:$version" \
-            -PduskUiCoordinate="com.github.asasa868.DuskMVX:ui:$version" \
-            testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
-            verifyConsumerProguard verifyR8Trimming --stacktrace
-          mkdir -p candidate-evidence/reports/consumer
+          version="$(sed -n 's/^PUBLISH_VERSION=//p' gradle.properties)"
+          checks=(-PpublishPassword="$CANDIDATE_SENTINEL" -PcredentialSentinel="$CANDIDATE_SENTINEL" --stacktrace)
+          JITPACK=true bash gradlew :dusk:verifyCandidate "${checks[@]}"
+          repository="$PWD/dusk/build/reports/jitpack-repository"
+          mkdir -p candidate-evidence/reports/consumer candidate-evidence/reports/jitpack
+          cp dusk/build/reports/candidate-validation.txt candidate-evidence/reports/jitpack/main.txt
+          cp dusk-ui/build/reports/candidate-validation.txt candidate-evidence/reports/jitpack/ui.txt
+          cp "$repository/com/github/asasa868/DuskMVX/$version/DuskMVX-$version.pom" candidate-evidence/reports/jitpack/
+          bash gradlew -p scripts/fixtures/consumer-2.4 -PduskVersion="$version" -PduskRepository="$repository" testDebugUnitTest assembleDebug
+          consumer=(-p scripts/fixtures/consumer-2.5 -PduskVersion="$version" -PduskRepository="$repository")
+          bash gradlew "${consumer[@]}" -PduskAggregate=true testDebugUnitTest assembleDebug verifySingleCoordinate
+          cp scripts/fixtures/consumer-2.5/build/reports/consumer-dependencies.txt candidate-evidence/reports/jitpack/aggregate.txt
+          bash gradlew "${consumer[@]}" testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate \
+            reportPomDependencies verifyConsumerProguard verifyR8Trimming --stacktrace
+          bash gradlew :dusk:verifyCandidate "${checks[@]}"
           cp -R scripts/fixtures/consumer-2.5/build/test-results candidate-evidence/reports/consumer/
           cp scripts/fixtures/consumer-2.5/build/reports/consumer-dependencies.txt candidate-evidence/reports/consumer/
           cp scripts/fixtures/consumer-2.5/build/reports/pom-dependencies.txt candidate-evidence/reports/consumer/

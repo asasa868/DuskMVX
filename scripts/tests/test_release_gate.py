@@ -468,6 +468,30 @@ class ReleaseGateTest(unittest.TestCase):
             policy_path.write_text("invalid", encoding="utf-8")
             self.assertEqual(1, gate.main(arguments))
 
+    def test_aggregate_pom_requires_exact_direct_modules(self):
+        deps = "".join(f"<dependency><groupId>com.github.asasa868.DuskMVX</groupId>"
+                       f"<artifactId>{name}</artifactId><version>2.5.0</version><type>aar</type></dependency>"
+                       for name in ("dusk", "ui"))
+        pom = ('<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>com.github.asasa868</groupId>'
+               '<artifactId>DuskMVX</artifactId><version>2.5.0</version>'
+               f'<dependencies>{deps}</dependencies></project>')
+        gate.verify_aggregate_pom(pom, "2.5.0")
+        for invalid in (pom.replace("ui", "dusk"), pom.replace("aar", "jar"),
+                        pom.replace(deps, deps.replace("2.5.0", "2.4.0")), pom.replace(deps, ""),
+                        pom.replace("</dependency>", "<optional>true</optional></dependency>"), "<project>"):
+            with self.subTest(invalid=invalid), self.assertRaises(gate.GateError):
+                gate.verify_aggregate_pom(invalid, "2.5.0")
+
+    def test_dual_release_requires_both_module_coordinates(self):
+        main = "com.github.asasa868.DuskMVX:dusk:2.5.0"
+        ui = "com.github.asasa868.DuskMVX:ui:2.5.0"
+        base = f"version=2.5.0\ncoordinate={main}\n{main}\nsha256=" + "a" * 64 + "\n"
+        report = base + f"uiCoordinate={ui}\n{ui}\nuiSha256=" + "b" * 64
+        self.assertEqual(main, gate.verify_single_coordinate(report, "2.5.0")["coordinate"])
+        for invalid in (base, report.replace(":ui:", ":other:"), report.replace(main, "com.github.asasa868:DuskMVX:2.5.0")):
+            with self.subTest(invalid=invalid), self.assertRaises(gate.GateError):
+                gate.verify_single_coordinate(invalid, "2.5.0")
+
     def test_http_success_requires_matching_build_commit_tag_and_module(self):
         result = gate.validate_jitpack(200, self.response(), COMMIT, "v" + VERSION, "dusk")
 
