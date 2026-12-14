@@ -209,5 +209,5 @@ fun CachedArticleBody(cached: CachedArticle, zoom: Int, modifier: Modifier = Mod
 }
 
 /** 缓存时间按本地时区展示，缺少时间戳时明确标注未知。 */
-private fun cachedAt(millis: Long): String =
+internal fun cachedAt(millis: Long): String =
     if (millis <= 0L) "未知时间" else SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(millis))

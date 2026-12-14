@@ -183,21 +183,20 @@ fun WanApp(
                     }
                     entry<ReaderRoute>(metadata = ListDetailSceneStrategy.detailPane(sceneKey = READER_SCENE)) { route ->
                         val value = remember(route) { WanRoutes.decodeReader(route.value) }
-                        if (value != null) ReaderScreen(model, value, { nav.pop() }, navigator)
+                        if (value != null) ReaderScreenV2(model, value, { nav.pop() }, navigator)
                     }
                     entry<ArticleRoute>(metadata = ListDetailSceneStrategy.detailPane(sceneKey = READER_SCENE)) { route ->
                         ArticleRouteScreen(model, route.id, { nav.pop() }, navigator)
                     }
                     entry<SearchRoute> { route -> SearchScreen(model, navigator, { nav.pop() }, route.wx ?: 0) }
                     entry<SettingsRoute> {
-                        SecondaryPage("设置", { nav.pop() }) {
-                            SettingsScreen(
-                                model,
-                                onOpenHelp = { WanLinks.helpUrl?.let { nav.navigate(DuskH5Route(it)) } },
-                                onOpenExternal = { nav.navigate(DuskH5Route(WanLinks.EXTERNAL_HELP_URL)) },
-                                onOpenDebugPanel = { nav.navigate(DebugPanelRoute) },
-                            )
-                        }
+                        SettingsScreenV2(
+                            model,
+                            onBack = { nav.pop() },
+                            onOpenHelp = { WanLinks.helpUrl?.let { nav.navigate(DuskH5Route(it)) } },
+                            onOpenExternal = { nav.navigate(DuskH5Route(WanLinks.EXTERNAL_HELP_URL)) },
+                            onOpenDebugPanel = { nav.navigate(DebugPanelRoute) },
+                        )
                     }
                     entry<AboutRoute> {
                         SecondaryPage("关于暮光", { nav.pop() }) {
@@ -300,7 +299,7 @@ fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanN
             }, detail = {
                 Surface(Modifier.fillMaxSize().padding(12.dp).testTag(WanTestTags.WIDE), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                     val reading = WanRoutes.decodeReader(pane)
-                    if (reading != null) ReaderScreen(model, reading, { pane = "" }, navigator)
+                    if (reading != null) ReaderScreenV2(model, reading, { pane = "" }, navigator)
                     else Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { Icon(Icons.Rounded.AutoStories, null); Text("选一篇，开始阅读", style = MaterialTheme.typography.headlineSmall); Text("让每一次探索都有所收获", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             })

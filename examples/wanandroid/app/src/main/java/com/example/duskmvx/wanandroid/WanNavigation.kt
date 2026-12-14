@@ -185,7 +185,7 @@ fun ArticleRouteScreen(model: WanViewModel, id: Int, back: () -> Unit, navigator
     LaunchedEffect(id) { if (cached == null) model.enter(PageKey(Feed.HOME)) }
     if (article != null) {
         LaunchedEffect(article) { model.storage.rememberArticle(article) }
-        ReaderScreen(model, ReaderDestination(article), back, navigator)
+        ReaderScreenV2(model, ReaderDestination(article), back, navigator)
     } else {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("正在打开文章 $id", Modifier.testTag("article-loading"))

@@ -82,7 +82,7 @@ fun AccountFeedScreen(model: WanViewModel, destination: FeedDestination, navigat
             if(original.feed==Feed.UNREAD) PrimaryTabRow(if(read)1 else 0){Tab(!read,{read=false},text={Text("未读消息")});Tab(read,{read=true},text={Text("已读消息")})}
             if(original.feed in setOf(Feed.COINS,Feed.RANKING,Feed.SHARES)) Text("积分 "+state.coin.coinCount+" · 等级 "+state.coin.level+" · 排名 "+state.coin.rank,Modifier.padding(16.dp),style=MaterialTheme.typography.titleMedium)
             if(original.feed==Feed.HISTORY) TextButton({model.storage.clearHistory();model.refresh(key)},Modifier.align(androidx.compose.ui.Alignment.End)){Text("清空浏览记录")}
-            FeedScreen(model,key,navigator,Modifier.weight(1f),cover=destination.cover,onScrolling={if(it)fab=false},onActive=onActive)
+            FeedScreenV2(model,key,navigator,Modifier.weight(1f),cover=destination.cover,onScrolling={if(it)fab=false},onActive=onActive)
         }
         if(canManage && original.feed==Feed.TODOS) FloatingActionButtonMenu(fab,button={ToggleFloatingActionButton(fab,{fab=it},Modifier.testTag("todo-fab")){Icon(if(fab)Icons.Rounded.Close else Icons.Rounded.Add,"待办菜单")}},modifier=Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(bottom=16.dp)) {
             FloatingActionButtonMenuItem({fab=false;form=JsonObject(emptyMap())},text={Text("新增待办")},icon={Icon(Icons.Rounded.Edit,null)},modifier=Modifier.testTag(WanTestTags.ADD))

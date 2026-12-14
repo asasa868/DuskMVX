@@ -61,7 +61,7 @@ fun DiscoveryScreen(model: WanViewModel, section: Int, navigator: WanNavigator, 
             when(key.feed) {
                 Feed.PROJECT_TREE->ProjectScreen(model,navigator,scrollTick,onActive)
                 Feed.TREE,Feed.MAVEN->FilteredCatalog(model,key,navigator,scrollTick,catalogFiltering)
-                else->FeedScreen(model,key,navigator,scrollTick=scrollTick)
+                else->FeedScreenV2(model,key,navigator,scrollTick=scrollTick)
             }
         }
     }
@@ -130,7 +130,7 @@ fun FilteredCatalog(model: WanViewModel, key: PageKey, navigator: WanNavigator, 
     var filter by rememberSaveable(key.taskKey) {mutableStateOf("")}
     val visible=key.feed!=Feed.TREE || expanded
     LaunchedEffect(visible){if(!visible)filter=""}
-    Column {AnimatedVisibility(visible){OutlinedTextField(filter,{filter=it},label={Text(if(key.feed==Feed.TREE) "筛选体系章节" else "筛选构件分组")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp).testTag("catalog-filter"))};FeedScreen(model,key,navigator,Modifier.weight(1f),scrollTick=scrollTick,filter=filter,onEmpty={filter=""})}
+    Column {AnimatedVisibility(visible){OutlinedTextField(filter,{filter=it},label={Text(if(key.feed==Feed.TREE) "筛选体系章节" else "筛选构件分组")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp).testTag("catalog-filter"))};FeedScreenV2(model,key,navigator,Modifier.weight(1f),scrollTick=scrollTick,filter=filter,onEmpty={filter=""})}
 }
 
 /** 项目分类直接切换文章列表，选中状态跨旋转保留。 */
@@ -145,7 +145,7 @@ fun ProjectScreen(model: WanViewModel, navigator: WanNavigator, tick: Int, activ
     if(page.items.isEmpty()) {FeedStatus(page,{model.refresh(key)},{model.cancel(key)},empty=emptyContent(Feed.PROJECT_TREE));return}
     val selected=id.takeIf {value->page.items.any{it.int("id")==value}}?:page.items.first().int("id")
     val categories=remember(page.items){page.items.map{it to plainText(it.text("name"))}}
-    Column {LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {items(categories){(row,title)->FilterChip(selected==row.int("id"),{id=row.int("id")},label={Text(title)})}};FeedScreen(model,PageKey(Feed.PROJECTS,id=selected),navigator,Modifier.weight(1f),scrollTick=tick,onActive=active)}
+    Column {LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {items(categories){(row,title)->FilterChip(selected==row.int("id"),{id=row.int("id")},label={Text(title)})}};FeedScreenV2(model,PageKey(Feed.PROJECTS,id=selected),navigator,Modifier.weight(1f),scrollTick=tick,onActive=active)}
 }
 
 /** 全屏搜索保存历史，公众号内搜索使用该公众号自己的接口。 */
@@ -162,7 +162,7 @@ fun SearchScreen(model: WanViewModel, navigator: WanNavigator, back: ()->Unit, w
     LaunchedEffect(Unit){model.hotkeys()}
     LaunchedEffect(bar.currentValue){if(bar.currentValue==SearchBarValue.Collapsed)back()}
     ExpandedFullScreenSearchBar(state=bar,inputField={SearchBarDefaults.InputField(query,{query=it},::submit,true,{},Modifier.testTag(WanTestTags.SEARCH_INPUT),placeholder={Text(if(wx>0) "搜索当前公众号" else "搜索文章、作者与灵感")},leadingIcon={IconButton(back,Modifier.testTag(WanTestTags.BACK)){Icon(Icons.AutoMirrored.Rounded.ArrowBack,"返回")}},trailingIcon={IconButton({submit(query)},Modifier.testTag(WanTestTags.SEARCH_SUBMIT)){Icon(Icons.Rounded.Search,"搜索")}})}) {
-        if(submitted.isNotEmpty()) FeedScreen(model,PageKey(if(wx>0) Feed.WX else Feed.SEARCH,id=wx,query=submitted),navigator,onEmpty={submitted=""})
+        if(submitted.isNotEmpty()) FeedScreenV2(model,PageKey(if(wx>0) Feed.WX else Feed.SEARCH,id=wx,query=submitted),navigator,onEmpty={submitted=""})
         else LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {Text("热门搜索",style=MaterialTheme.typography.titleMedium);ChipFlow(state.hotkeys.map{it.name to {submit(it.name)}})}
             item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("最近搜索",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);TextButton({model.storage.clearSearches();revision++}){Text("清空")}}}
