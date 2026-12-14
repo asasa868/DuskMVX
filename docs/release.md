@@ -4,10 +4,15 @@
 
 DuskMVX 2.5 起同一版本线发布两个制品：
 
-- 主库 `:dusk`：JitPack 公开坐标 `com.github.asasa868:DuskMVX:<版本>`，Maven Central 配置目标 `io.github.asasa868:Dusk:<版本>`；
-- 可选 UI 制品 `:dusk-ui`：JitPack 公开坐标 `com.github.asasa868.DuskMVX:ui:<版本>`（模块形态，M1 已用提交哈希实测锁定），Maven Central 配置目标 `io.github.asasa868:Dusk-ui:<版本>`。
+- 主库 `:dusk`：JitPack 公开坐标 `com.github.asasa868.DuskMVX:dusk:<版本>`，Maven Central 配置目标 `io.github.asasa868:Dusk:<版本>`；
+- 可选 UI 制品 `:dusk-ui`：JitPack 公开坐标 `com.github.asasa868.DuskMVX:ui:<版本>`，Maven Central 配置目标 `io.github.asasa868:Dusk-ui:<版本>`。
 
 两个制品共用 `PUBLISH_VERSION` 且同时发布；UI 的 POM 以 `api` 依赖指向同版本主库坐标。2.4 及以前只有 `:dusk` 单制品。
+
+> **JitPack 渠道坐标变化（2.5）**：多模块仓库的仓库级坐标 `com.github.asasa868:DuskMVX:<版本>` 只剩聚合 POM，
+> 它依赖 `dusk` 与 `ui` 两个模块，但**不再提供 AAR**（`.aar` 返回 404，`.jar` 是 265 字节的空包）。
+> 从 2.5 起 JitPack 宿主改用 `com.github.asasa868.DuskMVX:dusk:<版本>`；只升级版本号、不改坐标会在编译期
+> 找不到 Dusk 类。Maven Central 目标的组名与工件名不变。
 
 所有远端操作——提交、推送、打标签、JitPack 构建与 GitHub Release——都必须由负责人逐项授权；未授权前只允许本地候选与 mavenLocal 演练。
 
@@ -45,13 +50,15 @@ JITPACK=true bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate
 
 ### 2. 外部消费夹具与本地演练
 
-先发布到本地 mavenLocal（主库 `com.github.asasa868:DuskMVX` 与 UI `com.github.asasa868.DuskMVX:ui` 双坐标），再用夹具解析这两个坐标并构建 Debug 与 R8 Release：
+先发布到本地 mavenLocal（演练候选仓库形态的主库 `com.github.asasa868:DuskMVX` 与 UI `com.github.asasa868.DuskMVX:ui` 双坐标），再用夹具解析这两个坐标并构建 Debug 与 R8 Release。夹具默认坐标是 JitPack 模块形态，本地演练必须显式覆盖：
 
 ```bash
 bash gradlew :dusk:publishReleasePublicationToMavenLocal :dusk-ui:publishReleasePublicationToMavenLocal \
   -PPUBLISH_GROUP_ID=com.github.asasa868 -PPUBLISH_ARTIFACT_ID=DuskMVX \
   -PPUBLISH_UI_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_UI_ARTIFACT_ID=ui
 bash gradlew --project-dir scripts/fixtures/consumer-2.5 \
+  -PduskCoordinate=com.github.asasa868:DuskMVX:<版本> \
+  -PduskUiCoordinate=com.github.asasa868.DuskMVX:ui:<版本> \
   testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
   verifyConsumerProguard verifyR8Trimming
 ```
@@ -60,7 +67,7 @@ bash gradlew --project-dir scripts/fixtures/consumer-2.5 \
 
 | 证据 | 路径 | 校验内容 |
 | --- | --- | --- |
-| 双坐标依赖报告 | `reports/consumer-dependencies.txt` | 主库与 UI 各一条坐标，无 1.x 归档、KSP 分类器、处理器或测试库；含两个实际 AAR 的 SHA-256。JitPack 形态下 UI POM 的主库依赖可能是 `com.github.asasa868.DuskMVX:dusk`，版本必须一致且真实解析 |
+| 双坐标依赖报告 | `reports/consumer-dependencies.txt` | 主库与 UI 各一条坐标，无 1.x 归档、KSP 分类器、处理器或测试库；含两个实际 AAR 的 SHA-256。UI POM 的主库依赖是 `com.github.asasa868.DuskMVX:dusk`（JitPack 模块形态），版本必须一致且真实解析 |
 | POM 依赖树 | `reports/pom-dependencies.txt` | 主库 POM 声明依赖与宿主实际运行依赖树 |
 | UI POM 依赖树 | `reports/ui-pom-dependencies.txt` | UI POM 声明依赖；主库依赖版本必须与消费版本一致，且不得引入 media3/camera/icons-extended |
 | R8 裁剪 | `outputs/mapping/release/mapping.txt`、`usage.txt` | `com.lzq.dusk.testing` 0 条，未引用能力（SSE / WebSocket / CustomTabs）被裁剪；`Dusk` 门面被 R8 内联后移除，不作为对照；对照项是映射到真实类名的 `com.lzq.dusk.` 框架类 |
@@ -88,9 +95,9 @@ release_version="$(sed -n 's/^PUBLISH_VERSION=//p' gradle.properties)"
 python3 scripts/release_gate.py jitpack \
   --url "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/$release_version" \
   --commit "<同提交 SHA>" --tag "$release_version" \
-  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom' \
-  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.aar' \
-  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}-sources.jar' \
+  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}.pom' \
+  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}.aar' \
+  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}-sources.jar' \
   --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}.pom' \
   --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}.aar' \
   --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}-sources.jar'

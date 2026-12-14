@@ -7,10 +7,11 @@
 
 | 制品 | 默认坐标 | 说明 |
 |---|---|---|
-| 主库 | `com.github.asasa868:DuskMVX:$duskVersion` | 与 2.4 及以前的公开坐标一致 |
+| 主库 | `com.github.asasa868.DuskMVX:dusk:$duskVersion` | JitPack 模块形态；2.5 起仓库级坐标 `com.github.asasa868:DuskMVX` 只剩聚合 POM，没有 AAR |
 | UI（可选） | `com.github.asasa868.DuskMVX:ui:$duskVersion` | JitPack 模块形态；`ui` 为 `dusk-ui` 的发布工件名 |
 
-`duskVersion` 默认取 `gradle.properties` 的 `2.5.0`，发布演练时由 `-PduskVersion` 覆盖。
+`duskVersion` 默认取 `gradle.properties` 的 `2.5.0`，发布演练时由 `-PduskVersion` 覆盖；本地
+`mavenLocal` 演练要显式传入候选仓库形态的坐标（见发布手册第 2 节）。
 主库与 UI 的版本必须一致；UI 的 POM 对主库依赖由 Gradle 映射为主库的实际发布坐标，
 夹具在编译期与 `verifySingleCoordinate` 中都会解析该传递依赖。
 
