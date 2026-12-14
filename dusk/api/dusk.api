@@ -1370,6 +1370,8 @@ public final class com/lzq/dusk/core/state/PageListController {
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun loadMore ()Lkotlinx/coroutines/Job;
 	public final fun refresh ()Lkotlinx/coroutines/Job;
+	public final fun restoreThrough (II)Lkotlinx/coroutines/Job;
+	public static synthetic fun restoreThrough$default (Lcom/lzq/dusk/core/state/PageListController;IIILjava/lang/Object;)Lkotlinx/coroutines/Job;
 	public final fun retry ()Lkotlinx/coroutines/Job;
 }
 

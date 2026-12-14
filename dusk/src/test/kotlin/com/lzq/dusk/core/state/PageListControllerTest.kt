@@ -53,6 +53,37 @@ class PageListControllerTest {
     }
 
     @Test
+    fun restoreIsAtomicRetriesAndContinuesAtSavedCursor() = runTest(dispatcher) {
+        var fail = true
+        val controller = PageListController(1, dispatchers) { page, _ ->
+            if (page == 2 && fail) error("离线")
+            listOf(page)
+        }
+        controller.restoreThrough(3)?.join()
+        assertTrue(controller.state.value.items.isEmpty())
+        assertNotNull(controller.state.value.error)
+        fail = false
+        controller.retry()?.join()
+        assertEquals(listOf(1, 2, 3), controller.state.value.items)
+        assertNull(controller.restoreThrough(2))
+        controller.loadMore()?.join()
+        assertEquals(4, controller.state.value.page)
+        controller.close()
+    }
+
+    @Test
+    fun restoreBoundsCursorAndStopsAtShortPage() = runTest(dispatcher) {
+        for (cursor in listOf(-1, 0, 3, Int.MAX_VALUE)) {
+            val controller = PageListController(1, dispatchers) { page, _ ->
+                if (page == 1) listOf(page) else emptyList()
+            }
+            controller.restoreThrough(cursor)?.join()
+            assertEquals(if (cursor == 3) 2 else 1, controller.state.value.page)
+            controller.close()
+        }
+    }
+
+    @Test
     fun concurrentTriggersAreIgnoredWhileBusy() = runTest(dispatcher) {
         val gate = CompletableDeferred<Unit>()
         val controller = PageListController<String>(

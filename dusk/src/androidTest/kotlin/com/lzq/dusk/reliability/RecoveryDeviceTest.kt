@@ -33,7 +33,7 @@ class RecoveryDeviceTest {
     }
 
     private fun node(label: String) = requireNotNull(device.wait(Until.findObject(By.text(label)), 12_000)) {
-        "未找到 " + label
+        "未找到 " + label + device.findObjects(By.textContains("/")).map { it.text }
     }
 
     private fun pid() = requireNotNull(device.wait(Until.findObject(By.textStartsWith("pid=")), 12_000))
@@ -47,6 +47,26 @@ class RecoveryDeviceTest {
             SystemClock.sleep(150)
         }
         error("旧进程仍在运行 " + old)
+    }
+
+    @Test
+    fun processDeathRestoresFilterCursorAndScroll() {
+        launch()
+        val old = pid()
+        node("全部/1/0/0")
+        node("筛选并翻页").click()
+        node("收藏/2/25/7")
+        node("收藏25")
+        device.pressHome()
+        assertTrue(device.wait(Until.gone(By.text("收藏25")), 5000))
+        device.waitForIdle()
+        device.executeShellCommand("am kill --user current " + context.packageName)
+        awaitDeath(old)
+        launch()
+        assertNotEquals(old, pid())
+        node("收藏/2/25/7")
+        node("收藏25")
+        node("结束测试").click()
     }
 
     @Test

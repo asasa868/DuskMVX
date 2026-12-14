@@ -10,6 +10,22 @@
 package com.lzq.dusk.reliability
 
 import android.content.Context
+import androidx.activity.viewModels
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.lzq.dusk.compose.page.DuskPagedContent
+import com.lzq.dusk.compose.page.rememberDuskPageState
+import com.lzq.dusk.core.state.DuskViewModel
+import com.lzq.dusk.core.state.PageListController
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import android.os.Process
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -46,17 +62,48 @@ class RecoveryActivity : DuskComposeActivity() {
         DuskMVX.activateDeferred()
     }
 
+    private val model by viewModels<RecoveryModel>()
+
     @Composable
     override fun content() {
         Column(Modifier.safeDrawingPadding()) {
+            val page by model.pages.state.collectAsState()
+            val scroll by rememberDuskPageState("scroll", model.saved, LazyListState.Saver) { LazyListState() }
+            val filter = rememberDuskPageState("filter", model.saved) { "全部" }
+            val scope = rememberCoroutineScope()
             Text("pid=" + Process.myPid())
             Text("reports=" + reports.intValue)
             Button(onClick = { error("恢复测试") }) { Text("触发崩溃") }
             Button(onClick = { finishAndRemoveTask() }) { Text("结束测试") }
+            Button(onClick = {
+                filter.value = "收藏"
+                scope.launch {
+                    model.pages.loadMore()?.join()
+                    snapshotFlow { scroll.layoutInfo.totalItemsCount }.first { it >= 40 }
+                    scroll.scrollToItem(25, 7)
+                }
+            }) { Text("筛选并翻页") }
+            Text("${filter.value}/${page.page}/${scroll.firstVisibleItemIndex}/${scroll.firstVisibleItemScrollOffset}")
+            DuskPagedContent(model.pages, Modifier.height(180.dp), scroll) { row ->
+                Text(filter.value + row, Modifier.height(36.dp))
+            }
         }
     }
 
     companion object {
         private val reports = mutableIntStateOf(0)
+    }
+}
+
+class RecoveryModel(val saved: SavedStateHandle) : DuskViewModel<Unit, Unit>(Unit, saved) {
+    val pages = PageListController(scope = viewModelScope) { page, size ->
+        List(size) { (page - 1) * size + it }
+    }
+
+    init {
+        pages.restoreThrough(saved["cursor"] ?: 1)
+        viewModelScope.launch {
+            pages.state.collect { if (it.page > 0) saved["cursor"] = it.page }
+        }
     }
 }

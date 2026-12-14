@@ -66,16 +66,40 @@ class PageListController<T>(
      *
      * @return 本次加载任务；已有任务在执行时返回空值。
      */
-    fun refresh(): Job? {
+    fun refresh(): Job? = reload(1)
+
+    /**
+     * 仅在空控制器上按保存的页码重新取数，完成前不发布中间页，避免列表截断滚动位置。
+     * 不序列化条目，失效游标回退首页，数据缩短时以服务端返回的末页为准。
+     */
+    fun restoreThrough(page: Int, maxPages: Int = 20): Job? {
+        require(maxPages > 0) { "最大恢复页数必须为正数" }
+        return reload(if (page in 1..maxPages) page else 1, onlyIfEmpty = true)
+    }
+
+    private var retryPage = 1
+
+    private fun reload(target: Int, onlyIfEmpty: Boolean = false): Job? {
         if (!busy.compareAndSet(false, true)) return null
+        if (onlyIfEmpty && stateFlow.value.page != 0) {
+            busy.set(false)
+            return null
+        }
+        retryPage = target
         stateFlow.update { it.copy(isRefreshing = true, isLoadingMore = false, error = null) }
         return scope.launch {
             try {
-                val result = loader(1, pageSize)
+                var page = 1
+                var result = loader(page, pageSize)
+                val items = result.toMutableList()
+                while (page < target && result.size >= pageSize) {
+                    result = loader(++page, pageSize)
+                    items.addAll(result)
+                }
                 stateFlow.update {
                     it.copy(
-                        items = result,
-                        page = 1,
+                        items = items,
+                        page = page,
                         isRefreshing = false,
                         isLoadingMore = false,
                         hasMore = result.size >= pageSize,
@@ -128,7 +152,7 @@ class PageListController<T>(
     }
 
     /** 失败后重试：尚未加载过数据时重新刷新，否则重新加载下一页。 */
-    fun retry(): Job? = if (stateFlow.value.page == 0) refresh() else loadMore()
+    fun retry(): Job? = if (stateFlow.value.page == 0) reload(retryPage) else loadMore()
 
     /** 释放控制器自建作用域，外部传入的作用域不受影响。 */
     fun close() {
