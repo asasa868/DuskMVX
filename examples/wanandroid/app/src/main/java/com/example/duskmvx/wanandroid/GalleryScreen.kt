@@ -68,10 +68,8 @@ import com.lzq.dusk.ui.component.input.DuskSearchBar
 import com.lzq.dusk.ui.component.input.DuskSlider
 import com.lzq.dusk.ui.component.input.DuskSwitch
 import com.lzq.dusk.ui.component.input.DuskTextField
-import com.lzq.dusk.ui.page.DuskListPageScaffold
 import com.lzq.dusk.ui.page.DuskAboutPageScaffold
 import com.lzq.dusk.ui.page.DuskDetailPageScaffold
-import com.lzq.dusk.ui.page.DuskFormPageScaffold
 import com.lzq.dusk.ui.page.DuskLoginPageScaffold
 import com.lzq.dusk.ui.page.DuskSearchPageScaffold
 import com.lzq.dusk.ui.page.DuskSettingsPageScaffold
@@ -84,7 +82,8 @@ import com.lzq.dusk.ui.token.DuskSpacing
 
 /** 画廊可打开的页面模板。 */
 private enum class GalleryTemplate(val key: String, val label: String, val summary: String) {
-    LIST("list", "列表页", "顶栏 + 四态 + 下拉刷新"),
+    PLAN("plan", "阅读计划", "品牌主题、级联、提醒、评分和图片"),
+    LIST("list", "列表页", "分组、分页、侧滑和排序"),
     DETAIL("detail", "详情页", "可滚动内容 + 底部操作栏"),
     FORM("form", "表单页", "滚动表单 + 提交态"),
     SETTINGS("settings", "设置页", "分组长列表"),
@@ -299,28 +298,11 @@ fun GalleryScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun GalleryTemplateDemo(template: GalleryTemplate, close: () -> Unit) {
     val tag = Modifier.testTag(WanTestTags.GALLERY_DEMO + template.key)
-    var submitted by remember { mutableStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     var settingOn by rememberSaveable { mutableStateOf(true) }
     when (template) {
-        GalleryTemplate.LIST -> DuskListPageScaffold(
-            title = "列表页",
-            modifier = tag,
-            onBack = close,
-            backContentDescription = "返回",
-            state = DuskPageState.Content,
-            isRefreshing = false,
-            onRefresh = {},
-            emptyText = "暂无数据",
-            errorText = "加载失败",
-            retryText = "重试",
-        ) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(DuskSpacing.lg), verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
-                items(3) { index ->
-                    DuskListItem("第 ${index + 1} 条内容", supportingText = "列表页模板示例")
-                }
-            }
-        }
+        GalleryTemplate.PLAN -> ReadingPlan(tag, close)
+        GalleryTemplate.LIST -> ReadingListGallery(tag, close)
         GalleryTemplate.DETAIL -> DuskDetailPageScaffold(
             title = "详情页",
             modifier = tag,
@@ -334,19 +316,7 @@ private fun GalleryTemplateDemo(template: GalleryTemplate, close: () -> Unit) {
                 Text("详情页第 ${index + 1} 段内容，用来验证长内容滚动与底部操作栏互不遮挡。")
             }
         }
-        GalleryTemplate.FORM -> DuskFormPageScaffold(
-            title = "表单页",
-            submitText = "提交",
-            onSubmit = { submitted++ },
-            modifier = tag,
-            onBack = close,
-            backContentDescription = "返回",
-            content = {
-                Text("已提交 $submitted 次")
-                DuskTextField("", {}, label = "标题")
-                DuskTextField("", {}, label = "正文", singleLine = false)
-            },
-        )
+        GalleryTemplate.FORM -> NoteForm(tag, close)
         GalleryTemplate.SETTINGS -> DuskSettingsPageScaffold(
             title = "设置页",
             modifier = tag,
@@ -359,7 +329,7 @@ private fun GalleryTemplateDemo(template: GalleryTemplate, close: () -> Unit) {
                 DuskListItem("缓存", supportingText = "清理本地缓存")
                 DuskDivider()
                 DuskSectionHeader("关于")
-                DuskListItem("版本", trailingText = "2.5.0")
+                DuskListItem("版本", trailingText = com.lzq.dusk.ui.DuskUi.VERSION)
             }
         }
         GalleryTemplate.SEARCH -> DuskSearchPageScaffold(
@@ -398,7 +368,7 @@ private fun GalleryTemplateDemo(template: GalleryTemplate, close: () -> Unit) {
         GalleryTemplate.ABOUT -> DuskAboutPageScaffold(
             title = "关于页",
             appName = "暮光阅读",
-            version = "2.5.0",
+            version = com.lzq.dusk.ui.DuskUi.VERSION,
             modifier = tag,
             onBack = close,
             backContentDescription = "返回",
