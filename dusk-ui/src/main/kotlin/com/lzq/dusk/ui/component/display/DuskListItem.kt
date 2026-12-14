@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.icon.DuskIcons
 import com.lzq.dusk.ui.token.DuskSpacing
+import com.lzq.dusk.ui.icon.DuskVectorIcon
 
 /**
  * 列表项。
@@ -68,7 +68,7 @@ fun DuskListItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {
-            Icon(imageVector = leadingIcon, contentDescription = leadingContentDescription)
+            DuskVectorIcon(imageVector = leadingIcon, contentDescription = leadingContentDescription)
             Spacer(Modifier.width(DuskSpacing.md))
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -99,7 +99,7 @@ fun DuskListItem(
         }
         if (effectiveTrailingIcon != null) {
             Spacer(Modifier.width(DuskSpacing.sm))
-            Icon(imageVector = effectiveTrailingIcon, contentDescription = trailingContentDescription)
+            DuskVectorIcon(imageVector = effectiveTrailingIcon, contentDescription = trailingContentDescription)
         }
     }
 }

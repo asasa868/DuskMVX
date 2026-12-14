@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 object DuskIcons {
     /** 返回。 */
     val ArrowBack: ImageVector by lazy {
-        icon("DuskArrowBack") {
+        icon("DuskArrowBack", autoMirror = true) {
             moveTo(15f, 5f)
             lineTo(8f, 12f)
             lineTo(15f, 19f)
@@ -32,7 +32,7 @@ object DuskIcons {
 
     /** 向右（进入下一级）。 */
     val ArrowForward: ImageVector by lazy {
-        icon("DuskArrowForward") {
+        icon("DuskArrowForward", autoMirror = true) {
             moveTo(9f, 5f)
             lineTo(16f, 12f)
             lineTo(9f, 19f)
@@ -118,13 +118,14 @@ object DuskIcons {
         }
     }
 
-    private fun icon(name: String, pathBuilder: PathBuilder.() -> Unit): ImageVector =
+    private fun icon(name: String, autoMirror: Boolean = false, pathBuilder: PathBuilder.() -> Unit): ImageVector =
         ImageVector.Builder(
             name = name,
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 24f,
             viewportHeight = 24f,
+            autoMirror = autoMirror,
         ).path(
             fill = null,
             stroke = SolidColor(Color.Black),

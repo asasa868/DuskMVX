@@ -11,7 +11,6 @@ package com.lzq.dusk.ui.component.scaffold
 
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import com.lzq.dusk.ui.icon.DuskVectorIcon
 
 /**
  * 顶部应用栏。
@@ -55,7 +55,7 @@ fun DuskTopAppBar(
         navigationIcon = if (navigationIcon != null && onNavigationClick != null) {
             {
                 IconButton(onClick = onNavigationClick) {
-                    Icon(imageVector = navigationIcon, contentDescription = navigationContentDescription)
+                    DuskVectorIcon(imageVector = navigationIcon, contentDescription = navigationContentDescription)
                 }
             }
         } else {

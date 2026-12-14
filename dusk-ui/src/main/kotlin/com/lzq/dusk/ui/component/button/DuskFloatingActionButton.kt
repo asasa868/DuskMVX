@@ -14,13 +14,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.lzq.dusk.ui.token.DuskSpacing
+import com.lzq.dusk.ui.icon.DuskVectorIcon
 
 /**
  * 悬浮操作按钮。
@@ -43,7 +43,7 @@ fun DuskFloatingActionButton(
 ) {
     if (extendedText == null) {
         FloatingActionButton(onClick = onClick, modifier = modifier, content = {
-            Icon(imageVector = icon, contentDescription = contentDescription)
+            DuskVectorIcon(imageVector = icon, contentDescription = contentDescription)
         })
     } else {
         ExtendedFloatingActionButton(
@@ -52,7 +52,7 @@ fun DuskFloatingActionButton(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             content = {
-                Icon(imageVector = icon, contentDescription = contentDescription)
+                DuskVectorIcon(imageVector = icon, contentDescription = contentDescription)
                 Spacer(Modifier.width(DuskSpacing.sm))
                 Text(text = extendedText)
             },

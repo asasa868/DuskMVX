@@ -10,7 +10,6 @@
  */
 package com.lzq.dusk.ui.component.scaffold
 
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -19,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.lzq.dusk.ui.icon.DuskVectorIcon
 
 /**
  * 底部导航条目。
@@ -58,7 +58,7 @@ fun DuskBottomBar(
             NavigationBarItem(
                 selected = item.selected,
                 onClick = item.onClick,
-                icon = { Icon(imageVector = item.icon, contentDescription = item.contentDescription) },
+                icon = { DuskVectorIcon(imageVector = item.icon, contentDescription = item.contentDescription) },
                 label = { Text(item.label) },
                 enabled = item.enabled,
                 colors = NavigationBarItemDefaults.colors(
