@@ -33,6 +33,37 @@ jobs:
           bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease :dusk:verifyPackageBoundaries :dusk:duskApiCheck \
             :dusk-ui:testDebugUnitTest :dusk-ui:lintDebug :dusk-ui:assembleRelease :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck \
             :buildSrc:test --no-daemon --stacktrace
+      - name: 核对 Roborazzi 四种配置的逐图比对记录
+        run: |
+          python3 - <<'PY'
+          import re
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          module = Path('dusk-ui')
+          report = module / 'build/test-results/testDebugUnitTest/TEST-com.lzq.dusk.ui.visual.DuskVisualTest.xml'
+          suite = ET.parse(report).getroot()
+          modes = {'light', 'dark', 'rtl', 'large'}
+          scenes = {'controls', 'pickers', 'media', 'list', 'detail', 'form', 'settings', 'search', 'login', 'about'}
+          expected = {f'{scene}-{mode}.png' for scene in scenes for mode in modes}
+          baselines = {p.name for p in (module / 'src/test/screenshots').glob('*.png')}
+          output = suite.findtext('system-out') or ''
+          compared = set(re.findall(r'Roborazzi: ([a-z0-9_-]+[.]png) .*pixelDifferences=0,.*changed:false', output))
+          if suite.get('skipped') != '0' or expected != baselines or compared != baselines:
+              raise SystemExit(f'基线差异 {expected ^ baselines}，未通过逐像素比对 {baselines ^ compared}')
+          print(f'已核对 {len(compared)} 张截图，像素差异为零')
+          PY
+      - name: 保存界面测试报告与截图差异
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dusk-ui-visual
+          path: |
+            dusk-ui/build/test-results/testDebugUnitTest/
+            dusk-ui/build/reports/tests/testDebugUnitTest/
+            dusk-ui/build/outputs/roborazzi/
+            dusk-ui/src/test/screenshots/*_compare.png
+            dusk-ui/src/test/screenshots/*_actual.png
       - name: 候选制品校验（Maven 与 JitPack 两种形态）
         run: |
           bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace

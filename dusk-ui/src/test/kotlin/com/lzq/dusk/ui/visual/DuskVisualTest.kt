@@ -1,0 +1,135 @@
+/**
+ * @projectName com.lzq.dusk.ui.visual
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/14 21:47
+ * @version 2.6.0
+ * @description: 组件与七个页面的截图门禁
+ *
+ * 固定系统版本、语言、密度、尺寸和时间。亮暗、镜像、大字号分别生成独立基线。
+ */
+package com.lzq.dusk.ui.visual
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import com.lzq.dusk.ui.component.action.*
+import com.lzq.dusk.ui.component.feedback.*
+import com.lzq.dusk.ui.component.list.*
+import com.lzq.dusk.ui.component.media.*
+import com.lzq.dusk.ui.component.picker.*
+import com.lzq.dusk.ui.form.*
+import com.lzq.dusk.ui.theme.*
+import com.lzq.dusk.ui.token.*
+import java.time.LocalDate
+import java.time.LocalTime
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.component.display.DuskListItem
+import com.lzq.dusk.ui.component.input.DuskTextField
+import com.lzq.dusk.ui.page.*
+import java.io.File
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "en-rUS-w420dp-h900dp-normal-port-mdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DuskVisualTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun light() = capture("light")
+    @Test fun dark() = capture("dark")
+    @Test fun rtl() = capture("rtl")
+    @Test fun large() = capture("large")
+
+    private fun capture(mode: String) {
+        var scene by mutableStateOf("")
+        val record = java.lang.Boolean.getBoolean("roborazzi.test.record")
+        val folder = File(if (record) "build/outputs/dusk-screenshots" else "src/test/screenshots")
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (mode == "rtl") LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalDensity provides Density(1f, if (mode == "large") 1.6f else 1f),
+                LocalDuskReducedMotion provides true,
+            ) {
+                DuskBrandTheme(Color(0xFF146C63), mode == "dark") {
+                    Surface(Modifier.size(390.dp, 760.dp).testTag("frame")) {
+                        key(scene) { Render(scene) }
+                    }
+                }
+            }
+        }
+        for (name in listOf("controls", "pickers", "media", "list", "detail", "form", "settings", "search", "login", "about")) {
+            compose.runOnIdle { scene = name }
+            compose.waitForIdle()
+            val target = File(folder, "$name-$mode.png")
+            if (!record) check(target.isFile) { "缺少截图 $target" }
+            compose.onNodeWithTag("frame").captureRoboImage(target.absolutePath)
+            check(target.length() > 0) { "截图为空 $target" }
+        }
+    }
+
+    @Composable
+    private fun Render(name: String) {
+        val actions = listOf(DuskAction("Save") {}, DuskAction("Cancel") {})
+        when (name) {
+            "controls" -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                DuskBanner("Your changes are saved")
+                DuskStepper(listOf("Start", "Edit", "Finish"), 1, {})
+                DuskRating(3, {}, { "$it stars" })
+                DuskAccordion("Details", true, {}) { Text("Reading notes") }
+                DuskTooltip("Help", "More information")
+                DuskDropdownMenu("Options", actions)
+                DuskBottomActionBar(actions)
+            }
+            "pickers" -> Column(Modifier.padding(16.dp)) {
+                DuskDatePicker(LocalDate.of(2026, 12, 14), {}, "Day", "OK", "Cancel")
+                DuskTimePicker(LocalTime.of(9, 30), {}, "Time", "OK", "Cancel")
+                DuskCascadePicker(listOf(DuskChoice("1", "Books", listOf(DuskChoice("2", "History")))), listOf("1", "2"), {}, "Choose")
+                DuskButton("Continue", {})
+                DuskSkeleton()
+            }
+            "media" -> Column(Modifier.padding(16.dp)) {
+                DuskUpload(null, "Upload", {}, {})
+                DuskImageGrid((1..9).toList()) { index ->
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer)) { Text("$index") }
+                }
+            }
+            "list" -> DuskListPageScaffold("Reading") {
+                LazyColumn {
+                    duskGroupedItems(listOf("One", "Two"), { it }, { "Today" }, { it }, { Text(it) }) { title ->
+                        DuskActionRow(if (title == "One") 0 else 1, 2, {}, "Up", "Down", "Archive", {}) { DuskListItem(title) }
+                    }
+                }
+            }
+            "form" -> DuskFormPageScaffold("New note", "Submit", {}) {
+                val form = remember { DuskFormController().apply { register("name", "Draft") } }
+                DuskFormField(form, "name", "Title")
+            }
+            "detail" -> DuskDetailPageScaffold("Details", bottomBar = { DuskBottomActionBar(actions) }) { Text("Chapter one") }
+            "settings" -> DuskSettingsPageScaffold("Settings") { DuskListItem("Display", trailingText = "Auto") }
+            "search" -> DuskSearchPageScaffold("Find", "note", {}, {}) { Text("Results") }
+            "login" -> DuskLoginPageScaffold("Welcome", "Sign in", {}) { DuskTextField("", {}, label = "Name") }
+            "about" -> DuskAboutPageScaffold("About", "Dusk", "2.6.0")
+        }
+    }
+}
