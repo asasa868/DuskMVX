@@ -185,7 +185,7 @@ override fun content() {
 
 它同时是 2.0 配方的可执行来源：单层 `DuskApplication`、`DuskComposeActivity` 与自适应 Compose 布局、`DuskNetwork` 执行接口、Coil 3 复用宿主 `OkHttpClient`、`DuskSafeWebView` 阅读页与 JUnit 4/5 测试基座。
 
-示例默认通过复合构建联调 2.6.0 开发源码。公开版仍为 2.5.0，使用开发版新增接口时请保留默认配置。
+示例默认通过复合构建联调 2.6.0 开发源码。新增能力见[可靠性与启动预算](docs/dusk-2.6-reliability.zh-CN.md)。公开版仍为 2.5.0，使用开发版新增接口时请保留默认配置。
 
 ```bash
 bash gradlew -p examples/wanandroid \
