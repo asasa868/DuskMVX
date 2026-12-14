@@ -1868,6 +1868,7 @@ public final class com/lzq/dusk/debug/panel/ComposableSingletons$DuskDebugLocalD
 }
 
 public final class com/lzq/dusk/debug/panel/ComposableSingletons$DuskDebugPanelKt {
+	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dusk/debug/panel/ComposableSingletons$DuskDebugPanelKt;
 	public fun <init> ()V
 	public final fun getLambda$-362875877$dusk ()Lkotlin/jvm/functions/Function3;
