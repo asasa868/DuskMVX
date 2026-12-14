@@ -298,6 +298,32 @@ public final class com/lzq/dusk/ui/component/scaffold/DuskTopAppBarKt {
 	public static final fun DuskTopAppBar (Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/ui/graphics/vector/ImageVector;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 }
 
+public final class com/lzq/dusk/ui/form/DuskFormController {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun error (Ljava/lang/String;)Ljava/lang/String;
+	public final fun getFirstInvalid ()Ljava/lang/String;
+	public final fun register (Ljava/lang/String;Ljava/lang/String;[Lcom/lzq/dusk/ui/form/DuskFormRule;)V
+	public static synthetic fun register$default (Lcom/lzq/dusk/ui/form/DuskFormController;Ljava/lang/String;Ljava/lang/String;[Lcom/lzq/dusk/ui/form/DuskFormRule;ILjava/lang/Object;)V
+	public final fun submit (Lkotlin/jvm/functions/Function1;)Z
+	public final fun update (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun value (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/ui/form/DuskFormControllerKt {
+	public static final fun DuskFormField (Lcom/lzq/dusk/ui/form/DuskFormController;Ljava/lang/String;Ljava/lang/String;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V
+}
+
+public abstract interface class com/lzq/dusk/ui/form/DuskFormRule {
+	public static final field Companion Lcom/lzq/dusk/ui/form/DuskFormRule$Companion;
+	public abstract fun validate (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/ui/form/DuskFormRule$Companion {
+	public final fun matches (Lkotlin/text/Regex;Ljava/lang/String;)Lcom/lzq/dusk/ui/form/DuskFormRule;
+	public final fun required (Ljava/lang/String;)Lcom/lzq/dusk/ui/form/DuskFormRule;
+}
+
 public final class com/lzq/dusk/ui/icon/DuskIcons {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dusk/ui/icon/DuskIcons;
