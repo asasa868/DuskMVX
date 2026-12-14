@@ -2,6 +2,7 @@ import org.gradle.api.initialization.resolve.RepositoriesMode
 
 rootProject.name = "Dusk"
 include(":dusk")
+include(":dusk-ui")
 
 pluginManagement {
     repositories {
