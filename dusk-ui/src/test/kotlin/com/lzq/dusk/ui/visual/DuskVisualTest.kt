@@ -78,13 +78,23 @@ class DuskVisualTest {
                 }
             }
         }
+        // 一次运行保留所有场景的差异图，任一比对失败仍使该配置失败。
+        val failures = mutableListOf<AssertionError>()
         for (name in listOf("controls", "pickers", "media", "list", "detail", "form", "settings", "search", "login", "about")) {
             compose.runOnIdle { scene = name }
             compose.waitForIdle()
             val target = File(folder, "$name-$mode.png")
             if (!record) check(target.isFile) { "缺少截图 $target" }
-            compose.onNodeWithTag("frame").captureRoboImage(target.absolutePath)
+            try {
+                compose.onNodeWithTag("frame").captureRoboImage(target.absolutePath)
+            } catch (failure: AssertionError) {
+                failures.add(failure)
+            }
             check(target.length() > 0) { "截图为空 $target" }
+        }
+        if (failures.isNotEmpty()) {
+            failures.drop(1).forEach { failures.first().addSuppressed(it) }
+            throw failures.first()
         }
     }
 
