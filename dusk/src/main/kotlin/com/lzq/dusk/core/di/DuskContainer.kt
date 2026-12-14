@@ -11,6 +11,7 @@
 package com.lzq.dusk.core.di
 
 import android.app.Application
+import com.lzq.dusk.core.plugin.builtin.CrashRecovery
 import com.lzq.dusk.core.plugin.DuskDefaultPlugins
 import com.lzq.dusk.core.plugin.DuskInitializationRuntime
 import com.lzq.dusk.core.state.FeatureFlags
@@ -50,6 +51,8 @@ class DuskContainer(
     appearanceController: DuskAppearanceController = DuskAppearanceController(),
     networkMonitor: NetworkMonitor = InactiveNetworkMonitor(),
 ) {
+    internal var crashRecovery: CrashRecovery? = null
+
     /** 依赖容器。 */
     var di: DuskDI = di
         internal set

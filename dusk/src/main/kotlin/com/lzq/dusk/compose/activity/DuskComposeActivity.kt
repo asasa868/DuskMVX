@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import com.lzq.dusk.core.system.ActivityResultPermissionRequester
 import com.lzq.dusk.core.system.PermissionRequester
 import com.lzq.dusk.compose.overlay.DuskOverlayHost
+import com.lzq.dusk.compose.overlay.DuskCrashRecoveryHost
 import com.lzq.dusk.compose.theme.DuskAppTheme
 
 /** 单层 Compose 页面基类。 */
@@ -49,8 +50,8 @@ abstract class DuskComposeActivity : ComponentActivity(), ActivityResultCaller {
         beforeSetContent(savedInstanceState)
         setContent {
             DuskAppTheme {
-                DuskOverlayHost {
-                    content()
+                DuskCrashRecoveryHost {
+                    DuskOverlayHost { content() }
                 }
             }
         }
@@ -86,7 +87,7 @@ abstract class DuskComposeActivity : ComponentActivity(), ActivityResultCaller {
         val observer = content.viewTreeObserver
         observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
-                if (!isReadyForContent()) return false
+                if (com.lzq.dusk.Dusk.container().crashRecovery?.pending?.value == null && !isReadyForContent()) return false
                 if (observer.isAlive) observer.removeOnPreDrawListener(this)
                 onSplashScreenDismissed()
                 return true

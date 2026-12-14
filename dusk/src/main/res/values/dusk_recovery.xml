@@ -1,0 +1,13 @@
+<!--
+ @projectName com.lzq.dusk
+ @author Lzq
+ @date : Created by Lzq on 2026/12/14 21:42
+ @version 2.6.0
+ @description: 恢复页默认文案
+ 宿主可以通过同名资源本地化。
+-->
+<resources>
+    <string name="dusk_recovery_message">上次运行异常退出。可将异常类型和发生时间发送给开发者，帮助排查问题。</string>
+    <string name="dusk_recovery_report">发送诊断并继续</string>
+    <string name="dusk_recovery_skip">直接继续</string>
+</resources>

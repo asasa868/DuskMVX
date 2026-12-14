@@ -624,12 +624,23 @@ public final class com/lzq/dusk/compose/media/DuskPhotoPickerLauncher {
 	public final fun launch ()V
 }
 
+public final class com/lzq/dusk/compose/overlay/ComposableSingletons$DuskCrashRecoveryHostKt {
+	public static final field INSTANCE Lcom/lzq/dusk/compose/overlay/ComposableSingletons$DuskCrashRecoveryHostKt;
+	public fun <init> ()V
+	public final fun getLambda$1935988683$dusk ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$708193406$dusk ()Lkotlin/jvm/functions/Function3;
+}
+
 public final class com/lzq/dusk/compose/overlay/ComposableSingletons$DuskOverlayHostKt {
 	public static final field INSTANCE Lcom/lzq/dusk/compose/overlay/ComposableSingletons$DuskOverlayHostKt;
 	public fun <init> ()V
 	public final fun getLambda$-1273098136$dusk ()Lkotlin/jvm/functions/Function4;
 	public final fun getLambda$2071633609$dusk ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$698315200$dusk ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/lzq/dusk/compose/overlay/DuskCrashRecoveryHostKt {
+	public static final fun DuskCrashRecoveryHost (Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 }
 
 public final class com/lzq/dusk/compose/overlay/DuskOverlayCollector {
@@ -1082,10 +1093,12 @@ public final class com/lzq/dusk/core/plugin/builtin/CrashConfig {
 	public final fun getDirectory ()Ljava/io/File;
 	public final fun getEnabled ()Ljava/lang/Boolean;
 	public final fun getListener ()Lkotlin/jvm/functions/Function2;
+	public final fun getRecoveryEnabled ()Z
 	public final fun setChainPreviousHandler (Z)V
 	public final fun setDirectory (Ljava/io/File;)V
 	public final fun setEnabled (Ljava/lang/Boolean;)V
 	public final fun setListener (Lkotlin/jvm/functions/Function2;)V
+	public final fun setRecoveryEnabled (Z)V
 }
 
 public final class com/lzq/dusk/core/plugin/builtin/CrashPlugin : com/lzq/dusk/core/plugin/DuskPlugin {

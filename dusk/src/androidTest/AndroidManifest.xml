@@ -2,6 +2,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:networkSecurityConfig="@xml/dusk_test_network_security">
         <activity
+            android:name="com.lzq.dusk.reliability.RecoveryActivity"
+            android:process=":recovery"
+            android:taskAffinity="com.lzq.dusk.test.recovery"
+            android:exported="false" />
+        <activity
             android:name="com.lzq.dusk.webview.DuskWebViewTestActivity"
             android:exported="false" />
     </application>

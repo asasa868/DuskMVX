@@ -25,6 +25,9 @@ class CrashConfig {
     /** 是否启用崩溃捕获，空值表示跟随 `!Core.debug`。 */
     var enabled: Boolean? = null
 
+    /** 下次启动显示诊断恢复页，默认关闭，仅作用于主进程。 */
+    var recoveryEnabled: Boolean = false
+
     /** 崩溃日志落盘目录，为空时不写文件。 */
     var directory: File? = null
 
@@ -51,9 +54,14 @@ object CrashPlugin : DuskPlugin<CrashConfig> {
         val enabled = config.enabled ?: !context.container.isDebug
         if (!enabled) return
         val previous = Thread.getDefaultUncaughtExceptionHandler()
-        val handler = DuskUncaughtExceptionHandler(config, previous)
+        val recovery = if (config.recoveryEnabled && context.isMainProcess) {
+            CrashRecovery(context.application.noBackupFilesDir).also { it.restore() }
+        } else null
+        context.container.crashRecovery = recovery
+        val handler = DuskUncaughtExceptionHandler(config, previous, recovery)
         Thread.setDefaultUncaughtExceptionHandler(handler)
         context.onRollback {
+            if (context.container.crashRecovery === recovery) context.container.crashRecovery = null
             if (Thread.getDefaultUncaughtExceptionHandler() === handler) {
                 Thread.setDefaultUncaughtExceptionHandler(previous)
             }
@@ -70,11 +78,13 @@ object CrashPlugin : DuskPlugin<CrashConfig> {
 internal class DuskUncaughtExceptionHandler(
     private val config: CrashConfig,
     private val previous: Thread.UncaughtExceptionHandler?,
+    private val recovery: CrashRecovery? = null,
 ) : Thread.UncaughtExceptionHandler {
     private val timeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT)
 
     override fun uncaughtException(thread: Thread, throwable: Throwable) {
         runCatching { config.listener?.invoke(thread, throwable) }
+        runCatching { recovery?.record(throwable) }
         runCatching { writeCrashFile(thread, throwable) }
         if (config.chainPreviousHandler) {
             previous?.uncaughtException(thread, throwable)

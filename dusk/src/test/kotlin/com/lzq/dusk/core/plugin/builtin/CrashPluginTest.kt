@@ -74,6 +74,30 @@ class CrashPluginTest {
     }
 
     @Test
+    fun recoveryIsPrivateSingleUseAndPreservesOriginalFailure() {
+        val recovery = CrashRecovery(tempFolder.root)
+        val failure = IllegalStateException("敏感内容")
+        var chained: Throwable? = null
+        val handler = DuskUncaughtExceptionHandler(
+            CrashConfig().apply { listener = { _, _ -> error("宿主异常") } },
+            Thread.UncaughtExceptionHandler { _, cause -> chained = cause },
+            recovery,
+        )
+        handler.uncaughtException(Thread.currentThread(), failure)
+        assertSame(failure, chained)
+        val next = CrashRecovery(tempFolder.root).apply { restore() }
+        val value = requireNotNull(next.pending.value)
+        assertTrue(value.endsWith(":java.lang.IllegalStateException"))
+        assertTrue(!value.contains("敏感内容"))
+        next.record(failure)
+        var calls = 0
+        repeat(2) { next.finish(value) { calls++ } }
+        assertEquals(1, calls)
+        assertEquals(null, next.pending.value)
+        assertEquals(null, CrashRecovery(tempFolder.root).apply { restore() }.pending.value)
+    }
+
+    @Test
     fun chainingCanBeDisabled() {
         val order = mutableListOf<String>()
         val previous = Thread.UncaughtExceptionHandler { _, _ -> order += "previous" }
