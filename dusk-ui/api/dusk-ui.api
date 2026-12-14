@@ -409,6 +409,18 @@ public final class com/lzq/dusk/ui/page/DuskSettingsPageScaffoldKt {
 	public static final fun DuskSettingsPageScaffold (Ljava/lang/String;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 }
 
+public final class com/lzq/dusk/ui/theme/DuskBrandPalette {
+	public static final field $stable I
+	public synthetic fun <init> (JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDark ()Landroidx/compose/material3/ColorScheme;
+	public final fun getLight ()Landroidx/compose/material3/ColorScheme;
+}
+
+public final class com/lzq/dusk/ui/theme/DuskBrandThemeKt {
+	public static final fun DuskBrandTheme-KTwxG1Y (JZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun duskContrast--OWjLjI (JJ)F
+}
+
 public final class com/lzq/dusk/ui/theme/DuskThemeKt {
 	public static final fun DuskTheme (ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun DuskUiTheme (Lcom/lzq/dusk/core/ui/DuskThemeMode;ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
