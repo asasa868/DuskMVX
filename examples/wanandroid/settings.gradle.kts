@@ -23,9 +23,12 @@ include(":app", ":core", ":benchmark", ":hilt-demo", ":recipes")
 val duskPublicCoordinate = providers.gradleProperty("duskPublicCoordinate").orNull.orEmpty()
 if (duskPublicCoordinate.isBlank()) {
     val localCoordinate = providers.gradleProperty("duskLocalCoordinate").get()
+    val localUiCoordinate = providers.gradleProperty("duskUiLocalCoordinate").get()
     includeBuild("../..") {
         dependencySubstitution {
             substitute(module(localCoordinate)).using(project(":dusk"))
+            // 2.5 起 UI 制品与主库同版本发布；复合构建模式下同样需要替换成仓库内工程。
+            substitute(module(localUiCoordinate)).using(project(":dusk-ui"))
         }
     }
 }

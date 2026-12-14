@@ -13,8 +13,17 @@ android {
 }
 // 2.0 依赖切换点由根工程 gradle.properties 唯一决定：留空公开坐标即走仓库内 :dusk 复合构建。
 val duskLocalCoordinate = providers.gradleProperty("duskLocalCoordinate").get()
+val duskUiLocalCoordinate = providers.gradleProperty("duskUiLocalCoordinate").get()
 val duskPublicCoordinate = providers.gradleProperty("duskPublicCoordinate").orNull.orEmpty()
 val duskCoordinate = duskPublicCoordinate.ifBlank { duskLocalCoordinate }
+// UI 坐标随主库开关推导：Central 是 Dusk-ui，JitPack 多模块是 ui 模块；复合构建用本地占位坐标。
+val duskUiCoordinate = when {
+    duskPublicCoordinate.isBlank() -> duskUiLocalCoordinate
+    duskPublicCoordinate.startsWith("com.github.asasa868.DuskMVX:") -> "com.github.asasa868.DuskMVX:ui:${duskPublicCoordinate.substringAfterLast(':')}"
+    duskPublicCoordinate.startsWith("com.github.asasa868:DuskMVX:") -> "com.github.asasa868.DuskMVX:ui:${duskPublicCoordinate.substringAfterLast(':')}"
+    duskPublicCoordinate.startsWith("io.github.asasa868:Dusk:") -> "io.github.asasa868:Dusk-ui:${duskPublicCoordinate.substringAfterLast(':')}"
+    else -> error("无法从 $duskPublicCoordinate 推导 dusk-ui 坐标")
+}
 // 公开坐标形态随渠道不同：JitPack 多模块仓库是 com.github.asasa868.DuskMVX:dusk，
 // 候选仓库与历史版本是 com.github.asasa868:DuskMVX；校验按开关实际填写的组名与工件名比对。
 val publishedGroup = duskPublicCoordinate.substringBefore(':')
@@ -31,6 +40,7 @@ dependencies {
     api(platform("androidx.compose:compose-bom:2026.12.00"))
     api("androidx.compose.material3:material3:1.5.0")
     api(duskCoordinate)
+    api(duskUiCoordinate)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
@@ -54,6 +64,7 @@ tasks.register("verifyPublishedCoordinate") {
             val dependencies = project.configurations.flatMap { it.dependencies }
             val declared = dependencies.any { dependency ->
                 (dependency.group == "io.github.asasa868" && dependency.name == "dusk-local") ||
+                    (dependency.group == "io.github.asasa868" && dependency.name == "dusk-ui-local") ||
                     (publishedName.isNotBlank() && dependency.group == publishedGroup && dependency.name == publishedName)
             }
             if (declared) return true
@@ -89,15 +100,14 @@ tasks.register("verifyPublishedCoordinate") {
                 } else {
                     // 仓库级坐标是聚合 POM：主库与 UI 以模块坐标作为传递依赖进入类路径，属于预期；
                     // 模块坐标则只应出现它自己。
-                    val expectedPublished = if (duskPublicCoordinate == "com.github.asasa868:DuskMVX:$publishedVersion") {
-                        listOf(
-                            duskPublicCoordinate,
-                            "com.github.asasa868.DuskMVX:dusk:$publishedVersion",
-                            "com.github.asasa868.DuskMVX:ui:$publishedVersion",
-                        ).sorted()
-                    } else {
-                        listOf(duskPublicCoordinate)
-                    }
+                    // 主库与 UI 各自声明一次；仓库级聚合 POM 还会把主库模块作为传递依赖带进来。
+                    val expectedPublished = buildList {
+                        add(duskPublicCoordinate)
+                        add(duskUiCoordinate)
+                        if (duskPublicCoordinate == "com.github.asasa868:DuskMVX:$publishedVersion") {
+                            add("com.github.asasa868.DuskMVX:dusk:$publishedVersion")
+                        }
+                    }.distinct().sorted()
                     check(publishedArchives == expectedPublished) {
                         "公开模式解析到的 Dusk 坐标必须恰好是开关 $duskPublicCoordinate 对应的集合 ${expectedPublished.joinToString(", ")}，" +
                             "实际为 ${publishedArchives.joinToString(", ").ifEmpty { "空，说明该依赖未解析或被排除" }}：${module.name}/$name"

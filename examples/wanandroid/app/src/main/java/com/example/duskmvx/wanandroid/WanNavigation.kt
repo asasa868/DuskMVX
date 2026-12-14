@@ -77,6 +77,10 @@ data object MediaLabRoute : DuskRoute
 @Serializable
 data object DebugPanelRoute : DuskRoute
 
+/** dusk-ui 组件画廊，只在示例内提供。 */
+@Serializable
+data object GalleryRoute : DuskRoute
+
 /** 相机实验室。 */
 @Serializable
 data object CameraLabRoute : DuskRoute

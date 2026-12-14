@@ -90,6 +90,7 @@ fun WanApp(
                     value == "about" -> nav.navigate(AboutRoute)
                     value == "media" -> nav.navigate(MediaLabRoute)
                     value == "camera" -> nav.navigate(CameraLabRoute)
+                    value == "gallery" -> nav.navigate(GalleryRoute)
                 }
             },
             login = { login = true },
@@ -213,6 +214,7 @@ fun WanApp(
                     entry<MediaLabRoute> { SecondaryPage("媒体实验室", { nav.pop() }) { MediaLabScreen() } }
                     entry<DebugPanelRoute> { SecondaryPage("调试面板", { nav.pop() }) { DuskDebugPanel(Modifier.fillMaxSize()) } }
                     entry<CameraLabRoute> { SecondaryPage("相机实验室", { nav.pop() }) { CameraLabScreen() } }
+                    entry<GalleryRoute> { GalleryScreen({ nav.pop() }) }
                     entry<DuskH5Route> { route -> DuskH5Destination(route, nav) }
                 }
             }
@@ -279,6 +281,7 @@ fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanN
                                 "关于" to "about",
                                 "媒体实验室" to "media",
                                 "相机实验室" to "camera",
+                                "组件画廊" to "gallery",
                             ).forEach { (title, route) -> DropdownMenuItem({ Text(title) }, { menu = false; navigator.route(route) }) }
                         }
                     }
@@ -494,7 +497,7 @@ fun ProfileNavigation(model: WanViewModel, navigator: WanNavigator, modifier: Mo
                                 MenuRow("添加收藏", "把站外好文章也留在这里", { model.authenticated { addCollection = model.state.value.session to model.storage.user.value.id } }, Modifier.testTag("profile-add-collection"), leading = { Icon(Icons.Rounded.BookmarkAdd, null, tint = MaterialTheme.colorScheme.primary) })
                             }
                             if (group == "通用") {
-                                listOf(Triple("settings", "设置", "主题、阅读偏好与缓存"), Triple("about", "关于暮光", "版本、接口来源与开源许可")).forEach { (route, title, subtitle) ->
+                                listOf(Triple("settings", "设置", "主题、阅读偏好与缓存"), Triple("about", "关于暮光", "版本、接口来源与开源许可"), Triple("gallery", "组件画廊", "Dusk UI 组件、状态与页面模板")).forEach { (route, title, subtitle) ->
                                     HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                                     MenuRow(title, subtitle, { navigator.route(route) }, Modifier.testTag(WanTestTags.MENU + route), leading = { Icon(if (route == "settings") Icons.Rounded.Settings else Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.primary) })
                                 }
