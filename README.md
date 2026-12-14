@@ -2,7 +2,9 @@
 
 [![](https://jitpack.io/v/asasa868/DuskMVX.svg)](https://jitpack.io/#asasa868/DuskMVX)
 
-DuskMVX 是面向 Android 的 Compose + Kotlin + 协程开发框架（**当前公开版本为 2.4.0**，公开坐标 `com.github.asasa868:DuskMVX:2.4.0`）。整个框架只发布一个制品 `com.github.asasa868:DuskMVX`，页面以多 Activity + Compose 组织，初始化采用插件式装配：内置插件默认全部添加并使用安全默认值，宿主只覆写需要调整的部分。2.1 新增离线优先资源、指数退避重试、多来源功能开关、应用内安全更新与后台下载 / 离线队列，公开包按能力子域重排。
+DuskMVX 是面向 Android 的 Compose + Kotlin + 协程开发框架（**当前公开版本为 2.4.0**，公开坐标 `com.github.asasa868:DuskMVX:2.4.0`）。2.4 及以前只发布一个制品 `com.github.asasa868:DuskMVX`，页面以多 Activity + Compose 组织，初始化采用插件式装配：内置插件默认全部添加并使用安全默认值，宿主只覆写需要调整的部分。2.1 新增离线优先资源、指数退避重试、多来源功能开关、应用内安全更新与后台下载 / 离线队列，公开包按能力子域重排。
+
+**开发版 2.5.0 尚未发布。** 主库新增页面四态、分页与恢复能力。可选的 [dusk-ui](docs/dusk-2.5-ui.zh-CN.md) 提供主题、组件和七个页面模板。仓库级坐标改为聚合入口，旧项目只改版本号即可同时引入两个模块。仅需主库时见 [2.4 → 2.5 升级指南](docs/dusk-2.5-upgrade-from-2.4.zh-CN.md)。
 
 2.2（`2.2.0`）已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.2.0`）：新增 Navigation 3 强类型导航与分栏、`dusk://` 深链、H5 一等目的地、后端路由配置与「页面 + 参数」指令、凭据登录与生物识别、系统 Photo Picker 与逐应用语言列表。用法见[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)，升级步骤见[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)。
 
@@ -61,7 +63,7 @@ dependencyResolutionManagement {
 }
 ```
 
-应用模块只声明一条 Dusk 依赖，没有 `ksp` 分类器、处理器或子模块坐标：
+使用公开版 2.4.0 时，应用模块只声明一条 Dusk 依赖，没有 `ksp` 分类器、处理器或子模块坐标：
 
 ```kotlin
 dependencies {
@@ -177,11 +179,11 @@ override fun content() {
 
 ## 示例应用
 
-[暮光阅读](examples/wanandroid/)是仓库内唯一的独立消费者工程（`app` + `core` 两个模块），接入玩安卓全部 53 个开放接口：五个一级页面覆盖推荐、体系、公众号、导航与个人中心，支持登录会话、服务端收藏、待办、消息、搜索与 WebView 原文阅读；会话写入 Tink 加密存储，列表与设置在进程重启后恢复。
+[暮光阅读](examples/wanandroid/)是仓库内唯一的独立消费者工程，接入玩安卓全部 53 个开放接口：五个一级页面覆盖推荐、体系、公众号、导航与个人中心，支持登录会话、服务端收藏、待办、消息、搜索与 WebView 原文阅读；会话写入 Tink 加密存储，列表与设置在进程重启后恢复。
 
 它同时是 2.0 配方的可执行来源：单层 `DuskApplication`、`DuskComposeActivity` 与自适应 Compose 布局、`DuskNetwork` 执行接口、Coil 3 复用宿主 `OkHttpClient`、`DuskSafeWebView` 阅读页与 JUnit 4/5 测试基座。
 
-示例默认按公开坐标消费（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate` 已回填 `com.github.asasa868:DuskMVX:2.4.0`），examples 任务按公开坐标模式验证；需要验证仓库内未发布改动时清空该行即回落到 `includeBuild` 复合构建。构建与验证：
+2.5 开发期，示例默认通过复合构建使用主库与界面库。公开版发布后可在 `examples/wanandroid/gradle.properties` 中设置 `duskPublicCoordinate` 切换到同版公开制品。
 
 ```bash
 bash gradlew -p examples/wanandroid \

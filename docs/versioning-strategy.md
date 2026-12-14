@@ -24,7 +24,7 @@
 
 1. `:dusk` 中面向使用方的 Kotlin/Java 类型与签名，包括 JVM ABI、泛型与空值约束、默认参数生成的 JVM 入口、扩展函数、协程/Flow 调用形式，以及对外异常与返回状态语义。`dusk/api/dusk.api` 是 ABI 基线。
 2. 可观察行为与扩展契约：生命周期回调次序、线程与调度、状态流语义、配置默认值、回调次数、错误传播、序列化与网络转换行为，以及公开 SPI 的约定。
-3. 消费者可见的接入协议：Maven 坐标、POM 元数据、传递依赖、Android manifest/资源、consumer rules、权限与混淆要求。2.5 的 JitPack 仓库级坐标改为聚合 POM：老宿主只改版本号仍可用，但传递依赖新增 UI 制品（约 21 KB AAR 及其 Compose 依赖），这属于新增模块带来的依赖集变化，不是编译或运行中断；需要最小依赖时改用 `com.github.asasa868.DuskMVX:dusk:<版本>`。Maven Central 目标坐标不变。
+3. 消费者可见的接入协议：Maven 坐标、POM 元数据、传递依赖、Android manifest/资源、consumer rules、权限与混淆要求。2.5 的 JitPack 仓库级坐标改为聚合 POM：老宿主只改版本号仍可用，但传递依赖新增 UI 制品（界面库 AAR 及其 Compose 依赖），这属于新增模块带来的依赖集变化，不是编译或运行中断；需要最小依赖时改用 `com.github.asasa868.DuskMVX:dusk:<版本>`。Maven Central 目标坐标不变。
 4. 最低系统与构建要求：`minSdk=26`、JVM target 17 及已验证的工具链基线。
 
 `internal`、未发布实现与示例内部代码不承诺 ABI 稳定。若某个公开 API 需要排除兼容承诺，必须在加入时明确标为实验性、说明限制并提供替代路径，不能事后仅凭实现意图把已发布公开 API 改称内部 API。默认公开 API 应提供中文使用说明与可运行示例。

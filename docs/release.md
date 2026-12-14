@@ -2,13 +2,13 @@
 
 > 版本兼容与演进规则见[版本演进策略](versioning-strategy.md)。
 
-DuskMVX 2.5 起同一版本线发布两个制品。JitPack 上有三种写法，都能解析：
+DuskMVX 2.5 起同一版本线发布两个制品。JitPack 的提交哈希演练已验证以下三种写法。正式标签须另行核验。
 
 | 写法 | 坐标 | 实际内容 |
 |---|---|---|
-| 仓库级（2.4 及以前同款，仍可用） | `com.github.asasa868:DuskMVX:<版本>` | 聚合 POM：本体是 265 字节空 jar，主库与 UI 以模块坐标作为传递依赖进入类路径 |
-| 仅主库 | `com.github.asasa868.DuskMVX:dusk:<版本>` | `dusk` AAR（约 1.4 MB） |
-| 仅 UI（自动带主库） | `com.github.asasa868.DuskMVX:ui:<版本>` | `ui` AAR（约 21 KB）+ 同版本主库 |
+| 仓库级（2.4 及以前同款，仍可用） | `com.github.asasa868:DuskMVX:<版本>` | 聚合 POM：本体为空 JAR，主库与 UI 以模块坐标作为传递依赖进入类路径 |
+| 仅主库 | `com.github.asasa868.DuskMVX:dusk:<版本>` | `dusk` AAR |
+| 仅 UI（自动带主库） | `com.github.asasa868.DuskMVX:ui:<版本>` | `ui` AAR+ 同版本主库 |
 
 两个制品共用 `PUBLISH_VERSION` 且同时发布；UI 的 POM 以 `api` 依赖指向同版本主库坐标。Maven Central 目标为 `io.github.asasa868:Dusk` 与 `io.github.asasa868:Dusk-ui`；2.4 及以前只有 `:dusk` 单制品。
 
@@ -42,31 +42,40 @@ python3 scripts/doc_snippets.py --check
 
 ## 二、发布步骤
 
-### 1. 候选制品校验
+### 1. 校验两个制品
+
+`:dusk:verifyCandidate` 自动执行 `:dusk-ui:verifyCandidate`。两者分别检查归档、源码包、POM、哨兵、依赖边界和接口基线，再核对界面库的主库依赖。两种形态都必须通过。在同一工作目录重复执行会重建候选仓库，切换形态前保存报告与制品。受控工作流先验渠道形态，最后用 Maven 形态生成发布附件。
 
 ```bash
-bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate
-JITPACK=true bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate
+bash gradlew :dusk:verifyCandidate
+JITPACK=true bash gradlew :dusk:verifyCandidate
 ```
 
-候选仓库分别为 `dusk/build/candidate-repository` 与 `dusk-ui/build/candidate-repository`，校验报告为各自 `build/reports/candidate-validation.txt`。两条命令都必须通过：前者覆盖 Maven 形态（含 `.module`），后者覆盖 JitPack 形态（无 `.module`、无 KSP 分类器）。UI 候选还会核对 POM 对主库依赖的实际坐标必须与本次主库发布坐标一致。
+| 形态 | 坐标与证据 |
+|---|---|
+| Maven | `io.github.asasa868:Dusk` 与 `io.github.asasa868:Dusk-ui` 各有 AAR、POM、源码包和 `.module` |
+| JitPack | `com.github.asasa868.DuskMVX:dusk` 与 `com.github.asasa868.DuskMVX:ui` 各有 AAR、POM 和源码包，禁止 `.module` 和 `-ksp.jar` |
 
-### 2. 外部消费夹具与本地演练
+每个模块的 `build/candidate-repository` 只包含本模块制品，报告位于 `build/reports/candidate-validation.txt`。渠道形态还在 `dusk/build/reports/jitpack-repository` 放入两个模块和本地模拟的仓库级聚合 POM、空 JAR。聚合 POM 必须直接依赖两个同版 AAR。模拟入口仅供演练，正式入口由 JitPack 生成。
 
-先发布到本地 mavenLocal（演练候选仓库形态的主库 `com.github.asasa868:DuskMVX` 与 UI `com.github.asasa868.DuskMVX:ui` 双坐标），再用夹具解析这两个坐标并构建 Debug 与 R8 Release。夹具默认坐标是 JitPack 模块形态，本地演练必须显式覆盖：
+### 2. 外部消费与升级演练
+
+在同一构建环境执行下列命令。使用构建机转发时须设置独立的 `WBUILD_ROOT`，并把 `repository` 换成渠道候选快照里的绝对仓库路径。旧宿主保留原依赖声明。新版夹具先仅声明聚合入口，确认类路径包含三个坐标，再直接声明两个模块，保留最终双坐标报告。
 
 ```bash
-bash gradlew :dusk:publishReleasePublicationToMavenLocal :dusk-ui:publishReleasePublicationToMavenLocal \
-  -PPUBLISH_GROUP_ID=com.github.asasa868 -PPUBLISH_ARTIFACT_ID=DuskMVX \
-  -PPUBLISH_UI_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_UI_ARTIFACT_ID=ui
-bash gradlew --project-dir scripts/fixtures/consumer-2.5 \
-  -PduskCoordinate=com.github.asasa868:DuskMVX:<版本> \
-  -PduskUiCoordinate=com.github.asasa868.DuskMVX:ui:<版本> \
-  testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
-  verifyConsumerProguard verifyR8Trimming
+version="$(sed -n 's/^PUBLISH_VERSION=//p' gradle.properties)"
+repository="$PWD/dusk/build/reports/jitpack-repository"
+bash gradlew -p scripts/fixtures/consumer-2.4 -PduskVersion="$version" \
+  -PduskRepository="$repository" testDebugUnitTest assembleDebug
+for aggregate in true false; do
+  bash gradlew -p scripts/fixtures/consumer-2.5 -PduskVersion="$version" \
+    -PduskRepository="$repository" -PduskAggregate="$aggregate" \
+    testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate \
+    reportPomDependencies verifyConsumerProguard verifyR8Trimming
+done
 ```
 
-当前版本使用 `consumer-2.5` 夹具；`consumer-2.0`、`consumer-2.1`、`consumer-2.2`、`consumer-2.3`、`consumer-2.4` 保留为已发布版本的历史消费记录，不再作为本次升级的默认演练对象。证据固定在 `scripts/fixtures/consumer-2.5/build/`：
+`consumer-2.0` 至 `consumer-2.4` 保留历史消费记录。2.5 的主要证据位于 `scripts/fixtures/consumer-2.5/build/`。
 
 | 证据 | 路径 | 校验内容 |
 | --- | --- | --- |
@@ -85,7 +94,7 @@ bash gradlew --project-dir scripts/fixtures/consumer-2.5 \
 2. 在 GitHub Actions 手动运行 `.github/workflows/release.yml`，`release_tag` 留空，仅验证候选。候选作业包含设备回归、候选产物检查、外部消费验证与候选清单绑定。
 3. 候选通过后再次运行，`release_tag` 填写与 `PUBLISH_VERSION` 匹配的标签（版本号本身，或带小写 `v` 前缀的同版本号），经 `release` 环境人工审核。
 4. 工作流校验候选、提交、版本、发布环境人工审核与标签保护规则后，创建同提交标签并触发 JitPack。
-5. 门禁轮询 JitPack，确认版本、提交与双坐标 `.pom` / `.aar` / `-sources.jar` 均可下载后才创建 GitHub Release。
+5. 门禁轮询 JitPack，确认版本、提交、聚合 POM 的两个同版直接依赖与双坐标 `.pom` / `.aar` / `-sources.jar` 均可下载后才创建 GitHub Release。
 6. 记录主库与 UI 公开 AAR 的 SHA-256，切换 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`（及按需引入的 UI 坐标）与文档入口。
 7. 预发布版本公开消费实测通过后，再按同样步骤发布正式版本；不要把预发布版本与正式版混用同一标签。
 
@@ -116,7 +125,7 @@ bash gradlew --project-dir scripts/fixtures/consumer-2.5 -PduskVersion="$release
   verifyConsumerProguard verifyR8Trimming
 ```
 
-记录公开 AAR 的 SHA-256 后再更新文档与示例。各渠道独立验收：JitPack 可用不等于 Maven Central 已完成。
+再加上 `-PduskAggregate=true` 复验仓库级入口。分别对照两个模块公开 AAR、源码包与候选的 SHA-256，确认 POM 依赖、缺失的 `.module` 与无 KSP 分类器符合渠道约定，再更新文档与示例。各渠道独立验收：JitPack 可用不等于 Maven Central 已完成。
 
 ## 四、Maven Central（配置目标，未核验）
 
