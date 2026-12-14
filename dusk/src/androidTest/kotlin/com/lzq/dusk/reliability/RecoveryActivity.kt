@@ -40,6 +40,7 @@ import com.lzq.dusk.core.plugin.builtin.CorePlugin
 import com.lzq.dusk.core.plugin.builtin.CrashPlugin
 import com.lzq.dusk.telemetry.crash.DuskCrashReporter
 import com.lzq.dusk.telemetry.plugin.TelemetryPlugin
+import com.lzq.dusk.telemetry.event.DuskAnalyticsSink
 
 class RecoveryActivity : DuskComposeActivity() {
     override fun attachBaseContext(newBase: Context) {
@@ -52,6 +53,13 @@ class RecoveryActivity : DuskComposeActivity() {
                 recoveryEnabled = true
             }
             install(TelemetryPlugin) {
+                consent = true
+                mainStallMillis = 200
+                slowFrameMillis = 100
+                sinks.add(DuskAnalyticsSink { event ->
+                    if (event.name == "dusk.main.stall") stalls.intValue++
+                    if (event.name == "dusk.frame.slow") frames.intValue++
+                })
                 crashReporter = object : DuskCrashReporter {
                     override fun report(throwable: Throwable, context: Map<String, String>) {
                         if (context["exceptionType"] == IllegalStateException::class.java.name) reports.intValue++
@@ -73,6 +81,15 @@ class RecoveryActivity : DuskComposeActivity() {
             val scope = rememberCoroutineScope()
             Text("pid=" + Process.myPid())
             Text("reports=" + reports.intValue)
+            Button(onClick = {
+                stalls.intValue = 0
+                frames.intValue = 0
+                window.decorView.postOnAnimation {
+                    android.os.SystemClock.sleep(650)
+                    window.decorView.invalidate()
+                }
+            }) { Text("阻塞一帧") }
+            if (stalls.intValue > 0 && frames.intValue > 0) Text("收到两类告警")
             Button(onClick = { error("恢复测试") }) { Text("触发崩溃") }
             Button(onClick = { finishAndRemoveTask() }) { Text("结束测试") }
             Button(onClick = {
@@ -91,6 +108,8 @@ class RecoveryActivity : DuskComposeActivity() {
     }
 
     companion object {
+        private val frames = mutableIntStateOf(0)
+        private val stalls = mutableIntStateOf(0)
         private val reports = mutableIntStateOf(0)
     }
 }

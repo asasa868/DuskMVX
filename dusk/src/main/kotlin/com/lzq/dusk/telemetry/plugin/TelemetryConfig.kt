@@ -27,6 +27,20 @@ class TelemetryConfig {
     /** 是否启用 JankStats 掉帧采集，默认开启。 */
     var jankStatsEnabled: Boolean = true
 
+    /** 调试构建主线程心跳超时毫秒数，零表示关闭。 */
+    var mainStallMillis: Long = 0
+        set(value) {
+            require(value >= 0)
+            field = value
+        }
+
+    /** 调试构建单帧耗时告警毫秒数，零表示关闭。 */
+    var slowFrameMillis: Long = 0
+        set(value) {
+            require(value >= 0)
+            field = value
+        }
+
     /** 曝光修饰符判定为持续可见所需的最短毫秒数。 */
     var exposureMinVisibleMillis: Long = 500
 }

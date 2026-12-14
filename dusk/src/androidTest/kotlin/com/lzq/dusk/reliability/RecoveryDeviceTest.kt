@@ -36,6 +36,11 @@ class RecoveryDeviceTest {
         "未找到 " + label + device.findObjects(By.textContains("/")).map { it.text }
     }
 
+    private fun finish() {
+        node("结束测试").click()
+        assertTrue(device.wait(Until.gone(By.textStartsWith("pid=")), 5000))
+    }
+
     private fun pid() = requireNotNull(device.wait(Until.findObject(By.textStartsWith("pid=")), 12_000))
         .text.substringAfter('=').toInt().also { assertNotEquals(Process.myPid(), it) }
 
@@ -47,6 +52,14 @@ class RecoveryDeviceTest {
             SystemClock.sleep(150)
         }
         error("旧进程仍在运行 " + old)
+    }
+
+    @Test
+    fun mainThreadBlockTriggersHeartbeatAndSlowFrame() {
+        launch()
+        node("阻塞一帧").click()
+        node("收到两类告警")
+        finish()
     }
 
     @Test
@@ -66,7 +79,7 @@ class RecoveryDeviceTest {
         assertNotEquals(old, pid())
         node("收藏/2/25/7")
         node("收藏25")
-        node("结束测试").click()
+        finish()
     }
 
     @Test
@@ -80,6 +93,6 @@ class RecoveryDeviceTest {
         assertNotEquals(old, pid())
         node("reports=1")
         assertTrue(device.wait(Until.gone(By.text("直接继续")), 5000))
-        node("结束测试").click()
+        finish()
     }
 }

@@ -16,6 +16,7 @@ import android.view.Window
 import com.lzq.dusk.telemetry.crash.DuskCrashReporter
 import com.lzq.dusk.telemetry.event.DuskAnalyticsSink
 import com.lzq.dusk.telemetry.event.DuskTelemetryEvent
+import com.lzq.dusk.telemetry.jank.DebugAlerts
 import com.lzq.dusk.telemetry.jank.DuskJankEngine
 import com.lzq.dusk.telemetry.jank.DuskJankMonitor
 import com.lzq.dusk.telemetry.jank.JankStatsEngine
@@ -96,6 +97,11 @@ internal class TelemetryState(
                 isForeground = { this.isForeground() },
                 isAllowed = { isJankAllowed() },
                 emit = ::emitJank,
+                alerts = if (config.mainStallMillis > 0 || config.slowFrameMillis > 0) {
+                    DebugAlerts(config.mainStallMillis, config.slowFrameMillis) { name, fields ->
+                        if (isJankAllowed() && this.isForeground()) deliver(name, fields)
+                    }
+                } else null,
                 engineFactory = jankEngineFactory ?: { window -> JankStatsEngine(window) },
             )
             monitor = created

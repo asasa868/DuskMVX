@@ -3619,13 +3619,17 @@ public final class com/lzq/dusk/telemetry/plugin/TelemetryConfig {
 	public final fun getEnabled ()Ljava/lang/Boolean;
 	public final fun getExposureMinVisibleMillis ()J
 	public final fun getJankStatsEnabled ()Z
+	public final fun getMainStallMillis ()J
 	public final fun getSinks ()Ljava/util/List;
+	public final fun getSlowFrameMillis ()J
 	public final fun setConsent (Z)V
 	public final fun setCrashReporter (Lcom/lzq/dusk/telemetry/crash/DuskCrashReporter;)V
 	public final fun setEnabled (Ljava/lang/Boolean;)V
 	public final fun setExposureMinVisibleMillis (J)V
 	public final fun setJankStatsEnabled (Z)V
+	public final fun setMainStallMillis (J)V
 	public final fun setSinks (Ljava/util/List;)V
+	public final fun setSlowFrameMillis (J)V
 }
 
 public final class com/lzq/dusk/telemetry/plugin/TelemetryPlugin : com/lzq/dusk/core/plugin/DuskPlugin {

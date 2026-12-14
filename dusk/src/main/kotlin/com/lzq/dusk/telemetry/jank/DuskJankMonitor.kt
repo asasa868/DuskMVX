@@ -40,6 +40,7 @@ internal class DuskJankMonitor(
     private val isForeground: () -> Boolean,
     private val isAllowed: () -> Boolean,
     private val emit: (frameDurationNanos: Long, isJank: Boolean) -> Unit,
+    private val alerts: DebugAlerts? = null,
     private val engineFactory: (Window) -> DuskJankEngine = { window -> JankStatsEngine(window) },
 ) : Application.ActivityLifecycleCallbacks {
     private var engine: DuskJankEngine? = null
@@ -87,13 +88,18 @@ internal class DuskJankMonitor(
         detach()
         attachedWindow = activity.window
         engine = engineFactory(activity.window).also { created ->
+            alerts?.start()
             created.start { durationNanos, isJank ->
-                if (isAllowed()) emit(durationNanos, isJank)
+                if (isAllowed()) {
+                    emit(durationNanos, isJank)
+                    alerts?.frame(durationNanos)
+                }
             }
         }
     }
 
     private fun detach() {
+        alerts?.stop()
         engine?.stop()
         engine = null
         attachedWindow = null
