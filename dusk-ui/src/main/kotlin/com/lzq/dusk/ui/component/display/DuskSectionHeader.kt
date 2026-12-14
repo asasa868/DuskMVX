@@ -1,0 +1,81 @@
+/**
+ * @projectName com.lzq.dusk.ui
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/14 16:56
+ * @version 2.5.0
+ * @description: 分区标题
+ *
+ * 标题 + 可选说明 + 可选文字操作；操作按钮只在文案与回调同时存在时出现，并带 48dp 触控高度。
+ */
+package com.lzq.dusk.ui.component.display
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.token.DuskSpacing
+
+/**
+ * 分区标题。
+ *
+ * @param title 标题。
+ * @param modifier 外部修饰符。
+ * @param supportingText 说明文案。
+ * @param actionText 右侧操作文案，由宿主传入。
+ * @param onActionClick 右侧操作回调，为空时不渲染操作。
+ * @param actionContentDescription 右侧操作的无障碍描述，可传空复用可见文案。
+ */
+@Composable
+fun DuskSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    supportingText: String? = null,
+    actionText: String? = null,
+    onActionClick: (() -> Unit)? = null,
+    actionContentDescription: String? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = DuskSpacing.lg, vertical = DuskSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (supportingText != null) {
+                Text(
+                    text = supportingText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (actionText != null && onActionClick != null) {
+            TextButton(
+                onClick = onActionClick,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    text = actionText,
+                    modifier = if (actionContentDescription == null) {
+                        Modifier
+                    } else {
+                        Modifier.semantics { contentDescription = actionContentDescription }
+                    },
+                )
+            }
+        }
+    }
+}
