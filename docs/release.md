@@ -2,17 +2,20 @@
 
 > 版本兼容与演进规则见[版本演进策略](versioning-strategy.md)。
 
-DuskMVX 2.5 起同一版本线发布两个制品：
+DuskMVX 2.5 起同一版本线发布两个制品。JitPack 上有三种写法，都能解析：
 
-- 主库 `:dusk`：JitPack 公开坐标 `com.github.asasa868.DuskMVX:dusk:<版本>`，Maven Central 配置目标 `io.github.asasa868:Dusk:<版本>`；
-- 可选 UI 制品 `:dusk-ui`：JitPack 公开坐标 `com.github.asasa868.DuskMVX:ui:<版本>`，Maven Central 配置目标 `io.github.asasa868:Dusk-ui:<版本>`。
+| 写法 | 坐标 | 实际内容 |
+|---|---|---|
+| 仓库级（2.4 及以前同款，仍可用） | `com.github.asasa868:DuskMVX:<版本>` | 聚合 POM：本体是 265 字节空 jar，主库与 UI 以模块坐标作为传递依赖进入类路径 |
+| 仅主库 | `com.github.asasa868.DuskMVX:dusk:<版本>` | `dusk` AAR（约 1.4 MB） |
+| 仅 UI（自动带主库） | `com.github.asasa868.DuskMVX:ui:<版本>` | `ui` AAR（约 21 KB）+ 同版本主库 |
 
-两个制品共用 `PUBLISH_VERSION` 且同时发布；UI 的 POM 以 `api` 依赖指向同版本主库坐标。2.4 及以前只有 `:dusk` 单制品。
+两个制品共用 `PUBLISH_VERSION` 且同时发布；UI 的 POM 以 `api` 依赖指向同版本主库坐标。Maven Central 目标为 `io.github.asasa868:Dusk` 与 `io.github.asasa868:Dusk-ui`；2.4 及以前只有 `:dusk` 单制品。
 
-> **JitPack 渠道坐标变化（2.5）**：多模块仓库的仓库级坐标 `com.github.asasa868:DuskMVX:<版本>` 只剩聚合 POM，
-> 它依赖 `dusk` 与 `ui` 两个模块，但**不再提供 AAR**（`.aar` 返回 404，`.jar` 是 265 字节的空包）。
-> 从 2.5 起 JitPack 宿主改用 `com.github.asasa868.DuskMVX:dusk:<版本>`；只升级版本号、不改坐标会在编译期
-> 找不到 Dusk 类。Maven Central 目标的组名与工件名不变。
+> **2.5 的 JitPack 行为变化**：仓库级坐标因多模块发布变成聚合 POM。老宿主只改版本号仍能编译运行——已用真实 Gradle 实测：
+> `implementation("com.github.asasa868:DuskMVX:<sha>")` 解析出空 jar + `dusk`、`ui` 两个 AAR，16 个消费用例通过。
+> 代价是会连带引入 `ui` 制品及其 Compose 依赖；只需要主库时改用 `com.github.asasa868.DuskMVX:dusk:<版本>`。
+> 注意仓库级坐标不能再加 `@aar` 选择器（`.aar` 返回 404），依赖声明写纯坐标即可。Maven Central 目标坐标不变。
 
 所有远端操作——提交、推送、打标签、JitPack 构建与 GitHub Release——都必须由负责人逐项授权；未授权前只允许本地候选与 mavenLocal 演练。
 
@@ -95,6 +98,7 @@ release_version="$(sed -n 's/^PUBLISH_VERSION=//p' gradle.properties)"
 python3 scripts/release_gate.py jitpack \
   --url "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/$release_version" \
   --commit "<同提交 SHA>" --tag "$release_version" \
+  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom' \
   --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}.pom' \
   --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}.aar' \
   --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}-sources.jar' \

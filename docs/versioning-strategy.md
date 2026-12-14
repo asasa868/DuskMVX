@@ -5,7 +5,7 @@
 ## 已核实的基线
 
 - 2.5 起同一版本线发布两个制品：主库 `:dusk`（JitPack `com.github.asasa868.DuskMVX:dusk:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk:<版本>`，命名空间 `com.lzq.dusk`）与可选 UI 制品 `:dusk-ui`（JitPack `com.github.asasa868.DuskMVX:ui:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk-ui:<版本>`，命名空间 `com.lzq.dusk.ui`）；2.4 及以前只有 `:dusk` 单制品。JitPack 双坐标已用提交哈希实测可解析，Maven Central 的上传、解析与产物字节尚未核验。
-- JitPack 多模块仓库的仓库级坐标 `com.github.asasa868:DuskMVX:<版本>` 自 2.5 起只剩聚合 POM（依赖 `dusk` 与 `ui` 两个模块），不再提供 AAR；JitPack 宿主从 2.5 起改用模块坐标 `com.github.asasa868.DuskMVX:dusk:<版本>`。
+- JitPack 多模块仓库的仓库级坐标 `com.github.asasa868:DuskMVX:<版本>` 自 2.5 起是聚合 POM（本体为 265 字节空 jar，依赖 `dusk` 与 `ui` 两个模块）；纯坐标声明实测可编译运行，但会连带引入 UI 制品，只依赖主库时应改用模块坐标 `com.github.asasa868.DuskMVX:dusk:<版本>`（实测：空 jar + 两个 AAR 上类路径，16 个消费用例通过）。
 - 当前开发版本 2.5.0。
 - 配置基线：`minSdk=26`、`compileSdk=37`（minor API 2）、`targetSdk=37`、JVM target 17、Gradle 9.9.4、Android Gradle Plugin 9.5.3、Kotlin 2.5.0、KSP 2.3.15；CI 使用 Temurin JDK 21 与 Android SDK 37.2 / Build Tools 37.0.0。来源为 [`ProjectConfigs.kt`](../buildSrc/src/main/java/ProjectConfigs.kt)、[版本目录](../gradle/libs.versions.toml)、[Gradle Wrapper](../gradle/wrapper/gradle-wrapper.properties) 与 [CI 工作流](../.github/workflows/ci.yml)。
 - 这些数值说明仓库当前配置与 CI 基线，不是对所有历史版本组合或所有 API 26 以上设备的兼容承诺；仓库没有多版本工具链矩阵。
@@ -24,7 +24,7 @@
 
 1. `:dusk` 中面向使用方的 Kotlin/Java 类型与签名，包括 JVM ABI、泛型与空值约束、默认参数生成的 JVM 入口、扩展函数、协程/Flow 调用形式，以及对外异常与返回状态语义。`dusk/api/dusk.api` 是 ABI 基线。
 2. 可观察行为与扩展契约：生命周期回调次序、线程与调度、状态流语义、配置默认值、回调次数、错误传播、序列化与网络转换行为，以及公开 SPI 的约定。
-3. 消费者可见的接入协议：Maven 坐标、POM 元数据、传递依赖、Android manifest/资源、consumer rules、权限与混淆要求。2.5 的例外只有 JitPack 渠道的主库坐标（`com.github.asasa868:DuskMVX` → `com.github.asasa868.DuskMVX:dusk`，由新增 UI 模块导致仓库级坐标变成聚合 POM），迁移只需改一行依赖声明；Maven Central 目标坐标不变。
+3. 消费者可见的接入协议：Maven 坐标、POM 元数据、传递依赖、Android manifest/资源、consumer rules、权限与混淆要求。2.5 的 JitPack 仓库级坐标改为聚合 POM：老宿主只改版本号仍可用，但传递依赖新增 UI 制品（约 21 KB AAR 及其 Compose 依赖），这属于新增模块带来的依赖集变化，不是编译或运行中断；需要最小依赖时改用 `com.github.asasa868.DuskMVX:dusk:<版本>`。Maven Central 目标坐标不变。
 4. 最低系统与构建要求：`minSdk=26`、JVM target 17 及已验证的工具链基线。
 
 `internal`、未发布实现与示例内部代码不承诺 ABI 稳定。若某个公开 API 需要排除兼容承诺，必须在加入时明确标为实验性、说明限制并提供替代路径，不能事后仅凭实现意图把已发布公开 API 改称内部 API。默认公开 API 应提供中文使用说明与可运行示例。
