@@ -1,6 +1,13 @@
 # Changelog
 
-当前公开版本为 [2.5.0](https://github.com/asasa868/DuskMVX/releases/tag/2.5.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+当前公开版本为 [2.6.0](https://github.com/asasa868/DuskMVX/releases/tag/2.6.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+
+## 2.6.0 — 2026-12-14
+
+- 主库新增可选的崩溃恢复页、调试版主线程阻塞与慢帧告警，并支持保存分页游标。配置与启动性能验证见[可靠性与启动预算](docs/dusk-2.6-reliability.zh-CN.md)。
+- 界面库新增步骤与评分组件、表单校验与首个错误定位、品牌主题和骨架屏。示例及无障碍、截图测试见[进阶界面组件](docs/dusk-2.6-ui.zh-CN.md)。
+- 2.5 项目可保留聚合入口或模块坐标，将版本统一改为 `2.6.0`。详见[升级指南](docs/dusk-2.6-upgrade-from-2.5.zh-CN.md)。
+- 标签指向 `cae8ec3`。主库与界面库的公开 AAR 和源码包均与发布附件逐字节一致，摘要见[渠道记录](docs/release.md#260--2026-12-14)。
 
 ## 2.5.0 — 2026-12-14
 

@@ -2,9 +2,9 @@
 
 [![](https://jitpack.io/v/asasa868/DuskMVX.svg)](https://jitpack.io/#asasa868/DuskMVX)
 
-DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。**[当前公开版本 2.5.0](https://github.com/asasa868/DuskMVX/releases/tag/2.5.0)** 于 2026-12-14 发布。框架以多 Activity 和 Compose 组织页面，启动时自动装配内置插件，宿主只需覆写需要调整的配置。
+DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。**[当前公开版本 2.6.0](https://github.com/asasa868/DuskMVX/releases/tag/2.6.0)** 于 2026-12-14 发布。框架以多 Activity 和 Compose 组织页面，启动时自动装配内置插件，宿主只需覆写需要调整的配置。
 
-**2.6.0 候选**支持[崩溃恢复、主线程告警与启动预算](docs/dusk-2.6-reliability.zh-CN.md)，界面库新增[进阶组件、表单校验、品牌主题与截图回归](docs/dusk-2.6-ui.zh-CN.md)。[从 2.5 升级](docs/dusk-2.6-upgrade-from-2.5.zh-CN.md)只需统一更新版本号。公开渠道接入仍使用 2.5.0。
+**2.6.0** 支持[崩溃恢复、主线程告警与启动预算](docs/dusk-2.6-reliability.zh-CN.md)，界面库新增[进阶组件、表单校验、品牌主题与截图回归](docs/dusk-2.6-ui.zh-CN.md)。[从 2.5 升级](docs/dusk-2.6-upgrade-from-2.5.zh-CN.md)只需统一更新版本号。
 
 2.5 主库新增页面四态、分页和状态恢复能力。可选的 [dusk-ui](docs/dusk-2.5-ui.zh-CN.md) 提供主题、组件和七个页面模板。沿用普通仓库级依赖的项目只需更新版本号即可引入两个模块。使用 `@aar` 或禁用传递依赖的项目请先看 [2.4 → 2.5 升级指南](docs/dusk-2.5-upgrade-from-2.4.zh-CN.md)。
 
@@ -69,11 +69,11 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.github.asasa868:DuskMVX:2.5.0")
+    implementation("com.github.asasa868:DuskMVX:2.6.0")
 }
 ```
 
-仅需主库时改用 `com.github.asasa868.DuskMVX:dusk:2.5.0`。选择 `com.github.asasa868.DuskMVX:ui:2.5.0` 会自动引入同版主库。聚合入口提供 POM 和空 JAR，下载独立 AAR 时请使用模块坐标。
+仅需主库时改用 `com.github.asasa868.DuskMVX:dusk:2.6.0`。选择 `com.github.asasa868.DuskMVX:ui:2.6.0` 会自动引入同版主库。聚合入口提供 POM 和空 JAR，下载独立 AAR 时请使用模块坐标。
 
 ### Application
 
@@ -187,7 +187,7 @@ override fun content() {
 
 它同时是 2.0 配方的可执行来源：单层 `DuskApplication`、`DuskComposeActivity` 与自适应 Compose 布局、`DuskNetwork` 执行接口、Coil 3 复用宿主 `OkHttpClient`、`DuskSafeWebView` 阅读页与 JUnit 4/5 测试基座。
 
-示例默认通过复合构建联调 2.6.0 开发源码。新增能力见[可靠性与启动预算](docs/dusk-2.6-reliability.zh-CN.md)。公开版仍为 2.5.0，使用开发版新增接口时请保留默认配置。
+示例默认从 JitPack 解析 `com.github.asasa868:DuskMVX:2.6.0`。联调仓库源码时，在下面的命令末尾加 `-PduskPublicCoordinate=`。
 
 ```bash
 bash gradlew -p examples/wanandroid \
@@ -231,6 +231,9 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
+| [2.6 可靠性与启动预算](docs/dusk-2.6-reliability.zh-CN.md) | 崩溃恢复、主线程告警与冷启动基准 |
+| [2.6 进阶界面组件](docs/dusk-2.6-ui.zh-CN.md) | 表单校验、品牌主题、无障碍与截图回归 |
+| [2.5 → 2.6 升级指南](docs/dusk-2.6-upgrade-from-2.5.zh-CN.md) | 保留原依赖入口、验证升级与回退 |
 | [2.5 界面组件与页面模板](docs/dusk-2.5-ui.zh-CN.md) | 主题、组件、七个页面模板与示例 |
 | [2.4 → 2.5 升级指南](docs/dusk-2.5-upgrade-from-2.4.zh-CN.md) | 聚合入口、模块选择、兼容范围与回退 |
 | [2.4 工程配方与基准](docs/dusk-2.4-recipes.zh-CN.md) | Baseline Profile + Macrobenchmark 模板、MMKV `KeyValueStore` 基准与 16 KB 结论、Hilt `@IntoSet` 示范、定位/分享/支付 `DEFERRED` 插件模板、Bugly/Crashlytics 与推送适配器配方（2.4.0 已发布） |
