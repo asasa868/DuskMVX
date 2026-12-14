@@ -20,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.duskmvx.wanandroid.core.*
@@ -261,7 +263,7 @@ fun SettingSwitchV2(title: String, description: String, checked: Boolean, tag: S
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DuskSwitch(checked, change, enabled = enabled, modifier = Modifier.testTag(WanTestTags.SETTINGS + tag))
+            DuskSwitch(checked, change, enabled = enabled, modifier = Modifier.width(56.dp).testTag(WanTestTags.SETTINGS + tag).semantics { contentDescription = title })
         }
     }
 }
