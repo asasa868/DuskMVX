@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 仅允许内置的通用操作文案：确认与取消；其余文案一律由宿主传入。 -->
+    <string name="dusk_ui_action_confirm">确定</string>
+    <string name="dusk_ui_action_cancel">取消</string>
+</resources>

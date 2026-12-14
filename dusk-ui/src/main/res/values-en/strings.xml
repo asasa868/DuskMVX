@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Only the two generic action labels are built in; all other copy comes from the host. -->
+    <string name="dusk_ui_action_confirm">Confirm</string>
+    <string name="dusk_ui_action_cancel">Cancel</string>
+</resources>
