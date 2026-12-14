@@ -45,7 +45,6 @@ import java.io.File
 /** 全屏调试面板；未启用时只展示状态说明。 */
 @Composable
 fun DuskDebugPanel(modifier: Modifier = Modifier) {
-    if (!com.lzq.dusk.telemetry.jank.DEBUG_TOOLS) return
     val context = LocalContext.current
     val records by DuskDebug.records().collectAsStateWithLifecycle()
     var revision by remember { mutableIntStateOf(0) }
