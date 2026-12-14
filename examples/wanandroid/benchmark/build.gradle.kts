@@ -16,8 +16,10 @@ android {
         // BaselineProfileRule 要求 API 28+；真机/模拟器都按 34 以上验证。
         minSdk = 28
         targetSdk = 37
-        // baselineprofile 生产端会用 AndroidBenchmarkRunner 覆盖此值；这里保持一致便于直接跑基准。
-        testInstrumentationRunner = "androidx.benchmark.junit4.AndroidBenchmarkRunner"
+        // 宏基准独立进程直接用标准运行器，微基准仍使用专用隔离活动。
+        testInstrumentationRunner = if (providers.gradleProperty("duskStartupGate").isPresent) {
+            "androidx.test.runner.AndroidJUnitRunner"
+        } else "androidx.benchmark.junit4.AndroidBenchmarkRunner"
         // 模拟器上跑基准必须显式抑制 EMULATOR 错误，否则 Macrobenchmark 直接抛错。
         testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] = "EMULATOR"
         // 显式启用三类规则；baselineprofile 插件会按变体覆盖为 macrobenchmark / baselineprofile。

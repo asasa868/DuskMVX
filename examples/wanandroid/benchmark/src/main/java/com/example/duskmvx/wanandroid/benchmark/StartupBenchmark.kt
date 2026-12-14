@@ -12,6 +12,8 @@ package com.example.duskmvx.wanandroid.benchmark
 
 import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
+import androidx.benchmark.macro.ExperimentalMetricApi
+import androidx.benchmark.macro.MemoryUsageMetric
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
@@ -21,16 +23,22 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /** 测量暮光阅读冷启动耗时。 */
+@OptIn(ExperimentalMetricApi::class)
 @RunWith(AndroidJUnit4::class)
 class StartupBenchmark {
     @get:Rule
     val macrobenchmarkRule = MacrobenchmarkRule()
 
+    private fun startupMetrics() = listOf(
+        StartupTimingMetric(),
+        MemoryUsageMetric(MemoryUsageMetric.Mode.Max),
+    )
+
     /** 仅 JIT 的基线组：不依赖已安装的 Baseline Profile。 */
     @Test
     fun startupJitOnly() = macrobenchmarkRule.measureRepeated(
         packageName = BenchmarkTarget.PACKAGE_NAME,
-        metrics = listOf(StartupTimingMetric()),
+        metrics = startupMetrics(),
         iterations = BenchmarkTarget.ITERATIONS,
         startupMode = StartupMode.COLD,
         compilationMode = CompilationMode.None(),
@@ -43,7 +51,7 @@ class StartupBenchmark {
     @Test
     fun startupWithBaselineProfile() = macrobenchmarkRule.measureRepeated(
         packageName = BenchmarkTarget.PACKAGE_NAME,
-        metrics = listOf(StartupTimingMetric()),
+        metrics = startupMetrics(),
         iterations = BenchmarkTarget.ITERATIONS,
         startupMode = StartupMode.COLD,
         compilationMode = CompilationMode.Partial(baselineProfileMode = BaselineProfileMode.Require),
