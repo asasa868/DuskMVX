@@ -1,14 +1,14 @@
-# 暮光阅读（DuskMVX 2.6.0 开发版）
+# 暮光阅读（DuskMVX 2.6.0）
 
-示例默认通过复合构建联调仓库源码。公开版仍为 2.5.0，旧版接入见[升级指南](../../docs/dusk-2.5-upgrade-from-2.4.zh-CN.md)。
+示例默认从 JitPack 获取 2.6.0 的主库与界面库。已有项目见[从 2.5 升级到 2.6](../../docs/dusk-2.6-upgrade-from-2.5.zh-CN.md)。
 
 ```properties
 duskLocalCoordinate=io.github.asasa868:dusk-local:2.0.0
 duskUiLocalCoordinate=io.github.asasa868:dusk-ui-local:2.0.0
-duskPublicCoordinate=
+duskPublicCoordinate=com.github.asasa868:DuskMVX:2.6.0
 ```
 
-运行 `:core:verifyPublishedCoordinate` 可验证本地占位坐标解析到两个源码模块，防止混入公开版归档。
+运行 `:core:verifyPublishedCoordinate` 可核对聚合入口和两个模块的版本。联调仓库源码时，在 Gradle 命令后加 `-PduskPublicCoordinate=`，复合构建会将两个本地占位坐标替换为对应的源码模块。
 
 从「我的 → 组件画廊」打开「阅读计划」可切换品牌色和明暗模式，选择分类、提醒时间并评分。图片经 `DuskImages` 压缩后写入本机缓存。「列表页」支持分组、分页、长按排序和侧滑归档。「表单页」提交空表单时会定位到首个错误字段。
 
@@ -47,6 +47,8 @@ bash gradlew -p examples/wanandroid \
   :core:verifyPublishedCoordinate :core:testDebugUnitTest \
   :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
 ```
+
+公开 AAR 关闭调试面板，即使示例使用 Debug 构建也不会显示面板。验证 Room 表格展示和抓包入口时，须使用本地 Debug 库。在仓库根运行 `bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :app:testDebugUnitTest`，设备回归也要加同一参数。
 
 调试包接受启动参数 `wan_base_url`，用回环受控服务验证失败、分页与账号操作；发布包忽略该参数，并开启 R8 压缩。设备测试通过 `WanTestTags` 定位；真实账号用例从仪器参数读取 `wan_username` 与 `wan_password`，缺少凭据时报告跳过，不计为通过。
 
