@@ -84,7 +84,10 @@ jobs:
             -PPUBLISH_GROUP_ID=com.github.asasa868 -PPUBLISH_ARTIFACT_ID=DuskMVX \
             -PPUBLISH_UI_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_UI_ARTIFACT_ID=ui \
             -PPUBLISH_VERSION="$version" --stacktrace
+          # 夹具默认用 JitPack 模块坐标；本地演练显式指向 mavenLocal 里的候选仓库形态。
           bash gradlew --project-dir scripts/fixtures/consumer-2.5 -PduskVersion="$version" \
+            -PduskCoordinate="com.github.asasa868:DuskMVX:$version" \
+            -PduskUiCoordinate="com.github.asasa868.DuskMVX:ui:$version" \
             testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
             verifyConsumerProguard verifyR8Trimming --stacktrace
           mkdir -p candidate-evidence/reports/consumer
@@ -210,9 +213,9 @@ jobs:
             --url "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/$RELEASE_TAG" \
             --commit "$GITHUB_SHA" \
             --tag "$RELEASE_TAG" \
-            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom' \
-            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.aar' \
-            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}-sources.jar' \
+            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}.pom' \
+            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}.aar' \
+            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}-sources.jar' \
             --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}.pom' \
             --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}.aar' \
             --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}-sources.jar' \

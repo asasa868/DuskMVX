@@ -34,10 +34,15 @@ class OfflineFirstSampleTest {
     fun singleCoordinateMatchesPublishedVersion() {
         // 坐标的组名与制品名由测试独立写死，改错坐标会直接失败，不能再用同一属性自比较。
         val coordinate = requireNotNull(System.getProperty("duskCoordinate"))
-        assertEquals("com.github.asasa868", coordinate.substringBefore(':'))
-        assertEquals("DuskMVX", coordinate.split(':')[1])
+        val parts = coordinate.split(':')
+        assertEquals(3, parts.size)
+        // 主库坐标形态随渠道不同：JitPack 多模块仓库是 com.github.asasa868.DuskMVX:dusk，
+        // 候选仓库与 Maven Central 是 com.github.asasa868:DuskMVX / io.github.asasa868:Dusk。
+        assertTrue(parts[0] in setOf("com.github.asasa868", "com.github.asasa868.DuskMVX", "io.github.asasa868"))
+        assertTrue(parts[1] in setOf("DuskMVX", "dusk", "Dusk"))
         assertFalse(coordinate.endsWith(":ksp"))
-        assertEquals(System.getProperty("duskVersion"), DuskVersion.CURRENT)
+        val consumerVersion = requireNotNull(System.getProperty("duskVersion"))
+        assertEquals(PublishedVersion.runtimeVersion(consumerVersion, "2.5.0"), DuskVersion.CURRENT)
     }
 
     @Test

@@ -37,6 +37,12 @@ jobs:
         run: |
           bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace
           JITPACK=true bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace
+          # 第三种形态复现 JitPack 渠道：模块坐标 + 提交哈希版本，确保 UI POM 的主库依赖落在
+          # com.github.asasa868.DuskMVX:dusk 上，而不是候选仓库的组名。
+          JITPACK=true bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace \
+            -PPUBLISH_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_ARTIFACT_ID=dusk \
+            -PPUBLISH_UI_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_UI_ARTIFACT_ID=ui \
+            -PPUBLISH_VERSION="$(git rev-parse HEAD)"
       - name: 校验脚本单测与文档同源
         run: |
           python3 -m unittest discover -s scripts/tests -p 'test_*.py'

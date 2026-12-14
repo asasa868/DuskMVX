@@ -311,6 +311,13 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
 
 tasks.named("check") { dependsOn(verifyPackageBoundaries, duskApiCheck) }
 
+// 同一工作区会连续校验多种渠道形态（默认 / JITPACK / JitPack 模块坐标），候选仓库必须在每次
+// 发布前清空，否则“唯一制品”“唯一 POM”这类断言会被上一种形态的残留产物破坏。
+// 发布任务由 maven-publish 在 afterEvaluate 阶段才注册，这里用匹配式配置避免提前查找失败。
+tasks.matching { it.name == "publishReleasePublicationToCandidateRepository" }.configureEach {
+    doFirst { layout.buildDirectory.dir("candidate-repository").get().asFile.deleteRecursively() }
+}
+
 val verifyCandidate = tasks.register("verifyCandidate") {
     group = "verification"
     description = "检查 UI 候选制品、敏感信息、发布元数据与主库依赖坐标"

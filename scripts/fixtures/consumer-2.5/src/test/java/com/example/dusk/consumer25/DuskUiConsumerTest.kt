@@ -19,7 +19,8 @@ import org.junit.Test
 class DuskUiConsumerTest {
     @Test
     fun uiArtifactVersionMatchesConsumerVersion() {
-        assertEquals(System.getProperty("duskVersion"), DuskUi.VERSION)
+        val consumerVersion = requireNotNull(System.getProperty("duskVersion"))
+        assertEquals(PublishedVersion.runtimeVersion(consumerVersion, "2.5.0"), DuskUi.VERSION)
     }
 
     @Test

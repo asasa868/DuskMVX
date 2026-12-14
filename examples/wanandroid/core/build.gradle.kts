@@ -15,6 +15,17 @@ android {
 val duskLocalCoordinate = providers.gradleProperty("duskLocalCoordinate").get()
 val duskPublicCoordinate = providers.gradleProperty("duskPublicCoordinate").orNull.orEmpty()
 val duskCoordinate = duskPublicCoordinate.ifBlank { duskLocalCoordinate }
+// 公开坐标形态随渠道不同：JitPack 多模块仓库是 com.github.asasa868.DuskMVX:dusk，
+// 候选仓库与历史版本是 com.github.asasa868:DuskMVX；校验按开关实际填写的组名与工件名比对。
+val publishedGroup = duskPublicCoordinate.substringBefore(':')
+val publishedName = duskPublicCoordinate.split(':').getOrElse(1) { "" }
+val publishedFamily = setOf(
+    "com.github.asasa868:DuskMVX",
+    "com.github.asasa868.DuskMVX:dusk",
+    "com.github.asasa868.DuskMVX:ui",
+    "io.github.asasa868:Dusk",
+    "io.github.asasa868:Dusk-ui",
+)
 dependencies {
     api(platform("androidx.compose:compose-bom:2026.12.00"))
     api("androidx.compose.material3:material3:1.5.0")
@@ -28,8 +39,8 @@ dependencies {
 }
 /**
  * 依赖身份校验：本地复合构建必须解析到 :dusk 工程，公开模式必须解析到公开坐标。
- * 复合模式不得解析到任何已发布的 `com.github.asasa868:DuskMVX` 归档；公开模式下解析到的
- * `com.github.asasa868:DuskMVX` 模块必须恰好是开关指定的那一条（含版本），其它版本（包括 1.x）都算失败。
+ * 复合模式不得解析到任何已发布的 Dusk 归档；公开模式下解析到的主库模块必须恰好是
+ * 开关指定的那一条（含版本），其它版本（包括 1.x）都算失败。
  */
 tasks.register("verifyPublishedCoordinate") {
     doLast {
@@ -42,7 +53,7 @@ tasks.register("verifyPublishedCoordinate") {
             val dependencies = project.configurations.flatMap { it.dependencies }
             val declared = dependencies.any { dependency ->
                 (dependency.group == "io.github.asasa868" && dependency.name == "dusk-local") ||
-                    (dependency.group == "com.github.asasa868" && dependency.name == "DuskMVX")
+                    (publishedName.isNotBlank() && dependency.group == publishedGroup && dependency.name == publishedName)
             }
             if (declared) return true
             return dependencies
@@ -63,7 +74,7 @@ tasks.register("verifyPublishedCoordinate") {
                 val components = module.configurations.getByName(name).incoming.resolutionResult.allComponents
                 val publishedArchives = components
                     .mapNotNull { it.moduleVersion }
-                    .filter { it.group == "com.github.asasa868" && it.name == "DuskMVX" }
+                    .filter { "${it.group}:${it.name}" in publishedFamily }
                     .map { it.toString() }
                     .sorted()
                 if (localMode) {
@@ -76,7 +87,7 @@ tasks.register("verifyPublishedCoordinate") {
                     }) { "本地模式未解析到 :dusk 复合构建：${module.name}/$name" }
                 } else {
                     check(publishedArchives == listOf(duskPublicCoordinate)) {
-                        "公开模式解析到的 com.github.asasa868:DuskMVX 必须恰好是开关指定的 $duskPublicCoordinate，" +
+                        "公开模式解析到的主库坐标必须恰好是开关指定的 $duskPublicCoordinate，" +
                             "实际为 ${publishedArchives.joinToString(", ").ifEmpty { "空，说明该依赖未解析或被排除" }}：${module.name}/$name"
                     }
                 }

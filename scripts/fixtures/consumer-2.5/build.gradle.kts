@@ -13,12 +13,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
 }
 
-// 双制品：主库坐标与可选 UI 坐标版本必须一致；坐标默认取 JitPack 的公开形态，
-// 发布演练时由命令行覆盖为同一候选版本。
+// 双制品：主库坐标与可选 UI 坐标版本必须一致。默认取 JitPack 上实测可用的模块形态
+// （多模块仓库的 com.github.asasa868:DuskMVX 只剩聚合 POM，不再带 AAR）；
+// 演练其他渠道时由命令行覆盖为对应坐标。
 // region snippet:consumer25.coordinate
 val duskVersion = providers.gradleProperty("duskVersion").get()
 val duskCoordinate = providers.gradleProperty("duskCoordinate").orNull?.takeIf { it.isNotBlank() }
-    ?: "com.github.asasa868:DuskMVX:$duskVersion"
+    ?: "com.github.asasa868.DuskMVX:dusk:$duskVersion"
 val duskUiCoordinate = providers.gradleProperty("duskUiCoordinate").orNull?.takeIf { it.isNotBlank() }
     ?: "com.github.asasa868.DuskMVX:ui:$duskVersion"
 // endregion
@@ -125,7 +126,11 @@ tasks.register("verifySingleCoordinate") {
             lines += ids
             resolved += ids
         }
-        val duskCoordinates = resolved.filter { it.startsWith("com.github.asasa868:DuskMVX") }
+        // 主库坐标形态随渠道不同：JitPack 多模块仓库是 com.github.asasa868.DuskMVX:dusk，
+        // 候选仓库与 Maven Central 是 com.github.asasa868:DuskMVX / io.github.asasa868:Dusk。
+        val duskCoordinates = resolved.filter {
+            it.startsWith("com.github.asasa868:DuskMVX") || it.startsWith("com.github.asasa868.DuskMVX:dusk:")
+        }
         check(duskCoordinates == listOf(duskCoordinate)) {
             "消费端必须只解析唯一主库坐标 $duskCoordinate，实际：$duskCoordinates"
         }
