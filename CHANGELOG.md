@@ -1,6 +1,13 @@
 # Changelog
 
-当前公开版本为 2.4.0，于 2026-12-14 发布，公开坐标为 `com.github.asasa868:DuskMVX:2.4.0`（JitPack）。2.3.2、2.3.1、2.3.0 与 2.2.0 于 2026-12-12 发布；1.x 已封版于 1.7.0。Maven Central 渠道仍未核验。
+当前公开版本为 [2.5.0](https://github.com/asasa868/DuskMVX/releases/tag/2.5.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+
+## 2.5.0 — 2026-12-14
+
+- 主库新增页面四态、分页刷新和状态恢复能力。相较 2.4.0，主库接口基线新增 61 行，无删除。
+- 可选的 [dusk-ui](docs/dusk-2.5-ui.zh-CN.md) 提供主题、组件和七个页面模板。暮光阅读新增组件画廊，列表、详情与设置页改用界面库。
+- 沿用普通仓库级依赖的项目可升级至 `com.github.asasa868:DuskMVX:2.5.0`，该入口传递引入主库与界面库。仅需主库时选 `com.github.asasa868.DuskMVX:dusk:2.5.0`，单独声明 `com.github.asasa868.DuskMVX:ui:2.5.0` 会自动引入同版主库。使用 `@aar` 或禁用传递依赖时请按[升级指南](docs/dusk-2.5-upgrade-from-2.4.zh-CN.md)切换。
+- 标签指向 `a774fdf`。两个模块的公开 AAR 与源码包均和发布附件逐字节一致，摘要见[渠道记录](docs/release.md#250--2026-12-14)。
 
 ## 2.4.0 — 2026-12-14
 

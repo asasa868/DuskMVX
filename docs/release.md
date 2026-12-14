@@ -2,7 +2,7 @@
 
 > 版本兼容与演进规则见[版本演进策略](versioning-strategy.md)。
 
-DuskMVX 2.5 起同一版本线发布两个制品。JitPack 的提交哈希演练已验证以下三种写法。正式标签须另行核验。
+DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.5.0` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
 
 | 写法 | 坐标 | 实际内容 |
 |---|---|---|
@@ -213,6 +213,19 @@ python3 scripts/release_gate.py central \
 - 标签一次创建成功，未走恢复流程。
 - 变更范围：2.4 次版本，公开 API 只增不减（`dusk.api` 新增 522 行基线、0 删除，无包移动或改名），新增加密 Cookie 会话、通知渠道、通用文件分享、域名容灾、图片压缩与 EXIF、强类型埋点（含 Compose 曝光与 JankStats/TTFD）、厂商无关推送抽象与调试能力包，并补齐 Baseline Profile 基准、MMKV `KeyValueStore` 基准、Hilt `@IntoSet`、定位 / 分享 / 支付 `DEFERRED` 插件模板与三方适配器配方，详见 [CHANGELOG](../CHANGELOG.md)。用法见[2.4 运行时能力](dusk-2.4-runtime-capabilities.zh-CN.md)与[2.4 工程配方与基准](dusk-2.4-recipes.zh-CN.md)，升级步骤见[2.3 → 2.4 升级指南](dusk-2.4-upgrade-from-2.3.zh-CN.md)。
 - 暮光阅读默认依赖已回填公开 `2.4.0`（`examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`），持续集成的 examples 任务按公开坐标模式验证。
+
+### 2.5.0 — 2026-12-14
+
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.5.0) 时间为 2026-12-14T11:34:47Z。标签 `2.5.0` 指向 `a774fdfeb10dcfb15e06b8b09877ff7f139d759e`。[候选验证](https://github.com/asasa868/DuskMVX/actions/runs/49253267732/attempts/2) 重跑通过。[正式工作流](https://github.com/asasa868/DuskMVX/actions/runs/49269053774) 经人工审核后完成标签、渠道校验与附件上传，两个作业共 28 个步骤全部通过。
+
+两个模块各有 AAR、源码包、POM 和 `.module` 四个发布附件。JitPack 上的 AAR 和源码包均与对应附件逐字节相同。
+
+| JitPack 模块 | AAR 字节数 | AAR 的 SHA-256 | 源码包的 SHA-256 |
+| --- | ---: | --- | --- |
+| `com.github.asasa868.DuskMVX:dusk:2.5.0` | 1507849 | `8a573d81ecd769b8b0c7511fe1f853ac1bfecf22d67843fa2197c18394b57762` | `a501ad5765dfc32c4de21ca3476d389ef50f3ec97661b1df8fad35881fac21db` |
+| `com.github.asasa868.DuskMVX:ui:2.5.0` | 273018 | `1cf17b20479591b419040d5f14cf221eed36ee566c38c2a53d244b3d3f737b7c` | `b906641e287d1b19fc24cf799654fa13ee7a4c90d96533880f9f16367a1ae0d0` |
+
+聚合入口 `com.github.asasa868:DuskMVX:2.5.0` 的 POM 直接依赖上述两个 AAR，配套空 JAR 为 265 字节。界面库以 `compile` 范围依赖同版主库。按渠道映射主库坐标后，两份 POM 的 51 和 6 项依赖分别与发布附件一致。两个模块的 `.module` 和 `-ksp.jar` 均返回 404。暮光阅读示例默认使用聚合坐标，升级与回退见[升级指南](dusk-2.5-upgrade-from-2.4.zh-CN.md)。
 
 ### 2.0.0-rc01 — 2026-12-11
 

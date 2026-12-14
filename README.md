@@ -2,9 +2,9 @@
 
 [![](https://jitpack.io/v/asasa868/DuskMVX.svg)](https://jitpack.io/#asasa868/DuskMVX)
 
-DuskMVX 是面向 Android 的 Compose + Kotlin + 协程开发框架（**当前公开版本为 2.4.0**，公开坐标 `com.github.asasa868:DuskMVX:2.4.0`）。2.4 及以前只发布一个制品 `com.github.asasa868:DuskMVX`，页面以多 Activity + Compose 组织，初始化采用插件式装配：内置插件默认全部添加并使用安全默认值，宿主只覆写需要调整的部分。2.1 新增离线优先资源、指数退避重试、多来源功能开关、应用内安全更新与后台下载 / 离线队列，公开包按能力子域重排。
+DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。**[当前公开版本 2.5.0](https://github.com/asasa868/DuskMVX/releases/tag/2.5.0)** 于 2026-12-14 发布。框架以多 Activity 和 Compose 组织页面，启动时自动装配内置插件，宿主只需覆写需要调整的配置。
 
-**开发版 2.5.0 尚未发布。** 主库新增页面四态、分页与恢复能力。可选的 [dusk-ui](docs/dusk-2.5-ui.zh-CN.md) 提供主题、组件和七个页面模板。仓库级坐标改为聚合入口，旧项目只改版本号即可同时引入两个模块。仅需主库时见 [2.4 → 2.5 升级指南](docs/dusk-2.5-upgrade-from-2.4.zh-CN.md)。
+2.5 主库新增页面四态、分页和状态恢复能力。可选的 [dusk-ui](docs/dusk-2.5-ui.zh-CN.md) 提供主题、组件和七个页面模板。沿用普通仓库级依赖的项目只需更新版本号即可引入两个模块。使用 `@aar` 或禁用传递依赖的项目请先看 [2.4 → 2.5 升级指南](docs/dusk-2.5-upgrade-from-2.4.zh-CN.md)。
 
 2.2（`2.2.0`）已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.2.0`）：新增 Navigation 3 强类型导航与分栏、`dusk://` 深链、H5 一等目的地、后端路由配置与「页面 + 参数」指令、凭据登录与生物识别、系统 Photo Picker 与逐应用语言列表。用法见[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)，升级步骤见[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)。
 
@@ -63,13 +63,15 @@ dependencyResolutionManagement {
 }
 ```
 
-使用公开版 2.4.0 时，应用模块只声明一条 Dusk 依赖，没有 `ksp` 分类器、处理器或子模块坐标：
+同时使用主库和界面库时，在应用模块声明聚合坐标即可。
 
 ```kotlin
 dependencies {
-    implementation("com.github.asasa868:DuskMVX:2.4.0")
+    implementation("com.github.asasa868:DuskMVX:2.5.0")
 }
 ```
+
+仅需主库时改用 `com.github.asasa868.DuskMVX:dusk:2.5.0`。选择 `com.github.asasa868.DuskMVX:ui:2.5.0` 会自动引入同版主库。聚合入口提供 POM 和空 JAR，下载独立 AAR 时请使用模块坐标。
 
 ### Application
 
@@ -183,7 +185,7 @@ override fun content() {
 
 它同时是 2.0 配方的可执行来源：单层 `DuskApplication`、`DuskComposeActivity` 与自适应 Compose 布局、`DuskNetwork` 执行接口、Coil 3 复用宿主 `OkHttpClient`、`DuskSafeWebView` 阅读页与 JUnit 4/5 测试基座。
 
-2.5 开发期，示例默认通过复合构建使用主库与界面库。公开版发布后可在 `examples/wanandroid/gradle.properties` 中设置 `duskPublicCoordinate` 切换到同版公开制品。
+示例默认使用公开聚合坐标 `com.github.asasa868:DuskMVX:2.5.0`。联调本地源码时，给下列命令追加 `-PduskPublicCoordinate=` 即可切回复合构建。
 
 ```bash
 bash gradlew -p examples/wanandroid \
@@ -199,11 +201,11 @@ bash gradlew -p examples/wanandroid \
 
 | 任务 | 内容 |
 | --- | --- |
-| library | `:dusk` 单测、Lint、Release 组装、包边界、二进制接口基线、`buildSrc` 单测；候选制品的 Maven 与 JitPack 两种形态校验；脚本单测与文档同源校验 |
-| examples | 暮光阅读本地复合构建模式下的依赖身份校验、`:core` 单测与 Debug / Release 组装 |
+| library | `:dusk` 和 `:dusk-ui` 单测、Lint、Release 组装、包边界、二进制接口基线、`buildSrc` 单测；候选制品的 Maven 与 JitPack 两种形态校验；脚本单测与文档同源校验 |
+| examples | 暮光阅读公开聚合入口与两个模块的依赖身份校验、`:core` 单测与 Debug / Release 组装 |
 | consumer | 把单坐标发布到本地仓库，外部消费夹具执行单测、Debug、R8 Release、单坐标、POM 依赖树、消费者混淆规则与 R8 裁剪取证 |
 
-发布走受控工作流：先完成候选制品、设备回归与外部消费验证，经 `release` 环境人工审核后才创建同提交标签，并校验 JitPack 的 `.pom` / `.aar` / `-sources.jar` 可下载，随后创建 GitHub Release。发布步骤与渠道记录见[发布执行手册](docs/release.md)。
+发布走受控工作流：先完成候选制品、设备回归与外部消费验证，经 `release` 环境人工审核后才创建同提交标签，并校验 JitPack 聚合依赖及两个模块的 `.pom` / `.aar` / `-sources.jar` 可下载，随后创建 GitHub Release。发布步骤与渠道记录见[发布执行手册](docs/release.md)。
 
 ## 构建与工具链
 
@@ -227,6 +229,8 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
+| [2.5 界面组件与页面模板](docs/dusk-2.5-ui.zh-CN.md) | 主题、组件、七个页面模板与示例 |
+| [2.4 → 2.5 升级指南](docs/dusk-2.5-upgrade-from-2.4.zh-CN.md) | 聚合入口、模块选择、兼容范围与回退 |
 | [2.4 工程配方与基准](docs/dusk-2.4-recipes.zh-CN.md) | Baseline Profile + Macrobenchmark 模板、MMKV `KeyValueStore` 基准与 16 KB 结论、Hilt `@IntoSet` 示范、定位/分享/支付 `DEFERRED` 插件模板、Bugly/Crashlytics 与推送适配器配方（2.4.0 已发布） |
 | [2.4 运行时能力](docs/dusk-2.4-runtime-capabilities.zh-CN.md) | 加密 Cookie 会话、通知渠道、通用文件分享、域名容灾、图片压缩与 EXIF、埋点、推送与调试的安全约定与用法（2.4.0 已发布） |
 | [2.3 → 2.4 升级指南](docs/dusk-2.4-upgrade-from-2.3.zh-CN.md) | 新增可选接入项、清单合并注意点、Cookie 会话迁移、容灾默认行为、同意时机、适配器注册与回退 2.3.2 步骤（2.4.0 已发布） |
