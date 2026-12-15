@@ -47,6 +47,8 @@ import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.display.DuskListItem
 import com.lzq.dusk.ui.component.input.DuskTextField
 import com.lzq.dusk.ui.page.*
+import com.lzq.dusk.ui.modules.ModuleScene
+import com.lzq.dusk.ui.modules.moduleScenes
 import java.io.File
 import org.robolectric.annotation.GraphicsMode
 
@@ -82,7 +84,7 @@ class DuskVisualTest {
         }
         // 一次运行保留所有场景的差异图，任一比对失败仍使该配置失败。
         val failures = mutableListOf<AssertionError>()
-        for (name in listOf("controls", "pickers", "media", "list", "detail", "form", "settings", "search", "login", "about")) {
+        for (name in listOf("controls", "pickers", "media", "list", "detail", "form", "settings", "search", "login", "about") + moduleScenes) {
             compose.runOnIdle { scene = name }
             compose.waitForIdle()
             val shared = File(folder, "$name-$mode.png")
@@ -106,6 +108,7 @@ class DuskVisualTest {
     private fun Render(name: String) {
         val actions = listOf(DuskAction("Save") {}, DuskAction("Cancel") {})
         when (name) {
+            in moduleScenes -> ModuleScene(name)
             "controls" -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 DuskBanner("Your changes are saved")
                 DuskStepper(listOf("Start", "Edit", "Finish"), 1, {})
