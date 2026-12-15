@@ -10,6 +10,11 @@
  */
 package com.lzq.dusk.debug.panel
 
+import com.lzq.dusk.core.plugin.InitStage
+import com.lzq.dusk.telemetry.jank.DebugPerformance
+import com.lzq.dusk.telemetry.jank.PerformanceSample
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.delay
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +46,26 @@ import com.lzq.dusk.core.share.DuskShare
 import com.lzq.dusk.debug.DuskDebug
 import com.lzq.dusk.debug.plugin.DebugRuntime
 import java.io.File
+
+/** 默认每半秒采样，防止展示触发的新帧反过来推动面板持续重绘。 */
+@Composable
+fun DuskPerformancePanel(
+    content: @Composable (PerformanceSample) -> Unit = { sample ->
+        Text("启动插件 "+ (sample.startupMillis ?: "—") + " ms · 完整绘制 " + (sample.fullyDrawnMillis ?: "—") + " ms")
+        Text("卡顿帧 "+sample.jank+" / "+sample.frames+" · 最近一帧 "+(sample.lastFrameMillis ?: "—")+" ms")
+    },
+) {
+    if (!DuskDebug.enabled) return
+    val sample by produceState(DebugPerformance.state.value) {
+        while (true) {
+            val startup = DuskDebug.initializationSnapshot()?.takeIf { it.isInitialized }?.plugins?.values
+                ?.filter { it.stage == InitStage.STARTUP }?.sumOf { it.durationMs }
+            value = DebugPerformance.state.value.copy(startupMillis = startup)
+            delay(500)
+        }
+    }
+    content(sample)
+}
 
 /** 全屏调试面板；未启用时只展示状态说明。 */
 @Composable
@@ -99,6 +124,7 @@ fun DuskDebugPanel(modifier: Modifier = Modifier) {
         }
         exportStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
+        DuskPerformancePanel()
         HorizontalDivider()
         Text("网络抓包（${records.size}）", style = MaterialTheme.typography.titleMedium)
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp).testTag("debug-records")) {

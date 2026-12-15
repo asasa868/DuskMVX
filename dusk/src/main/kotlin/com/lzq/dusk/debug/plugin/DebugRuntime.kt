@@ -86,6 +86,7 @@ internal object DebugRuntime {
         DuskNetworkDebugHooks.bodyPreviewBytes =
             config.captureBodyPreviewBytes.coerceIn(1, MAX_PREVIEW_BYTES)
         if (!effective) return
+        com.lzq.dusk.telemetry.jank.debugSample(enabled = true)
         // 抓包拦截器只能在客户端首次创建前挂载；已创建时保持 captureActive=false。
         val canCapture = DuskNetworkRuntime.isInstalled && DuskNetworkRuntime.clientInitializations == 0
         if (canCapture) {
@@ -292,6 +293,7 @@ internal object DebugRuntime {
 
 
     private fun resetInternal() {
+        if (com.lzq.dusk.telemetry.jank.DEBUG_TOOLS) com.lzq.dusk.telemetry.jank.debugSample(enabled = false)
         effective = false
         container = null
         captureLimit = DEFAULT_CAPTURE_LIMIT

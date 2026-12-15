@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.telemetry.plugin
 
+import com.lzq.dusk.telemetry.jank.DEBUG_TOOLS
+import com.lzq.dusk.telemetry.jank.debugSample
 import android.app.Activity
 import android.app.Application
 import android.view.Window
@@ -88,6 +90,7 @@ internal class TelemetryState(
         crashReporter = config.crashReporter
         sinks.addAll(config.sinks.toList())
         mutableConsent.value = config.consent
+        if (DEBUG_TOOLS) debugSample(consent = enabled && config.consent)
         this.currentActivity = currentActivity
         this.isForeground = isForeground
         if (jankStatsEnabled) {
@@ -127,6 +130,7 @@ internal class TelemetryState(
         isForeground = { false }
         sinks.clear()
         mutableConsent.value = false
+        if (DEBUG_TOOLS) debugSample(consent = false)
         synchronized(fullyDrawnActivities) { fullyDrawnActivities.clear() }
     }
 
@@ -134,6 +138,7 @@ internal class TelemetryState(
     fun setConsent(granted: Boolean) {
         if (mutableConsent.value == granted) return
         mutableConsent.value = granted
+        if (DEBUG_TOOLS) debugSample(consent = enabled && granted)
         monitor?.refresh()
     }
 
@@ -162,7 +167,10 @@ internal class TelemetryState(
         if (!installed || !enabled) return
         val activity = currentActivity() ?: return
         val first = synchronized(fullyDrawnActivities) { fullyDrawnActivities.add(activity) }
-        if (first) activity.reportFullyDrawn()
+        if (first) {
+            activity.reportFullyDrawn()
+            if (DEBUG_TOOLS && mutableConsent.value) debugSample()
+        }
     }
 
     /** 把崩溃交给宿主上报器；上报器异常被吞掉，绝不影响崩溃现场。 */
@@ -185,6 +193,7 @@ internal class TelemetryState(
             common = emptyMap(),
             atMillis = clock(),
         )
+        if (DEBUG_TOOLS) debugSample(event)
         sinks.forEach { sink -> runCatching { sink.track(event) } }
     }
 

@@ -18,3 +18,8 @@ internal class DebugAlerts(stallMillis: Long, frameMillis: Long, emit: (String, 
 
 /** 发布构建编译期关闭调试入口。 */
 internal const val DEBUG_TOOLS = false
+
+/** 共用源码中的调试回调在发布构建全部内联为空。 */
+@Suppress("NOTHING_TO_INLINE", "UNUSED_PARAMETER")
+internal inline fun debugSample(event: com.lzq.dusk.telemetry.event.DuskTelemetryEvent? = null,
+    enabled: Boolean? = null, consent: Boolean? = null) = Unit
