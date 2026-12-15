@@ -995,6 +995,17 @@ public final class com/lzq/dusk/core/notification/DuskNotificationImportance : j
 	public static fun values ()[Lcom/lzq/dusk/core/notification/DuskNotificationImportance;
 }
 
+public final class com/lzq/dusk/core/notification/DuskNotifications {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/core/notification/DuskNotifications;
+	public final fun builder (Ljava/lang/CharSequence;Ljava/lang/CharSequence;ILcom/lzq/dusk/core/notification/DuskNotificationChannelSpec;)Landroid/app/Notification$Builder;
+	public static synthetic fun builder$default (Lcom/lzq/dusk/core/notification/DuskNotifications;Ljava/lang/CharSequence;Ljava/lang/CharSequence;ILcom/lzq/dusk/core/notification/DuskNotificationChannelSpec;ILjava/lang/Object;)Landroid/app/Notification$Builder;
+	public final fun picture (Ljava/lang/String;Ljava/lang/String;ILandroid/graphics/Bitmap;)Landroid/app/Notification$Builder;
+	public final fun post (ILandroid/app/Notification;)Z
+	public final fun progress (Ljava/lang/String;IILjava/lang/Integer;)Landroid/app/Notification$Builder;
+	public final fun text (Ljava/lang/String;Ljava/lang/String;I)Landroid/app/Notification$Builder;
+}
+
 public final class com/lzq/dusk/core/plugin/BuiltInPluginIds {
 	public static final field $stable I
 	public static final field AUTH Ljava/lang/String;
