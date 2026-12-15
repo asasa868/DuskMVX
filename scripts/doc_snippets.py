@@ -30,6 +30,9 @@ DEFAULT_MANAGED_DOCS = [
     "docs/dusk-2.6-reliability.zh-CN.md",
     "docs/dusk-2.6-ui.zh-CN.md",
     "docs/dusk-2.6-upgrade-from-2.5.zh-CN.md",
+    "docs/dusk-2.7-modules.zh-CN.md",
+    "docs/dusk-2.7-starter.zh-CN.md",
+    "docs/dusk-2.7-upgrade-from-2.6.zh-CN.md",
 ]
 
 REGION_START_RE = re.compile(r"^\s*//\s*region\s+snippet:([A-Za-z0-9._-]+)\s*$")

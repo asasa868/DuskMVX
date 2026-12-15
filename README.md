@@ -4,6 +4,8 @@
 
 DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。**[当前公开版本 2.6.0](https://github.com/asasa868/DuskMVX/releases/tag/2.6.0)** 于 2026-12-14 发布。框架以多 Activity 和 Compose 组织页面，启动时自动装配内置插件，宿主只需覆写需要调整的配置。
 
+**2.7.0 开发版** 的界面库新增[账号、消息、收藏、历史、搜索和设置等业务模块](docs/dusk-2.7-modules.zh-CN.md)。[晨读模板](docs/dusk-2.7-starter.zh-CN.md)演示了从登录到离线阅读的完整路径和整页替换方式。[从 2.6 升级](docs/dusk-2.7-upgrade-from-2.6.zh-CN.md)可保留原有页面和依赖入口。
+
 **2.6.0** 支持[崩溃恢复、主线程告警与启动预算](docs/dusk-2.6-reliability.zh-CN.md)，界面库新增[进阶组件、表单校验、品牌主题与截图回归](docs/dusk-2.6-ui.zh-CN.md)。[从 2.5 升级](docs/dusk-2.6-upgrade-from-2.5.zh-CN.md)只需统一更新版本号。
 
 2.5 主库新增页面四态、分页和状态恢复能力。可选的 [dusk-ui](docs/dusk-2.5-ui.zh-CN.md) 提供主题、组件和七个页面模板。沿用普通仓库级依赖的项目只需更新版本号即可引入两个模块。使用 `@aar` 或禁用传递依赖的项目请先看 [2.4 → 2.5 升级指南](docs/dusk-2.5-upgrade-from-2.4.zh-CN.md)。

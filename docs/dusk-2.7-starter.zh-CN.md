@@ -1,0 +1,58 @@
+<!--
+ @projectName DuskMVX
+ @author Lzq
+ @date : Created by Lzq on 2026/12/15 08:26
+ @version 2.7.0
+ @description: 晨读模板运行和整页替换
+
+ 与晨读模板和界面库源码同步维护。
+-->
+
+# 用晨读模板启动新项目
+
+[examples/starter](../examples/starter) 是一个独立的 Android 应用工程，默认通过复合构建联调仓库内的主库和界面库。使用 JDK 21、Android SDK 37.2 和 Build Tools 37.0.0，设备最低 API 26。
+
+## 跑通第一条路径
+
+1. 在仓库根目录用原生 Gradle Wrapper 执行 `bash gradlew.local -p examples/starter :app:starterCheck --configuration-cache --no-daemon --stacktrace`。它会运行单元测试、页面替换测试和 Lint，生成调试应用和测试 APK。再单独执行 `bash gradlew.local -p examples/starter :app:assembleRelease --configuration-cache --no-daemon --stacktrace`，避免两个变体同时占用打包内存。Windows 可使用 `gradlew.bat`。
+2. 指定 `ANDROID_SERIAL` 后执行 `bash gradlew.local -p examples/starter :app:connectedDebugAndroidTest`，核对 `examples/starter/app/build/outputs/androidTest-results/connected` 中的 JUnit XML。手动体验可用 Android Studio 打开模板并运行 app。
+3. 点“游客阅读”，打开“河畔清晨”，把离线网页加入收藏。返回书房，在收藏夹移除条目，再查看浏览历史、搜索和消息中心。设置中可切换深色模式，查看协议或提交本次运行内的反馈。
+4. 通过“账号管理”用虚构账号注册，切换游客后再切回来。演示账号随进程结束失效。已注册账号可点“获取验证码”后使用一次 `270000`。请勿使用真实密码。接入生产系统前请替换演示网关和反馈接收端，详见[模块接入](dusk-2.7-modules.zh-CN.md)。
+
+## 换掉整个登录页
+
+在 `MainActivity` 中给 `Starter` 传入页面映射。映射中的页面优先于默认页面，其他入口保持原样。替换页收到导航回调。自定义登录成功时调用 `app.accounts.signIn` 更新会话，身份变化后书房会按用户重新加载。
+
+<!-- snippet:begin id=starter.routes source=examples/starter/app/src/main/java/com/example/dusk/starter/MainActivity.kt -->
+```kotlin
+@Composable
+internal fun Starter(app: StarterApplication, replacements: Map<Page, Replacement> = emptyMap()) {
+    val sessions by app.accounts.sessions.collectAsState()
+    val settings by app.settings.items.collectAsState()
+    val receive = settings.first { it.id == "push" }.checked
+    LaunchedEffect(receive) {
+        if (receive) app.inbox.collectFrom(StarterPush())
+    }
+    DuskTheme(darkTheme = settings.first { it.id == "dark" }.checked) {
+        Surface(Modifier.fillMaxSize()) {
+            key(sessions.current?.id) {
+                Reader(app, sessions.current, replacements)
+            }
+        }
+    }
+}
+```
+<!-- snippet:end id=starter.routes -->
+
+下面的测试把默认账号页换成企业入口，并断言原游客按钮消失。其他路由同样可以替换，例如将 `Page.ARTICLE` 映射到自己的阅读器。
+
+<!-- snippet:begin id=starter.replace source=examples/starter/app/src/test/java/com/example/dusk/starter/ReplacementTest.kt -->
+```kotlin
+val custom: Replacement = { Text("企业登录") }
+compose.setContent { Starter(app, mapOf(Page.ACCOUNT to custom)) }
+```
+<!-- snippet:end id=starter.replace -->
+
+## 复制到独立目录
+
+等包含这些模块的版本在 JitPack 可用后，复制模板目录及仓库根目录的 `gradle/wrapper`、`gradlew.local` 和 `gradlew.bat`，将 `gradlew.local` 更名为 `gradlew`。在模板的 `gradle.properties` 设置 `duskVersion` 为已发布的 2.7 系列版本即可关闭复合构建。当前开发源码可直接在仓库中联调。复制后请更改应用标识、命名空间、包名和清单，按项目需要配置发布签名。
