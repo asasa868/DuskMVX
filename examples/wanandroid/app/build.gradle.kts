@@ -7,7 +7,13 @@ plugins {
     // 2.4 本地数据演示：示例自己的 Room 库用 KSP 编译，处理器只进本模块。
     id("com.google.devtools.ksp")
 }
+// 新版公开前只把媒体配方加入仓库内的复合构建，公开坐标继续验证已发布版本。
+val mediaCandidate = providers.gradleProperty("duskPublicCoordinate").orNull.isNullOrBlank()
 android {
+    if (mediaCandidate) {
+        sourceSets.named("main") { kotlin.directories += "src/media28/java" }
+        sourceSets.named("androidTest") { kotlin.directories += "src/media28AndroidTest/java" }
+    }
     namespace = "com.example.duskmvx.wanandroid"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
