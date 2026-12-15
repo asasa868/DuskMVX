@@ -14,9 +14,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# 额外 Gradle 参数由调用方传入（例如发布候选传 -PduskPublicCoordinate= 以验证当前提交源码）。
 bash gradlew -p examples/wanandroid :app:connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.notClass=com.example.duskmvx.wanandroid.LiveNetworkDeviceTest \
-  --stacktrace
+  "$@" --stacktrace
 
 report=examples/wanandroid/app/build/outputs/androidTest-results/connected
 test -d "$report"
