@@ -37,8 +37,20 @@ gradle.projectsEvaluated {
                 }
                 assert metadata.size() == ids.size()
                 def permissions = [:]
+                // 按制品保留程序头，供离线复核原生库的装载段，不把整个依赖复制到报告。
+                def nativeHeaders = [:]
                 def inspect = { name, file ->
                     new ZipFile(file).withCloseable { zip ->
+                        def headers = [:]
+                        zip.entries().each { entry ->
+                            if (entry.name.endsWith('.so')) {
+                                assert !headers.containsKey(entry.name)
+                                zip.getInputStream(entry).withCloseable { stream ->
+                                    headers[entry.name] = stream.readNBytes(65536).encodeBase64().toString()
+                                }
+                            }
+                        }
+                        nativeHeaders[name] = headers
                         def manifest = new XmlSlurper(false, false).parse(zip.getInputStream(zip.getEntry('AndroidManifest.xml')))
                         def names = manifest.children().findAll { it.name().startsWith('uses-permission') }.collect {
                             it.attributes()['android:name']
@@ -58,6 +70,7 @@ gradle.projectsEvaluated {
                 def out = new File(build, 'reports/compliance.json')
                 out.parentFile.mkdirs()
                 out.setText(JsonOutput.toJson([licenses: metadata, permissions: permissions]), 'UTF-8')
+                new File(out.parentFile, 'native-headers.json').setText(JsonOutput.toJson(nativeHeaders), 'UTF-8')
             }
         }
     }

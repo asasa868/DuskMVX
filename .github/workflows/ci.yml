@@ -36,6 +36,7 @@ jobs:
       - name: 复核发布依赖、许可证、公告及权限清单
         run: |
           bash gradlew -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs --no-daemon --stacktrace
+          python3 scripts/check_page_alignment.py
           python3 scripts/compliance.py
       - name: 核对文件共享测试与四种截图配置
         run: |
