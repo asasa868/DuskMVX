@@ -1352,6 +1352,17 @@ public final class com/lzq/dusk/core/share/DuskShare {
 	public final fun uri (Landroid/content/Context;Ljava/io/File;)Landroid/net/Uri;
 }
 
+public final class com/lzq/dusk/core/shortcut/DuskShortcuts {
+	public static final field $stable I
+	public fun <init> (Landroid/content/Context;)V
+	public final fun add (Landroid/content/pm/ShortcutInfo;)Z
+	public final fun create (Ljava/lang/String;Ljava/lang/String;ILandroid/content/Intent;)Landroid/content/pm/ShortcutInfo;
+	public final fun getDeclared ()Ljava/util/List;
+	public final fun getDynamic ()Ljava/util/List;
+	public final fun remove (Ljava/lang/String;)V
+	public final fun update (Landroid/content/pm/ShortcutInfo;)Z
+}
+
 public class com/lzq/dusk/core/state/DuskViewModel : androidx/lifecycle/ViewModel {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/Object;Landroidx/lifecycle/SavedStateHandle;Lkotlinx/serialization/KSerializer;Lcom/lzq/dusk/core/util/DuskDispatchers;)V
