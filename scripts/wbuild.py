@@ -27,6 +27,7 @@ REPORT_PREFIXES = (
     'examples/modules/app/build/', 'examples/modules/login/build/', 'examples/modules/main-compose/build/',
     'auto-service-ksp/build/',
     'buildSrc/build/',
+    'examples/starter/app/build/',
     'examples/wanandroid/app/build/', 'examples/wanandroid/core/build/',
     'examples/wanandroid/benchmark/build/', 'examples/wanandroid/hilt-demo/build/',
     'examples/wanandroid/recipes/build/',

@@ -317,6 +317,14 @@ class ForwardingTest(unittest.TestCase):
             self.invoke([":dusk-ui:duskApiUpdate"])
         self.assertEqual(b"existing ui baseline", baseline.read_bytes())
 
+    def test_starter_reports_are_returned(self):
+        for path in ("examples/starter/app/build/test-results/result.xml",
+                     "examples/starter/app/build/outputs/androidTest-results/connected/debug/test.xml"):
+            with self.subTest(path=path):
+                self.archive_member = path
+                self.assertEqual(0, self.invoke(["help"]))
+                self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
+
     def test_consumer_2_5_report_paths_are_returned(self):
         for path in ("scripts/fixtures/consumer-2.5/build/reports/result.txt",
                      "scripts/fixtures/consumer-2.5/build/test-results/result.xml"):
