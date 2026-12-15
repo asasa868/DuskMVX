@@ -31,6 +31,8 @@ DEFAULT_MANAGED_DOCS = [
     "docs/dusk-2.6-ui.zh-CN.md",
     "docs/dusk-2.6-upgrade-from-2.5.zh-CN.md",
     "docs/dusk-2.7-modules.zh-CN.md",
+    "docs/dusk-2.7-operations.zh-CN.md",
+    "docs/dusk-2.7-compliance.zh-CN.md",
     "docs/dusk-2.7-starter.zh-CN.md",
     "docs/dusk-2.7-upgrade-from-2.6.zh-CN.md",
 ]

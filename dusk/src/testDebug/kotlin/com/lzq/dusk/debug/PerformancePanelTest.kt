@@ -53,7 +53,11 @@ class PerformancePanelTest {
         assertNotNull(DebugPerformance.state.value.fullyDrawnMillis)
         frame("NaN")
         frame("22.5")
-        compose.setContent { DuskPerformancePanel { Text("卡顿 "+it.jank+" 帧，共 "+it.frames+" 帧") } }
+        compose.setContent {
+            // region snippet:ops.panel
+            DuskPerformancePanel { Text("卡顿 "+it.jank+" 帧，共 "+it.frames+" 帧") }
+            // endregion
+        }
         compose.onNodeWithText("卡顿 1 帧，共 1 帧").assertExists()
         telemetry.setConsent(false)
         compose.mainClock.advanceTimeBy(600)

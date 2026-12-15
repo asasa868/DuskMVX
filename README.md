@@ -37,6 +37,8 @@ DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。
 | webview | `DuskSafeWebView`（Compose `AndroidView` 承载）；`DuskWebViewPolicy` 默认拒绝混合内容、SSL 错误一律取消、关闭本地文件访问；`DuskJsBridge`；渲染进程崩溃恢复与 `DuskCustomTabs` 兜底 |
 | testing | 纯 Kotlin 测试基座 `DuskTestHarness`，按用例隔离容器、依赖、网络、存储、WebView 与浮层事件源；`FakeKeyValueStore`、`FakeNetworkMonitor`、`FakePermissionRequester`、`FakeDuskClock`、`DuskEventRecorder` |
 
+调试 2.7 开发版时，可按[问题定位配方](docs/dusk-2.7-operations.zh-CN.md)查看性能、复现灰度分流并生成脱敏诊断包。每次升级都应核对[运行依赖和权限清单](docs/dusk-2.7-compliance.zh-CN.md)。
+
 ## 接入
 
 ### 环境要求
