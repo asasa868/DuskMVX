@@ -112,6 +112,7 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
     override fun configureDusk(builder: DuskConfiguration.Builder) {
         builder.apply {
             install(CorePlugin) { debug = BuildConfig.DEBUG }
+            install(com.lzq.dusk.media.plugin.MediaPlugin) {}
             install(LoggingPlugin) {
                 enabled = BuildConfig.DEBUG
                 globalTag = "WanAndroid"
