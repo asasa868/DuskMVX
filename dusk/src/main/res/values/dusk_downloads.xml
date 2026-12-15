@@ -1,0 +1,13 @@
+<!--
+ @projectName com.lzq.dusk
+ @author Lzq
+ @date Created by Lzq on 2026/12/15 16:37
+ @version 2.8.0
+ @description 离线阅读的下载摘要
+ 数量、当地日期与已格式化的大小依次传入，中文只需通用分支。
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="zh">
+    <plurals name="dusk_download_summary">
+        <item quantity="other">%2$s已下载 %1$d 篇文章，共 %3$s 兆字节</item>
+    </plurals>
+</resources>

@@ -1,0 +1,17 @@
+<!--
+ @projectName com.lzq.dusk
+ @author Lzq
+ @date Created by Lzq on 2026/12/15 16:37
+ @version 2.8.0
+ @description 下载摘要与异常恢复操作的德语译文
+ 下载摘要根据文章数量切换动词形式，日期与大小随应用语言显示。
+-->
+<resources>
+    <plurals name="dusk_download_summary">
+        <item quantity="one">Am %2$s wurde %1$d Artikel heruntergeladen (%3$s MB)</item>
+        <item quantity="other">Am %2$s wurden %1$d Artikel heruntergeladen (%3$s MB)</item>
+    </plurals>
+    <string name="dusk_recovery_message">Die App wurde zuletzt unerwartet beendet. Sie können den Fehlertyp und den Zeitpunkt zur Fehlersuche an das Entwicklungsteam senden.</string>
+    <string name="dusk_recovery_report">Diagnosedaten senden und fortfahren</string>
+    <string name="dusk_recovery_skip">Direkt fortfahren</string>
+</resources>

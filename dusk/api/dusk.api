@@ -1489,6 +1489,19 @@ public final class com/lzq/dusk/core/system/DuskAppearanceController {
 	public final fun setThemeMode (Lcom/lzq/dusk/core/ui/DuskThemeMode;)V
 }
 
+public final class com/lzq/dusk/core/system/DuskLocalizer {
+	public static final field $stable I
+	public fun <init> (Landroid/content/res/Resources;)V
+	public final fun date (JLjava/time/ZoneId;Ljava/time/format/FormatStyle;)Ljava/lang/String;
+	public static synthetic fun date$default (Lcom/lzq/dusk/core/system/DuskLocalizer;JLjava/time/ZoneId;Ljava/time/format/FormatStyle;ILjava/lang/Object;)Ljava/lang/String;
+	public final fun number (Ljava/lang/Number;)Ljava/lang/String;
+	public final fun plural (II[Ljava/lang/Object;)Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/core/system/DuskLocalizerKt {
+	public static final fun localizer (Lcom/lzq/dusk/core/system/DuskAppearanceController;Landroid/content/Context;)Lcom/lzq/dusk/core/system/DuskLocalizer;
+}
+
 public final class com/lzq/dusk/core/system/DuskNetworkType : java/lang/Enum {
 	public static final field CELLULAR Lcom/lzq/dusk/core/system/DuskNetworkType;
 	public static final field ETHERNET Lcom/lzq/dusk/core/system/DuskNetworkType;
