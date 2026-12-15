@@ -4,15 +4,23 @@
 
 DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。**[当前公开版本 2.6.0](https://github.com/asasa868/DuskMVX/releases/tag/2.6.0)** 于 2026-12-14 发布。框架以多 Activity 和 Compose 组织页面，启动时自动装配内置插件，宿主只需覆写需要调整的配置。
 
-**2.7.0 开发版** 的界面库新增[账号、消息、收藏、历史、搜索和设置等业务模块](docs/dusk-2.7-modules.zh-CN.md)。[晨读模板](docs/dusk-2.7-starter.zh-CN.md)演示了从登录到离线阅读的完整路径和整页替换方式。[从 2.6 升级](docs/dusk-2.7-upgrade-from-2.6.zh-CN.md)可保留原有页面和依赖入口。
+## 版本说明
 
-**2.6.0** 支持[崩溃恢复、主线程告警与启动预算](docs/dusk-2.6-reliability.zh-CN.md)，界面库新增[进阶组件、表单校验、品牌主题与截图回归](docs/dusk-2.6-ui.zh-CN.md)。[从 2.5 升级](docs/dusk-2.6-upgrade-from-2.5.zh-CN.md)只需统一更新版本号。
+**2.7.0（开发版）**：界面库新增[账号、消息、收藏、历史、搜索和设置等业务模块](docs/dusk-2.7-modules.zh-CN.md)。[晨读模板](docs/dusk-2.7-starter.zh-CN.md)演示了从登录到离线阅读的完整路径和整页替换方式。[从 2.6 升级](docs/dusk-2.7-upgrade-from-2.6.zh-CN.md)可保留原有页面和依赖入口。
 
-2.5 主库新增页面四态、分页和状态恢复能力。可选的 [dusk-ui](docs/dusk-2.5-ui.zh-CN.md) 提供主题、组件和七个页面模板。沿用普通仓库级依赖的项目只需更新版本号即可引入两个模块。使用 `@aar` 或禁用传递依赖的项目请先看 [2.4 → 2.5 升级指南](docs/dusk-2.5-upgrade-from-2.4.zh-CN.md)。
+**2.6.0**（2026-12-14 发布，公开坐标 `com.github.asasa868:DuskMVX:2.6.0`）：支持[崩溃恢复、主线程告警与启动预算](docs/dusk-2.6-reliability.zh-CN.md)，界面库新增[进阶组件、表单校验、品牌主题与截图回归](docs/dusk-2.6-ui.zh-CN.md)。[从 2.5 升级](docs/dusk-2.6-upgrade-from-2.5.zh-CN.md)只需统一更新版本号。
 
-2.2（`2.2.0`）已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.2.0`）：新增 Navigation 3 强类型导航与分栏、`dusk://` 深链、H5 一等目的地、后端路由配置与「页面 + 参数」指令、凭据登录与生物识别、系统 Photo Picker 与逐应用语言列表。用法见[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)，升级步骤见[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)。
+**2.5.0**（2026-12-14 发布，公开坐标 `com.github.asasa868:DuskMVX:2.5.0`）：主库新增页面四态、分页和状态恢复能力；可选的 [dusk-ui](docs/dusk-2.5-ui.zh-CN.md) 提供主题、组件和七个页面模板。沿用普通仓库级依赖的项目只需更新版本号即可引入两个模块。使用 `@aar` 或禁用传递依赖的项目请先看 [2.4 → 2.5 升级指南](docs/dusk-2.5-upgrade-from-2.4.zh-CN.md)。
 
-2.3（`2.3.0`）已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.3.0`）：新增基于 Media3 的 `com.lzq.dusk.media` 音视频播放套件与基于 CameraX 的 `com.lzq.dusk.camera` 相机套件，并将 `navigation` / `auth` / `media` / `work` / `camera` 五个能力包按功能拆分为子包。用法见[2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md)，升级步骤见[2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md)，全量 FQCN 对照见[2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md)。2.3.1 是 2.3.0 的补丁版本（12 项依赖刷新 + 19 项缺陷修复，公开 API 零变更），已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.3.1`）。2.3.2 是 2.3.1 的补丁版本（成功码集合冻结与阿拉伯语 RTL 两项 P2 修复，公开 API 零变更），已正式发布（2026-12-12，公开坐标 `com.github.asasa868:DuskMVX:2.3.2`）。2.4（`2.4.0`）已正式发布（2026-12-14，公开坐标 `com.github.asasa868:DuskMVX:2.4.0`）：新增加密 Cookie 会话、通知渠道、通用文件分享、域名容灾、图片压缩与 EXIF、强类型埋点与 Compose 曝光、厂商无关推送抽象和调试能力包，公开 API 只增不减。用法见[2.4 运行时能力](docs/dusk-2.4-runtime-capabilities.zh-CN.md)，工程配方见[2.4 工程配方与基准](docs/dusk-2.4-recipes.zh-CN.md)，升级步骤见[2.3 → 2.4 升级指南](docs/dusk-2.4-upgrade-from-2.3.zh-CN.md)，详见 [CHANGELOG](CHANGELOG.md)。
+**2.4.0**（2026-12-14 发布，公开坐标 `com.github.asasa868:DuskMVX:2.4.0`）：新增加密 Cookie 会话、通知渠道、通用文件分享、域名容灾、图片压缩与 EXIF、强类型埋点与 Compose 曝光、厂商无关推送抽象和调试能力包，公开 API 只增不减。用法见[2.4 运行时能力](docs/dusk-2.4-runtime-capabilities.zh-CN.md)，工程配方见[2.4 工程配方与基准](docs/dusk-2.4-recipes.zh-CN.md)，升级步骤见[2.3 → 2.4 升级指南](docs/dusk-2.4-upgrade-from-2.3.zh-CN.md)，详见 [CHANGELOG](CHANGELOG.md)。
+
+**2.3.2**（2026-12-12 发布，公开坐标 `com.github.asasa868:DuskMVX:2.3.2`）：2.3.1 的补丁版本（成功码集合冻结与阿拉伯语 RTL 两项 P2 修复，公开 API 零变更）。
+
+**2.3.1**（2026-12-12 发布，公开坐标 `com.github.asasa868:DuskMVX:2.3.1`）：2.3.0 的补丁版本（12 项依赖刷新 + 19 项缺陷修复，公开 API 零变更）。
+
+**2.3.0**（2026-12-12 发布，公开坐标 `com.github.asasa868:DuskMVX:2.3.0`）：新增基于 Media3 的 `com.lzq.dusk.media` 音视频播放套件与基于 CameraX 的 `com.lzq.dusk.camera` 相机套件，并将 `navigation` / `auth` / `media` / `work` / `camera` 五个能力包按功能拆分为子包。用法见[2.3 媒体播放与相机能力](docs/dusk-2.3-media-camera.zh-CN.md)，升级步骤见[2.2 → 2.3 升级指南](docs/dusk-2.3-upgrade-from-2.2.zh-CN.md)，全量 FQCN 对照见[2.2 → 2.3 包结构映射](docs/dusk-2.3-package-mapping.zh-CN.md)。
+
+**2.2.0**（2026-12-12 发布，公开坐标 `com.github.asasa868:DuskMVX:2.2.0`）：新增 Navigation 3 强类型导航与分栏、`dusk://` 深链、H5 一等目的地、后端路由配置与「页面 + 参数」指令、凭据登录与生物识别、系统 Photo Picker 与逐应用语言列表。用法见[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)，升级步骤见[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)。
 
 - 包名 `com.lzq.dusk.*`，最低系统 API 26。
 - 一次接入即获得初始化、日志、崩溃、网络、存储、WebView 六类内置能力，不需要 KSP、注解处理器或模块代理。
