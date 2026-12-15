@@ -47,6 +47,20 @@ class DuskPlayer internal constructor(
     /** 持续发布的播放快照，界面直接订阅即可。 */
     val snapshot: StateFlow<DuskPlaybackSnapshot> = snapshotFlow.asStateFlow()
 
+    private val volumeFlow = MutableStateFlow(1f)
+
+    /** 当前实例的音量，独立于系统媒体音量。 */
+    val volume: StateFlow<Float> = volumeFlow.asStateFlow()
+
+    /** 设置线性音量，零表示静音。 */
+    fun setVolume(value: Float) {
+        requireUsable()
+        require(value.isFinite()) { "音量必须为有限值" }
+        val target = value.coerceIn(0f, 1f)
+        engine.player?.volume = target
+        volumeFlow.value = target
+    }
+
     private val tickerScope = tickerDispatcher?.let { CoroutineScope(SupervisorJob() + it) }
     private var tickerJob: Job? = null
     private var observedLifecycle: Lifecycle? = backgroundLifecycle

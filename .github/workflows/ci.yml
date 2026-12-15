@@ -57,7 +57,7 @@ jobs:
           report = module / 'build/test-results/testDebugUnitTest/TEST-com.lzq.dusk.ui.visual.DuskVisualTest.xml'
           suite = ET.parse(report).getroot()
           modes = {'light', 'dark', 'rtl', 'large'}
-          scenes = {'gallery', 'controls', 'pickers', 'media', 'list', 'detail', 'form', 'settings', 'search', 'login', 'about',
+          scenes = {'player', 'gallery', 'controls', 'pickers', 'media', 'list', 'detail', 'form', 'settings', 'search', 'login', 'about',
                     'account', 'inbox', 'favorites', 'history', 'lookup', 'preferences', 'profile', 'agreement', 'feedback'}
           expected = {f'{scene}-{mode}.png' for scene in scenes for mode in modes}
           baselines = {p.name for p in (module / 'src/test/screenshots').glob('*.png')}

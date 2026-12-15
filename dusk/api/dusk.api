@@ -2051,6 +2051,14 @@ public final class com/lzq/dusk/media/image/DuskImages {
 	public static synthetic fun rotateByExif$default (Lcom/lzq/dusk/media/image/DuskImages;Landroid/content/Context;Landroid/net/Uri;Lcom/lzq/dusk/media/image/DuskImageCompressOptions;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
+public final class com/lzq/dusk/media/player/ComposableSingletons$DuskPlayerControlsKt {
+	public static final field INSTANCE Lcom/lzq/dusk/media/player/ComposableSingletons$DuskPlayerControlsKt;
+	public fun <init> ()V
+	public final fun getLambda$-1182614479$dusk ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-554966133$dusk ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1180511085$dusk ()Lkotlin/jvm/functions/Function3;
+}
+
 public final class com/lzq/dusk/media/player/DuskMediaError : java/lang/Enum {
 	public static final field DECODER Lcom/lzq/dusk/media/player/DuskMediaError;
 	public static final field DRM Lcom/lzq/dusk/media/player/DuskMediaError;
@@ -2162,13 +2170,20 @@ public final class com/lzq/dusk/media/player/DuskPlaybackState$Ready : com/lzq/d
 public final class com/lzq/dusk/media/player/DuskPlayer {
 	public static final field $stable I
 	public final fun getSnapshot ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getVolume ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun pause ()V
 	public final fun play ()V
 	public final fun prepare (Lcom/lzq/dusk/media/player/DuskMediaItem;)V
 	public final fun release ()V
 	public final fun seekTo (J)V
 	public final fun setSpeed (F)V
+	public final fun setVolume (F)V
 	public final fun stop ()V
+}
+
+public final class com/lzq/dusk/media/player/DuskPlayerControlsKt {
+	public static final fun DuskPlaybackControls (Lcom/lzq/dusk/media/player/DuskPlaybackSnapshot;FLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public static final fun DuskPlayerControls (Lcom/lzq/dusk/media/player/DuskPlayer;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/lzq/dusk/media/plugin/MediaPlugin : com/lzq/dusk/core/plugin/DuskPlugin {

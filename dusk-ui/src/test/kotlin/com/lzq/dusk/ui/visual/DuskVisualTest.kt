@@ -84,7 +84,7 @@ class DuskVisualTest {
         }
         // 一次运行保留所有场景的差异图，任一比对失败仍使该配置失败。
         val failures = mutableListOf<AssertionError>()
-        for (name in listOf("gallery", "controls", "pickers", "media", "list", "detail", "form", "settings", "search", "login", "about") + moduleScenes) {
+        for (name in listOf("player", "gallery", "controls", "pickers", "media", "list", "detail", "form", "settings", "search", "login", "about") + moduleScenes) {
             compose.runOnIdle { scene = name }
             compose.waitForIdle()
             val shared = File(folder, "$name-$mode.png")
@@ -109,6 +109,7 @@ class DuskVisualTest {
         val actions = listOf(DuskAction("Save") {}, DuskAction("Cancel") {})
         when (name) {
             in moduleScenes -> ModuleScene(name)
+            "player" -> PlayerScene()
             "gallery" -> GalleryScene()
             "controls" -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 DuskBanner("Your changes are saved")
