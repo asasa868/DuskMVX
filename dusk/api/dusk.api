@@ -593,6 +593,80 @@ public final class com/lzq/dusk/compose/activity/DuskWindowWidthClass : java/lan
 	public static fun values ()[Lcom/lzq/dusk/compose/activity/DuskWindowWidthClass;
 }
 
+public final class com/lzq/dusk/compose/adaptive/DuskCommand : java/lang/Enum {
+	public static final field ACTIVATE Lcom/lzq/dusk/compose/adaptive/DuskCommand;
+	public static final field CONTEXT_MENU Lcom/lzq/dusk/compose/adaptive/DuskCommand;
+	public static final field DISMISS Lcom/lzq/dusk/compose/adaptive/DuskCommand;
+	public static final field NEXT Lcom/lzq/dusk/compose/adaptive/DuskCommand;
+	public static final field PREVIOUS Lcom/lzq/dusk/compose/adaptive/DuskCommand;
+	public static final field SEARCH Lcom/lzq/dusk/compose/adaptive/DuskCommand;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/compose/adaptive/DuskCommand;
+	public static fun values ()[Lcom/lzq/dusk/compose/adaptive/DuskCommand;
+}
+
+public final class com/lzq/dusk/compose/adaptive/DuskFontScaleKt {
+	public static final fun DuskFontScaleLayout (Landroidx/compose/ui/Modifier;Ljava/lang/Float;FLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/lzq/dusk/compose/adaptive/DuskHinge {
+	public static final field $stable I
+	public fun <init> (Landroidx/compose/ui/geometry/Rect;Z)V
+	public final fun component1 ()Landroidx/compose/ui/geometry/Rect;
+	public final fun component2 ()Z
+	public final fun copy (Landroidx/compose/ui/geometry/Rect;Z)Lcom/lzq/dusk/compose/adaptive/DuskHinge;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/compose/adaptive/DuskHinge;Landroidx/compose/ui/geometry/Rect;ZILjava/lang/Object;)Lcom/lzq/dusk/compose/adaptive/DuskHinge;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBounds ()Landroidx/compose/ui/geometry/Rect;
+	public final fun getVertical ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/compose/adaptive/DuskInputKt {
+	public static final fun duskCommand (Landroid/view/KeyEvent;)Lcom/lzq/dusk/compose/adaptive/DuskCommand;
+	public static final fun duskInput (Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/Modifier;
+	public static synthetic fun duskInput$default (Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
+}
+
+public final class com/lzq/dusk/compose/adaptive/DuskListDetailScaffoldKt {
+	public static final fun DuskListDetailScaffold (ZLandroidx/compose/ui/Modifier;Lcom/lzq/dusk/compose/adaptive/DuskWindow;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/lzq/dusk/compose/adaptive/DuskWindow {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/compose/activity/DuskWindowWidthClass;Lcom/lzq/dusk/compose/adaptive/DuskWindowHeightClass;ZLjava/util/List;)V
+	public synthetic fun <init> (Lcom/lzq/dusk/compose/activity/DuskWindowWidthClass;Lcom/lzq/dusk/compose/adaptive/DuskWindowHeightClass;ZLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/lzq/dusk/compose/activity/DuskWindowWidthClass;
+	public final fun component2 ()Lcom/lzq/dusk/compose/adaptive/DuskWindowHeightClass;
+	public final fun component3 ()Z
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (Lcom/lzq/dusk/compose/activity/DuskWindowWidthClass;Lcom/lzq/dusk/compose/adaptive/DuskWindowHeightClass;ZLjava/util/List;)Lcom/lzq/dusk/compose/adaptive/DuskWindow;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/compose/adaptive/DuskWindow;Lcom/lzq/dusk/compose/activity/DuskWindowWidthClass;Lcom/lzq/dusk/compose/adaptive/DuskWindowHeightClass;ZLjava/util/List;ILjava/lang/Object;)Lcom/lzq/dusk/compose/adaptive/DuskWindow;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeight ()Lcom/lzq/dusk/compose/adaptive/DuskWindowHeightClass;
+	public final fun getHinges ()Ljava/util/List;
+	public final fun getTabletop ()Z
+	public final fun getWidth ()Lcom/lzq/dusk/compose/activity/DuskWindowWidthClass;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/compose/adaptive/DuskWindowHeightClass : java/lang/Enum {
+	public static final field COMPACT Lcom/lzq/dusk/compose/adaptive/DuskWindowHeightClass;
+	public static final field EXPANDED Lcom/lzq/dusk/compose/adaptive/DuskWindowHeightClass;
+	public static final field MEDIUM Lcom/lzq/dusk/compose/adaptive/DuskWindowHeightClass;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/compose/adaptive/DuskWindowHeightClass;
+	public static fun values ()[Lcom/lzq/dusk/compose/adaptive/DuskWindowHeightClass;
+}
+
+public final class com/lzq/dusk/compose/adaptive/DuskWindowKt {
+	public static final fun DuskBoundedContent-uFdPcIQ (Landroidx/compose/ui/Modifier;FLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public static final fun currentDuskWindow (Landroidx/compose/runtime/Composer;I)Lcom/lzq/dusk/compose/adaptive/DuskWindow;
+	public static final fun duskGridColumns-0680j_4 (F)I
+}
+
 public final class com/lzq/dusk/compose/media/DuskEmbeddedPhotoPickerSupport {
 	public static final field $stable I
 	public static final field EVALUATED_VERSION Ljava/lang/String;
