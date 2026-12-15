@@ -13,7 +13,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE = ROOT / 'docs/dusk-2.7-compliance.json'
+BASELINE = ROOT / 'docs/dusk-2.8-compliance.json'
 LICENSES = {
     'The Apache Software License, Version 2.0', 'Apache-2.0', 'The Apache License, Version 2.0',
     'Apache License, Version 2.0', 'Apache 2.0', 'BSD-3-Clause', 'The MIT License',

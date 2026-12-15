@@ -1,0 +1,1162 @@
+{
+  "advisories": {},
+  "licenses": {
+    "androidx.activity:activity-compose:1.13.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.activity:activity-ktx:1.13.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.activity:activity:1.13.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.annotation:annotation-experimental:1.5.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.annotation:annotation-jvm:1.10.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.annotation:annotation:1.10.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.appcompat:appcompat-resources:1.2.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.appcompat:appcompat:1.2.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.arch.core:core-common:2.2.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.arch.core:core-runtime:2.2.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.autofill:autofill:1.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.biometric:biometric:1.4.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.browser:browser:1.10.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.camera.featurecombinationquery:featurecombinationquery:1.7.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.camera.viewfinder:viewfinder-compose:1.7.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.camera.viewfinder:viewfinder-core:1.7.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.camera:camera-camera2-pipe:1.7.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.camera:camera-camera2:1.7.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.camera:camera-common:1.7.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.camera:camera-compose:1.7.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.camera:camera-core:1.7.0": [
+      "BSD-3-Clause",
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.camera:camera-lifecycle:1.7.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.camera:camera-video:1.7.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.camera:camera-view:1.7.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.collection:collection-jvm:1.6.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.collection:collection-ktx:1.6.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.collection:collection:1.6.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.animation:animation-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.animation:animation-core-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.animation:animation-core:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.animation:animation:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.foundation:foundation-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.foundation:foundation-layout-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.foundation:foundation-layout:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.foundation:foundation:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material3.adaptive:adaptive-android:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material3.adaptive:adaptive-layout-android:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material3.adaptive:adaptive-layout:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material3.adaptive:adaptive-navigation-android:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material3.adaptive:adaptive-navigation3-android:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material3.adaptive:adaptive-navigation3:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material3.adaptive:adaptive-navigation:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material3.adaptive:adaptive:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material3:material3-android:1.5.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material3:material3-ripple-android:1.5.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material3:material3-ripple:1.5.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material3:material3:1.5.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material:material-ripple-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.material:material-ripple:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.runtime:runtime-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.runtime:runtime-annotation-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.runtime:runtime-annotation:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.runtime:runtime-retain-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.runtime:runtime-retain:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.runtime:runtime-saveable-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.runtime:runtime-saveable:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.runtime:runtime:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.ui:ui-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.ui:ui-geometry-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.ui:ui-geometry:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.ui:ui-graphics-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.ui:ui-graphics:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.ui:ui-text-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.ui:ui-text:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.ui:ui-unit-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.ui:ui-unit:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.ui:ui-util-android:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.ui:ui-util:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose.ui:ui:1.13.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.compose:compose-bom:2026.12.00": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.concurrent:concurrent-futures-ktx:1.2.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.concurrent:concurrent-futures:1.2.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.core:core-backported-fixes:1.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.core:core-ktx:1.19.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.core:core-viewtree:1.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.core:core:1.19.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.credentials:credentials-play-services-auth:1.6.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.credentials:credentials:1.6.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.cursoradapter:cursoradapter:1.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.customview:customview-poolingcontainer:1.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.customview:customview:1.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.datastore:datastore-android:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.datastore:datastore-core-android:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.datastore:datastore-core-okio-jvm:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.datastore:datastore-core-okio:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.datastore:datastore-core:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.datastore:datastore-preferences-android:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.datastore:datastore-preferences-core-android:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.datastore:datastore-preferences-core:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.datastore:datastore-preferences-external-protobuf:1.3.0": [
+      "BSD-3-Clause"
+    ],
+    "androidx.datastore:datastore-preferences-proto:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.datastore:datastore-preferences:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.datastore:datastore:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.drawerlayout:drawerlayout:1.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.emoji2:emoji2:1.7.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.exifinterface:exifinterface:1.4.2": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.fragment:fragment:1.6.2": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.graphics:graphics-path:1.1.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.graphics:graphics-shapes-android:1.0.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.graphics:graphics-shapes:1.0.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.interpolator:interpolator:1.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-common-java8:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-common-jvm:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-common:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-livedata-core-ktx:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-livedata-core:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-livedata:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-process:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-runtime-android:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-runtime-compose-android:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-runtime-compose:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-runtime-ktx-android:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-runtime-ktx:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-runtime:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-service:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-viewmodel-android:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-viewmodel-compose-android:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-viewmodel-navigation3-android:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-viewmodel-navigation3:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.lifecycle:lifecycle-viewmodel:2.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.loader:loader:1.1.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-common:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-container:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-database:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-datasource-okhttp:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-datasource:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-decoder:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-exoplayer-dash:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-exoplayer-hls:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-exoplayer:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-extractor:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-muxer:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-session:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media3:media3-ui:1.11.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.media:media:1.7.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.metrics:metrics-performance:1.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.navigation3:navigation3-runtime-android:1.2.2": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.navigation3:navigation3-runtime:1.2.2": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.navigation3:navigation3-ui-android:1.2.2": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.navigation3:navigation3-ui:1.2.2": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.navigationevent:navigationevent-android:1.1.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.navigationevent:navigationevent-compose-android:1.1.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.navigationevent:navigationevent-compose:1.1.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.navigationevent:navigationevent:1.1.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.profileinstaller:profileinstaller:1.4.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.recyclerview:recyclerview:1.3.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.room:room-common-jvm:2.8.5": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.room:room-common:2.8.5": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.room:room-ktx:2.8.5": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.room:room-runtime-android:2.8.5": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.room:room-runtime:2.8.5": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.savedstate:savedstate-android:1.5.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.savedstate:savedstate-compose-android:1.5.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.savedstate:savedstate-compose:1.5.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.savedstate:savedstate-ktx:1.5.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.savedstate:savedstate:1.5.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.sqlite:sqlite-android:2.6.2": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.sqlite:sqlite-framework-android:2.6.2": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.sqlite:sqlite-framework:2.6.2": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.sqlite:sqlite:2.6.2": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.startup:startup-runtime:1.2.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.tracing:tracing-android:2.0.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.tracing:tracing-ktx:2.0.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.tracing:tracing:2.0.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.vectordrawable:vectordrawable-animated:1.1.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.vectordrawable:vectordrawable:1.1.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.versionedparcelable:versionedparcelable:1.1.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.viewpager:viewpager:1.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.webkit:webkit:1.18.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.window:window-core-android:1.5.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.window:window-core:1.5.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.window:window:1.5.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.work:work-runtime-ktx:2.12.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.work:work-runtime:2.12.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "com.google.android.gms:play-services-auth-api-phone:18.0.2": [
+      "Android Software Development Kit License"
+    ],
+    "com.google.android.gms:play-services-auth-base:18.0.10": [
+      "Android Software Development Kit License"
+    ],
+    "com.google.android.gms:play-services-auth-blockstore:16.4.0": [
+      "Android Software Development Kit License"
+    ],
+    "com.google.android.gms:play-services-auth:21.1.1": [
+      "Android Software Development Kit License"
+    ],
+    "com.google.android.gms:play-services-base:18.5.0": [
+      "Android Software Development Kit License"
+    ],
+    "com.google.android.gms:play-services-basement:18.5.0": [
+      "Android Software Development Kit License"
+    ],
+    "com.google.android.gms:play-services-fido:21.0.0": [
+      "Android Software Development Kit License"
+    ],
+    "com.google.android.gms:play-services-identity-credentials:16.0.0-alpha08": [
+      "Android Software Development Kit License"
+    ],
+    "com.google.android.gms:play-services-tasks:18.2.0": [
+      "Android Software Development Kit License"
+    ],
+    "com.google.android.libraries.identity.googleid:googleid:1.1.0": [
+      "Android Software Development Kit License"
+    ],
+    "com.google.auto.value:auto-value-annotations:1.6.3": [
+      "Apache 2.0"
+    ],
+    "com.google.code.findbugs:jsr305:3.0.2": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "com.google.crypto.tink:tink-android:1.24.0": [
+      "Apache License, Version 2.0"
+    ],
+    "com.google.dagger:dagger:2.59": [
+      "Apache 2.0"
+    ],
+    "com.google.errorprone:error_prone_annotations:2.50.0": [
+      "Apache 2.0"
+    ],
+    "com.google.guava:failureaccess:1.0.3": [
+      "Apache License, Version 2.0"
+    ],
+    "com.google.guava:guava:33.7.2-android": [
+      "Apache License, Version 2.0"
+    ],
+    "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "com.google.j2objc:j2objc-annotations:3.1": [
+      "Apache License, Version 2.0"
+    ],
+    "com.squareup.okhttp3:logging-interceptor:5.5.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "com.squareup.okhttp3:okhttp-android:5.5.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "com.squareup.okhttp3:okhttp:5.5.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "com.squareup.okio:okio-jvm:3.18.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "com.squareup.okio:okio:3.18.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "com.squareup.retrofit2:converter-kotlinx-serialization:3.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "com.squareup.retrofit2:retrofit:3.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "jakarta.inject:jakarta.inject-api:2.0.1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "javax.inject:javax.inject:1": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.0": [
+      "The Apache License, Version 2.0"
+    ],
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.0": [
+      "The Apache License, Version 2.0"
+    ],
+    "org.jetbrains.kotlin:kotlin-stdlib:2.5.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains.kotlinx:atomicfu-jvm:0.28.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains.kotlinx:atomicfu:0.28.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.11.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.11.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains.kotlinx:kotlinx-serialization-bom:1.13.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.13.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.13.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0": [
+      "Apache-2.0"
+    ],
+    "org.jetbrains:annotations:23.0.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "org.jspecify:jspecify:1.0.1": [
+      "The Apache License, Version 2.0"
+    ]
+  },
+  "modules": {
+    "dusk": [
+      "androidx.activity:activity-compose:1.13.0",
+      "androidx.activity:activity-ktx:1.13.0",
+      "androidx.activity:activity:1.13.0",
+      "androidx.annotation:annotation-experimental:1.5.1",
+      "androidx.annotation:annotation-jvm:1.10.0",
+      "androidx.annotation:annotation:1.10.0",
+      "androidx.appcompat:appcompat-resources:1.2.0",
+      "androidx.appcompat:appcompat:1.2.0",
+      "androidx.arch.core:core-common:2.2.0",
+      "androidx.arch.core:core-runtime:2.2.0",
+      "androidx.autofill:autofill:1.0.0",
+      "androidx.biometric:biometric:1.4.0",
+      "androidx.browser:browser:1.10.0",
+      "androidx.camera.featurecombinationquery:featurecombinationquery:1.7.0",
+      "androidx.camera.viewfinder:viewfinder-compose:1.7.0",
+      "androidx.camera.viewfinder:viewfinder-core:1.7.0",
+      "androidx.camera:camera-camera2-pipe:1.7.0",
+      "androidx.camera:camera-camera2:1.7.0",
+      "androidx.camera:camera-common:1.7.0",
+      "androidx.camera:camera-compose:1.7.0",
+      "androidx.camera:camera-core:1.7.0",
+      "androidx.camera:camera-lifecycle:1.7.0",
+      "androidx.camera:camera-video:1.7.0",
+      "androidx.camera:camera-view:1.7.0",
+      "androidx.collection:collection-jvm:1.6.0",
+      "androidx.collection:collection-ktx:1.6.0",
+      "androidx.collection:collection:1.6.0",
+      "androidx.compose.animation:animation-android:1.13.1",
+      "androidx.compose.animation:animation-core-android:1.13.1",
+      "androidx.compose.animation:animation-core:1.13.1",
+      "androidx.compose.animation:animation:1.13.1",
+      "androidx.compose.foundation:foundation-android:1.13.1",
+      "androidx.compose.foundation:foundation-layout-android:1.13.1",
+      "androidx.compose.foundation:foundation-layout:1.13.1",
+      "androidx.compose.foundation:foundation:1.13.1",
+      "androidx.compose.material3.adaptive:adaptive-android:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive-layout-android:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive-layout:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive-navigation-android:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive-navigation3-android:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive-navigation3:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive-navigation:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive:1.3.0",
+      "androidx.compose.material3:material3-android:1.5.0",
+      "androidx.compose.material3:material3-ripple-android:1.5.0",
+      "androidx.compose.material3:material3-ripple:1.5.0",
+      "androidx.compose.material3:material3:1.5.0",
+      "androidx.compose.material:material-ripple-android:1.13.1",
+      "androidx.compose.material:material-ripple:1.13.1",
+      "androidx.compose.runtime:runtime-android:1.13.1",
+      "androidx.compose.runtime:runtime-annotation-android:1.13.1",
+      "androidx.compose.runtime:runtime-annotation:1.13.1",
+      "androidx.compose.runtime:runtime-retain-android:1.13.1",
+      "androidx.compose.runtime:runtime-retain:1.13.1",
+      "androidx.compose.runtime:runtime-saveable-android:1.13.1",
+      "androidx.compose.runtime:runtime-saveable:1.13.1",
+      "androidx.compose.runtime:runtime:1.13.1",
+      "androidx.compose.ui:ui-android:1.13.1",
+      "androidx.compose.ui:ui-geometry-android:1.13.1",
+      "androidx.compose.ui:ui-geometry:1.13.1",
+      "androidx.compose.ui:ui-graphics-android:1.13.1",
+      "androidx.compose.ui:ui-graphics:1.13.1",
+      "androidx.compose.ui:ui-text-android:1.13.1",
+      "androidx.compose.ui:ui-text:1.13.1",
+      "androidx.compose.ui:ui-unit-android:1.13.1",
+      "androidx.compose.ui:ui-unit:1.13.1",
+      "androidx.compose.ui:ui-util-android:1.13.1",
+      "androidx.compose.ui:ui-util:1.13.1",
+      "androidx.compose.ui:ui:1.13.1",
+      "androidx.compose:compose-bom:2026.12.00",
+      "androidx.concurrent:concurrent-futures-ktx:1.2.0",
+      "androidx.concurrent:concurrent-futures:1.2.0",
+      "androidx.core:core-backported-fixes:1.0.0",
+      "androidx.core:core-ktx:1.19.1",
+      "androidx.core:core-viewtree:1.0.0",
+      "androidx.core:core:1.19.1",
+      "androidx.credentials:credentials-play-services-auth:1.6.0",
+      "androidx.credentials:credentials:1.6.0",
+      "androidx.cursoradapter:cursoradapter:1.0.0",
+      "androidx.customview:customview-poolingcontainer:1.0.0",
+      "androidx.customview:customview:1.0.0",
+      "androidx.datastore:datastore-android:1.3.0",
+      "androidx.datastore:datastore-core-android:1.3.0",
+      "androidx.datastore:datastore-core-okio-jvm:1.3.0",
+      "androidx.datastore:datastore-core-okio:1.3.0",
+      "androidx.datastore:datastore-core:1.3.0",
+      "androidx.datastore:datastore-preferences-android:1.3.0",
+      "androidx.datastore:datastore-preferences-core-android:1.3.0",
+      "androidx.datastore:datastore-preferences-core:1.3.0",
+      "androidx.datastore:datastore-preferences-external-protobuf:1.3.0",
+      "androidx.datastore:datastore-preferences-proto:1.3.0",
+      "androidx.datastore:datastore-preferences:1.3.0",
+      "androidx.datastore:datastore:1.3.0",
+      "androidx.drawerlayout:drawerlayout:1.0.0",
+      "androidx.emoji2:emoji2:1.7.0",
+      "androidx.exifinterface:exifinterface:1.4.2",
+      "androidx.fragment:fragment:1.6.2",
+      "androidx.graphics:graphics-path:1.1.0",
+      "androidx.graphics:graphics-shapes-android:1.0.1",
+      "androidx.graphics:graphics-shapes:1.0.1",
+      "androidx.interpolator:interpolator:1.0.0",
+      "androidx.lifecycle:lifecycle-common-java8:2.11.1",
+      "androidx.lifecycle:lifecycle-common-jvm:2.11.1",
+      "androidx.lifecycle:lifecycle-common:2.11.1",
+      "androidx.lifecycle:lifecycle-livedata-core-ktx:2.11.1",
+      "androidx.lifecycle:lifecycle-livedata-core:2.11.1",
+      "androidx.lifecycle:lifecycle-livedata:2.11.1",
+      "androidx.lifecycle:lifecycle-process:2.11.1",
+      "androidx.lifecycle:lifecycle-runtime-android:2.11.1",
+      "androidx.lifecycle:lifecycle-runtime-compose-android:2.11.1",
+      "androidx.lifecycle:lifecycle-runtime-compose:2.11.1",
+      "androidx.lifecycle:lifecycle-runtime-ktx-android:2.11.1",
+      "androidx.lifecycle:lifecycle-runtime-ktx:2.11.1",
+      "androidx.lifecycle:lifecycle-runtime:2.11.1",
+      "androidx.lifecycle:lifecycle-service:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-android:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-compose-android:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-navigation3-android:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-navigation3:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel:2.11.1",
+      "androidx.loader:loader:1.1.0",
+      "androidx.media3:media3-common:1.11.1",
+      "androidx.media3:media3-container:1.11.1",
+      "androidx.media3:media3-database:1.11.1",
+      "androidx.media3:media3-datasource-okhttp:1.11.1",
+      "androidx.media3:media3-datasource:1.11.1",
+      "androidx.media3:media3-decoder:1.11.1",
+      "androidx.media3:media3-exoplayer-dash:1.11.1",
+      "androidx.media3:media3-exoplayer-hls:1.11.1",
+      "androidx.media3:media3-exoplayer:1.11.1",
+      "androidx.media3:media3-extractor:1.11.1",
+      "androidx.media3:media3-muxer:1.11.1",
+      "androidx.media3:media3-session:1.11.1",
+      "androidx.media3:media3-ui:1.11.1",
+      "androidx.media:media:1.7.0",
+      "androidx.metrics:metrics-performance:1.0.0",
+      "androidx.navigation3:navigation3-runtime-android:1.2.2",
+      "androidx.navigation3:navigation3-runtime:1.2.2",
+      "androidx.navigation3:navigation3-ui-android:1.2.2",
+      "androidx.navigation3:navigation3-ui:1.2.2",
+      "androidx.navigationevent:navigationevent-android:1.1.1",
+      "androidx.navigationevent:navigationevent-compose-android:1.1.1",
+      "androidx.navigationevent:navigationevent-compose:1.1.1",
+      "androidx.navigationevent:navigationevent:1.1.1",
+      "androidx.profileinstaller:profileinstaller:1.4.0",
+      "androidx.recyclerview:recyclerview:1.3.0",
+      "androidx.room:room-common-jvm:2.8.5",
+      "androidx.room:room-common:2.8.5",
+      "androidx.room:room-ktx:2.8.5",
+      "androidx.room:room-runtime-android:2.8.5",
+      "androidx.room:room-runtime:2.8.5",
+      "androidx.savedstate:savedstate-android:1.5.0",
+      "androidx.savedstate:savedstate-compose-android:1.5.0",
+      "androidx.savedstate:savedstate-compose:1.5.0",
+      "androidx.savedstate:savedstate-ktx:1.5.0",
+      "androidx.savedstate:savedstate:1.5.0",
+      "androidx.sqlite:sqlite-android:2.6.2",
+      "androidx.sqlite:sqlite-framework-android:2.6.2",
+      "androidx.sqlite:sqlite-framework:2.6.2",
+      "androidx.sqlite:sqlite:2.6.2",
+      "androidx.startup:startup-runtime:1.2.0",
+      "androidx.tracing:tracing-android:2.0.1",
+      "androidx.tracing:tracing-ktx:2.0.1",
+      "androidx.tracing:tracing:2.0.1",
+      "androidx.vectordrawable:vectordrawable-animated:1.1.0",
+      "androidx.vectordrawable:vectordrawable:1.1.0",
+      "androidx.versionedparcelable:versionedparcelable:1.1.1",
+      "androidx.viewpager:viewpager:1.0.0",
+      "androidx.webkit:webkit:1.18.0",
+      "androidx.window:window-core-android:1.5.0",
+      "androidx.window:window-core:1.5.0",
+      "androidx.window:window:1.5.0",
+      "androidx.work:work-runtime-ktx:2.12.0",
+      "androidx.work:work-runtime:2.12.0",
+      "com.google.android.gms:play-services-auth-api-phone:18.0.2",
+      "com.google.android.gms:play-services-auth-base:18.0.10",
+      "com.google.android.gms:play-services-auth-blockstore:16.4.0",
+      "com.google.android.gms:play-services-auth:21.1.1",
+      "com.google.android.gms:play-services-base:18.5.0",
+      "com.google.android.gms:play-services-basement:18.5.0",
+      "com.google.android.gms:play-services-fido:21.0.0",
+      "com.google.android.gms:play-services-identity-credentials:16.0.0-alpha08",
+      "com.google.android.gms:play-services-tasks:18.2.0",
+      "com.google.android.libraries.identity.googleid:googleid:1.1.0",
+      "com.google.auto.value:auto-value-annotations:1.6.3",
+      "com.google.code.findbugs:jsr305:3.0.2",
+      "com.google.crypto.tink:tink-android:1.24.0",
+      "com.google.dagger:dagger:2.59",
+      "com.google.errorprone:error_prone_annotations:2.50.0",
+      "com.google.guava:failureaccess:1.0.3",
+      "com.google.guava:guava:33.7.2-android",
+      "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava",
+      "com.google.j2objc:j2objc-annotations:3.1",
+      "com.squareup.okhttp3:logging-interceptor:5.5.1",
+      "com.squareup.okhttp3:okhttp-android:5.5.1",
+      "com.squareup.okhttp3:okhttp:5.5.1",
+      "com.squareup.okio:okio-jvm:3.18.1",
+      "com.squareup.okio:okio:3.18.1",
+      "com.squareup.retrofit2:converter-kotlinx-serialization:3.0.0",
+      "com.squareup.retrofit2:retrofit:3.0.0",
+      "jakarta.inject:jakarta.inject-api:2.0.1",
+      "javax.inject:javax.inject:1",
+      "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.0",
+      "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.0",
+      "org.jetbrains.kotlin:kotlin-stdlib:2.5.0",
+      "org.jetbrains.kotlinx:atomicfu-jvm:0.28.0",
+      "org.jetbrains.kotlinx:atomicfu:0.28.0",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.11.0",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.11.0",
+      "org.jetbrains.kotlinx:kotlinx-serialization-bom:1.13.0",
+      "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.13.0",
+      "org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0",
+      "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.13.0",
+      "org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0",
+      "org.jetbrains:annotations:23.0.0",
+      "org.jspecify:jspecify:1.0.1"
+    ],
+    "dusk-ui": [
+      "androidx.activity:activity-compose:1.13.0",
+      "androidx.activity:activity-ktx:1.13.0",
+      "androidx.activity:activity:1.13.0",
+      "androidx.annotation:annotation-experimental:1.5.1",
+      "androidx.annotation:annotation-jvm:1.10.0",
+      "androidx.annotation:annotation:1.10.0",
+      "androidx.appcompat:appcompat-resources:1.2.0",
+      "androidx.appcompat:appcompat:1.2.0",
+      "androidx.arch.core:core-common:2.2.0",
+      "androidx.arch.core:core-runtime:2.2.0",
+      "androidx.autofill:autofill:1.0.0",
+      "androidx.biometric:biometric:1.4.0",
+      "androidx.browser:browser:1.10.0",
+      "androidx.camera.featurecombinationquery:featurecombinationquery:1.7.0",
+      "androidx.camera.viewfinder:viewfinder-compose:1.7.0",
+      "androidx.camera.viewfinder:viewfinder-core:1.7.0",
+      "androidx.camera:camera-camera2-pipe:1.7.0",
+      "androidx.camera:camera-camera2:1.7.0",
+      "androidx.camera:camera-common:1.7.0",
+      "androidx.camera:camera-compose:1.7.0",
+      "androidx.camera:camera-core:1.7.0",
+      "androidx.camera:camera-lifecycle:1.7.0",
+      "androidx.camera:camera-video:1.7.0",
+      "androidx.camera:camera-view:1.7.0",
+      "androidx.collection:collection-jvm:1.6.0",
+      "androidx.collection:collection-ktx:1.6.0",
+      "androidx.collection:collection:1.6.0",
+      "androidx.compose.animation:animation-android:1.13.1",
+      "androidx.compose.animation:animation-core-android:1.13.1",
+      "androidx.compose.animation:animation-core:1.13.1",
+      "androidx.compose.animation:animation:1.13.1",
+      "androidx.compose.foundation:foundation-android:1.13.1",
+      "androidx.compose.foundation:foundation-layout-android:1.13.1",
+      "androidx.compose.foundation:foundation-layout:1.13.1",
+      "androidx.compose.foundation:foundation:1.13.1",
+      "androidx.compose.material3.adaptive:adaptive-android:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive-layout-android:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive-layout:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive-navigation-android:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive-navigation3-android:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive-navigation3:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive-navigation:1.3.0",
+      "androidx.compose.material3.adaptive:adaptive:1.3.0",
+      "androidx.compose.material3:material3-android:1.5.0",
+      "androidx.compose.material3:material3-ripple-android:1.5.0",
+      "androidx.compose.material3:material3-ripple:1.5.0",
+      "androidx.compose.material3:material3:1.5.0",
+      "androidx.compose.material:material-ripple-android:1.13.1",
+      "androidx.compose.material:material-ripple:1.13.1",
+      "androidx.compose.runtime:runtime-android:1.13.1",
+      "androidx.compose.runtime:runtime-annotation-android:1.13.1",
+      "androidx.compose.runtime:runtime-annotation:1.13.1",
+      "androidx.compose.runtime:runtime-retain-android:1.13.1",
+      "androidx.compose.runtime:runtime-retain:1.13.1",
+      "androidx.compose.runtime:runtime-saveable-android:1.13.1",
+      "androidx.compose.runtime:runtime-saveable:1.13.1",
+      "androidx.compose.runtime:runtime:1.13.1",
+      "androidx.compose.ui:ui-android:1.13.1",
+      "androidx.compose.ui:ui-geometry-android:1.13.1",
+      "androidx.compose.ui:ui-geometry:1.13.1",
+      "androidx.compose.ui:ui-graphics-android:1.13.1",
+      "androidx.compose.ui:ui-graphics:1.13.1",
+      "androidx.compose.ui:ui-text-android:1.13.1",
+      "androidx.compose.ui:ui-text:1.13.1",
+      "androidx.compose.ui:ui-unit-android:1.13.1",
+      "androidx.compose.ui:ui-unit:1.13.1",
+      "androidx.compose.ui:ui-util-android:1.13.1",
+      "androidx.compose.ui:ui-util:1.13.1",
+      "androidx.compose.ui:ui:1.13.1",
+      "androidx.compose:compose-bom:2026.12.00",
+      "androidx.concurrent:concurrent-futures-ktx:1.2.0",
+      "androidx.concurrent:concurrent-futures:1.2.0",
+      "androidx.core:core-backported-fixes:1.0.0",
+      "androidx.core:core-ktx:1.19.1",
+      "androidx.core:core-viewtree:1.0.0",
+      "androidx.core:core:1.19.1",
+      "androidx.credentials:credentials-play-services-auth:1.6.0",
+      "androidx.credentials:credentials:1.6.0",
+      "androidx.cursoradapter:cursoradapter:1.0.0",
+      "androidx.customview:customview-poolingcontainer:1.0.0",
+      "androidx.customview:customview:1.0.0",
+      "androidx.datastore:datastore-android:1.3.0",
+      "androidx.datastore:datastore-core-android:1.3.0",
+      "androidx.datastore:datastore-core-okio-jvm:1.3.0",
+      "androidx.datastore:datastore-core-okio:1.3.0",
+      "androidx.datastore:datastore-core:1.3.0",
+      "androidx.datastore:datastore-preferences-android:1.3.0",
+      "androidx.datastore:datastore-preferences-core-android:1.3.0",
+      "androidx.datastore:datastore-preferences-core:1.3.0",
+      "androidx.datastore:datastore-preferences-external-protobuf:1.3.0",
+      "androidx.datastore:datastore-preferences-proto:1.3.0",
+      "androidx.datastore:datastore-preferences:1.3.0",
+      "androidx.datastore:datastore:1.3.0",
+      "androidx.drawerlayout:drawerlayout:1.0.0",
+      "androidx.emoji2:emoji2:1.7.0",
+      "androidx.exifinterface:exifinterface:1.4.2",
+      "androidx.fragment:fragment:1.6.2",
+      "androidx.graphics:graphics-path:1.1.0",
+      "androidx.graphics:graphics-shapes-android:1.0.1",
+      "androidx.graphics:graphics-shapes:1.0.1",
+      "androidx.interpolator:interpolator:1.0.0",
+      "androidx.lifecycle:lifecycle-common-java8:2.11.1",
+      "androidx.lifecycle:lifecycle-common-jvm:2.11.1",
+      "androidx.lifecycle:lifecycle-common:2.11.1",
+      "androidx.lifecycle:lifecycle-livedata-core-ktx:2.11.1",
+      "androidx.lifecycle:lifecycle-livedata-core:2.11.1",
+      "androidx.lifecycle:lifecycle-livedata:2.11.1",
+      "androidx.lifecycle:lifecycle-process:2.11.1",
+      "androidx.lifecycle:lifecycle-runtime-android:2.11.1",
+      "androidx.lifecycle:lifecycle-runtime-compose-android:2.11.1",
+      "androidx.lifecycle:lifecycle-runtime-compose:2.11.1",
+      "androidx.lifecycle:lifecycle-runtime-ktx-android:2.11.1",
+      "androidx.lifecycle:lifecycle-runtime-ktx:2.11.1",
+      "androidx.lifecycle:lifecycle-runtime:2.11.1",
+      "androidx.lifecycle:lifecycle-service:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-android:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-compose-android:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-navigation3-android:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-navigation3:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.1",
+      "androidx.lifecycle:lifecycle-viewmodel:2.11.1",
+      "androidx.loader:loader:1.1.0",
+      "androidx.media3:media3-common:1.11.1",
+      "androidx.media3:media3-container:1.11.1",
+      "androidx.media3:media3-database:1.11.1",
+      "androidx.media3:media3-datasource-okhttp:1.11.1",
+      "androidx.media3:media3-datasource:1.11.1",
+      "androidx.media3:media3-decoder:1.11.1",
+      "androidx.media3:media3-exoplayer-dash:1.11.1",
+      "androidx.media3:media3-exoplayer-hls:1.11.1",
+      "androidx.media3:media3-exoplayer:1.11.1",
+      "androidx.media3:media3-extractor:1.11.1",
+      "androidx.media3:media3-muxer:1.11.1",
+      "androidx.media3:media3-session:1.11.1",
+      "androidx.media3:media3-ui:1.11.1",
+      "androidx.media:media:1.7.0",
+      "androidx.metrics:metrics-performance:1.0.0",
+      "androidx.navigation3:navigation3-runtime-android:1.2.2",
+      "androidx.navigation3:navigation3-runtime:1.2.2",
+      "androidx.navigation3:navigation3-ui-android:1.2.2",
+      "androidx.navigation3:navigation3-ui:1.2.2",
+      "androidx.navigationevent:navigationevent-android:1.1.1",
+      "androidx.navigationevent:navigationevent-compose-android:1.1.1",
+      "androidx.navigationevent:navigationevent-compose:1.1.1",
+      "androidx.navigationevent:navigationevent:1.1.1",
+      "androidx.profileinstaller:profileinstaller:1.4.0",
+      "androidx.recyclerview:recyclerview:1.3.0",
+      "androidx.room:room-common-jvm:2.8.5",
+      "androidx.room:room-common:2.8.5",
+      "androidx.room:room-ktx:2.8.5",
+      "androidx.room:room-runtime-android:2.8.5",
+      "androidx.room:room-runtime:2.8.5",
+      "androidx.savedstate:savedstate-android:1.5.0",
+      "androidx.savedstate:savedstate-compose-android:1.5.0",
+      "androidx.savedstate:savedstate-compose:1.5.0",
+      "androidx.savedstate:savedstate-ktx:1.5.0",
+      "androidx.savedstate:savedstate:1.5.0",
+      "androidx.sqlite:sqlite-android:2.6.2",
+      "androidx.sqlite:sqlite-framework-android:2.6.2",
+      "androidx.sqlite:sqlite-framework:2.6.2",
+      "androidx.sqlite:sqlite:2.6.2",
+      "androidx.startup:startup-runtime:1.2.0",
+      "androidx.tracing:tracing-android:2.0.1",
+      "androidx.tracing:tracing-ktx:2.0.1",
+      "androidx.tracing:tracing:2.0.1",
+      "androidx.vectordrawable:vectordrawable-animated:1.1.0",
+      "androidx.vectordrawable:vectordrawable:1.1.0",
+      "androidx.versionedparcelable:versionedparcelable:1.1.1",
+      "androidx.viewpager:viewpager:1.0.0",
+      "androidx.webkit:webkit:1.18.0",
+      "androidx.window:window-core-android:1.5.0",
+      "androidx.window:window-core:1.5.0",
+      "androidx.window:window:1.5.0",
+      "androidx.work:work-runtime-ktx:2.12.0",
+      "androidx.work:work-runtime:2.12.0",
+      "com.google.android.gms:play-services-auth-api-phone:18.0.2",
+      "com.google.android.gms:play-services-auth-base:18.0.10",
+      "com.google.android.gms:play-services-auth-blockstore:16.4.0",
+      "com.google.android.gms:play-services-auth:21.1.1",
+      "com.google.android.gms:play-services-base:18.5.0",
+      "com.google.android.gms:play-services-basement:18.5.0",
+      "com.google.android.gms:play-services-fido:21.0.0",
+      "com.google.android.gms:play-services-identity-credentials:16.0.0-alpha08",
+      "com.google.android.gms:play-services-tasks:18.2.0",
+      "com.google.android.libraries.identity.googleid:googleid:1.1.0",
+      "com.google.auto.value:auto-value-annotations:1.6.3",
+      "com.google.code.findbugs:jsr305:3.0.2",
+      "com.google.crypto.tink:tink-android:1.24.0",
+      "com.google.dagger:dagger:2.59",
+      "com.google.errorprone:error_prone_annotations:2.50.0",
+      "com.google.guava:failureaccess:1.0.3",
+      "com.google.guava:guava:33.7.2-android",
+      "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava",
+      "com.google.j2objc:j2objc-annotations:3.1",
+      "com.squareup.okhttp3:logging-interceptor:5.5.1",
+      "com.squareup.okhttp3:okhttp-android:5.5.1",
+      "com.squareup.okhttp3:okhttp:5.5.1",
+      "com.squareup.okio:okio-jvm:3.18.1",
+      "com.squareup.okio:okio:3.18.1",
+      "com.squareup.retrofit2:converter-kotlinx-serialization:3.0.0",
+      "com.squareup.retrofit2:retrofit:3.0.0",
+      "jakarta.inject:jakarta.inject-api:2.0.1",
+      "javax.inject:javax.inject:1",
+      "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.0",
+      "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.0",
+      "org.jetbrains.kotlin:kotlin-stdlib:2.5.0",
+      "org.jetbrains.kotlinx:atomicfu-jvm:0.28.0",
+      "org.jetbrains.kotlinx:atomicfu:0.28.0",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.11.0",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.11.0",
+      "org.jetbrains.kotlinx:kotlinx-serialization-bom:1.13.0",
+      "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.13.0",
+      "org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0",
+      "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.13.0",
+      "org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0",
+      "org.jetbrains:annotations:23.0.0",
+      "org.jspecify:jspecify:1.0.1"
+    ]
+  },
+  "permissions": {
+    ":dusk": [
+      "android.permission.ACCESS_NETWORK_STATE",
+      "android.permission.CAMERA",
+      "android.permission.FOREGROUND_SERVICE",
+      "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+      "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+      "android.permission.RECORD_AUDIO",
+      "android.permission.USE_BIOMETRIC"
+    ],
+    "androidx.biometric:biometric:1.4.0": [
+      "android.permission.USE_BIOMETRIC",
+      "android.permission.USE_FINGERPRINT"
+    ],
+    "androidx.core:core:1.19.1": [
+      "${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "androidx.media3:media3-common:1.11.1": [
+      "android.permission.ACCESS_NETWORK_STATE"
+    ],
+    "androidx.media3:media3-exoplayer:1.11.1": [
+      "android.permission.ACCESS_NETWORK_STATE",
+      "android.permission.WAKE_LOCK"
+    ],
+    "androidx.work:work-runtime:2.12.0": [
+      "android.permission.ACCESS_NETWORK_STATE",
+      "android.permission.FOREGROUND_SERVICE",
+      "android.permission.RECEIVE_BOOT_COMPLETED",
+      "android.permission.WAKE_LOCK"
+    ],
+    "com.squareup.okhttp3:okhttp-android:5.5.1": [
+      "android.permission.INTERNET"
+    ]
+  },
+  "version": "2.8.0"
+}
