@@ -90,6 +90,7 @@ dependencies {
     api(project(":dusk"))
     api(platform(libs.bom))
     api(libs.ui)
+    api(libs.androidx.glance.widget)
     api(libs.androidx.foundation)
     api(libs.androidx.material3)
     // @Preview 注解只在编译期需要，不进入发布 POM，也不把 tooling 带给消费者。

@@ -805,3 +805,20 @@ public final class com/lzq/dusk/ui/token/DuskSpacing {
 	public final fun getXxxl-D9Ej5fM ()F
 }
 
+public abstract class com/lzq/dusk/ui/widget/DuskLinkWidget : androidx/glance/appwidget/GlanceAppWidget {
+	public static final field $stable I
+	public fun <init> ()V
+	public abstract fun load (Landroid/content/Context;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun preview (Landroid/content/Context;)Lcom/lzq/dusk/ui/widget/DuskWidgetLink;
+	public final fun provideGlance (Landroid/content/Context;Landroidx/glance/GlanceId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun providePreview (Landroid/content/Context;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/ui/widget/DuskWidgetLink {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Landroid/content/Intent;)V
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getTarget ()Landroid/content/Intent;
+	public final fun getTitle ()Ljava/lang/String;
+}
+

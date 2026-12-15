@@ -224,6 +224,9 @@
     "androidx.core:core-ktx:1.19.1": [
       "The Apache Software License, Version 2.0"
     ],
+    "androidx.core:core-remoteviews:1.1.0": [
+      "The Apache Software License, Version 2.0"
+    ],
     "androidx.core:core-viewtree:1.0.0": [
       "The Apache Software License, Version 2.0"
     ],
@@ -291,6 +294,18 @@
       "The Apache Software License, Version 2.0"
     ],
     "androidx.fragment:fragment:1.6.2": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.glance:glance-appwidget-external-protobuf:1.2.0": [
+      "BSD-3-Clause"
+    ],
+    "androidx.glance:glance-appwidget-proto:1.2.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.glance:glance-appwidget:1.2.0": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "androidx.glance:glance:1.2.0": [
       "The Apache Software License, Version 2.0"
     ],
     "androidx.graphics:graphics-path:1.1.0": [
@@ -973,6 +988,7 @@
       "androidx.concurrent:concurrent-futures:1.2.0",
       "androidx.core:core-backported-fixes:1.0.0",
       "androidx.core:core-ktx:1.19.1",
+      "androidx.core:core-remoteviews:1.1.0",
       "androidx.core:core-viewtree:1.0.0",
       "androidx.core:core:1.19.1",
       "androidx.credentials:credentials-play-services-auth:1.6.0",
@@ -996,6 +1012,10 @@
       "androidx.emoji2:emoji2:1.7.0",
       "androidx.exifinterface:exifinterface:1.4.2",
       "androidx.fragment:fragment:1.6.2",
+      "androidx.glance:glance-appwidget-external-protobuf:1.2.0",
+      "androidx.glance:glance-appwidget-proto:1.2.0",
+      "androidx.glance:glance-appwidget:1.2.0",
+      "androidx.glance:glance:1.2.0",
       "androidx.graphics:graphics-path:1.1.0",
       "androidx.graphics:graphics-shapes-android:1.0.1",
       "androidx.graphics:graphics-shapes:1.0.1",

@@ -1,0 +1,64 @@
+/**
+ * @projectName com.lzq.dusk.ui.widget
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/15 17:12
+ * @version 2.8.0
+ * @description: 桌面快捷卡片
+ *
+ * 宿主提供标题、说明和目标页面，桌面和预览共用布局。
+ */
+package com.lzq.dusk.ui.widget
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.provideContent
+import androidx.glance.background
+import androidx.glance.layout.Column
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.padding
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+
+/** 每次刷新重新读取内容。使用显式跳转，避免隐式匹配其他应用。 */
+abstract class DuskLinkWidget : GlanceAppWidget() {
+    abstract suspend fun load(context: Context): DuskWidgetLink
+    abstract fun preview(context: Context): DuskWidgetLink
+
+    final override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val link = load(context)
+        provideContent { LinkCard(link) }
+    }
+
+    final override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val link = preview(context)
+        provideContent { LinkCard(link) }
+    }
+}
+
+class DuskWidgetLink(val title: String, val description: String, val target: Intent) {
+    init {
+        require(title.isNotBlank() && description.isNotBlank()) { "标题和说明不能为空" }
+        require(target.component != null) { "请选择明确的目标页面" }
+    }
+}
+
+@Composable
+private fun LinkCard(link: DuskWidgetLink) {
+    val foreground = ColorProvider(Color.White)
+    Column(GlanceModifier.fillMaxSize().background(Color(0xFF14564D))
+        .clickable(actionStartActivity(link.target)).padding(14.dp)) {
+        Text(link.title, style = TextStyle(color = foreground, fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+        Text(link.description, style = TextStyle(color = foreground, fontSize = 14.sp), maxLines = 2)
+    }
+}
