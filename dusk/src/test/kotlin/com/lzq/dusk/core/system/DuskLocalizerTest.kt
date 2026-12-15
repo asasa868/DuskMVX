@@ -31,12 +31,14 @@ class DuskLocalizerTest {
 
     @Test
     fun chineseSummaryUsesLocalDayAndGroupedSize() {
+        // region snippet:adaptive.summary
         val localizer = DuskAppearanceController(initialLocaleTag = "zh-CN").localizer(context)
         val date = localizer.date(0L, ZoneId.of("Asia/Shanghai"), FormatStyle.LONG)
         val size = localizer.number(1234.5)
 
         assertEquals("1970年1月1日已下载 0 篇文章，共 1,234.5 兆字节",
             localizer.plural(R.plurals.dusk_download_summary, 0, date, size))
+        // endregion snippet:adaptive.summary
         assertEquals("1969年12月31日", localizer.date(0L, ZoneId.of("America/Los_Angeles"), FormatStyle.LONG))
     }
 

@@ -114,19 +114,7 @@ class DuskVisualTest {
                 com.lzq.dusk.camera.scan.DuskScanStatus.PERMISSION, {}, {},
             )
             "player" -> PlayerScene()
-            "adaptive" -> DuskListDetailPageScaffold(
-                title = "Reading", showDetail = false,
-                window = com.lzq.dusk.compose.adaptive.DuskWindow(
-                    com.lzq.dusk.compose.activity.DuskWindowWidthClass.COMPACT,
-                    com.lzq.dusk.compose.adaptive.DuskWindowHeightClass.MEDIUM,
-                    tabletop = true,
-                    hinges = listOf(com.lzq.dusk.compose.adaptive.DuskHinge(
-                        androidx.compose.ui.geometry.Rect(0f, 370f, 390f, 390f), false,
-                    )),
-                ),
-                list = { DuskListItem("First chapter") },
-                detail = { Text("Chapter notes", Modifier.padding(16.dp)) },
-            )
+            "adaptive" -> AdaptiveScene()
             "gallery" -> GalleryScene()
             "controls" -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 DuskBanner("Your changes are saved")
@@ -168,4 +156,23 @@ class DuskVisualTest {
             "about" -> DuskAboutPageScaffold("About", "Dusk", "2.6.0")
         }
     }
+}
+
+@Composable
+private fun AdaptiveScene() {
+    // region snippet:adaptive.page
+    DuskListDetailPageScaffold(
+        title = "Reading", showDetail = false,
+        window = com.lzq.dusk.compose.adaptive.DuskWindow(
+            com.lzq.dusk.compose.activity.DuskWindowWidthClass.COMPACT,
+            com.lzq.dusk.compose.adaptive.DuskWindowHeightClass.MEDIUM,
+            tabletop = true,
+            hinges = listOf(com.lzq.dusk.compose.adaptive.DuskHinge(
+                androidx.compose.ui.geometry.Rect(0f, 370f, 390f, 390f), false,
+            )),
+        ),
+        list = { DuskListItem("First chapter") },
+        detail = { Text("Chapter notes", Modifier.padding(16.dp)) },
+    )
+    // endregion snippet:adaptive.page
 }
