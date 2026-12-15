@@ -553,6 +553,40 @@ public final class com/lzq/dusk/camera/preview/DuskCameraPreviewKt {
 	public static final fun DuskCameraPreview (Lcom/lzq/dusk/camera/DuskCamera;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
 
+public final class com/lzq/dusk/camera/scan/ComposableSingletons$DuskScanPageKt {
+	public static final field INSTANCE Lcom/lzq/dusk/camera/scan/ComposableSingletons$DuskScanPageKt;
+	public fun <init> ()V
+	public final fun getLambda$1178097195$dusk ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1363229702$dusk ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/lzq/dusk/camera/scan/DuskScanAnalyzer : com/lzq/dusk/camera/analyzer/DuskFrameAnalyzer {
+	public static final field $stable I
+	public fun <init> (Lcom/lzq/dusk/camera/scan/DuskScanDecoder;Lkotlin/jvm/functions/Function1;)V
+	public fun analyze (Lcom/lzq/dusk/camera/analyzer/DuskFrame;)V
+}
+
+public abstract interface class com/lzq/dusk/camera/scan/DuskScanDecoder {
+	public abstract fun decode (Lcom/lzq/dusk/camera/analyzer/DuskFrame;)Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/camera/scan/DuskScanPageKt {
+	public static final fun DuskScanContent (Lcom/lzq/dusk/camera/scan/DuskScanStatus;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/lang/String;Ljava/lang/Boolean;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun DuskScanPage (ZLcom/lzq/dusk/camera/scan/DuskScanDecoder;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/lzq/dusk/camera/scan/DuskScanStatus : java/lang/Enum {
+	public static final field ERROR Lcom/lzq/dusk/camera/scan/DuskScanStatus;
+	public static final field NO_CAMERA Lcom/lzq/dusk/camera/scan/DuskScanStatus;
+	public static final field PERMISSION Lcom/lzq/dusk/camera/scan/DuskScanStatus;
+	public static final field RESULT Lcom/lzq/dusk/camera/scan/DuskScanStatus;
+	public static final field SCANNING Lcom/lzq/dusk/camera/scan/DuskScanStatus;
+	public static final field STARTING Lcom/lzq/dusk/camera/scan/DuskScanStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/camera/scan/DuskScanStatus;
+	public static fun values ()[Lcom/lzq/dusk/camera/scan/DuskScanStatus;
+}
+
 public abstract class com/lzq/dusk/compose/activity/DuskComposeActivity : androidx/activity/ComponentActivity, androidx/activity/result/ActivityResultCaller {
 	public static final field $stable I
 	public fun <init> ()V

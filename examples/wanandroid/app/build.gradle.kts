@@ -35,6 +35,7 @@ dependencies {
     // 消费端声明 Profile 生产模块；缺这一条时 generateBaselineProfile 只会空跑。
     baselineProfile(project(":benchmark"))
     implementation(project(":core"))
+    if (mediaCandidate) implementation("com.google.zxing:core:3.5.4")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
