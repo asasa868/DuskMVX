@@ -31,6 +31,7 @@ import com.lzq.dusk.core.notification.DuskNotifications
 import com.lzq.dusk.core.shortcut.DuskShortcuts
 import kotlinx.coroutines.launch
 
+// region snippet:media-notice
 internal fun readingNotice(context: Context): Notification {
     val open = PendingIntent.getActivity(context, 28, mediaIntent(context, "gallery"),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -38,6 +39,7 @@ internal fun readingNotice(context: Context): Notification {
         .setContentIntent(open).setAutoCancel(true)
         .addAction(Notification.Action.Builder(null, "查看画廊", open).build()).build()
 }
+// endregion snippet:media-notice
 
 class MediaActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

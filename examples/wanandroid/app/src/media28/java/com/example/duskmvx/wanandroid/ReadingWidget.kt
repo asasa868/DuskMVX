@@ -15,6 +15,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import com.lzq.dusk.ui.widget.DuskLinkWidget
 import com.lzq.dusk.ui.widget.DuskWidgetLink
 
+// region snippet:media-widget
 class ReadingWidget : DuskLinkWidget() {
     private fun link(context: Context, title: String) = DuskWidgetLink(title, "轻触打开画廊", mediaIntent(context, "gallery"))
     override fun preview(context: Context) = link(context, "山谷日出")
@@ -25,6 +26,7 @@ class ReadingWidget : DuskLinkWidget() {
 class ReadingReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget = ReadingWidget()
 }
+// endregion snippet:media-widget
 
 internal fun mediaIntent(context: Context, page: String) = Intent(context, MediaActivity::class.java)
     .setAction(Intent.ACTION_VIEW).putExtra("page", page)

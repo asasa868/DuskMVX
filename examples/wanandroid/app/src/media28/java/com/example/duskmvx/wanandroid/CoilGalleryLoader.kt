@@ -18,6 +18,7 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lzq.dusk.media.image.DuskImageLoader
 
+// region snippet:media-coil
 internal fun coilGalleryLoader(context: Context): DuskImageLoader {
     val app = context.applicationContext
     val loader = SingletonImageLoader.get(app)
@@ -35,3 +36,4 @@ internal fun coilGalleryLoader(context: Context): DuskImageLoader {
         }
     }
 }
+// endregion snippet:media-coil
