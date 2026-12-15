@@ -18,6 +18,7 @@ import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -39,6 +40,21 @@ class DuskNotificationsTest {
         val picture = DuskNotifications.picture("阅读", "插图", icon, image).build()
         assertEquals(Notification.BigPictureStyle::class.java.name, picture.extras.getString(Notification.EXTRA_TEMPLATE))
         assertEquals(DuskNotificationChannels.defaults.getValue(DuskDefaultChannel.MEDIA).id, picture.channelId)
+    }
+
+    @Test fun postingRequiresPermissionAndAnEnabledChannel() {
+        val notice = DuskNotifications.text("阅读", "通知权限", icon).build()
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        val manager = app.getSystemService(NotificationManager::class.java)
+        shadowOf(app).denyPermissions(permission)
+        assertFalse(DuskNotifications.post(28, notice))
+        assertTrue(manager.activeNotifications.isEmpty())
+
+        shadowOf(app).grantPermissions(permission)
+        assertTrue(DuskNotifications.post(28, notice))
+        assertEquals(28, manager.activeNotifications.single().id)
+        DuskNotificationChannels.delete(notice.channelId)
+        assertFalse(DuskNotifications.post(29, notice))
     }
 
     @Test fun progressAndSuppression() {

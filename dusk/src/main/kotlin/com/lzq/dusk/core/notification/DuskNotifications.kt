@@ -16,6 +16,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.annotation.RequiresPermission
 import com.lzq.dusk.core.di.DuskContainer
 
 /** 只负责格式和渠道，不隐式申请权限。 */
@@ -49,7 +50,8 @@ object DuskNotifications {
             .setProgress(total ?: 0, current, total == null).setOnlyAlertOnce(true).setOngoing(current != total)
     }
 
-    /** 返回系统是否接受提交。用户关闭应用、渠道或分组时不发送。 */
+    /** 仅在安卓十三及以上需要通知权限。未获授权、应用或渠道被停用时返回假。 */
+    @RequiresPermission(value = Manifest.permission.POST_NOTIFICATIONS, conditional = true)
     fun post(id: Int, notification: Notification): Boolean {
         val context = app
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
