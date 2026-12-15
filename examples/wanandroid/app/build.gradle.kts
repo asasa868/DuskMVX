@@ -11,7 +11,11 @@ plugins {
 val mediaCandidate = providers.gradleProperty("duskPublicCoordinate").orNull.isNullOrBlank()
 android {
     if (mediaCandidate) {
-        sourceSets.named("main") { kotlin.directories += "src/media28/java" }
+        sourceSets.named("debug") {
+            kotlin.directories += "src/media28/java"
+            res.directories += "src/media28/res"
+            manifest.srcFile("src/media28/AndroidManifest.xml")
+        }
         sourceSets.named("androidTest") { kotlin.directories += "src/media28AndroidTest/java" }
     }
     namespace = "com.example.duskmvx.wanandroid"

@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/test_network_security">
+        <activity android:name=".DesignReviewActivity" android:exported="true" />
+        <activity android:name=".MediaActivity" android:label="@string/media_label" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/reading_shortcuts" />
+        </activity>
+        <receiver android:name=".ReadingReceiver" android:exported="false" android:label="@string/media_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/reading_widget" />
+        </receiver>
+    </application>
+</manifest>

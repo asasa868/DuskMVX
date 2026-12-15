@@ -1,0 +1,10 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="reading_scan" android:shortcutShortLabel="@string/scan_label"
+        android:icon="@android:drawable/ic_menu_camera">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.duskmvx.wanandroid"
+            android:targetClass="com.example.duskmvx.wanandroid.MediaActivity">
+            <extra android:name="page" android:value="scan" />
+        </intent>
+    </shortcut>
+</shortcuts>
