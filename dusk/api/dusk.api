@@ -1536,6 +1536,8 @@ public final class com/lzq/dusk/core/system/LocalNetworkPermission {
 	public static synthetic fun isGranted$default (Lcom/lzq/dusk/core/system/LocalNetworkPermission;Landroid/content/Context;IILjava/lang/Object;)Z
 	public final fun isRequired (I)Z
 	public static synthetic fun isRequired$default (Lcom/lzq/dusk/core/system/LocalNetworkPermission;IILjava/lang/Object;)Z
+	public final fun shouldRequest (Landroid/content/Context;I)Z
+	public static synthetic fun shouldRequest$default (Lcom/lzq/dusk/core/system/LocalNetworkPermission;Landroid/content/Context;IILjava/lang/Object;)Z
 }
 
 public abstract interface class com/lzq/dusk/core/system/NetworkMonitor {

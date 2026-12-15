@@ -69,6 +69,25 @@ class PermissionToolsTest {
     }
 
     @Test
+    fun localNetworkRequestDependsOnBothHostAndPlatform() {
+        val host = object : android.content.ContextWrapper(context) {
+            val info = android.content.pm.ApplicationInfo(context.applicationInfo)
+            var granted = false
+            override fun getApplicationInfo() = info
+            override fun checkPermission(permission: String, pid: Int, uid: Int): Int =
+                if (granted) android.content.pm.PackageManager.PERMISSION_GRANTED
+                else android.content.pm.PackageManager.PERMISSION_DENIED
+        }
+        host.info.targetSdkVersion = 36
+        assertFalse(LocalNetworkPermission.shouldRequest(host, 37))
+        host.info.targetSdkVersion = 37
+        assertFalse(LocalNetworkPermission.shouldRequest(host, 36))
+        assertTrue(LocalNetworkPermission.shouldRequest(host, 37))
+        host.granted = true
+        assertFalse(LocalNetworkPermission.shouldRequest(host, 37))
+    }
+
+    @Test
     fun localNetworkPermissionUsesApi37Boundary() {
         assertFalse(LocalNetworkPermission.isRequired(36))
         assertTrue(LocalNetworkPermission.isRequired(LocalNetworkPermission.REQUIRED_SDK))

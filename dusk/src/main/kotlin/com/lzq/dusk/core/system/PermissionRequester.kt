@@ -150,8 +150,8 @@ object PermissionSettings {
 /**
  * Android 17 局域网访问权限适配。
  *
- * API 37 起访问局域网需要 `ACCESS_LOCAL_NETWORK`；更低版本系统没有该权限概念，
- * 一律视为已授权，宿主无需写版本分支。
+ * 直接访问局域网时，系统与宿主目标版本均达到 37 才需要运行时申请。
+ * 旧目标版本由系统根据联网权限隐式授权。使用系统设备选择器时无需申请广泛访问权限。
  */
 object LocalNetworkPermission {
     /** 局域网访问权限名。 */
@@ -160,10 +160,14 @@ object LocalNetworkPermission {
     /** 引入该权限的 API 等级。 */
     const val REQUIRED_SDK: Int = 37
 
-    /** 判断当前系统是否需要该权限。 */
+    /** 仅判断系统版本是否达到权限引入门槛。决定是否发起申请请用 [shouldRequest]。 */
     fun isRequired(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= REQUIRED_SDK
 
-    /** 判断当前是否已获得局域网访问权限，低版本自动放行。 */
+    /** 宿主已在清单声明权限且需要直接访问局域网时，判断是否还需申请。拒绝后由宿主决定重试时机。 */
+    fun shouldRequest(context: Context, sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
+        isRequired(sdkInt) && context.applicationInfo.targetSdkVersion >= REQUIRED_SDK && !isGranted(context, sdkInt)
+
+    /** 查询系统的实际授权结果，包含旧目标版本的隐式授权。低于 37 时无需此权限。 */
     fun isGranted(context: Context, sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
         if (!isRequired(sdkInt)) {
             true
