@@ -333,6 +333,15 @@ class ForwardingTest(unittest.TestCase):
                 self.assertEqual(0, self.invoke(["help"]))
                 self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
 
+    def test_consumer_2_6_report_paths_are_returned(self):
+        for path in ("scripts/fixtures/consumer-2.6/build/reports/result.txt",
+                     "scripts/fixtures/consumer-2.6/build/test-results/result.xml",
+                     "scripts/fixtures/consumer-2.6/build/outputs/androidTest-results/connected/debug/test.xml"):
+            with self.subTest(path=path):
+                self.archive_member = path
+                self.assertEqual(0, self.invoke(["help"]))
+                self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
+
     def test_ui_sources_outside_report_allowlist_are_rejected(self):
         self.archive_member = "dusk-ui/src/main/kotlin/com/lzq/dusk/ui/DuskUi.kt"
         with self.assertRaises(ValueError):
