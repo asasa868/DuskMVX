@@ -59,6 +59,7 @@ jobs:
           modes = {'light', 'dark', 'rtl', 'large'}
           scenes = {'player', 'gallery', 'controls', 'pickers', 'media', 'list', 'detail', 'form', 'settings', 'search', 'login', 'about',
                     'account', 'inbox', 'favorites', 'history', 'lookup', 'preferences', 'profile', 'agreement', 'feedback'}
+          scenes.add('adaptive')
           expected = {f'{scene}-{mode}.png' for scene in scenes for mode in modes}
           baselines = {p.name for p in (module / 'src/test/screenshots').glob('*.png')}
           output = suite.findtext('system-out') or ''

@@ -731,6 +731,7 @@ public final class com/lzq/dusk/ui/page/DuskFormPageScaffoldKt {
 }
 
 public final class com/lzq/dusk/ui/page/DuskListPageScaffoldKt {
+	public static final fun DuskListDetailPageScaffold (Ljava/lang/String;ZLandroidx/compose/ui/Modifier;Lcom/lzq/dusk/compose/adaptive/DuskWindow;Lcom/lzq/dusk/compose/page/DuskPageState;ZLkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
 	public static final fun DuskListPageScaffold (Ljava/lang/String;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lcom/lzq/dusk/compose/page/DuskPageState;ZLkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
 }
 

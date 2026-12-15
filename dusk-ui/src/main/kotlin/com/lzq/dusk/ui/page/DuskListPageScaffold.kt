@@ -16,11 +16,38 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.lzq.dusk.compose.adaptive.DuskListDetailScaffold
+import com.lzq.dusk.compose.adaptive.DuskWindow
+import com.lzq.dusk.compose.adaptive.currentDuskWindow
 import com.lzq.dusk.compose.page.DuskPageState
 import com.lzq.dusk.compose.page.DuskPageStateHost
 import com.lzq.dusk.ui.component.scaffold.DuskPullRefresh
 import com.lzq.dusk.ui.component.scaffold.DuskTopAppBar
 import com.lzq.dusk.ui.icon.DuskIcons
+
+/** 列表沿用原模板的状态和下拉刷新，详情独立承载标题、返回与滚动状态。 */
+@Composable
+fun DuskListDetailPageScaffold(
+    title: String,
+    showDetail: Boolean,
+    modifier: Modifier = Modifier,
+    window: DuskWindow = currentDuskWindow(),
+    state: DuskPageState = DuskPageState.Content,
+    isRefreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
+    emptyText: String? = null,
+    errorText: String? = null,
+    retryText: String? = null,
+    list: @Composable () -> Unit,
+    detail: @Composable () -> Unit,
+) {
+    DuskListDetailScaffold(showDetail, modifier, window, list = {
+        DuskListPageScaffold(
+            title = title, state = state, isRefreshing = isRefreshing, onRefresh = onRefresh,
+            emptyText = emptyText, errorText = errorText, retryText = retryText, content = list,
+        )
+    }, detail = detail)
+}
 
 /**
  * 列表页面模板。
