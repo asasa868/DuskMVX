@@ -2,7 +2,7 @@
 
 > 版本兼容与演进规则见[版本演进策略](versioning-strategy.md)。
 
-DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.6.0` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
+DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.7.0` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
 
 | 写法 | 坐标 | 实际内容 |
 |---|---|---|
@@ -119,13 +119,17 @@ python3 scripts/release_gate.py jitpack \
 外部消费夹具可用 `-PduskRepository=https://jitpack.io` 指向公开渠道复验同一双坐标：
 
 ```bash
-bash gradlew --project-dir scripts/fixtures/consumer-2.5 -PduskVersion="$release_version" \
-  -PduskRepository=https://jitpack.io \
-  testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
-  verifyConsumerProguard verifyR8Trimming
+bash gradlew -p scripts/fixtures/consumer-2.4 -PduskVersion="$release_version" \
+  -PduskRepository=https://jitpack.io testDebugUnitTest assembleDebug
+for aggregate in true false; do
+  bash gradlew -p scripts/fixtures/consumer-2.6 -PduskVersion="$release_version" \
+    -PduskRepository=https://jitpack.io -PduskAggregate="$aggregate" \
+    testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate \
+    reportPomDependencies verifyConsumerProguard verifyR8Trimming
+done
 ```
 
-再加上 `-PduskAggregate=true` 复验仓库级入口。分别对照两个模块公开 AAR、源码包与候选的 SHA-256，确认 POM 依赖、缺失的 `.module` 与无 KSP 分类器符合渠道约定，再更新文档与示例。各渠道独立验收：JitPack 可用不等于 Maven Central 已完成。
+分别对照两个模块公开 AAR、源码包与候选的 SHA-256，确认 POM 依赖、缺失的 `.module` 与无 KSP 分类器符合渠道约定，再更新文档与示例。各渠道独立验收：JitPack 可用不等于 Maven Central 已完成。
 
 ## 四、Maven Central（配置目标，未核验）
 
@@ -239,6 +243,21 @@ python3 scripts/release_gate.py central \
 发布后 `release_gate.py jitpack` 通过，两个 AAR 与两个源码包均与发布附件逐字节一致。聚合入口 `com.github.asasa868:DuskMVX:2.6.0` 直接依赖同版双模块，配套 JAR 仅含清单，大小 265 字节。UI 以 `compile` 范围依赖同版主库。映射主库坐标并按字段核对排除项后，两个 POM 的 51 和 6 项依赖均与发布附件相符。两个模块的 `.module` 与 `-ksp.jar` 均返回 HTTP 404。
 
 [升级演练](../scripts/fixtures/consumer-2.6/verify.sh) 使用公开 JitPack 仓库通过 2.4 旧宿主与 2.5 聚合、双模块两种接入方式的验证。暮光阅读默认使用公开聚合入口，联调与回退见[升级指南](dusk-2.6-upgrade-from-2.5.zh-CN.md)。
+
+### 2.7.0 — 2026-12-15
+
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.7.0) 于 2026-12-15T06:13:44Z 完成。标签 `2.7.0` 指向 `165c8c3076438676c25547ed69475f07e5c5f97f`。[首次候选](https://github.com/asasa868/DuskMVX/actions/runs/49455637032) 的设备测试误用了 2.6.0 公开归档。改为联调当前提交源码后，前两次运行遇到设备测试超时，第三次下载依赖时遇到限流。[第四次运行](https://github.com/asasa868/DuskMVX/actions/runs/49462125851/attempts/4) 通过 Android 17 的 106 项设备回归和 2 项启动基准，零跳过。人工审批后发布成功，8 个附件均与候选文件逐字节一致。
+
+| JitPack 模块 | 文件 | 字节数 | SHA-256 |
+| --- | --- | ---: | --- |
+| `com.github.asasa868.DuskMVX:dusk:2.7.0` | `dusk-2.7.0.aar` | 1500980 | `748380a001959b16e3977cae475babf6427b36f67324b0947321ceafcfb7ff2c` |
+| `com.github.asasa868.DuskMVX:dusk:2.7.0` | `dusk-2.7.0-sources.jar` | 362965 | `71be3e71693c703df3e309b02752bed91b99c0b73f9d8a61132203d09eaa9e82` |
+| `com.github.asasa868.DuskMVX:ui:2.7.0` | `ui-2.7.0.aar` | 514496 | `7776a8e51f5b9ceb379f8f4ac096f36b9c16c40afd22f8234d85ebdb1a1dfa9e` |
+| `com.github.asasa868.DuskMVX:ui:2.7.0` | `ui-2.7.0-sources.jar` | 79735 | `a99cacc2a1255d2c3f9d9c1be20eb5117573f19f47e4b6b1b01f1350dfa579f8` |
+
+发布后 `release_gate.py jitpack` 通过。两个 AAR 和两个源码包均与发布附件逐字节一致。聚合入口 `com.github.asasa868:DuskMVX:2.7.0` 直接引入同版双模块，配套 JAR 仅含清单，共 265 字节。界面库以 `compile` 范围依赖同版主库。映射主库坐标后，主库与界面库 POM 的 51 项和 5 项直接依赖、各自的依赖管理项及排除项均与发布附件相符。两库的 `.module` 和 `-ksp.jar` 均返回 HTTP 404。
+
+[2.6 宿主](../scripts/fixtures/consumer-2.6) 使用公开聚合入口和双模块坐标各通过 19 项测试，包含 3 项 2.6 升级用例。两种接入方式的调试与发布构建、依赖树、消费者混淆规则及 R8 裁剪均通过，实际解析的双库摘要与上表一致。2.4 旧宿主保持源码和依赖写法不变，14 项单测与调试构建通过。暮光阅读默认使用同版聚合入口，详见[升级指南](dusk-2.7-upgrade-from-2.6.zh-CN.md)。
 
 ### 2.0.0-rc01 — 2026-12-11
 

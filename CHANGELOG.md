@@ -1,6 +1,13 @@
 # Changelog
 
-当前公开版本为 [2.6.0](https://github.com/asasa868/DuskMVX/releases/tag/2.6.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+当前公开版本为 [2.7.0](https://github.com/asasa868/DuskMVX/releases/tag/2.7.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+
+## 2.7.0 — 2026-12-15
+
+- 界面库新增可独立接入的[业务模块](docs/dusk-2.7-modules.zh-CN.md)，涵盖账号、消息、收藏、历史、搜索和设置等页面。[晨读模板](docs/dusk-2.7-starter.zh-CN.md)演示登录、离线阅读和整页替换。
+- 调试源码支持性能面板、灰度分流复现与脱敏诊断包。详见[问题定位](docs/dusk-2.7-operations.zh-CN.md)和[运行依赖与权限复核](docs/dusk-2.7-compliance.zh-CN.md)。
+- [从 2.6 升级](docs/dusk-2.7-upgrade-from-2.6.zh-CN.md)可保留原页面和依赖入口。聚合坐标为 `com.github.asasa868:DuskMVX:2.7.0`，单独引入模块时统一使用 `2.7.0`。
+- 标签指向 `165c8c3`。106 项设备回归全部通过。两库的公开 AAR 和源码包均与发布附件逐字节一致，旧宿主复验和摘要见[渠道记录](docs/release.md#270--2026-12-15)。
 
 ## 2.6.0 — 2026-12-14
 

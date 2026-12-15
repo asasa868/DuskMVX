@@ -10,7 +10,7 @@
 
 # 运行依赖与权限复核
 
-从 2.7 起，每次改版本、依赖、权限或插件都要更新[清单](dusk-2.7-compliance.json)。`modules` 按双库列出 Release 运行依赖的 SDK 坐标和实际版本，`licenses` 来自 POM 或其父级，`permissions` 按 AAR 记录权限来源，`advisories` 记录 OSV 的 Maven 版本匹配结果。命中时输出公告编号和已知别名（含 CVE），阻止写入或放行。空结果只代表查询时没有命中。
+[2.7.0 正式版](release.md#270--2026-12-15) 的依赖与权限以本版清单为准。从 2.7 起，每次改版本、依赖、权限或插件都要更新[清单](dusk-2.7-compliance.json)。`modules` 按双库列出 Release 运行依赖的 SDK 坐标和实际版本，`licenses` 来自 POM 或其父级，`permissions` 按 AAR 记录权限来源，`advisories` 记录 OSV 的 Maven 版本匹配结果。命中时输出公告编号和已知别名（含 CVE），阻止写入或放行。空结果只代表查询时没有命中。
 
 ## 每版核对
 

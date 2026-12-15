@@ -55,4 +55,4 @@ compose.setContent { Starter(app, mapOf(Page.ACCOUNT to custom)) }
 
 ## 复制到独立目录
 
-等包含这些模块的版本在 JitPack 可用后，复制模板目录及仓库根目录的 `gradle/wrapper`、`gradlew.local` 和 `gradlew.bat`，将 `gradlew.local` 更名为 `gradlew`。在模板的 `gradle.properties` 设置 `duskVersion` 为已发布的 2.7 系列版本即可关闭复合构建。当前开发源码可直接在仓库中联调。复制后请更改应用标识、命名空间、包名和清单，按项目需要配置发布签名。
+使用 [2.7.0 正式版](release.md#270--2026-12-15) 独立构建时，复制模板目录及仓库根目录的 `gradle/wrapper`、`gradlew.local` 和 `gradlew.bat`，将 `gradlew.local` 更名为 `gradlew`。在模板的 `gradle.properties` 写入 `duskVersion=2.7.0` 即可从 JitPack 解析同版主库和界面库。留空可在仓库中联调源码。复制后请更改应用标识、命名空间、包名和清单，按项目需要配置发布签名。
