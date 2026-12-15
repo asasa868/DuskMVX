@@ -118,6 +118,10 @@ jobs:
         run: |
           bash gradlew -p examples/${{ matrix.consumer }} :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
 
+      - name: 编译仓库内媒体配方及设备用例
+        run: |
+          bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin --no-daemon --stacktrace
+
   starter:
     runs-on: ubuntu-latest
     steps:
