@@ -9,8 +9,12 @@
  */
 package com.lzq.dusk.compose.adaptive
 
+import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
@@ -24,7 +28,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.*
-import com.lzq.dusk.compose.activity.DuskWindowWidthClass
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -102,6 +105,33 @@ class DuskAdaptiveTest {
         assertNull(command(KeyEvent.KEYCODE_ENTER, repeat = 1))
         assertNull(command(KeyEvent.KEYCODE_ENTER, KeyEvent.META_ALT_ON))
         assertNull(duskCommand(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)))
+    }
+
+    @Test fun stylusEventsReachObserverWithoutReplacingClick() {
+        val observed = mutableListOf<PointerType>()
+        var clicks = 0
+        compose.setContent {
+            Box(Modifier.fillMaxSize().duskInput({ type, _ -> observed.add(type) }) { false }
+                .clickable { clicks++ })
+        }
+        compose.runOnIdle {
+            val pen = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
+            val point = MotionEvent.PointerCoords().apply { x = 180f; y = 180f; pressure = 0.6f }
+            val now = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(now, SystemClock.uptimeMillis(), action, 1, arrayOf(pen), arrayOf(point),
+                    0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
+                try {
+                    compose.activity.dispatchTouchEvent(event)
+                } finally {
+                    event.recycle()
+                }
+            }
+        }
+        compose.runOnIdle {
+            assertTrue(observed.contains(PointerType.Stylus))
+            assertEquals(1, clicks)
+        }
     }
 
     @OptIn(ExperimentalTestApi::class)
