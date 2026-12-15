@@ -243,6 +243,11 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
+| [2.7 业务模块接入与替换](docs/dusk-2.7-modules.zh-CN.md) | 账号、消息、收藏、历史、搜索与设置页面的接入和替换 |
+| [2.7 晨读模板](docs/dusk-2.7-starter.zh-CN.md) | 从登录到离线阅读的启动模板与整页替换 |
+| [2.7 线上问题定位与诊断](docs/dusk-2.7-operations.zh-CN.md) | 性能面板、灰度分流、脱敏诊断包与定位配方 |
+| [2.7 运行依赖与权限复核](docs/dusk-2.7-compliance.zh-CN.md) | 每版维护依赖公告、许可证与权限清单 |
+| [2.6 → 2.7 升级指南](docs/dusk-2.7-upgrade-from-2.6.zh-CN.md) | 保留原页面与依赖入口、核对版本与回退 |
 | [2.6 可靠性与启动预算](docs/dusk-2.6-reliability.zh-CN.md) | 崩溃恢复、主线程告警与冷启动基准 |
 | [2.6 进阶界面组件](docs/dusk-2.6-ui.zh-CN.md) | 表单校验、品牌主题、无障碍与截图回归 |
 | [2.5 → 2.6 升级指南](docs/dusk-2.6-upgrade-from-2.5.zh-CN.md) | 保留原依赖入口、验证升级与回退 |
