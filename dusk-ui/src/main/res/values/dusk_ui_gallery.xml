@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    @projectName com.lzq.dusk.ui.component.media
+    @author Lzq
+    @date : Created by Lzq on 2026/12/15 16:39
+    @version 2.8.0
+    @description: 画廊操作与读屏文案
+    图片内容描述由宿主提供，通用操作随系统语言切换。
+-->
+<resources>
+    <string name="dusk_ui_gallery_empty">暂无图片</string>
+    <string name="dusk_ui_gallery_loading">正在加载图片</string>
+    <string name="dusk_ui_gallery_failed">图片加载失败</string>
+    <string name="dusk_ui_gallery_retry">重试</string>
+    <string name="dusk_ui_gallery_prev">上一张</string>
+    <string name="dusk_ui_gallery_next">下一张</string>
+    <string name="dusk_ui_gallery_page">第 %1$d 张，共 %2$d 张</string>
+    <string name="dusk_ui_gallery_scale">缩放 %1$d%%</string>
+    <string name="dusk_ui_gallery_zoom">放大</string>
+    <string name="dusk_ui_gallery_reset">还原</string>
+    <string name="dusk_ui_gallery_left">向左移动图片</string>
+    <string name="dusk_ui_gallery_right">向右移动图片</string>
+    <string name="dusk_ui_gallery_up">向上移动图片</string>
+    <string name="dusk_ui_gallery_down">向下移动图片</string>
+    <string name="dusk_ui_gallery_save">保存</string>
+    <string name="dusk_ui_gallery_share">分享</string>
+    <string name="dusk_ui_gallery_saved">图片已保存到相册</string>
+    <string name="dusk_ui_gallery_private_saved">已保存到应用专属图片目录</string>
+    <string name="dusk_ui_gallery_save_failed">保存失败，请重试</string>
+    <string name="dusk_ui_gallery_share_failed">分享失败，请重试</string>
+</resources>

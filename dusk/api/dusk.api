@@ -798,6 +798,10 @@ public final class com/lzq/dusk/core/di/DuskDI$Companion {
 	public final fun scopeKeyOf (Landroidx/lifecycle/LifecycleOwner;)Ljava/lang/String;
 }
 
+public abstract interface class com/lzq/dusk/core/image/DuskImageSource {
+	public abstract fun read (Ljava/lang/String;IILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/lzq/dusk/core/notification/DuskChannelOutcome : java/lang/Enum {
 	public static final field CREATED Lcom/lzq/dusk/core/notification/DuskChannelOutcome;
 	public static final field EXISTS Lcom/lzq/dusk/core/notification/DuskChannelOutcome;
@@ -1990,8 +1994,13 @@ public final class com/lzq/dusk/media/image/DuskImageFormat : java/lang/Enum {
 	public static fun values ()[Lcom/lzq/dusk/media/image/DuskImageFormat;
 }
 
-public abstract interface class com/lzq/dusk/media/image/DuskImageLoader {
+public abstract interface class com/lzq/dusk/media/image/DuskImageLoader : com/lzq/dusk/core/image/DuskImageSource {
 	public abstract fun load (Lcom/lzq/dusk/media/image/DuskImageRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun read (Ljava/lang/String;IILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/lzq/dusk/media/image/DuskImageLoader$DefaultImpls {
+	public static fun read (Lcom/lzq/dusk/media/image/DuskImageLoader;Ljava/lang/String;IILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/lzq/dusk/media/image/DuskImageLoaderKt {

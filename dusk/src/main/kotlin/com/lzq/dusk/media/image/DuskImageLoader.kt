@@ -10,6 +10,7 @@
 package com.lzq.dusk.media.image
 
 import android.graphics.Bitmap
+import com.lzq.dusk.core.image.DuskImageSource
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -27,7 +28,10 @@ data class DuskImageRequest(
 }
 
 /** 支持在主线程调用，具体实现负责切换解码线程并透传取消和加载失败。 */
-fun interface DuskImageLoader {
+fun interface DuskImageLoader : DuskImageSource {
+    override suspend fun read(source: String, width: Int, height: Int, cacheKey: String): Bitmap =
+        load(DuskImageRequest(source, width, height, cacheKey))
+
     suspend fun load(request: DuskImageRequest): Bitmap
 }
 

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    @projectName com.lzq.dusk.ui.component.media
+    @author Lzq
+    @date : Created by Lzq on 2026/12/15 16:39
+    @version 2.8.0
+    @description: 画廊操作与读屏文案
+    图片内容描述由宿主提供，通用操作随系统语言切换。
+-->
+<resources>
+    <string name="dusk_ui_gallery_empty">No images</string>
+    <string name="dusk_ui_gallery_loading">Loading image</string>
+    <string name="dusk_ui_gallery_failed">Could not load image</string>
+    <string name="dusk_ui_gallery_retry">Retry</string>
+    <string name="dusk_ui_gallery_prev">Previous image</string>
+    <string name="dusk_ui_gallery_next">Next image</string>
+    <string name="dusk_ui_gallery_page">Image %1$d of %2$d</string>
+    <string name="dusk_ui_gallery_scale">Zoom %1$d%%</string>
+    <string name="dusk_ui_gallery_zoom">Zoom in</string>
+    <string name="dusk_ui_gallery_reset">Reset zoom</string>
+    <string name="dusk_ui_gallery_left">Move image left</string>
+    <string name="dusk_ui_gallery_right">Move image right</string>
+    <string name="dusk_ui_gallery_up">Move image up</string>
+    <string name="dusk_ui_gallery_down">Move image down</string>
+    <string name="dusk_ui_gallery_save">Save</string>
+    <string name="dusk_ui_gallery_share">Share</string>
+    <string name="dusk_ui_gallery_saved">Saved to Pictures</string>
+    <string name="dusk_ui_gallery_private_saved">Saved to app pictures folder</string>
+    <string name="dusk_ui_gallery_save_failed">Could not save image. Try again.</string>
+    <string name="dusk_ui_gallery_share_failed">Could not share image. Try again.</string>
+</resources>
