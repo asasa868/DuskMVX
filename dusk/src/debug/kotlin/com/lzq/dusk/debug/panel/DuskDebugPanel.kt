@@ -45,7 +45,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lzq.dusk.core.share.DuskShare
 import com.lzq.dusk.debug.DuskDebug
 import com.lzq.dusk.debug.plugin.DebugRuntime
-import java.io.File
+import androidx.compose.runtime.rememberCoroutineScope
+import com.lzq.dusk.debug.export.DiagnosticBundle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** 默认每半秒采样，防止展示触发的新帧反过来推动面板持续重绘。 */
 @Composable
@@ -56,7 +59,7 @@ fun DuskPerformancePanel(
     },
 ) {
     if (!DuskDebug.enabled) return
-    val sample by produceState(DebugPerformance.state.value) {
+    val sample by produceState(PerformanceSample()) {
         while (true) {
             val startup = DuskDebug.initializationSnapshot()?.takeIf { it.isInitialized }?.plugins?.values
                 ?.filter { it.stage == InitStage.STARTUP }?.sumOf { it.durationMs }
@@ -71,6 +74,7 @@ fun DuskPerformancePanel(
 @Composable
 fun DuskDebugPanel(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val records by DuskDebug.records().collectAsStateWithLifecycle()
     var revision by remember { mutableIntStateOf(0) }
     var exportStatus by remember { mutableStateOf<String?>(null) }
@@ -109,15 +113,19 @@ fun DuskDebugPanel(modifier: Modifier = Modifier) {
             ) { Text("清空记录") }
             Button(
                 onClick = {
-                    exportStatus = runCatching {
-                        val directory = DuskShare.cacheDirectory(context).apply { mkdirs() }
-                        val file = File(directory, "dusk-debug-${System.currentTimeMillis()}.txt")
-                        file.writeText(DuskDebug.exportDiagnostics())
-                        val intent = DuskShare.intent(context, listOf(file), "text/plain", "导出调试诊断")
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.startActivity(intent)
-                        "已生成：${file.name}"
-                    }.getOrElse { "导出失败：${it.message}" }
+                    scope.launch {
+                        exportStatus = try {
+                            val file = DiagnosticBundle.shared.export(context)
+                            val intent = DuskShare.intent(context, listOf(file), "application/zip", "导出调试诊断")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(intent)
+                            "已生成：" + file.name
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            "导出失败，请检查可用空间与分享应用"
+                        }
+                    }
                 },
                 modifier = Modifier.testTag("debug-export"),
             ) { Text("导出诊断") }
