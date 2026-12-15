@@ -95,6 +95,8 @@ kotlin {
 }
 
 dependencies {
+    // 显式声明安全版本，使只消费普通发布描述文件的宿主也能解析到修复版。
+    implementation("com.google.guava:guava:33.7.2-android")
     api(libs.kotlin.coroutines.core) // 出现在公开 API 签名中，必须对消费端可见
     api(libs.kotlinx.coroutines.android) // 出现在公开 API 签名中，必须对消费端可见
     api(libs.kotlinx.serialization.core) // 出现在公开 API 签名中，必须对消费端可见
@@ -342,6 +344,10 @@ abstract class DuskAbiExtract : DefaultTask() {
                 val entries = jar.entries()
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
+                    check(listOf("debug/export/", "debug/flags/", "telemetry/jank/DebugPerformance",
+                        "telemetry/jank/PerformanceSample").none { entry.name.startsWith("com/lzq/dusk/" + it) }) {
+                        "发布制品包含调试实现：" + entry.name
+                    }
                     if (!entry.isDirectory) jar.getInputStream(entry).use { it.readBytes() }
                     if (!entry.isDirectory && entry.name.endsWith(".class") && !entry.name.startsWith("META-INF/")) classes++
                 }

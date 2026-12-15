@@ -1,0 +1,64 @@
+/**
+ * @projectName DuskMVX
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/15 08:08
+ * @version 2.7.0
+ * @description: 采集双制品运行依赖与权限
+ *
+ * 仅手动或流水线显式加载，不改变消费端构建。
+ */
+import groovy.json.JsonOutput
+import groovy.xml.XmlSlurper
+import org.gradle.maven.MavenModule
+import org.gradle.maven.MavenPomArtifact
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import java.util.zip.ZipFile
+
+gradle.projectsEvaluated {
+    if (gradle.parent != null) return
+    [':dusk', ':dusk-ui'].each { path ->
+        def target = gradle.rootProject.project(path)
+        target.tasks.register('complianceInputs') {
+            dependsOn 'assembleRelease'
+            doLast {
+                def config = target.configurations.releaseRuntimeClasspath
+                def ids = config.incoming.resolutionResult.allComponents*.id.findAll {
+                    it instanceof ModuleComponentIdentifier
+                }
+                def query = target.dependencies.createArtifactResolutionQuery()
+                    .forComponents(ids).withArtifacts(MavenModule, MavenPomArtifact).execute()
+                def metadata = [:]
+                query.resolvedComponents.each { result ->
+                    def pom = result.getArtifacts(MavenPomArtifact).first().file
+                    def model = new XmlSlurper().parse(pom)
+                    metadata[result.id.displayName] = model.licenses.license.collect {
+                        it.name.text().trim() ?: it.url.text().trim()
+                    }.unique().sort()
+                }
+                assert metadata.size() == ids.size()
+                def permissions = [:]
+                def inspect = { name, file ->
+                    new ZipFile(file).withCloseable { zip ->
+                        def manifest = new XmlSlurper(false, false).parse(zip.getInputStream(zip.getEntry('AndroidManifest.xml')))
+                        def names = manifest.children().findAll { it.name().startsWith('uses-permission') }.collect {
+                            it.attributes()['android:name']
+                        }.unique().sort()
+                        if (names) permissions[name] = names
+                    }
+                }
+                config.incoming.artifactView {
+                    componentFilter { it instanceof ModuleComponentIdentifier }
+                }.artifacts.artifacts.each { item ->
+                    if (item.id.componentIdentifier instanceof ModuleComponentIdentifier && item.file.name.endsWith('.aar')) {
+                        inspect(item.id.componentIdentifier.displayName, item.file)
+                    }
+                }
+                def build = target.layout.buildDirectory.get().asFile
+                inspect(path, new File(build, "outputs/aar/${target.name}-release.aar"))
+                def out = new File(build, 'reports/compliance.json')
+                out.parentFile.mkdirs()
+                out.setText(JsonOutput.toJson([licenses: metadata, permissions: permissions]), 'UTF-8')
+            }
+        }
+    }
+}

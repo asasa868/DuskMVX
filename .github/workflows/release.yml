@@ -45,6 +45,10 @@ jobs:
             :dusk:verifyPackageBoundaries :dusk:duskApiCheck \
             :dusk-ui:testDebugUnitTest :dusk-ui:lintDebug :dusk-ui:assembleRelease \
             :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck :buildSrc:test --stacktrace
+      - name: 复核发布依赖、许可证、公告及权限清单
+        run: |
+          bash gradlew -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs --no-daemon --stacktrace
+          python3 scripts/compliance.py
       - name: 暮光阅读示例 Debug、R8 与单测
         run: |
           set -euo pipefail
