@@ -15,10 +15,10 @@
 | 阶段 | 状态 | 提交 / 验证 |
 |---|---|---|
 | E1 契约 | 完成 | 计划文件存在，参考研究存在 |
-| 一：基础与样板 | 已实现，验收中 | 主题/材质首轮 Windows 编译通过；完整基础测试待结果 |
+| 一：基础与样板 | 已实现，验收中 | Windows界面库106项测试、Lint、Release、接口与包边界通过；视觉严格复验待执行 |
 | 二：组件模板模块 | 部分集成 | 展示反馈组已集成；输入导航组仍处理中 |
-| 三：阅读示例 | 已集成并打包，设备验收待执行 | 示例及设备APK生成；core单测119项通过；7个新增设备用例未运行 |
-| 四：全量验收 | 待实施 | — |
+| 三：阅读示例 | 已集成，设备验收中 | core单测119项通过；API37新增布局7/7，导航宽度修正已复验；宽屏阅读等待超时待定位 |
+| 四：全量验收 | 进行中 | 主库700通过/7平台跳过、buildSrc14通过；UI106通过；Linux、设备兼容性与性能未收口 |
 
 ## 阶段一实现
 
@@ -74,3 +74,25 @@ Windows 首轮 :dusk-ui:compileDebugKotlin 通过，证据 build/wbuild/20261216
 ## 19:16 阅读示例打包检查点
 
 展示反馈与主题修正已提交642522a。示例快照20261216-191139-d6dcf63c在Windows构建成功，149项任务执行，耗时3分54秒；core单测119项全部通过，0失败、0错误、0跳过。`:app:assembleDebug`和`:app:assembleDebugAndroidTest`均成功，应用与测试APK实际回传至同名证据目录。此快照覆盖当前全部示例改动和底部弹层修正，但不包含尚未交付的输入导航。7项布局设备用例仍未运行，视觉与性能验收未完成。
+
+## 19:32 后台完整结果核对
+
+已读取后台会话85557的真实结束输出并核对持久日志：Windows快照20261216-192419-507a2143成功，91项任务执行、耗时4分55秒，2026-12-16T11:29:21.1408348Z结束，构建和报告传输均退出0。主库707项测试中700项通过、7项跳过、0失败、0错误；7项为既有FileProvider测试的POSIX平台假设，分别来自DuskShareTest 5项及DuskUpdateFileProviderTest 2项，Windows成功不等于Linux零跳过门禁通过。buildSrc 14项测试全部通过。主库Lint为0错误、24警告、4提示；assembleRelease、verifyPackageBoundaries、duskApiCheck均通过。当前源码与此快照逐文件SHA256核对，只有开发状态文档有差异，无源码漂移。
+
+没有重放已完成构建、提交或设备动作。输入导航任务仍working、未交付，不读取其半成品覆盖父工作树。19:31设备清单仍为5台全部被其他持有者占用，未领取、安装或执行设备操作。
+
+已启动界面库完整单测、Lint、Release、包边界和API检查，快照20261216-193218-b23a69c6；以recordDuskUi=true仅生成候选截图，不自动覆盖已提交基线。结果待收集。该轮不含尚未交付的输入导航。
+
+## 19:40 界面库完整检查与设备首轮
+
+快照20261216-193218-b23a69c6已成功：Windows界面库25个测试类、106项测试全部通过，0失败、0错误、0跳过；Lint为0错误、2警告、1提示；Release、包边界、API检查通过，134项任务执行、耗时5分27秒。生成96张候选截图，尚未替换基线或作严格重验。已人工查看gallery-large、controls-large与form-dark，仍须全部最终图审阅。记录模式成功不代表逐像素验证通过。
+
+协调方通知API37释放后，重新读取设备清单确认5560空闲，以唯一owner dusk29ui-42ae3c86领取std_api37，并在安装前复查当前租约。使用快照20261216-191139-d6dcf63c的应用/测试APK，SHA256分别为6ba07768f8c4278cc2a70337406cb8b856c218feeee90857b7ac4b4004983703和405d39eaea1818c756be7f42f513d91f497e6ef3f985a2709b12bcbc47ec836e；远端校验匹配后安装成功。设备实际API37。新增布局测试7项运行6通过、1失败：navigationLabelsFitNarrowRtlWithLargeFontsInDarkMode报告“首页”文字溢出。未修改或削弱断言，新增排版诊断信息的测试APK在快照20261216-193950-3e53f161构建中。原adb命令尽管退出0，instrumentation明确FAILURES，按失败记录，证据build/device-layout-api37-1934.log。
+
+既有VisualAcceptanceDeviceTest已在同一设备/应用产物启动，证据build/device-visual-api37-1940.log，结果待收集；运行期间不并发执行其他设备操作。
+
+## 19:52 导航宽度修正复验
+
+诊断快照20261216-193950-3e53f161成功打包后，只更新测试APK定位失败：标签节点size=100x72，段落宽150，输入maxWidth=150，didOverflowWidth=true，didOverflowHeight=false。已让导航标签使用fillMaxWidth，使段落与节点沿用同一导航项宽度，未降低字号或删除断言。快照20261216-194545-720fe3aa在Windows打包成功，131项任务执行、耗时4分4秒；API37安装后7项WanRedesignLayoutDeviceTest全部通过，耗时9.494秒，证据build/device-layout-api37-1951.log。应用SHA256 b75fa7192fbfaddfadbb2155f9d4131d2c36c67602e75f2f66375fd66bdac95c，测试APK ca58c5059cf114a54bb76d34a2dd1e8568adefe893a9e7bbda5c5baab6fda095。
+
+多配置VisualAcceptance首轮已保存25张页面截图，宽屏进入阅读后等待完成状态超时，整项失败；设备尺寸、字体和动效设置由原finally恢复。证据已拉回build/device-evidence-api37-1943，未把部分截图认定整项通过。独立WebReader用例在等待首页文章节点阶段即超时，尚未进入WebView，不能将其归因为WebView加载失败。新增失败点截图保留原断言，VisualAcceptance复验正在运行，日志build/device-visual-api37-1952.log。

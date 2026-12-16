@@ -60,7 +60,16 @@ class VisualAcceptanceDeviceTest {
                     page=currentPage(scenario)
                     device.executeShellCommand("wm size 1400x1000");device.executeShellCommand("wm density 160");awaitRecreated(scenario,page,"双栏配置后页面重建")
                     for(index in 0..4){compose.onNodeWithTag(WanTestTags.NAV+index).performClick().assertIsSelected();capture("T10-wide-$index")}
-                    compose.onNodeWithTag(WanTestTags.NAV+2).performClick();compose.waitUntilEvidence(10000){compose.onAllNodesWithTag(WanTestTags.ARTICLE+21).fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithTag(WanTestTags.ARTICLE+21).performClick();compose.waitUntilEvidence(15000){compose.onAllNodesWithText("原文加载完成").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithTag(WanTestTags.WIDE).assertIsDisplayed();capture("T10-wide-reader")
+                    compose.onNodeWithTag(WanTestTags.NAV+2).performClick()
+                    compose.waitUntilEvidence(10000){compose.onAllNodesWithTag(WanTestTags.ARTICLE+21).fetchSemanticsNodes().isNotEmpty()}
+                    compose.onNodeWithTag(WanTestTags.ARTICLE+21).performClick()
+                    try {
+                        compose.waitUntilEvidence(15000){compose.onAllNodesWithText("原文加载完成").fetchSemanticsNodes().isNotEmpty()}
+                    } catch (failure: Throwable) {
+                        capture("T10-wide-reader-failed")
+                        throw failure
+                    }
+                    compose.onNodeWithTag(WanTestTags.WIDE).assertIsDisplayed();capture("T10-wide-reader")
                     compose.onNodeWithTag(WanTestTags.BACK).performClick()
                     animation.keys.forEach{device.executeShellCommand("settings put global $it 0")};compose.onNodeWithTag(WanTestTags.NAV+0).performClick();capture("T10-animations-off")
                 }

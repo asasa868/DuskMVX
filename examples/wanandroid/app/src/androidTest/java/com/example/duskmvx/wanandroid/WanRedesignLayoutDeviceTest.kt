@@ -168,7 +168,7 @@ class WanRedesignLayoutDeviceTest {
         val results=mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(text,useUnmergedTree=true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {it(results)}
         assertTrue("应能读取文字排版结果",results.isNotEmpty())
-        assertFalse("文字不应裁切或溢出：$text",results.any {it.hasVisualOverflow})
+        assertFalse("文字不应裁切或溢出：$text；"+results.joinToString {"size=${it.size}, lines=${it.lineCount}, width=${it.didOverflowWidth}, height=${it.didOverflowHeight}, paragraph=${it.multiParagraph.width}x${it.multiParagraph.height}, constraints=${it.layoutInput.constraints}"},results.any {it.hasVisualOverflow})
     }
 
     private val labels=listOf("首页","体系","公众号","导航","我的")

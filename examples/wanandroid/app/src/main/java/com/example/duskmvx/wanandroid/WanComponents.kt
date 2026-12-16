@@ -120,7 +120,7 @@ internal fun WanBottomNavigation(
                             contentAlignment = Alignment.Center,
                         ) { navigationIcon(index) }
                     }
-                    Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(label, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
         }
