@@ -19,9 +19,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskSpacing
+import com.lzq.dusk.ui.token.duskReducedMotion
 
 /**
  * 加载指示。
@@ -37,11 +43,26 @@ fun DuskLoading(
     size: Dp = 40.dp,
 ) {
     Column(
-        modifier = modifier.padding(DuskSpacing.lg),
+        modifier = modifier.padding(DuskDensity.panel).semantics(mergeDescendants = true) {
+            progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(size))
+        if (duskReducedMotion()) {
+            CircularProgressIndicator(
+                progress = { 0.75f },
+                modifier = Modifier.size(size).clearAndSetSemantics {},
+                strokeWidth = 3.dp,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            )
+        } else {
+            CircularProgressIndicator(
+                modifier = Modifier.size(size).clearAndSetSemantics {},
+                strokeWidth = 3.dp,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            )
+        }
         if (text != null) {
             Text(
                 text = text,

@@ -5,11 +5,12 @@
  * @version 2.5.0
  * @description: 列表项
  *
- * 单行主文案 + 可选辅助文案、前置图标与尾部内容；可点击时整行承担语义，最小高度 56dp。
+ * 单行主文案与可选辅助信息、前置图标及尾部内容；整行承担点击语义，高度随字号增长。
  */
 package com.lzq.dusk.ui.component.display
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,14 +21,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.icon.DuskIcons
-import com.lzq.dusk.ui.token.DuskSpacing
 import com.lzq.dusk.ui.icon.DuskVectorIcon
+import com.lzq.dusk.ui.token.DuskDensity
+import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 列表项。
@@ -56,15 +61,21 @@ fun DuskListItem(
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
 ) {
-    val clickModifier = if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, onClick = onClick)
+    val interactionSource = remember { MutableInteractionSource() }
+    val clickModifier = if (onClick == null) Modifier else Modifier.clickable(
+        interactionSource = interactionSource, indication = androidx.compose.material3.ripple(),
+        enabled = enabled, role = Role.Button, onClick = onClick,
+    )
     // 可点击行默认给出「可进入」的视觉提示；不可点击的信息行保持干净。
     val effectiveTrailingIcon = trailingIcon ?: if (onClick != null) DuskIcons.ArrowForward else null
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = DuskDensity.row)
+            .duskPressEffect(interactionSource, enabled = enabled && onClick != null)
+            .alpha(if (enabled || onClick == null) 1f else 0.38f)
             .then(clickModifier)
-            .padding(horizontal = DuskSpacing.lg, vertical = DuskSpacing.sm),
+            .padding(horizontal = DuskDensity.panel, vertical = DuskSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {

@@ -42,7 +42,7 @@ fun DuskBadge(
     val semanticsModifier = if (contentDescription == null) {
         modifier
     } else {
-        modifier.semantics { this.contentDescription = contentDescription }
+        modifier.semantics(mergeDescendants = true) { this.contentDescription = contentDescription }
     }
     if (count == null) {
         Box(
@@ -56,7 +56,7 @@ fun DuskBadge(
             modifier = semanticsModifier
                 .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
                 .background(color = MaterialTheme.colorScheme.error, shape = CircleShape)
-                .padding(horizontal = DuskSpacing.xs),
+                .padding(horizontal = DuskSpacing.sm, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(

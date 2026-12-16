@@ -29,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import com.lzq.dusk.ui.theme.DuskTheme
 import com.lzq.dusk.ui.component.glass.duskGlass
 import com.lzq.dusk.ui.component.glass.duskPressEffect
@@ -69,6 +72,7 @@ fun DuskButton(
     variant: DuskButtonVariant = DuskButtonVariant.PRIMARY,
 ) {
     val active = enabled && !loading
+    val reduced = duskReducedMotion()
     val source = remember { MutableInteractionSource() }
     val glass = duskGlassColors(
         if (variant == DuskButtonVariant.PRIMARY) DuskGlassMaterial.TINTED else DuskGlassMaterial.CLEAR,
@@ -105,11 +109,20 @@ fun DuskButton(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = androidx.compose.material3.LocalContentColor.current,
-                )
+                if (reduced) {
+                    CircularProgressIndicator(
+                        progress = { 0.75f },
+                        modifier = Modifier.size(16.dp).clearAndSetSemantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate },
+                        strokeWidth = 2.dp,
+                        color = androidx.compose.material3.LocalContentColor.current,
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = androidx.compose.material3.LocalContentColor.current,
+                    )
+                }
                 Spacer(Modifier.width(8.dp))
             }
             Text(text = text)

@@ -26,6 +26,10 @@ public final class com/lzq/dusk/ui/component/button/ComposableSingletons$DuskBut
 	public final fun getLambda$251843506$dusk_ui ()Lkotlin/jvm/functions/Function2;
 }
 
+public final class com/lzq/dusk/ui/component/button/DuskButtonGroupKt {
+	public static final fun DuskButtonGroup (Ljava/util/List;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class com/lzq/dusk/ui/component/button/DuskButtonKt {
 	public static final fun DuskButton (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZZLcom/lzq/dusk/ui/component/button/DuskButtonVariant;Landroidx/compose/runtime/Composer;II)V
 }
@@ -141,6 +145,12 @@ public final class com/lzq/dusk/ui/component/feedback/DuskProgressBarKt {
 
 public final class com/lzq/dusk/ui/component/feedback/DuskSkeletonKt {
 	public static final fun DuskSkeleton-hGBTI10 (Landroidx/compose/ui/Modifier;IZFZLandroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/lzq/dusk/ui/component/glass/DuskGlassSurfaceKt {
+	public static final fun DuskGlassBackdrop (Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public static final fun duskGlass (Landroidx/compose/ui/Modifier;Lcom/lzq/dusk/ui/token/DuskGlassMaterial;Landroidx/compose/ui/graphics/Shape;ZLandroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
+	public static final fun duskPressEffect (Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/interaction/MutableInteractionSource;ZLandroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/lzq/dusk/ui/component/input/ComposableSingletons$DuskSearchBarKt {
@@ -766,6 +776,92 @@ public final class com/lzq/dusk/ui/theme/DuskThemeKt {
 	public static final fun getDuskLightColorScheme ()Landroidx/compose/material3/ColorScheme;
 }
 
+public final class com/lzq/dusk/ui/theme/DuskThemeOptions {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (ZZ)V
+	public synthetic fun <init> (ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public final fun copy (ZZ)Lcom/lzq/dusk/ui/theme/DuskThemeOptions;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/ui/theme/DuskThemeOptions;ZZILjava/lang/Object;)Lcom/lzq/dusk/ui/theme/DuskThemeOptions;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDynamicColor ()Z
+	public final fun getHighContrast ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/ui/theme/DuskThemeOptionsKt {
+	public static final fun getLocalDuskThemeOptions ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
+public final class com/lzq/dusk/ui/token/DuskDensity {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/ui/token/DuskDensity;
+	public final fun getCompact-D9Ej5fM ()F
+	public final fun getPage-D9Ej5fM ()F
+	public final fun getPanel-D9Ej5fM ()F
+	public final fun getRegular-D9Ej5fM ()F
+	public final fun getRow-D9Ej5fM ()F
+	public final fun getTouch-D9Ej5fM ()F
+}
+
+public final class com/lzq/dusk/ui/token/DuskGlassColors {
+	public static final field $stable I
+	public synthetic fun <init> (JJJJFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-0d7_KjU ()J
+	public final fun component2-0d7_KjU ()J
+	public final fun component3-0d7_KjU ()J
+	public final fun component4-0d7_KjU ()J
+	public final fun component5-D9Ej5fM ()F
+	public final fun copy-hLbrIc0 (JJJJF)Lcom/lzq/dusk/ui/token/DuskGlassColors;
+	public static synthetic fun copy-hLbrIc0$default (Lcom/lzq/dusk/ui/token/DuskGlassColors;JJJJFILjava/lang/Object;)Lcom/lzq/dusk/ui/token/DuskGlassColors;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContent-0d7_KjU ()J
+	public final fun getElevation-D9Ej5fM ()F
+	public final fun getFill-0d7_KjU ()J
+	public final fun getRim-0d7_KjU ()J
+	public final fun getShade-0d7_KjU ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/ui/token/DuskGlassKt {
+	public static final fun duskGlassColors (Lcom/lzq/dusk/ui/token/DuskGlassMaterial;Landroidx/compose/material3/ColorScheme;Z)Lcom/lzq/dusk/ui/token/DuskGlassColors;
+	public static synthetic fun duskGlassColors$default (Lcom/lzq/dusk/ui/token/DuskGlassMaterial;Landroidx/compose/material3/ColorScheme;ZILjava/lang/Object;)Lcom/lzq/dusk/ui/token/DuskGlassColors;
+	public static final fun duskGlassUsesBackdrop (IZZZLcom/lzq/dusk/ui/token/DuskGlassPolicy;)Z
+	public static final fun getLocalDuskGlassPolicy ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
+public final class com/lzq/dusk/ui/token/DuskGlassMaterial : java/lang/Enum {
+	public static final field CLEAR Lcom/lzq/dusk/ui/token/DuskGlassMaterial;
+	public static final field FROSTED Lcom/lzq/dusk/ui/token/DuskGlassMaterial;
+	public static final field THICK Lcom/lzq/dusk/ui/token/DuskGlassMaterial;
+	public static final field TINTED Lcom/lzq/dusk/ui/token/DuskGlassMaterial;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/lzq/dusk/ui/token/DuskGlassMaterial;
+	public static fun values ()[Lcom/lzq/dusk/ui/token/DuskGlassMaterial;
+}
+
+public final class com/lzq/dusk/ui/token/DuskGlassPolicy {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (ZZZ)V
+	public synthetic fun <init> (ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun copy (ZZZ)Lcom/lzq/dusk/ui/token/DuskGlassPolicy;
+	public static synthetic fun copy$default (Lcom/lzq/dusk/ui/token/DuskGlassPolicy;ZZZILjava/lang/Object;)Lcom/lzq/dusk/ui/token/DuskGlassPolicy;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEffectsEnabled ()Z
+	public final fun getHighContrast ()Z
+	public final fun getScrolling ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/lzq/dusk/ui/token/DuskMotion {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/lzq/dusk/ui/token/DuskMotion;
@@ -774,6 +870,14 @@ public final class com/lzq/dusk/ui/token/DuskMotion {
 	public static final field SHORT I
 	public final fun getEmphasized ()Landroidx/compose/animation/core/Easing;
 	public final fun getStandard ()Landroidx/compose/animation/core/Easing;
+	public final fun grow (Z)Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public static synthetic fun grow$default (Lcom/lzq/dusk/ui/token/DuskMotion;ZILjava/lang/Object;)Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public final fun press (Z)Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public static synthetic fun press$default (Lcom/lzq/dusk/ui/token/DuskMotion;ZILjava/lang/Object;)Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public final fun settle (Z)Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public static synthetic fun settle$default (Lcom/lzq/dusk/ui/token/DuskMotion;ZILjava/lang/Object;)Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public final fun travel (Z)Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public static synthetic fun travel$default (Lcom/lzq/dusk/ui/token/DuskMotion;ZILjava/lang/Object;)Landroidx/compose/animation/core/FiniteAnimationSpec;
 }
 
 public final class com/lzq/dusk/ui/token/DuskReducedMotionKt {
@@ -803,6 +907,12 @@ public final class com/lzq/dusk/ui/token/DuskSpacing {
 	public final fun getXs-D9Ej5fM ()F
 	public final fun getXxl-D9Ej5fM ()F
 	public final fun getXxxl-D9Ej5fM ()F
+}
+
+public final class com/lzq/dusk/ui/token/DuskTypography {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/ui/token/DuskTypography;
+	public final fun getMaterial ()Landroidx/compose/material3/Typography;
 }
 
 public abstract class com/lzq/dusk/ui/widget/DuskLinkWidget : androidx/glance/appwidget/GlanceAppWidget {

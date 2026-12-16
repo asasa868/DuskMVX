@@ -17,14 +17,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.core.plugin.builtin.DuskLog
+import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.component.button.DuskButtonVariant
+import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
@@ -49,9 +54,9 @@ fun DuskErrorState(
     onRetry: (() -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier.padding(DuskSpacing.xl),
+        modifier = modifier.padding(DuskDensity.page),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(DuskSpacing.md),
     ) {
         if (icon != null) {
             Icon(
@@ -63,6 +68,7 @@ fun DuskErrorState(
         }
         Text(
             text = message,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
@@ -77,10 +83,12 @@ fun DuskErrorState(
         }
         val action = onRetry
         if (retryText != null && action != null) {
-            TextButton(
+            DuskButton(
+                text = retryText,
+                variant = DuskButtonVariant.SECONDARY,
                 onClick = { runCatching(action).onFailure { DuskLog.w(LogTag, "错误态重试执行失败", it) } },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(retryText) }
+                modifier = Modifier.heightIn(min = DuskDensity.touch),
+            )
         }
     }
 }

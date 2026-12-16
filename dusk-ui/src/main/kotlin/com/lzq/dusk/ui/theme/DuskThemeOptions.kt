@@ -37,6 +37,7 @@ internal fun duskColorScheme(dark: Boolean): ColorScheme {
 
 @Composable
 internal fun DuskThemeContent(scheme: ColorScheme, content: @Composable () -> Unit) {
+    val reduced = duskReducedMotion()
     val resolver = LocalContext.current.contentResolver
     val systemHighContrast by produceState(false, resolver) {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -58,7 +59,10 @@ internal fun DuskThemeContent(scheme: ColorScheme, content: @Composable () -> Un
         onPrimaryContainer = contrastInk(scheme.primaryContainer),
         onSecondaryContainer = contrastInk(scheme.secondaryContainer),
     ) else scheme
-    CompositionLocalProvider(LocalDuskGlassPolicy provides policy.copy(highContrast = high)) {
+    CompositionLocalProvider(
+        LocalDuskGlassPolicy provides policy.copy(highContrast = high),
+        LocalDuskResolvedMotion provides reduced,
+    ) {
         MaterialTheme(colorScheme = colors, typography = DuskTypography.material, shapes = DuskShapes.material, content = content)
     }
 }

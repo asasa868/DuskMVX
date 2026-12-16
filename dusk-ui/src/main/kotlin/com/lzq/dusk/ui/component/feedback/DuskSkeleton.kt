@@ -5,7 +5,7 @@
  * @version 2.5.0
  * @description: 骨架占位
  *
- * 用主题表面色的透明度呼吸表示加载中；`animated = false` 时退化为静态占位，
+ * 用主题文字色的低透明度呼吸表示加载中；禁用动画或减少动效时使用静态占位，
  * 便于测试与省电场景，不引入无限动画带来的语义噪音。
  */
 package com.lzq.dusk.ui.component.feedback
@@ -27,8 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -61,8 +59,8 @@ fun DuskSkeleton(
     val alpha = if (animated && !com.lzq.dusk.ui.token.duskReducedMotion()) {
         val transition = rememberInfiniteTransition(label = "DuskSkeleton")
         val animatedAlpha by transition.animateFloat(
-            initialValue = 0.25f,
-            targetValue = 0.55f,
+            initialValue = 0.36f,
+            targetValue = 0.48f,
             animationSpec = infiniteRepeatable(
                 animation = tween(durationMillis = DuskMotion.LONG * 2, easing = DuskMotion.standard),
                 repeatMode = RepeatMode.Reverse,
@@ -71,9 +69,9 @@ fun DuskSkeleton(
         )
         animatedAlpha
     } else {
-        remember { mutableFloatStateOf(0.4f) }.floatValue
+        0.4f
     }
-    val blockColor = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha * 0.25f)
+    val blockColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha * 0.3f)
     Row(
         modifier = modifier.fillMaxWidth().testTag(DuskSkeletonTag),
         horizontalArrangement = Arrangement.spacedBy(DuskSpacing.md),
@@ -95,8 +93,8 @@ fun DuskSkeleton(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(widthFraction)
-                        .height(12.dp)
-                        .clip(DuskShapes.extraSmall)
+                        .height(14.dp)
+                        .clip(DuskShapes.small)
                         .background(blockColor),
                 )
             }

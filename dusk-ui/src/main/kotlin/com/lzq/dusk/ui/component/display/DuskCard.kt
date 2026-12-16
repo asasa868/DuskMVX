@@ -9,17 +9,27 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.component.glass.duskPressEffect
+import com.lzq.dusk.ui.token.DuskDensity
+import com.lzq.dusk.ui.token.DuskGlassMaterial
 import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.DuskSpacing
+import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
+import com.lzq.dusk.ui.token.duskGlassColors
 
 /** 卡片视觉层级。 */
 enum class DuskCardVariant {
@@ -50,31 +60,43 @@ fun DuskCard(
     enabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = DuskShapes.medium
+    val shape = DuskShapes.large
+    val glass = duskGlassColors(DuskGlassMaterial.THICK, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
     val colors = when (variant) {
-        DuskCardVariant.FILLED -> CardDefaults.cardColors()
-        DuskCardVariant.OUTLINED -> CardDefaults.outlinedCardColors()
-        DuskCardVariant.ELEVATED -> CardDefaults.elevatedCardColors()
+        DuskCardVariant.FILLED -> CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        DuskCardVariant.OUTLINED -> CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+        DuskCardVariant.ELEVATED -> CardDefaults.elevatedCardColors(
+            containerColor = Color.Transparent,
+            contentColor = glass.content,
+            disabledContainerColor = Color.Transparent,
+        )
     }
-    val elevation = when (variant) {
-        DuskCardVariant.FILLED -> CardDefaults.cardElevation()
-        DuskCardVariant.OUTLINED -> CardDefaults.cardElevation(defaultElevation = 0.dp)
-        DuskCardVariant.ELEVATED -> CardDefaults.elevatedCardElevation()
-    }
+    val elevation = CardDefaults.cardElevation(
+        defaultElevation = 0.dp, pressedElevation = 0.dp, focusedElevation = 0.dp,
+        hoveredElevation = 0.dp, draggedElevation = 0.dp, disabledElevation = 0.dp,
+    )
+    val border = if (variant == DuskCardVariant.OUTLINED) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
+    val interactionSource = remember { MutableInteractionSource() }
+    val surface = if (variant == DuskCardVariant.ELEVATED) {
+        Modifier.duskGlass(DuskGlassMaterial.THICK, shape, elevated = true)
+    } else Modifier
+    val cardModifier = modifier.heightIn(min = DuskDensity.touch)
+        .duskPressEffect(interactionSource, enabled = enabled && onClick != null).then(surface)
     val body: @Composable ColumnScope.() -> Unit = {
-        Column(modifier = Modifier.padding(DuskSpacing.lg)) { content() }
+        Column(modifier = Modifier.padding(DuskDensity.panel)) { content() }
     }
-    val minHeight = Modifier.heightIn(min = 48.dp)
     if (onClick == null) {
-        Card(modifier = modifier.then(minHeight), shape = shape, colors = colors, elevation = elevation, content = body)
+        Card(modifier = cardModifier, shape = shape, colors = colors, elevation = elevation, border = border, content = body)
     } else {
         Card(
             onClick = onClick,
-            modifier = modifier.then(minHeight),
+            modifier = cardModifier,
             enabled = enabled,
             shape = shape,
             colors = colors,
             elevation = elevation,
+            border = border,
+            interactionSource = interactionSource,
             content = body,
         )
     }

@@ -16,13 +16,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.component.button.DuskButtonVariant
+import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
@@ -45,13 +47,14 @@ fun DuskSectionHeader(
     actionContentDescription: String? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = DuskSpacing.lg, vertical = DuskSpacing.sm),
+        modifier = modifier.fillMaxWidth().padding(horizontal = DuskDensity.panel, vertical = DuskSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (supportingText != null) {
@@ -63,19 +66,14 @@ fun DuskSectionHeader(
             }
         }
         if (actionText != null && onActionClick != null) {
-            TextButton(
+            DuskButton(
+                text = actionText,
                 onClick = onActionClick,
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text(
-                    text = actionText,
-                    modifier = if (actionContentDescription == null) {
-                        Modifier
-                    } else {
-                        Modifier.semantics { contentDescription = actionContentDescription }
-                    },
-                )
-            }
+                variant = DuskButtonVariant.TEXT,
+                modifier = Modifier.heightIn(min = DuskDensity.touch).then(
+                    if (actionContentDescription == null) Modifier else Modifier.semantics { contentDescription = actionContentDescription },
+                ),
+            )
         }
     }
 }

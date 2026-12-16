@@ -21,8 +21,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.token.DuskDensity
+import com.lzq.dusk.ui.token.DuskGlassMaterial
 import com.lzq.dusk.ui.token.DuskShapes
 import com.lzq.dusk.ui.token.DuskSpacing
+import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
+import com.lzq.dusk.ui.token.duskGlassColors
 
 /**
  * 底部弹层。
@@ -40,24 +47,31 @@ fun DuskBottomSheet(
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        modifier = modifier,
-        sheetState = rememberModalBottomSheetState(),
-        shape = DuskShapes.extraLarge,
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = DuskSpacing.lg)
-                .padding(bottom = DuskSpacing.xl),
-            verticalArrangement = Arrangement.spacedBy(DuskSpacing.md),
+    val glass = duskGlassColors(DuskGlassMaterial.THICK, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
+    DuskFeedbackMotion {
+        ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            // Material 在传入修饰符之后放置弹层；外层裁切会截断移动后的内容。
+            // 厚材质底色交给它的 Surface，保留原生位移、拖动柄及无障碍操作。
+            modifier = modifier,
+            sheetState = rememberModalBottomSheetState(),
+            shape = DuskShapes.extraLarge,
+            containerColor = glass.fill,
+            contentColor = glass.content,
+            tonalElevation = 0.dp,
         ) {
-            if (title != null) {
-                Text(text = title, style = MaterialTheme.typography.titleMedium)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = DuskDensity.page)
+                    .padding(bottom = DuskDensity.page),
+                verticalArrangement = Arrangement.spacedBy(DuskSpacing.md),
+            ) {
+                if (title != null) {
+                    Text(text = title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                }
+                content()
             }
-            content()
         }
     }
 }

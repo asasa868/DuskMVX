@@ -51,11 +51,11 @@ class DuskGlassTest {
     }
 
     @Test fun reducedMotionUsesImmediateSpecsForEveryVerb() {
-        assertTrue(DuskMotion.press<Float>(true) is androidx.compose.animation.core.SnapSpec)
-        assertTrue(DuskMotion.travel<Float>(true) is androidx.compose.animation.core.SnapSpec)
-        assertTrue(DuskMotion.grow<Float>(true) is androidx.compose.animation.core.SnapSpec)
-        assertTrue(DuskMotion.settle<Float>(true) is androidx.compose.animation.core.SnapSpec)
-        assertTrue(DuskMotion.press<Float>() is androidx.compose.animation.core.SpringSpec)
-        assertTrue(DuskMotion.travel<Float>() is androidx.compose.animation.core.SpringSpec)
+        assertTrue(DuskMotion.press<Float>(true) is androidx.compose.animation.core.SnapSpec<*>)
+        assertTrue(DuskMotion.travel<Float>(true) is androidx.compose.animation.core.SnapSpec<*>)
+        assertTrue(DuskMotion.grow<Float>(true) is androidx.compose.animation.core.SnapSpec<*>)
+        assertTrue(DuskMotion.settle<Float>(true) is androidx.compose.animation.core.SnapSpec<*>)
+        assertTrue(DuskMotion.press<Float>() is androidx.compose.animation.core.SpringSpec<*>)
+        assertTrue(DuskMotion.travel<Float>() is androidx.compose.animation.core.SpringSpec<*>)
     }
 }

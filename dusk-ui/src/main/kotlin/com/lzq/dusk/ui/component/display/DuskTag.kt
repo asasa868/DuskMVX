@@ -11,12 +11,12 @@ package com.lzq.dusk.ui.component.display
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.lzq.dusk.ui.token.DuskShapes
 import com.lzq.dusk.ui.token.DuskSpacing
 
 /** 标签视觉层级。 */
@@ -52,7 +52,7 @@ fun DuskTag(
     val content: Color
     when (variant) {
         DuskTagVariant.NEUTRAL -> {
-            container = colors.surfaceVariant
+            container = colors.surfaceContainerHigh
             content = colors.onSurfaceVariant
         }
         DuskTagVariant.PRIMARY -> {
@@ -71,8 +71,8 @@ fun DuskTag(
     Text(
         text = text,
         modifier = modifier
-            .background(color = container, shape = DuskShapes.extraSmall)
-            .padding(horizontal = DuskSpacing.sm, vertical = DuskSpacing.xs),
+            .background(color = container, shape = CircleShape)
+            .padding(horizontal = DuskSpacing.md, vertical = DuskSpacing.xs),
         style = MaterialTheme.typography.labelMedium,
         color = content,
     )

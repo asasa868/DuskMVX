@@ -20,10 +20,14 @@ import androidx.compose.ui.platform.LocalContext
 /** 宿主可以为低刺激阅读模式显式关闭动效。 */
 val LocalDuskReducedMotion = compositionLocalOf { false }
 
+/** 主题根部共享系统监听，避免每个玻璃控件各自注册观察者。 */
+internal val LocalDuskResolvedMotion = compositionLocalOf<Boolean?> { null }
+
 /** 尊重系统关闭动画的设置，避免无限动画持续重绘。 */
 @Composable
 fun duskReducedMotion(): Boolean {
     if (LocalDuskReducedMotion.current) return true
+    LocalDuskResolvedMotion.current?.let { return it }
     val resolver = LocalContext.current.contentResolver
     val reduced by produceState(!ValueAnimator.areAnimatorsEnabled(), resolver) {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {

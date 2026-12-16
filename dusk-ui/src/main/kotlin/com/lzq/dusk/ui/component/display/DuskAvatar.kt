@@ -12,7 +12,8 @@ package com.lzq.dusk.ui.component.display
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,8 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -60,10 +61,11 @@ fun DuskAvatar(
     val semanticsModifier = if (contentDescription == null) {
         modifier
     } else {
-        modifier.semantics { this.contentDescription = contentDescription }
+        modifier.clearAndSetSemantics { this.contentDescription = contentDescription }
     }
     Box(
-        modifier = semanticsModifier.size(size.size).background(color = backgroundColor, shape = CircleShape),
+        modifier = semanticsModifier.sizeIn(minWidth = size.size, minHeight = size.size)
+            .background(color = backgroundColor, shape = CircleShape).padding(8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

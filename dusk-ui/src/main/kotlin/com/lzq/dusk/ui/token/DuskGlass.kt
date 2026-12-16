@@ -21,9 +21,24 @@ import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.theme.duskContrast
 
 /** 玻璃按职责分为清透控件、磨砂输入、着色操作与厚浮层。 */
-enum class DuskGlassMaterial { CLEAR, FROSTED, TINTED, THICK }
+enum class DuskGlassMaterial {
+    /** 轻量控件的透亮玻璃。 */
+    CLEAR,
+    /** 输入与承载信息的磨砂玻璃。 */
+    FROSTED,
+    /** 主操作的品牌着色玻璃。 */
+    TINTED,
+    /** 浮层与提示的厚玻璃。 */
+    THICK,
+}
 
-/** 宿主可以在滚动、节能或高对比场景显式关闭背景采样。 */
+/**
+ * 宿主可以在滚动、节能或高对比场景显式关闭背景采样。
+ *
+ * @param effectsEnabled 是否允许实时背景效果，默认关闭。
+ * @param scrolling 当前背景或列表是否滚动。
+ * @param highContrast 是否提高文字对比度并关闭透明采样。
+ */
 @Immutable
 data class DuskGlassPolicy(
     val effectsEnabled: Boolean = false,
@@ -39,7 +54,15 @@ fun duskGlassUsesBackdrop(apiLevel: Int, hardwareAccelerated: Boolean, hasBackdr
     apiLevel >= 31 && hardwareAccelerated && hasBackdrop && policy.effectsEnabled &&
         !policy.scrolling && !policy.highContrast && !reducedMotion
 
-/** 已通过黑白两种极端背景对比度约束的材质颜色。 */
+/**
+ * 已通过黑白两种极端背景对比度约束的材质颜色。
+ *
+ * @param fill 材质底色，绘制在背景与前景之间。
+ * @param content 与最终底色匹配的前景色。
+ * @param rim 边缘高光。
+ * @param shade 内侧暗边与环境阴影颜色。
+ * @param elevation 浮起材质的软阴影高度。
+ */
 @Immutable
 data class DuskGlassColors(
     val fill: Color,
@@ -49,10 +72,18 @@ data class DuskGlassColors(
     val elevation: Dp,
 )
 
-/** 生成四种材质，透明度不足以保障文字对比度时自动加厚填充。 */
+/**
+ * 生成四种材质，透明度不足以保障文字对比度时自动加厚填充。
+ *
+ * @param material 材质类型。
+ * @param scheme 当前不透明主题配色。
+ * @param highContrast 是否采用更高对比度及不透明填充。
+ * @return 可用于材质与前景的成套颜色。
+ * @throws IllegalArgumentException 主题底色或内容色透明时抛出。
+ */
 fun duskGlassColors(material: DuskGlassMaterial, scheme: ColorScheme, highContrast: Boolean = false): DuskGlassColors {
     val dark = scheme.surface.luminance() < 0.5f
-    var base = if (material == DuskGlassMaterial.TINTED) scheme.primary else scheme.surface
+    val base = if (material == DuskGlassMaterial.TINTED) scheme.primary else scheme.surface
     val preferredInk = if (material == DuskGlassMaterial.TINTED) scheme.onPrimary else scheme.onSurface
     require(base.alpha == 1f && preferredInk.alpha == 1f) { "玻璃主题底色与内容色必须不透明" }
     val alpha = when (material) {

@@ -11,14 +11,21 @@
 package com.lzq.dusk.ui.component.feedback
 
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.R
+import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.component.button.DuskButtonVariant
+import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.token.DuskGlassMaterial
+import com.lzq.dusk.ui.token.DuskShapes
+import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
+import com.lzq.dusk.ui.token.duskGlassColors
 
 /**
  * 确认弹窗。
@@ -45,23 +52,27 @@ fun DuskConfirmDialog(
     destructive: Boolean = false,
     dismissible: Boolean = true,
 ) {
-    AlertDialog(
-        onDismissRequest = { if (dismissible) onDismiss() },
-        modifier = modifier,
-        title = title?.let { { Text(it, style = MaterialTheme.typography.titleMedium) } },
-        text = { Text(text = message, style = MaterialTheme.typography.bodyMedium) },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                colors = if (destructive) {
-                    ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                } else {
-                    ButtonDefaults.textButtonColors()
-                },
-            ) { Text(confirmText) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(cancelText) }
-        },
-    )
+    val glass = duskGlassColors(DuskGlassMaterial.THICK, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
+    DuskFeedbackMotion {
+        AlertDialog(
+            onDismissRequest = { if (dismissible) onDismiss() },
+            modifier = modifier.duskGlass(DuskGlassMaterial.THICK, DuskShapes.extraLarge, elevated = true),
+            shape = DuskShapes.extraLarge,
+            containerColor = Color.Transparent,
+            titleContentColor = glass.content,
+            textContentColor = glass.content,
+            tonalElevation = 0.dp,
+            title = title?.let { { Text(it, style = MaterialTheme.typography.titleMedium) } },
+            text = { Text(text = message, style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                DuskButton(
+                    text = confirmText, onClick = onConfirm,
+                    variant = if (destructive) DuskButtonVariant.DANGER else DuskButtonVariant.PRIMARY,
+                )
+            },
+            dismissButton = {
+                DuskButton(text = cancelText, onClick = onDismiss, variant = DuskButtonVariant.TEXT)
+            },
+        )
+    }
 }

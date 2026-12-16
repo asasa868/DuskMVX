@@ -55,6 +55,14 @@ fun DuskGlassBackdrop(
     background: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val capture = duskGlassUsesBackdrop(Build.VERSION.SDK_INT, LocalView.current.isHardwareAccelerated, true, duskReducedMotion(), LocalDuskGlassPolicy.current)
+    if (!capture) {
+        Box(modifier) {
+            Box(Modifier.matchParentSize(), content = background)
+            CompositionLocalProvider(LocalBackdrop provides null) { content() }
+        }
+        return
+    }
     val layer = rememberGraphicsLayer()
     val backdrop = remember(layer) { Backdrop(layer) }
     Box(modifier) {

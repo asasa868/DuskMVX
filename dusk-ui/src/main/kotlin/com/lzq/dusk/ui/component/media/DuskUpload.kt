@@ -9,14 +9,16 @@
  */
 package com.lzq.dusk.ui.component.media
 
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.unit.dp
-import android.net.Uri
 import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.token.DuskDensity
+import com.lzq.dusk.ui.token.DuskShapes
 import com.lzq.dusk.ui.token.DuskSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -42,16 +44,16 @@ fun DuskUpload(source: Uri?, label: String, transfer: suspend (Uri) -> Unit, onE
                 }
             }
         }
-    }, modifier = modifier, enabled = source != null, loading = busy)
+    }, modifier = modifier.heightIn(min = DuskDensity.touch), enabled = source != null, loading = busy)
 }
 
 /** 仅展示前九项，末行补空位保持等宽，图片内容和描述由宿主提供。 */
 @Composable
 fun <T> DuskImageGrid(items: List<T>, modifier: Modifier = Modifier, image: @Composable BoxScope.(T) -> Unit) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(DuskSpacing.xs)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
         items.take(9).chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DuskSpacing.xs)) {
-                row.forEach { item -> Box(Modifier.weight(1f).aspectRatio(1f)) { image(item) } }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
+                row.forEach { item -> Box(Modifier.weight(1f).aspectRatio(1f).clip(DuskShapes.medium)) { image(item) } }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
