@@ -15,10 +15,10 @@
 | 阶段 | 状态 | 提交 / 验证 |
 |---|---|---|
 | E1 契约 | 完成 | 计划文件存在，参考研究存在 |
-| 一：基础与样板 | 已实现，验收中 | Windows界面库106项测试、Lint、Release、接口与包边界通过；视觉严格复验待执行 |
-| 二：组件模板模块 | 部分集成 | 展示反馈组已集成；输入导航组仍处理中 |
-| 三：阅读示例 | 已集成，设备验收中 | core单测119项通过；API37新增布局7/7，导航宽度修正已复验；宽屏阅读等待超时待定位 |
-| 四：全量验收 | 进行中 | 主库700通过/7平台跳过、buildSrc14通过；UI106通过；Linux、设备兼容性与性能未收口 |
+| 一：基础与样板 | 完成 | Windows UI110项、Lint、Release、API与包边界通过；96图严格零像素差异 |
+| 二：组件模板模块 | 完成 | c13b934；输入导航、展示反馈、七模板及模块全部集成；UI110项通过 |
+| 三：阅读示例 | 验收收尾 | core119项通过；API37布局7/7、阅读7/7、视觉与画廊4/4；窄列表导航补充修正复验中 |
+| 四：全量验收 | 进行中 | Linux主库707/UI110零跳过；Windows/Linux各96图严格零差异；三形态候选、228依赖合规及API37启动内存预算通过；全设备回归及API26/34收尾中 |
 
 ## 阶段一实现
 
@@ -96,3 +96,35 @@ Windows 首轮 :dusk-ui:compileDebugKotlin 通过，证据 build/wbuild/20261216
 诊断快照20261216-193950-3e53f161成功打包后，只更新测试APK定位失败：标签节点size=100x72，段落宽150，输入maxWidth=150，didOverflowWidth=true，didOverflowHeight=false。已让导航标签使用fillMaxWidth，使段落与节点沿用同一导航项宽度，未降低字号或删除断言。快照20261216-194545-720fe3aa在Windows打包成功，131项任务执行、耗时4分4秒；API37安装后7项WanRedesignLayoutDeviceTest全部通过，耗时9.494秒，证据build/device-layout-api37-1951.log。应用SHA256 b75fa7192fbfaddfadbb2155f9d4131d2c36c67602e75f2f66375fd66bdac95c，测试APK ca58c5059cf114a54bb76d34a2dd1e8568adefe893a9e7bbda5c5baab6fda095。
 
 多配置VisualAcceptance首轮已保存25张页面截图，宽屏进入阅读后等待完成状态超时，整项失败；设备尺寸、字体和动效设置由原finally恢复。证据已拉回build/device-evidence-api37-1943，未把部分截图认定整项通过。独立WebReader用例在等待首页文章节点阶段即超时，尚未进入WebView，不能将其归因为WebView加载失败。新增失败点截图保留原断言，VisualAcceptance复验正在运行，日志build/device-visual-api37-1952.log。
+
+## 20:25 最终集成恢复与验证
+
+恢复时核对工作树与持久日志，未重放已完成设备测试或提交。API37实际租约仍为dusk29ui-42ae3c86，5560；设备尺寸1080x2400、密度420，飞行模式0，Wi-Fi与移动数据设置均1。此前宽屏截图正文已落离线缓存，等待在线状态失败不是WebView加载失败；SharedTransitionLayout缺少父容器宽度约束导致根内容仅412px宽，已将权重移至直接Column子节点并让导航宿主fillMaxSize，待设备复验。
+
+输入导航集成首轮20261216-201335-ef35d86b编译失败：OutlinedTextField颜色参数使用了Indicator命名、Slider Thumb多传sliderState。第二轮示例20261216-201722-9a5ec2d7仍因Slider值重载不接收thumb失败；已恢复state重载并使用正确Thumb签名。失败证据保留，未改断言。
+
+同步修复输入框新增Column破坏父级weight布局的问题，辅助与错误文字恢复Material原槽位；新增160dp双输入布局及输入语义回归。修复底栏镜头额外计算不存在的间隙导致错位；所有输入导航材质内容色承接高对比策略。七模板接共享画布和页面间距。最新Windows快照20261216-202017-7715d35d的110项UI测试全通过、API检查通过，Lint仍在收尾；96张候选图待人工审阅与严格重验。文档同源31篇零漂移零断链、4项翻译资源检查通过。
+
+示例快照20261216-202209-45bba198构建成功，149项任务执行、2分24秒；包含共享容器修正、阅读器通过SideEffect更新当前WebView引用并在离开时清空引用、在线测试显式关闭离线功能后恢复原值，以及先滚到首页首篇再查节点。API37按远端SHA256记录安装后运行布局、VisualAcceptance和WebReader三组，日志build/device-final-api37-2025.log，结果待收集。
+
+WSL Ubuntu已确认存在但缺Java与SDK，正在本任务专用/home/admin/dusk29ui-validation目录安装固定Java21与Android37.2/37.0.0用于Linux零跳过和独立栅格基线；不改共享Windows工具链。Linux尚未执行，不标通过。
+
+## 20:40 可复验检查点
+
+- 输入导航、七模板和Windows96张基线已提交c13b934。Windows完整UI快照20261216-202017-7715d35d最终成功：110项、0失败/错误/跳过；Lint 0错误2警告1提示；Release、API、包边界通过。严格截图快照20261216-203011-6afda8f7成功，XML中96个唯一场景全部pixelDifferences=0且changed:false，非记录模式。
+- 示例阅读器生命周期和外层空详情栏修正已提交22a89e0。API37快照20261216-202209-45bba198的布局7项、WebReader7项全部通过，VisualAcceptance新增宽度断言失败（102px），保留失败日志build/device-final-api37-2025.log。条件启用MainRoute场景元数据后，快照20261216-202955-72261ce8的VisualAcceptance、Navigation3宽屏、Gallery极端字号/RTL及全部模板四项均通过，build/device-wide-gallery-api37-2033.log。已拉回56张设备图及XML到build/evidence-api37-final，目录含之前失败截图，不能把旧图当最新成功证据。
+- 人工看图确认公众号内双栏已恢复正确宽度；Navigation3的首页双栏虽通过可见断言，导航侧栏仍占窄列表空间且截图未等正文完成。继续修正为路由详情同屏时列表用Compact导航，并加强Navigation3等待加载完成和截图稳定条件，最终应用快照20261216-204016-cd1bc91d构建中。
+- 默认候选快照20261216-203041-9605a440成功；JITPACK标签形态20261216-203519-33ea4ff8成功；JITPACK提交哈希形态20261216-203631-e0fe77e3成功。均只写隔离候选仓库，无远端发布。合规取证16个原生库均至少16KB装载段对齐；228项依赖公告零命中，7项权限来源。新清单与既有docs/dusk-2.8-compliance.json仅version从2.8.0到2.9.0，未增加权限或依赖。
+- Linux初始化工具完成；首次wrapper分发下载极慢且未进入构建，已核对并只终止任务本身PID445，改复用构建机固定Gradle9.9.4目录及模块文件缓存，不复制凭据、共享锁或平台转换缓存。缓存复制中，Linux测试仍未执行。Java21.0.2归档SHA256已与官方同名checksum核对，SDK37.2/37.0.0安装成功。
+
+## 21:45 后台任务恢复及补充验收
+
+已读取通知中后台任务的真实输出并对照持久日志：linux-seed退出0；Linux首轮退出1；Windows 20261216-204016-cd1bc91d（含Release和基准APK）与20261216-204402-7305ea27（含硬件玻璃测试）均构建和回传成功。未重放已完成构建。
+
+- API37租约复查仍归dusk29ui-42ae3c86。按SHA256核验并安装204402产物后，Navigation3窄栏复验通过，截图build/M5-wide-two-pane-resume.png已确认正文完成且不再挤入侧栏。硬件玻璃首轮像素差为0，设备实际animator_duration_scale=0；按设计减少动效会关闭实时采样。新增用例显式开启动画、结束恢复旧值，快照20261216-211721-459e803e打包成功，硬件像素差异/前景纯蓝断言通过，build/device-glass-api37.log。未改运行时或降低断言。
+- Linux首轮707项中8失败，UI的DuskGlassRenderingTest也失败；完整堆栈为Oracle21.0.2的JarVerifier被Conscrypt签名校验触发DIGEST_AND_KEY_TYPE_NOT_SUPPORTED。失败XML保全至任务专用evidence-oracle21-first。切换为与Windows相同的Temurin21.0.13+9，归档SHA256 d7f5d5cf865a2902b70ff549b97586a7d3f234e016f041ab447ea740c7d66d1c已匹配官方资产摘要；未改共享JDK或安全策略。build/linux-temurin-tests.log构建成功，XML核验dusk707/UI110项全部通过，零失败/错误/跳过，文件共享两类13项也零跳过。96张Linux候选图已全部看过8张接触表，已写Linux独立基线并开始非记录严格复验。
+- API37发布APK（9d42814839d192d65fe178080aed685ccd8adac9df08bc0327344a228b60af78）与独立基准APK（36eef3bbd7d92c3edfc84895f480dce57f7bc6d9eebf7df4a01c7bc7b9b1b3c4）实际安装并各冷启动5次，2项通过。JIT首帧中位1755.6158ms/匿名内存峰值92500KiB；Profile组1430.1011ms/93324KiB。performance_gate通过，主AAR1621824字节/UI679021/ReleaseAPK6954387均在预算内。原始JSON和10份Perfetto trace在build/performance-api37；JUnit适配XML由原始AndroidJUnitRunner的成功状态转写并注明来源，不冒称Gradle原生XML。基准为模拟器筛查，不代表真机绝对性能或本轮滚动帧预算。
+- API37完整设备回归120项已启动，build/device-full-api37.log；当前仍运行，收藏Dismiss及离线/平台首篇等待有失败，不标整组通过。全组使用204402的旧玻璃夹具，开始后显式把设备动画倍率设1以满足采样前提，结束须恢复原0。新增诊断和LazyColumn先滚动再查节点修正待重验，保留所有原断言。API34仍被他人持有，未干预。
+- 2.8合规文件因原compliance输出路径曾只改版本号，已恢复原内容；2.9证据移至build/dusk-2.9-compliance.json。仅本分支持续开发，没有推送、合并或发布。补做starterCheck/Release及2.0/2.1隔离候选消费者的Debug、R8和行为测试，结果待收集；候选只写任务快照仓库。
+
+21:48补充：Linux非记录严格复验成功，XML核对96个唯一场景全部pixelDifferences=0且changed:false，四配置零跳过；证据build/linux-strict.log、build/linux-strict-report-check.log、build/linux-strict-evidence.tgz。与Windows分别维护独立栅格基线，不以跨系统像素容差放宽门禁。窄栏和硬件验证已提交8426a8e。完整API37仍运行，尚未标全通过。
