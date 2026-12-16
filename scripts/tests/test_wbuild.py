@@ -7,7 +7,9 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
+import sys
 import tarfile
 import unittest
 from unittest import mock
@@ -417,6 +419,23 @@ class EntryPointTest(unittest.TestCase):
                     with self.subTest(path=prefix + suffix):
                         self.assertIn(prefix + suffix, exported)
 
+    def run_posix_entry(self, root, arguments, environment):
+        # 这些用例校验 POSIX 转发分支；Git Bash 的 Windows 原生出口另有静态断言。
+        # 固定 uname，避免 Windows 在检查 CI/WBUILD_ROOT 前就提前进入原生出口。
+        entry_tools = root / "posix-tools"
+        entry_tools.mkdir(exist_ok=True)
+        python_entry = entry_tools / "python3"
+        python_entry.write_text('#!/usr/bin/env bash\nexec "$DUSK_TEST_PYTHON" "$@"\n', encoding="utf-8")
+        python_entry.chmod(0o755)
+        environment = dict(environment, DUSK_TEST_PYTHON=Path(sys.executable).as_posix(),
+                           PATH=str(entry_tools) + os.pathsep + environment.get("PATH", ""))
+        return subprocess.run(
+            [shutil.which("bash") or "bash", "-c",
+             'uname() { printf "%s\n" Linux; }; source "$0" "$@"',
+             (root / "gradlew").as_posix(), *arguments],
+            text=True, capture_output=True, env=environment,
+        )
+
     def test_ci_local_and_jitpack_paths_use_native_entry_without_remote_tools(self):
         script = (ROOT / "gradlew").read_text(encoding="utf-8")
         self.assertIn("WBUILD_LOCAL", script)
@@ -434,7 +453,7 @@ class EntryPointTest(unittest.TestCase):
             (root / "scripts/wbuild.py").write_text("import os; print(os.environ['WBUILD_ROOT']); print(os.environ['JITPACK'])", encoding="utf-8")
             environment = dict(os.environ, WBUILD_ROOT="C:/dev/DuskMVX-v2", JITPACK="true")
             environment.pop("WBUILD_LOCAL", None)
-            result = subprocess.run(["bash", str(root / "gradlew"), ":dusk:verifyCandidate"], text=True, capture_output=True, env=environment)
+            result = self.run_posix_entry(root, [":dusk:verifyCandidate"], environment)
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertEqual(["C:/dev/DuskMVX-v2", "true"], result.stdout.splitlines())
 
@@ -491,7 +510,7 @@ class EntryPointTest(unittest.TestCase):
                     for name in ("CI", "GITHUB_ACTIONS", "JITPACK", "WBUILD_LOCAL"):
                         environment.pop(name, None)
                     environment[key] = value
-                    result = subprocess.run(["bash", str(root / "gradlew"), *arguments], text=True, capture_output=True, env=environment)
+                    result = self.run_posix_entry(root, arguments, environment)
                     self.assertEqual(0, result.returncode, result.stderr)
                     self.assertEqual(arguments, result.stdout.splitlines())
                     if key == "WBUILD_LOCAL":
