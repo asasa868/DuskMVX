@@ -14,7 +14,6 @@ import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,6 +67,7 @@ class AndroidNetworkMonitor(private val application: Application) : NetworkMonit
     private val lock = Any()
 
     private var callback: ConnectivityManager.NetworkCallback? = null
+    @Volatile private var currentNetwork: Network? = null
 
     override val isConnected: StateFlow<Boolean> = connected.asStateFlow()
     override val networkType: StateFlow<DuskNetworkType> = type.asStateFlow()
@@ -79,30 +79,41 @@ class AndroidNetworkMonitor(private val application: Application) : NetworkMonit
             started.set(false)
             return
         }
+        currentNetwork = manager.activeNetwork
+        update(manager.getNetworkCapabilities(currentNetwork))
         val networkCallback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = refresh(manager)
+            override fun onAvailable(network: Network) {
+                currentNetwork = network
+            }
 
-            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = refresh(manager)
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                if (network == currentNetwork) update(capabilities)
+            }
 
-            override fun onLost(network: Network) = refresh(manager)
+            override fun onLost(network: Network) {
+                if (network == currentNetwork) {
+                    currentNetwork = null
+                    update(null)
+                }
+            }
 
-            override fun onUnavailable() = refresh(manager)
+            override fun onUnavailable() {
+                currentNetwork = null
+                update(null)
+            }
         }
         synchronized(lock) { callback = networkCallback }
         val registered = runCatching {
-            manager.registerNetworkCallback(
-                NetworkRequest.Builder()
-                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                    .build(),
-                networkCallback,
-            )
+            manager.registerDefaultNetworkCallback(networkCallback)
         }.isSuccess
         if (!registered) {
             synchronized(lock) { callback = null }
+            currentNetwork = null
+            connected.value = false
+            type.value = DuskNetworkType.UNKNOWN
             started.set(false)
             return
         }
-        refresh(manager)
     }
 
     override fun stop() {
@@ -119,14 +130,13 @@ class AndroidNetworkMonitor(private val application: Application) : NetworkMonit
     }
 
     /**
-     * 按当前活动网络重算连通状态。
+     * 按默认网络事件更新连通状态。
      *
-     * 单个网络丢失不代表断网（Wi-Fi 掉线时蜂窝通常仍在用），所以所有回调都统一查询
-     * `ConnectivityManager` 的活动网络：只有具备 INTERNET 与 VALIDATED 能力才算已连接，
-     * 传输类型也随活动网络更新。
+     * 回调到达时同步查询可能仍返回切换前的默认网络，最后一次丢失事件便会留下过期状态。
+     * 默认网络能力以事件参数为准，旧网络的迟到事件不能覆盖已接管的新网络。
+     * 只有具备互联网访问与系统验证能力才算已连接。
      */
-    private fun refresh(manager: ConnectivityManager) {
-        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork)
+    private fun update(capabilities: NetworkCapabilities?) {
         val usable = capabilities != null &&
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)

@@ -5,8 +5,7 @@
  * @version 2.3.1
  * @description: 网络状态监视器测试
  *
- * 连通状态必须按「当前活动网络」重算，而不是按回调事件直接写死：
- * Wi-Fi 掉线但蜂窝仍可用时保持已连接并切换类型，全部丢失才判定断网。
+ * 默认网络接管后保留新网络状态，全部丢失时必须断网，同步查询过期不能留下假连接。
  */
 package com.lzq.dusk.core.system
 
@@ -58,6 +57,8 @@ class NetworkMonitorTest {
 
         // Wi-Fi 掉线，系统已切到蜂窝。
         shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_MOBILE))
+        callback.onAvailable(cellular)
+        callback.onCapabilitiesChanged(cellular, capabilities(NetworkCapabilities.TRANSPORT_CELLULAR))
         callback.onLost(wifi)
 
         assertTrue("仍有蜂窝可用时不得判定断网", monitor.isConnected.value)
@@ -95,6 +96,7 @@ class NetworkMonitorTest {
 
         shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_MOBILE))
         callback.onAvailable(cellular)
+        callback.onCapabilitiesChanged(cellular, capabilities(NetworkCapabilities.TRANSPORT_CELLULAR))
 
         assertTrue("恢复可用网络后必须重新判定为已连接", monitor.isConnected.value)
         assertEquals(DuskNetworkType.CELLULAR, monitor.networkType.value)
@@ -114,6 +116,41 @@ class NetworkMonitorTest {
 
         assertFalse("未通过连通性校验的网络不得算已连接", monitor.isConnected.value)
         assertEquals(DuskNetworkType.NONE, monitor.networkType.value)
+        monitor.stop()
+    }
+
+    @Test
+    fun losingDefaultNetworkDisconnectsEvenWhenSynchronousQueryIsStale() {
+        val wifi = ShadowNetwork.newInstance(ConnectivityManager.TYPE_WIFI)
+        shadow.setNetworkCapabilities(wifi, capabilities(NetworkCapabilities.TRANSPORT_WIFI))
+        shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_WIFI))
+        val monitor = AndroidNetworkMonitor(application)
+        monitor.start()
+        val callback = shadow.networkCallbacks.single()
+        assertTrue(monitor.isConnected.value)
+
+        callback.onLost(wifi)
+
+        assertFalse("丢失默认网络后不能沿用同步查询的旧能力", monitor.isConnected.value)
+        assertEquals(DuskNetworkType.NONE, monitor.networkType.value)
+        monitor.stop()
+    }
+
+    @Test
+    fun capabilityChangesUseEventEvenWhenSynchronousQueryIsStale() {
+        val wifi = ShadowNetwork.newInstance(ConnectivityManager.TYPE_WIFI)
+        shadow.setNetworkCapabilities(wifi, capabilities(NetworkCapabilities.TRANSPORT_WIFI))
+        shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_WIFI))
+        val monitor = AndroidNetworkMonitor(application)
+        monitor.start()
+        val callback = shadow.networkCallbacks.single()
+
+        callback.onCapabilitiesChanged(wifi, capabilities(NetworkCapabilities.TRANSPORT_WIFI, validated = false))
+        assertFalse("能力事件失去系统验证后必须断网", monitor.isConnected.value)
+        callback.onCapabilitiesChanged(wifi, capabilities(NetworkCapabilities.TRANSPORT_WIFI))
+        assertTrue("能力恢复后必须恢复连接", monitor.isConnected.value)
+        callback.onUnavailable()
+        assertFalse("系统报告不可用时必须断网", monitor.isConnected.value)
         monitor.stop()
     }
 

@@ -23,6 +23,29 @@ class InteractionDeviceTest {
     private val device=UiDevice.getInstance(instrumentation)
     @Before fun setup(){backend=MockWanServer();app.storage.updateSettings{WanSettings(darkMode="light")};app.storage.saveUser(User());app.cookies.clear();scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));compose.waitUntilEvidence(15000){compose.onAllNodesWithTag("banner").fetchSemanticsNodes().isNotEmpty()}}
     @After fun cleanup(){closeScenario(compose,scenario);backend.close()}
+    /** 射频命令返回不代表系统已完成默认网络切换，先确认真实状态再计界面响应时限。 */
+    private fun awaitSystemConnectivity(connected:Boolean) {
+        val manager=app.getSystemService(android.net.ConnectivityManager::class.java)
+        val deadline=android.os.SystemClock.elapsedRealtime()+60000L
+        while(android.os.SystemClock.elapsedRealtime()<deadline) {
+            val capabilities=manager.getNetworkCapabilities(manager.activeNetwork)
+            val usable=capabilities!=null && capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) && capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            if(usable==connected)return
+            android.os.SystemClock.sleep(250)
+        }
+        throw AssertionError("系统网络未在六十秒内切换至 connected=$connected；${device.executeShellCommand("dumpsys connectivity")}")
+    }
+    /** 失败时同时记录系统与应用状态，避免把系统切换延迟误判为横幅没有响应。 */
+    private fun awaitOfflineBanner(visible:Boolean) {
+        try {
+            compose.waitUntilEvidence(15000){compose.onAllNodesWithText("当前离线，浏览记录仍可查看").fetchSemanticsNodes().isNotEmpty()==visible}
+        } catch(error:Throwable) {
+            val manager=app.getSystemService(android.net.ConnectivityManager::class.java)
+            val network=manager.activeNetwork
+            error.addSuppressed(AssertionError("横幅现场：visible=$visible；connected=${com.lzq.dusk.Dusk.isConnected.value}；active=$network；capabilities=${manager.getNetworkCapabilities(network)}；系统=${device.executeShellCommand("dumpsys connectivity")}"))
+            throw error
+        }
+    }
     private fun capture(name:String){compose.waitForIdle();android.os.SystemClock.sleep(400);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     private fun article(){compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1))}
     @Test fun unauthenticatedFavoriteOpensLoginAndLongPressOpensActions(){
@@ -51,6 +74,7 @@ class InteractionDeviceTest {
         val wifiConnectedBefore=runCatching{device.executeShellCommand("dumpsys connectivity")}.getOrDefault("").lineSequence().any{it.contains("NetworkAgentInfo{")&&it.contains("Transports: WIFI")}
         val deferMobileData=wifiEnabled && dataEnabled && wifiConnectedBefore
         try {
+            awaitSystemConnectivity(true)
             // API 26 上普通 shell 广播飞行模式会打崩 system_server；有 root 时按系统设置加广播，
             // 新系统用连通性命令，取不到 root 才退回直接关射频。
             val rooted=device.executeShellCommand("su 0 id").contains("uid=0")
@@ -65,7 +89,9 @@ class InteractionDeviceTest {
                 device.executeShellCommand("su 0 settings put global airplane_mode_on 1")
                 device.executeShellCommand("su 0 am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true")
             } else {device.executeShellCommand("svc wifi disable");device.executeShellCommand("svc data disable")}
-            compose.waitUntilEvidence(15000){compose.onAllNodesWithText("当前离线，浏览记录仍可查看").fetchSemanticsNodes().isNotEmpty()};capture("T10-offline-banner")
+            awaitSystemConnectivity(false)
+            awaitOfflineBanner(true)
+            capture("T10-offline-banner")
         }finally {
             // 飞行模式恢复时若移动数据先就绪，无线接管主网三十秒后会触发移动网滞留回收回调，干扰后续用例网络状态；这里先确保无线就绪再恢复移动数据。
             if(deferMobileData) device.executeShellCommand("svc data disable")
@@ -89,7 +115,8 @@ class InteractionDeviceTest {
                 }
             } else if(dataEnabled) device.executeShellCommand("svc data enable")
         }
-        compose.waitUntilEvidence(15000){compose.onAllNodesWithText("当前离线，浏览记录仍可查看").fetchSemanticsNodes().isEmpty()};capture("T10-offline-restored")
+        awaitSystemConnectivity(true)
+        awaitOfflineBanner(false);capture("T10-offline-restored")
     }
     @Test fun swipeTodoDeleteAndUndoPreserveCompletedState(){
         backend.todoRows+=mapOf("id" to 700,"title" to "滑动完成项","content" to "可撤销","dateStr" to "2026-12-07","status" to 1,"type" to 1,"priority" to 2)
