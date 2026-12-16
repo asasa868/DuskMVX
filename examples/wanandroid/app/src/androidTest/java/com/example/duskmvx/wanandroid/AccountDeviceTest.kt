@@ -38,10 +38,14 @@ class AccountDeviceTest {
         compose.onNodeWithContentDescription("更多").performClick();compose.onNodeWithTag(WanTestTags.REFRESH).performClick()
         compose.waitUntilEvidence(15000){var official=false;scenario!!.withActivity{official=it.model.state.value.pages[PageKey(Feed.HOME)]?.items?.firstOrNull()?.text("link")?.startsWith("https://wanandroid.com/")==true};official}
         compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1))
-        // 列表还在重建时点击会落空，重试到请求真的到达受控服务为止。
-        compose.clickUntilEffect(hasTestTag(WanTestTags.FAVORITE+1)){backend.paths.any{it.startsWith("/lg/collect/1/json")}}
+        // 收藏按钮会切换状态，不能在等待请求时重复点击，否则响应后会再次取消收藏。
+        compose.waitUntilEvidence(10000){compose.onAllNodes(hasTestTag(WanTestTags.FAVORITE+1) and isOff()).fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithTag(WanTestTags.FAVORITE+1).performClick()
+        compose.waitUntilEvidence(10000){backend.paths.any{it.startsWith("/lg/collect/1/json")}}
         compose.waitUntilEvidence(10000){backend.collectionRows.any{it["originId"]==1}}
-        compose.clickUntilEffect(hasTestTag(WanTestTags.FAVORITE+1)){backend.paths.any{it.startsWith("/lg/uncollect_originId/1/json")}}
+        compose.waitUntilEvidence(10000){compose.onAllNodes(hasTestTag(WanTestTags.FAVORITE+1) and isOn()).fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithTag(WanTestTags.FAVORITE+1).performClick()
+        compose.waitUntilEvidence(10000){backend.paths.any{it.startsWith("/lg/uncollect_originId/1/json")}}
         compose.waitUntilEvidence(10000){backend.collectionRows.isEmpty()}
         assertTrue(backend.collectionRows.isEmpty());assertFalse(backend.paths.contains("/lg/collect/add/json"))
     }
@@ -99,7 +103,8 @@ class AccountDeviceTest {
         compose.awaitTag(WanTestTags.EDIT+id,description="新增收藏行进入语义树");awaitIdle(Feed.COLLECTIONS)
         compose.onNodeWithTag(WanTestTags.EDIT+id).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextReplacement("收藏已修改");compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){backend.collectionRows.first()["title"]=="收藏已修改"}
         compose.awaitNoTag(WanTestTags.TITLE,description="等待编辑弹层关闭");awaitIdle(Feed.COLLECTIONS)
-        compose.clickUntilEffect(hasTestTag(WanTestTags.DELETE+id)){backend.collectionRows.isEmpty()};compose.awaitNoTag(WanTestTags.DELETE+id,description="删除后收藏行离开语义树");capture("T6-manual-collection")
+        // 收藏行的删除同样经过收藏切换；刷新移除旧行前重复点击会把它重新收藏。
+        compose.onNodeWithTag(WanTestTags.DELETE+id).performClick();compose.waitUntilEvidence(10000){backend.collectionRows.isEmpty()};compose.awaitNoTag(WanTestTags.DELETE+id,description="删除后收藏行离开语义树");capture("T6-manual-collection")
     }
     @Test fun shareCanBePublishedAndDeletedFromOwnPage(){
         login();menu(Feed.SHARES);add("公开分享","https://example.com/share"){backend.shareRows.size==1};val id=backend.shareRows.first()["id"] as Int
