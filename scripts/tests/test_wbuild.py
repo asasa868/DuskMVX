@@ -342,6 +342,15 @@ class ForwardingTest(unittest.TestCase):
                 self.assertEqual(0, self.invoke(["help"]))
                 self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
 
+    def test_consumer_2_7_report_paths_are_returned(self):
+        for path in ("scripts/fixtures/consumer-2.7/build/reports/result.txt",
+                     "scripts/fixtures/consumer-2.7/build/test-results/result.xml",
+                     "scripts/fixtures/consumer-2.7/build/outputs/mapping/release/mapping.txt"):
+            with self.subTest(path=path):
+                self.archive_member = path
+                self.assertEqual(0, self.invoke(["help"]))
+                self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
+
     def test_ui_sources_outside_report_allowlist_are_rejected(self):
         self.archive_member = "dusk-ui/src/main/kotlin/com/lzq/dusk/ui/DuskUi.kt"
         with self.assertRaises(ValueError):
@@ -399,6 +408,15 @@ class ForwardingTest(unittest.TestCase):
 
 
 class EntryPointTest(unittest.TestCase):
+    def test_consumer_report_export_matches_local_allowlist(self):
+        script = (ROOT / "scripts/Invoke-Wbuild.ps1").read_text(encoding="utf-8-sig")
+        exported = set(re.findall(r"'(scripts/fixtures/consumer-[^']+/build/[^']+)'", script))
+        for prefix in wbuild.REPORT_PREFIXES:
+            if prefix.startswith("scripts/fixtures/consumer-"):
+                for suffix in ("reports", "test-results", "outputs"):
+                    with self.subTest(path=prefix + suffix):
+                        self.assertIn(prefix + suffix, exported)
+
     def test_ci_local_and_jitpack_paths_use_native_entry_without_remote_tools(self):
         script = (ROOT / "gradlew").read_text(encoding="utf-8")
         self.assertIn("WBUILD_LOCAL", script)
