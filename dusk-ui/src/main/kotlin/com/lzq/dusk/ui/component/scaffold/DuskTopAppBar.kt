@@ -18,9 +18,15 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import com.lzq.dusk.ui.icon.DuskVectorIcon
+import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
+import com.lzq.dusk.ui.token.DuskGlassMaterial
+import com.lzq.dusk.ui.token.DuskShapes
+import com.lzq.dusk.ui.token.duskGlassColors
 
 /**
  * 顶部应用栏。
@@ -42,6 +48,7 @@ fun DuskTopAppBar(
     onNavigationClick: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val glassColors = duskGlassColors(DuskGlassMaterial.CLEAR, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
     TopAppBar(
         title = {
             Text(
@@ -51,7 +58,7 @@ fun DuskTopAppBar(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        modifier = modifier,
+        modifier = modifier.duskGlass(DuskGlassMaterial.CLEAR, DuskShapes.large),
         navigationIcon = if (navigationIcon != null && onNavigationClick != null) {
             {
                 IconButton(onClick = onNavigationClick) {
@@ -63,8 +70,11 @@ fun DuskTopAppBar(
         },
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent,
+            navigationIconContentColor = glassColors.content,
+            titleContentColor = glassColors.content,
+            actionIconContentColor = glassColors.content,
         ),
     )
 }

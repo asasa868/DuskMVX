@@ -15,16 +15,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.component.glass.duskPressEffect
+import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.token.DuskDensity
+import com.lzq.dusk.ui.token.DuskGlassMaterial
 import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
@@ -59,14 +66,16 @@ fun <T> DuskRadioGroup(
 ) {
     Column(modifier = modifier.selectableGroup()) {
         options.forEach { option ->
+            val interactionSource = remember(option.value) { MutableInteractionSource() }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = DuskDensity.touch)
                     .selectable(
                         selected = option.value == selected,
                         enabled = enabled && option.enabled,
                         role = Role.RadioButton,
+                        interactionSource = interactionSource,
                         onClick = { onSelect(option.value) },
                     ),
                 verticalAlignment = Alignment.CenterVertically,
@@ -75,6 +84,9 @@ fun <T> DuskRadioGroup(
                     selected = option.value == selected,
                     onClick = null,
                     enabled = enabled && option.enabled,
+                    interactionSource = interactionSource,
+                    modifier = Modifier.duskGlass(DuskGlassMaterial.CLEAR, CircleShape)
+                        .duskPressEffect(interactionSource, enabled && option.enabled),
                 )
                 Spacer(Modifier.width(DuskSpacing.sm))
                 Text(

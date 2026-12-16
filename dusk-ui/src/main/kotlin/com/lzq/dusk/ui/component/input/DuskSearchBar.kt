@@ -10,16 +10,27 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
+import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.icon.DuskIcons
+import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
+import com.lzq.dusk.ui.token.DuskGlassMaterial
+import com.lzq.dusk.ui.token.DuskShapes
+import com.lzq.dusk.ui.token.duskGlassColors
 
 /**
  * 搜索输入条。
@@ -48,14 +59,25 @@ fun DuskSearchBar(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        modifier = modifier.duskGlass(DuskGlassMaterial.FROSTED, DuskShapes.medium),
         enabled = enabled,
         singleLine = true,
         placeholder = placeholder?.let { { Text(it) } },
         leadingIcon = { Icon(imageVector = DuskIcons.Search, contentDescription = null) },
         trailingIcon = if (clearAction != null && value.isNotEmpty()) {
             {
-                IconButton(onClick = clearAction) {
+                val interactionSource = remember { MutableInteractionSource() }
+                val glassColors = duskGlassColors(DuskGlassMaterial.TINTED, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
+                IconButton(
+                    onClick = clearAction,
+                    enabled = enabled,
+                    interactionSource = interactionSource,
+                    modifier = Modifier.duskGlass(DuskGlassMaterial.TINTED, DuskShapes.extraLarge)
+                        .duskPressEffect(interactionSource, enabled),
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = Color.Transparent, contentColor = glassColors.content,
+                    ),
+                ) {
                     Icon(imageVector = DuskIcons.Close, contentDescription = clearContentDescription)
                 }
             }
@@ -64,5 +86,7 @@ fun DuskSearchBar(
         },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+        colors = duskInputColors(isError = false),
+        shape = DuskShapes.medium,
     )
 }

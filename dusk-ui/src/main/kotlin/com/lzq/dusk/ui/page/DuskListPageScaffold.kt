@@ -11,6 +11,8 @@
 package com.lzq.dusk.ui.page
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +26,10 @@ import com.lzq.dusk.compose.page.DuskPageStateHost
 import com.lzq.dusk.ui.component.scaffold.DuskPullRefresh
 import com.lzq.dusk.ui.component.scaffold.DuskTopAppBar
 import com.lzq.dusk.ui.icon.DuskIcons
+
+/** 模板共享素净画布，内容和交互仍由原槽位及状态协议承载。 */
+@Composable
+internal fun Modifier.duskPageCanvas(): Modifier = background(MaterialTheme.colorScheme.background)
 
 /** 列表沿用原模板的状态和下拉刷新，详情独立承载标题、返回与滚动状态。 */
 @Composable
@@ -80,7 +86,7 @@ fun DuskListPageScaffold(
     retryText: String? = null,
     content: @Composable () -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize().duskPageCanvas()) {
         DuskTopAppBar(
             title = title,
             navigationIcon = if (onBack == null) null else DuskIcons.ArrowBack,

@@ -15,15 +15,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.component.glass.duskPressEffect
+import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.token.DuskDensity
+import com.lzq.dusk.ui.token.DuskGlassMaterial
+import com.lzq.dusk.ui.token.DuskShapes
 import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
@@ -43,20 +50,26 @@ fun DuskCheckbox(
     label: String? = null,
     enabled: Boolean = true,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = DuskDensity.touch)
             .toggleable(
                 value = checked,
                 enabled = enabled && onCheckedChange != null,
                 role = Role.Checkbox,
+                interactionSource = interactionSource,
                 onValueChange = { onCheckedChange?.invoke(it) },
             )
             .padding(vertical = DuskSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+        Checkbox(
+            checked = checked, onCheckedChange = null, enabled = enabled, interactionSource = interactionSource,
+            modifier = Modifier.duskGlass(DuskGlassMaterial.CLEAR, DuskShapes.small)
+                .duskPressEffect(interactionSource, enabled && onCheckedChange != null),
+        )
         if (label != null) {
             Spacer(Modifier.width(DuskSpacing.sm))
             Text(

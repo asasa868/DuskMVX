@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.scaffold.DuskTopAppBar
 import com.lzq.dusk.ui.icon.DuskIcons
+import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
@@ -51,7 +52,7 @@ fun DuskFormPageScaffold(
     submitting: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize().duskPageCanvas()) {
         DuskTopAppBar(
             title = title,
             navigationIcon = if (onBack == null) null else DuskIcons.ArrowBack,
@@ -64,7 +65,7 @@ fun DuskFormPageScaffold(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(DuskSpacing.lg),
+                .padding(DuskDensity.page),
             content = content,
         )
         DuskButton(
@@ -72,7 +73,7 @@ fun DuskFormPageScaffold(
             onClick = onSubmit,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = DuskSpacing.lg, vertical = DuskSpacing.md),
+                .padding(horizontal = DuskDensity.page, vertical = DuskSpacing.md),
             enabled = submitEnabled,
             loading = submitting,
         )

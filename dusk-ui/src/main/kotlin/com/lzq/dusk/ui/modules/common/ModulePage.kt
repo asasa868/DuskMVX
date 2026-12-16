@@ -12,6 +12,7 @@ package com.lzq.dusk.ui.modules.common
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -21,12 +22,14 @@ import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
 import com.lzq.dusk.ui.token.DuskSpacing
+import com.lzq.dusk.ui.token.DuskDensity
 import kotlinx.coroutines.*
 
 @Composable
 internal fun ModulePage(title: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(DuskSpacing.lg),
+        modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+            .verticalScroll(rememberScrollState()).padding(DuskDensity.page),
         verticalArrangement = Arrangement.spacedBy(DuskSpacing.md),
     ) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)

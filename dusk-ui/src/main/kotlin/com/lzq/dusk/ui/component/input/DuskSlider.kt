@@ -9,11 +9,19 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.lzq.dusk.ui.component.glass.duskPressEffect
+import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.token.DuskGlassMaterial
 
 /**
  * 滑块。
@@ -38,18 +46,28 @@ fun DuskSlider(
     contentDescription: String? = null,
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val state = remember(valueRange, steps) { SliderState(value, steps, valueRange) }
+    state.value = value
     val semanticsModifier = if (contentDescription == null) {
         modifier
     } else {
         modifier.semantics { this.contentDescription = contentDescription }
     }
     Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
         modifier = semanticsModifier,
         enabled = enabled,
-        valueRange = valueRange,
-        steps = steps,
         onValueChangeFinished = onValueChangeFinished,
+        interactionSource = interactionSource,
+        thumb = {
+            SliderDefaults.Thumb(
+                interactionSource = interactionSource,
+                modifier = Modifier.duskGlass(DuskGlassMaterial.CLEAR, CircleShape)
+                    .duskPressEffect(interactionSource, enabled),
+                enabled = enabled,
+            )
+        },
     )
 }

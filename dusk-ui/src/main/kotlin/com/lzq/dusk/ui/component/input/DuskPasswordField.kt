@@ -10,21 +10,34 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.icon.DuskIcons
+import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
+import com.lzq.dusk.ui.token.DuskGlassMaterial
+import com.lzq.dusk.ui.token.DuskShapes
+import com.lzq.dusk.ui.token.duskGlassColors
 
 /**
  * 密码输入框。
@@ -59,7 +72,8 @@ fun DuskPasswordField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        modifier = modifier.duskGlass(DuskGlassMaterial.FROSTED, DuskShapes.medium)
+            .then(if (errorText == null) Modifier else Modifier.semantics { error(errorText.orEmpty()) }),
         enabled = enabled,
         label = label?.let { { Text(it) } },
         placeholder = placeholder?.let { { Text(it) } },
@@ -68,13 +82,24 @@ fun DuskPasswordField(
         supportingText = errorText?.let { { Text(it) } },
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        colors = duskInputColors(errorText != null),
+        shape = DuskShapes.medium,
         trailingIcon = {
+            val interactionSource = remember { MutableInteractionSource() }
+            val colors = duskGlassColors(DuskGlassMaterial.TINTED, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
             IconButton(
                 onClick = {
                     val next = !visible
                     visible = next
                     onVisibilityChange?.invoke(next)
                 },
+                enabled = enabled,
+                interactionSource = interactionSource,
+                modifier = Modifier.duskGlass(DuskGlassMaterial.TINTED, DuskShapes.extraLarge)
+                    .duskPressEffect(interactionSource, enabled),
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = Color.Transparent, contentColor = colors.content,
+                ),
             ) {
                 Icon(
                     imageVector = if (visible) DuskIcons.VisibilityOff else DuskIcons.Visibility,

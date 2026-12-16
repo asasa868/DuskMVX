@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.lzq.dusk.ui.component.scaffold.DuskTopAppBar
 import com.lzq.dusk.ui.icon.DuskIcons
+import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
@@ -44,7 +45,7 @@ fun DuskDetailPageScaffold(
     bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize().duskPageCanvas()) {
         DuskTopAppBar(
             title = title,
             navigationIcon = if (onBack == null) null else DuskIcons.ArrowBack,
@@ -57,7 +58,7 @@ fun DuskDetailPageScaffold(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(DuskSpacing.lg),
+                .padding(DuskDensity.page),
             content = content,
         )
         if (bottomBar != null) {

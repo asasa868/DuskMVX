@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import com.lzq.dusk.compose.page.DuskPagedContent
 import com.lzq.dusk.core.state.PageListController
 import com.lzq.dusk.ui.token.DuskSpacing
+import com.lzq.dusk.ui.token.DuskDensity
 
 /**
  * 分页列表。
@@ -44,7 +45,7 @@ fun <T> DuskPagedList(
     errorText: String? = null,
     retryText: String? = null,
     endText: String? = null,
-    contentPadding: PaddingValues = PaddingValues(horizontal = DuskSpacing.lg),
+    contentPadding: PaddingValues = PaddingValues(horizontal = DuskDensity.page),
     itemKey: ((T) -> Any)? = null,
     itemContent: @Composable (T) -> Unit,
 ) {

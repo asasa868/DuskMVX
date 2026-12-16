@@ -21,6 +21,7 @@ import com.lzq.dusk.compose.page.DuskPageStateHost
 import com.lzq.dusk.ui.component.input.DuskSearchBar
 import com.lzq.dusk.ui.component.scaffold.DuskTopAppBar
 import com.lzq.dusk.ui.icon.DuskIcons
+import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
@@ -69,7 +70,7 @@ fun DuskSearchPageScaffold(
     } else {
         state
     }
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize().duskPageCanvas()) {
         DuskTopAppBar(
             title = title,
             navigationIcon = if (onBack == null) null else DuskIcons.ArrowBack,
@@ -83,7 +84,7 @@ fun DuskSearchPageScaffold(
             onSearch = onSearch,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = DuskSpacing.lg, vertical = DuskSpacing.sm),
+                .padding(horizontal = DuskDensity.page, vertical = DuskSpacing.sm),
             placeholder = placeholder,
             clearContentDescription = clearContentDescription,
             onClear = onClear,

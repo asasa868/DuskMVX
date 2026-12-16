@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
@@ -58,9 +59,9 @@ fun DuskLoginPageScaffold(
 ) {
     Column(
         modifier = modifier
-            .fillMaxSize()
+            .fillMaxSize().duskPageCanvas()
             .verticalScroll(rememberScrollState())
-            .padding(DuskSpacing.xl),
+            .padding(DuskDensity.page),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(DuskSpacing.md),
     ) {
