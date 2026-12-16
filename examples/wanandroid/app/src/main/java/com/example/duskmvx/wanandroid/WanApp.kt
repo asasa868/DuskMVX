@@ -176,12 +176,14 @@ fun WanApp(
             AnimatedVisibility(!connected, enter = slideInVertically() + fadeIn(), exit = slideOutVertically() + fadeOut()) {
                 Surface(color = MaterialTheme.colorScheme.tertiaryContainer) { Text("当前离线，浏览记录仍可查看", Modifier.fillMaxWidth().padding(12.dp), color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.bodyMedium) }
             }
-            SharedTransitionLayout {
+            SharedTransitionLayout(Modifier.weight(1f).fillMaxWidth()) {
                 val shared = this
-                DuskNavHost(nav, modifier = Modifier.weight(1f)) {
+                DuskNavHost(nav, modifier = Modifier.fillMaxSize()) {
                     // 主界面作为列表目的地，阅读页与深链文章页作为详情目的地：
                     // 平板同屏双栏，手机单栏，返回语义与返回栈一致。
-                    entry<MainRoute>(metadata = ListDetailSceneStrategy.listPane(sceneKey = READER_SCENE)) {
+                    // 一级页已自行承载体系等页面的双栏；只有真正进入路由详情时才参与外层列表详情场景。
+                    // 否则场景会为尚未打开的详情预留大栏，把整个一级页限制在默认列表宽度内。
+                    entry<MainRoute>(metadata = if (nav.current is MainRoute) emptyMap() else ListDetailSceneStrategy.listPane(sceneKey = READER_SCENE)) {
                         CompositionLocalProvider(LocalShared provides shared) { RootScreen(model, width, navigator) }
                     }
                     entry<FeedRoute> { route ->

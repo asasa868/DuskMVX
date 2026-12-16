@@ -154,12 +154,16 @@ fun WebArticleV2(url: String, zoom: Int, modifier: Modifier = Modifier, noImages
             DuskErrorState("稍等一下，再试一次", description = error, modifier = Modifier.weight(1f))
             DuskButton("重试原文", { generation++ }, modifier = Modifier.testTag(WanTestTags.READER_RETRY))
         } else key(url, generation) {
+            var currentView by remember { mutableStateOf<WebView?>(null) }
+            val currentOnWeb by rememberUpdatedState(onWeb)
+            SideEffect { currentOnWeb(currentView) }
+            DisposableEffect(Unit) { onDispose { currentOnWeb(null) } }
             DuskSafeWebView(
                 url = url,
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 policy = policy,
                 settings = DuskWebViewSettings(textZoom = zoom, loadsImagesAutomatically = !noImages, blockNetworkImage = noImages),
-                onWebViewCreated = { created -> onWeb(created) },
+                onWebViewCreated = { created -> currentView = created },
                 // 仅在无错误态时标记加载，避免错误回调后的页面开始事件清空错误态；错误态仅随地址或重算代数重置。
                 onPageStarted = { if (error.isBlank()) loading = true },
                 onPageFinished = { loading = false },

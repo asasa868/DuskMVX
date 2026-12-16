@@ -41,10 +41,12 @@ class VisualAcceptanceDeviceTest {
     }
 
     @Test fun primaryScreensHaveStableLayoutInAllRequiredConfigurations(){
+        val offlineReading=app.featureFlags.offlineReading()
         val font=device.executeShellCommand("settings get system font_scale").trim()
         val animation=listOf("window_animation_scale","transition_animation_scale","animator_duration_scale").associateWith{device.executeShellCommand("settings get global $it").trim()}
         MockWanServer().use{backend->
             try {
+                app.featureFlags.setOfflineReading(false)
                 device.executeShellCommand("wm size reset");device.executeShellCommand("wm density reset");device.executeShellCommand("settings put system font_scale 1.0")
                 app.storage.saveUser(User());app.storage.updateSettings{WanSettings(darkMode="light")}
                 ActivityScenario.launch<MainActivity>(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).useScenario(compose) {scenario->
@@ -69,11 +71,15 @@ class VisualAcceptanceDeviceTest {
                         capture("T10-wide-reader-failed")
                         throw failure
                     }
-                    compose.onNodeWithTag(WanTestTags.WIDE).assertIsDisplayed();capture("T10-wide-reader")
+                    compose.onNodeWithTag(WanTestTags.WIDE).assertIsDisplayed()
+                    val pane=compose.onNodeWithTag(WanTestTags.WIDE).fetchSemanticsNode().boundsInRoot
+                    assertTrue("宽屏正文栏必须至少 360dp：$pane",pane.width >= 360f)
+                    capture("T10-wide-reader")
                     compose.onNodeWithTag(WanTestTags.BACK).performClick()
                     animation.keys.forEach{device.executeShellCommand("settings put global $it 0")};compose.onNodeWithTag(WanTestTags.NAV+0).performClick();capture("T10-animations-off")
                 }
             }finally {
+                app.featureFlags.setOfflineReading(offlineReading)
                 device.executeShellCommand("wm size reset");device.executeShellCommand("wm density reset");device.executeShellCommand("settings put system font_scale $font");animation.forEach{(key,value)->device.executeShellCommand("settings put global $key $value")}
             }
         }
