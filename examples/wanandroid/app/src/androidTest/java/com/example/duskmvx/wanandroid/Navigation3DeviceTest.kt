@@ -33,8 +33,9 @@ class Navigation3DeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app get() = instrumentation.targetContext.applicationContext as WanApplication
     private val device get() = UiDevice.getInstance(instrumentation)
+    private var offlineReading = true
 
-    @Before fun setup() { backend = MockWanServer() }
+    @Before fun setup() { offlineReading = app.featureFlags.offlineReading(); app.featureFlags.setOfflineReading(false); backend = MockWanServer() }
 
     @After fun cleanup() {
         // 先释放固定端口，收尾失败也不会影响后续用例绑定同一端口。
@@ -43,6 +44,7 @@ class Navigation3DeviceTest {
         closeScenario(compose, scenario)
         scenario = null
         backend.close()
+        app.featureFlags.setOfflineReading(offlineReading)
         resetWindow()
     }
 
@@ -79,6 +81,7 @@ class Navigation3DeviceTest {
         compose.waitUntilEvidence(20000) { compose.onAllNodesWithTag(WanTestTags.LIST).fetchSemanticsNodes().isNotEmpty() }
         openFirstArticle()
         compose.waitUntilEvidence(25000) { compose.onAllNodesWithTag(WanTestTags.READER).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilEvidence(25000) { compose.onAllNodesWithText("原文加载完成").fetchSemanticsNodes().isNotEmpty() }
         capture("M5-wide-two-pane")
         // 双栏：列表与详情同时可见，且列表仍是可交互的首页。
         compose.waitUntilEvidence(15000) { compose.onAllNodesWithTag(WanTestTags.LIST).fetchSemanticsNodes().isNotEmpty() }
@@ -203,6 +206,8 @@ class Navigation3DeviceTest {
     }
 
     private fun capture(name: String) {
+        compose.waitForIdle()
+        SystemClock.sleep(400)
         val dir = File(app.getExternalFilesDir(null), "v2-evidence").apply { mkdirs() }
         captureScreenshot(device, File(dir, "$name.png"))
         device.dumpWindowHierarchy(File(dir, "$name.xml"))

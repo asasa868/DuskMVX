@@ -184,7 +184,10 @@ fun WanApp(
                     // 一级页已自行承载体系等页面的双栏；只有真正进入路由详情时才参与外层列表详情场景。
                     // 否则场景会为尚未打开的详情预留大栏，把整个一级页限制在默认列表宽度内。
                     entry<MainRoute>(metadata = if (nav.current is MainRoute) emptyMap() else ListDetailSceneStrategy.listPane(sceneKey = READER_SCENE)) {
-                        CompositionLocalProvider(LocalShared provides shared) { RootScreen(model, width, navigator) }
+                        CompositionLocalProvider(LocalShared provides shared) {
+                            // 路由详情同屏时，一级列表只占一个窄栏，不能沿用整个窗口的宽屏导航侧栏。
+                            RootScreen(model, if (nav.current is MainRoute) width else WindowWidthSizeClass.Compact, navigator)
+                        }
                     }
                     entry<FeedRoute> { route ->
                         val destination = remember(route) { WanRoutes.decodeFeed(route.value) ?: FeedDestination(PageKey(Feed.HOME), Feed.HOME.title) }
