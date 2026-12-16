@@ -56,7 +56,7 @@ internal fun coilGalleryLoader(context: Context): DuskImageLoader {
 
 ## 通知
 
-应用初始化后调用 `DuskNotifications`。通用 `builder` 接收标题、正文、非零小图标和可选渠道规格。构建时确保渠道存在，保留用户设置。大文本 `text` 默认使用消息渠道，大图 `picture` 使用媒体渠道，进度 `progress` 使用下载渠道。总量为空显示不定进度，否则总量须为正且当前值在零和总量之间。返回系统构建器，可追加动作。
+应用初始化后调用 `DuskNotifications`。通用 `builder` 接收非空白标题、正文、非零小图标和可选渠道规格。构建时确保渠道存在，保留用户设置。大文本 `text` 默认使用消息渠道，大图 `picture` 使用媒体渠道，进度 `progress` 使用下载渠道。当前值必须非负；总量为空显示不定进度，否则总量须为正且当前值不超过总量。返回系统构建器，可追加动作。
 
 <!-- snippet:begin id=media-notice source=examples/wanandroid/app/src/media28/java/com/example/duskmvx/wanandroid/MediaActivity.kt -->
 ```kotlin
@@ -98,3 +98,7 @@ class ReadingReceiver : GlanceAppWidgetReceiver() {
 将[静态扫码入口](../examples/wanandroid/app/src/media28/res/xml/reading_shortcuts.xml) 通过启动页面的元数据注册，替换为应用自己的包名、页面和动作。用 `DuskShortcuts(context).declared` 查询，变更和删除随清单资源升级生效。
 
 动态示例用 `create(id, label, icon, target)` 指定稳定标识、短标题、图标和带动作的应用内显式意图。依次点击添加、更新和移除，长按应用图标检查画廊入口。用 `dynamic` 查询已添加项，`add` 或 `update` 返回假时提示系统限流，避免循环重试。`remove(id)` 只移除动态入口，已固定到桌面的副本由系统管理。
+
+## 相关资料
+
+窗口、输入与系统行为见[2.8 适配指南](dusk-2.8-adaptation.zh-CN.md)，旧宿主升级见[2.7 → 2.8 指南](dusk-2.8-upgrade-from-2.7.zh-CN.md)，依赖与权限基线见[合规清单](dusk-2.8-compliance.json)。

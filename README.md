@@ -211,12 +211,13 @@ bash gradlew -p examples/wanandroid \
 
 ## 验证与发布门禁
 
-持续集成在每次推送与拉取请求上执行三组任务：
+持续集成在每次推送与拉取请求上执行以下任务：
 
 | 任务 | 内容 |
 | --- | --- |
 | library | `:dusk` 和 `:dusk-ui` 单测、Lint、Release 组装、包边界、二进制接口基线、`buildSrc` 单测；候选制品的 Maven 与 JitPack 两种形态校验；脚本单测与文档同源校验 |
-| examples | 暮光阅读公开聚合入口与两个模块的依赖身份校验、`:core` 单测与 Debug / Release 组装 |
+| examples | 暮光阅读公开聚合入口与两个模块的依赖身份校验、`:core` 单测与 Debug / Release 组装；仓库内 2.8 媒体配方及设备用例编译 |
+| starter | 晨读模板的 `starterCheck`、Release 组装、页面替换与账号测试 |
 | consumer | 把单坐标发布到本地仓库，外部消费夹具执行单测、Debug、R8 Release、单坐标、POM 依赖树、消费者混淆规则与 R8 裁剪取证 |
 
 发布走受控工作流：先完成候选制品、设备回归与外部消费验证，经 `release` 环境人工审核后才创建同提交标签，并校验 JitPack 聚合依赖及两个模块的 `.pom` / `.aar` / `-sources.jar` 可下载，随后创建 GitHub Release。发布步骤与渠道记录见[发布执行手册](docs/release.md)。
@@ -243,6 +244,10 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
+| [2.8 窗口、输入与本地化](docs/dusk-2.8-adaptation.zh-CN.md) | 窗口断点、列表详情、折叠屏、输入方式、字号、本地化与 Android 17/18 复核边界 |
+| [2.8 媒体与系统体验](docs/dusk-2.8-media.zh-CN.md) | 图片加载与画廊、播放控件、扫码、通知、Glance 小组件与快捷方式 |
+| [2.8 依赖与隐私合规清单](docs/dusk-2.8-compliance.json) | 运行依赖、许可证、公告和宿主权限基线 |
+| [2.7 → 2.8 升级指南](docs/dusk-2.8-upgrade-from-2.7.zh-CN.md) | 旧宿主坐标升级、系统适配与媒体接入边界 |
 | [2.7 业务模块接入与替换](docs/dusk-2.7-modules.zh-CN.md) | 账号、消息、收藏、历史、搜索与设置页面的接入和替换 |
 | [2.7 晨读模板](docs/dusk-2.7-starter.zh-CN.md) | 从登录到离线阅读的启动模板与整页替换 |
 | [2.7 线上问题定位与诊断](docs/dusk-2.7-operations.zh-CN.md) | 性能面板、灰度分流、脱敏诊断包与定位配方 |

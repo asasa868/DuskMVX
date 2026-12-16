@@ -88,6 +88,10 @@ assertEquals("1970年1月1日已下载 0 篇文章，共 1,234.5 兆字节",
 
 ## 原生库检查
 
-按[官方页大小指南](https://developer.android.com/guide/practices/page-sizes)，执行 `bash gradlew -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs` 后运行 `python3 scripts/check_page_alignment.py`。转发构建时在命令末尾传回传快照路径。两库自身无原生文件，初次复审每条依赖链覆盖 129 个制品，原生文件来自相机核心、图形路径和数据存储三项依赖，共 16 个，装载段均满足 16384 字节要求。两条链共享依赖，不应相加计数。
+按[官方页大小指南](https://developer.android.com/guide/practices/page-sizes)，执行 `bash gradlew -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs` 后运行 `python3 scripts/check_page_alignment.py`。转发构建时，将包含两模块 `build/reports/native-headers.json` 的回传快照根目录作为脚本参数。脚本按模块输出制品数、原生库数与装载段对齐结果，两条链共享依赖，不应相加计数。本轮文档核对未重新采集快照或执行对齐检查，数量与结论须以当前候选的实测输出为准。
 
 检查范围止于库制品及运行依赖的装载段。宿主合并额外依赖、压缩和签名后还需对最终安装包执行 `zipalign -c -P 16 -v 4 app-release.apk`，在页大小为 16384 的设备检查加载与运行。标准模拟器的 4096 字节环境无法证明大页运行结果。
+
+## 相关资料
+
+媒体接入见[2.8 媒体与系统体验](dusk-2.8-media.zh-CN.md)，旧宿主升级见[2.7 → 2.8 指南](dusk-2.8-upgrade-from-2.7.zh-CN.md)，依赖与权限基线见[合规清单](dusk-2.8-compliance.json)。
