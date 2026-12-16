@@ -12,6 +12,8 @@
 package com.example.duskmvx.wanandroid
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -38,6 +40,8 @@ import com.lzq.dusk.ui.component.feedback.DuskEmptyState
 import com.lzq.dusk.ui.component.feedback.DuskErrorState
 import com.lzq.dusk.ui.component.feedback.DuskLoading
 import com.lzq.dusk.ui.component.scaffold.DuskPullRefresh
+import com.lzq.dusk.ui.token.DuskDensity
+import com.lzq.dusk.ui.token.duskReducedMotion
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** 列表页四态：文案与测试标签与 2.4.0 完全一致，只把呈现换成 dusk-ui 组件。 */
@@ -50,6 +54,7 @@ internal fun DuskFeedStatus(
     empty: EmptyContent,
     emptyAction: () -> Unit,
 ) {
+    val reduced=duskReducedMotion()
     val phase = when {
         state.loading -> "loading"
         state.error != null -> "error"
@@ -59,7 +64,7 @@ internal fun DuskFeedStatus(
     AnimatedContent(
         phase,
         modifier.fillMaxWidth(),
-        transitionSpec = { (fadeIn() + slideInVertically { it / 12 }) togetherWith fadeOut() },
+        transitionSpec = { if(reduced) EnterTransition.None togetherWith ExitTransition.None else (fadeIn() + slideInVertically { it / 12 }) togetherWith fadeOut() },
         label = "页面四态",
     ) { value ->
         Column(
@@ -92,6 +97,7 @@ internal fun DuskFeedStatus(
 /** 通用列表保留分页、刷新、取消、重试和稳定条目身份。 */
 @Composable
 fun FeedScreenV2(model: WanViewModel, key: PageKey, navigator: WanNavigator, modifier: Modifier = Modifier, scrollTick: Int = 0, cover: String = "", onActive: (PageKey) -> Unit = {}, filter: String = "", onScrolling: (Boolean) -> Unit = {}, onEmpty: (() -> Unit)? = null) {
+    val reduced=duskReducedMotion()
     val all by model.state.collectAsStateWithLifecycle()
     val settings by model.storage.settings.collectAsStateWithLifecycle()
     val user by model.storage.user.collectAsStateWithLifecycle()
@@ -115,7 +121,7 @@ fun FeedScreenV2(model: WanViewModel, key: PageKey, navigator: WanNavigator, mod
     LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { onScrolling(it); if (it) fab = false } }
     LaunchedEffect(key, if (key.feed.requiresLogin) all.session else 0L, if (key.feed.requiresLogin) user.id else 0) { onActive(key); model.enter(key) }
     LaunchedEffect(key, all.session) { if (!key.feed.requiresLogin && model.needsEnter(key)) model.enter(key) }
-    LaunchedEffect(scrollTick) { if (scrollTick > 0) list.animateScrollToItem(0) }
+    LaunchedEffect(scrollTick) { if (scrollTick > 0) {if(reduced) list.scrollToItem(0) else list.animateScrollToItem(0)} }
     LaunchedEffect(key, pageItems.size, isOver, isRefreshing, isAppending, pageError, canAppend) {
         snapshotFlow {
             val layout = list.layoutInfo
@@ -134,8 +140,8 @@ fun FeedScreenV2(model: WanViewModel, key: PageKey, navigator: WanNavigator, mod
         )
         return
     }
-    DuskPullRefresh(isRefreshing && pageItems.isNotEmpty(), { model.refresh(key) }, Modifier.fillMaxSize().testTag("feed-page-" + key.taskKey)) {
-        LazyColumn(Modifier.fillMaxSize().testTag(WanTestTags.LIST), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    DuskPullRefresh(isRefreshing && pageItems.isNotEmpty(), { model.refresh(key) }, modifier.fillMaxSize().testTag("feed-page-" + key.taskKey)) {
+        LazyColumn(Modifier.fillMaxSize().testTag(WanTestTags.LIST), state = list, contentPadding = PaddingValues(horizontal=DuskDensity.page,vertical=20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (key.feed == Feed.HOME) item("home-header") { HomeHeader(model, navigator) }
             if (cover.isNotBlank() && !settings.noImages) item("route-cover") { RouteCover(cover, Modifier.fillMaxWidth().height(160.dp)) }
             if (visibleItems.isEmpty()) item("status") {
@@ -147,7 +153,7 @@ fun FeedScreenV2(model: WanViewModel, key: PageKey, navigator: WanNavigator, mod
                 val article = remember(row, key.feed) { if (key.feed == Feed.COLLECTIONS) model.client.collectionArticle(row) else model.client.article(row) }
                 ManagedEntry(model, key, row, navigator) {
                     if (article.link.isNotBlank() && article.title.isNotBlank() && key.feed !in setOf(Feed.FRIENDS, Feed.TOOLS, Feed.USER_TOOLS)) {
-                        ArticleCard(article, { navigator.article(ReaderDestination(article, siblings)) }, { model.favorite(article) }, Modifier.animateItem(), selected = model.isFavorite(article), noImages = settings.noImages,
+                        ArticleCard(article, { navigator.article(ReaderDestination(article, siblings)) }, { model.favorite(article) }, if(reduced) Modifier else Modifier.animateItem(), selected = model.isFavorite(article), noImages = settings.noImages,
                             onComment = if (key.feed == Feed.QA) {
                                 { comment = article.id }
                             } else {
@@ -161,7 +167,7 @@ fun FeedScreenV2(model: WanViewModel, key: PageKey, navigator: WanNavigator, mod
                             onCategory = { navigator.feed(FeedDestination(PageKey(Feed.ARTICLES, id = article.chapterId), article.category)) },
                             onAuthor = { navigator.feed(FeedDestination(if (article.userId > 0) PageKey(Feed.SHARES, id = article.userId) else PageKey(Feed.ARTICLES, query = article.author), article.author.ifBlank { article.shareUser })) })
                     } else {
-                        AccountRow(model, key, row, navigator, Modifier.animateItem())
+                        AccountRow(model, key, row, navigator, if(reduced) Modifier else Modifier.animateItem())
                     }
                 }
             }

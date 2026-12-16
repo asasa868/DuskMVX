@@ -10,6 +10,12 @@
 package com.example.duskmvx.wanandroid
 
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.component.button.DuskButtonVariant
+import com.lzq.dusk.ui.component.feedback.DuskEmptyState
+import com.lzq.dusk.ui.token.DuskDensity
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -47,12 +53,13 @@ internal fun ReadingListGallery(modifier: Modifier, close: () -> Unit) {
     }
     DuskListPageScaffold(
         title = "列表页", modifier = modifier, onBack = close, backContentDescription = "返回",
-        actions = { TextButton({ paged = !paged }) { Text(if (paged) "分组" else "分页") } },
+        actions = { DuskButton(if (paged) "分组" else "分页",{ paged = !paged },variant=DuskButtonVariant.TEXT) },
     ) {
         when {
-            books.isEmpty() -> Text("已全部归档")
-            paged -> DuskPagedList(controller, itemKey = { it }, itemContent = row)
-            else -> LazyColumn {
+            books.isEmpty() -> DuskEmptyState("已全部归档",description="把读过的留在心里，下一篇好内容正在路上。")
+            paged -> DuskPagedList(controller, contentPadding=PaddingValues(DuskDensity.page), itemKey = { it }, itemContent = row)
+            else -> LazyColumn(contentPadding=PaddingValues(DuskDensity.page),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                item {WanPageHeading("一本书，一段好时光", "正在读的与稍后读的，都可以从容安排。")}
                 duskGroupedItems(books, { it.toString() }, ::group, { (it % 2).toString() }, { DuskSectionHeader(it) }, row)
             }
         }

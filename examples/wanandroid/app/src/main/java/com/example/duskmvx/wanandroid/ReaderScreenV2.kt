@@ -22,6 +22,8 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.background
+import com.lzq.dusk.ui.token.DuskDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.dp
@@ -41,7 +43,6 @@ import com.lzq.dusk.ui.component.display.DuskDivider
 import com.lzq.dusk.ui.component.display.DuskListItem
 import com.lzq.dusk.ui.component.input.DuskSlider
 import com.lzq.dusk.ui.icon.DuskIcons
-import com.lzq.dusk.ui.token.DuskSpacing
 import com.lzq.dusk.webview.core.DuskSafeWebView
 import com.lzq.dusk.webview.core.DuskWebViewPolicy
 import com.lzq.dusk.webview.core.DuskWebViewSettings
@@ -76,10 +77,10 @@ fun ReaderScreenV2(model: WanViewModel, destination: ReaderDestination, back: ()
     var web by remember { mutableStateOf<WebView?>(null) }
     val goBack: () -> Unit = { web?.takeIf { it.canGoBack() }?.goBack() ?: back() }
     BackHandler { goBack() }
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }, navigationIcon = { IconButton(goBack, Modifier.testTag(WanTestTags.BACK)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回") } }, actions = {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        WanNavigationBar(title, navigation = { DuskIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "返回",goBack,Modifier.testTag(WanTestTags.BACK)) }, actions = {
             val selected = state.favoriteOverrides[current.link] ?: model.isFavorite(current)
-            FilledIconToggleButton(selected, { model.favorite(current) }, modifier = Modifier.testTag(WanTestTags.FAVORITE + current.id)) { Icon(if (selected) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, "收藏文章") }
+            WanFavoriteToggle(selected,{ model.favorite(current) },"收藏文章",Modifier.testTag(WanTestTags.FAVORITE + current.id))
             // 把正文导出到 FileProvider 暴露的 cache/share，再交给系统分享面板；接收方读取的是文件而不是剪贴板文本。
             DuskIconButton(Icons.Rounded.Share, "分享", {
                 runCatching {
@@ -90,7 +91,7 @@ fun ReaderScreenV2(model: WanViewModel, destination: ReaderDestination, back: ()
                 }.onFailure { model.notice("暂时无法分享") }
             }, Modifier.testTag("reader-share"))
             DuskIconButton(DuskIcons.MoreVert, "更多阅读选项", { menu = true })
-        }, windowInsets = WindowInsets(0))
+        })
         if (pending != null) FavoriteSyncBanner(pending) { model.retryFavorite(current) }
         if (offlineFallback && cached != null) {
             CachedArticleBodyV2(cached, settings.textZoom, Modifier.weight(1f), noImages = settings.noImages)
@@ -99,7 +100,7 @@ fun ReaderScreenV2(model: WanViewModel, destination: ReaderDestination, back: ()
         }
         if (destination.siblings.isNotEmpty()) {
             val index = destination.siblings.indexOfFirst { it.id == current.id && it.link == current.link }
-            Row(Modifier.fillMaxWidth().padding(horizontal = DuskSpacing.lg), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = DuskDensity.page,vertical=8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 DuskButton("上一篇", { val next = destination.siblings[index - 1]; model.storage.rememberArticle(next); article = WanJson.encodeToString(Article.serializer(), next) }, variant = DuskButtonVariant.TEXT, enabled = index > 0, modifier = Modifier.testTag("reader-previous"))
                 DuskButton("下一篇", { val next = destination.siblings[index + 1]; model.storage.rememberArticle(next); article = WanJson.encodeToString(Article.serializer(), next) }, variant = DuskButtonVariant.TEXT, enabled = index >= 0 && index < destination.siblings.lastIndex, modifier = Modifier.testTag("reader-next"))
             }
@@ -148,7 +149,7 @@ fun WebArticleV2(url: String, zoom: Int, modifier: Modifier = Modifier, noImages
     val policy = remember { DuskWebViewPolicy(timeoutSeconds = 60) }
     Column(modifier.fillMaxWidth().testTag(WanTestTags.READER)) {
         if (loading) DuskProgressBar()
-        Text(if (error.isNotBlank()) error else if (loading) "正在加载原文…" else "原文加载完成", Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(WanTestTags.READER_STATUS), style = MaterialTheme.typography.labelSmall, color = if (error.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (error.isNotBlank()) error else if (loading) "正在加载原文…" else "原文加载完成", Modifier.padding(horizontal = DuskDensity.page, vertical = 12.dp).testTag(WanTestTags.READER_STATUS), style = MaterialTheme.typography.labelSmall, color = if (error.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         if (error.isNotBlank()) {
             DuskErrorState("稍等一下，再试一次", description = error, modifier = Modifier.weight(1f))
             DuskButton("重试原文", { generation++ }, modifier = Modifier.testTag(WanTestTags.READER_RETRY))
@@ -185,7 +186,7 @@ fun CachedArticleBodyV2(cached: CachedArticle, zoom: Int, modifier: Modifier = M
     Column(modifier.fillMaxWidth().testTag(WanTestTags.READER)) {
         Text(
             "离线缓存 · 保存于 " + cachedAt(cached.storedAtMillis),
-            Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(WanTestTags.READER_STATUS),
+            Modifier.padding(horizontal = DuskDensity.page, vertical = 12.dp).testTag(WanTestTags.READER_STATUS),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

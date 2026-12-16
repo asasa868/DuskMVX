@@ -16,6 +16,10 @@ import android.os.Bundle
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,6 +33,12 @@ import com.lzq.dusk.Dusk
 import com.lzq.dusk.compose.activity.DuskComposeActivity
 import com.lzq.dusk.find
 import com.lzq.dusk.session.DuskCookieJar
+import com.lzq.dusk.core.ui.DuskThemeMode
+import com.lzq.dusk.ui.theme.DuskUiTheme
+import com.lzq.dusk.ui.theme.DuskBrandTheme
+import com.lzq.dusk.ui.theme.DuskThemeOptions
+import com.lzq.dusk.ui.theme.LocalDuskThemeOptions
+import androidx.compose.runtime.CompositionLocalProvider
 
 /** 暮光阅读首页。 */
 class MainActivity : DuskComposeActivity() {
@@ -78,7 +88,28 @@ class MainActivity : DuskComposeActivity() {
         val app = application as WanApplication
         val settings by app.storage.settings.collectAsStateWithLifecycle()
         WanTheme(settings) {
-            WanApp(model, calculateWindowSizeClass(this).widthSizeClass, pendingDeepLink, ::consumeDeepLink)
+            // 旧主题继续计算自动时段与动态配色，页面排版和默认品牌交给共享主题。
+            val preferenceScheme=MaterialTheme.colorScheme
+            val dark=preferenceScheme.background.luminance()<0.5f
+            CompositionLocalProvider(LocalDuskThemeOptions provides DuskThemeOptions(dynamicColor = settings.dynamic)) {
+            DuskUiTheme(themeMode=if(dark) DuskThemeMode.DARK else DuskThemeMode.LIGHT) {
+                val page: @Composable () -> Unit = {
+                    val scheme=MaterialTheme.colorScheme
+                    SideEffect {
+                        @Suppress("DEPRECATION")
+                        window.statusBarColor=scheme.background.toArgb()
+                        @Suppress("DEPRECATION")
+                        window.navigationBarColor=scheme.background.toArgb()
+                    }
+                    WanApp(model, calculateWindowSizeClass(this).widthSizeClass, pendingDeepLink, ::consumeDeepLink)
+                }
+                when {
+                    settings.dynamic && android.os.Build.VERSION.SDK_INT>=31 -> page()
+                    settings.style=="coral" -> DuskBrandTheme(preferenceScheme.primary,dark,content=page)
+                    else -> page()
+                }
+            }
+            }
         }
     }
 }

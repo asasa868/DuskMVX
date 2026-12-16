@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 /*
  * @projectName com.example.duskmvx.wanandroid
  * @author Lzq
@@ -12,12 +13,16 @@ package com.example.duskmvx.wanandroid
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.token.DuskDensity
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,17 +80,17 @@ fun CameraLabScreen(modifier: Modifier = Modifier) {
     }
     DisposableEffect(Unit) { onDispose { camera?.release() } }
     val state = camera?.state?.collectAsStateWithLifecycle()?.value ?: DuskCameraState.Idle
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("相机实验室", style = MaterialTheme.typography.headlineSmall)
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(DuskDensity.page), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        WanPageHeading("相机实验室", "留住眼前的灵感，探索取景与拍摄。")
         Text("状态：" + state.label(), Modifier.testTag(WanTestTags.CAMERA_STATE))
-        camera?.let { DuskCameraPreview(it, Modifier.fillMaxWidth().height(220.dp).testTag(WanTestTags.CAMERA_PREVIEW)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button({
+        camera?.let { DuskCameraPreview(it, Modifier.fillMaxWidth().aspectRatio(16f/10f).clip(MaterialTheme.shapes.large).testTag(WanTestTags.CAMERA_PREVIEW)) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement=Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            DuskButton(if (lens == DuskLens.BACK) "切前置" else "切后置", {
                 val next = if (lens == DuskLens.BACK) DuskLens.FRONT else DuskLens.BACK
                 lens = next
                 camera?.setLens(next)
-            }, Modifier.testTag(WanTestTags.CAMERA_SWITCH)) { Text(if (lens == DuskLens.BACK) "切前置" else "切后置") }
-            Button({
+            }, Modifier.testTag(WanTestTags.CAMERA_SWITCH))
+            DuskButton("闪光：" + flash.name, {
                 val next = when (flash) {
                     DuskFlashMode.OFF -> DuskFlashMode.AUTO
                     DuskFlashMode.AUTO -> DuskFlashMode.ON
@@ -93,20 +98,20 @@ fun CameraLabScreen(modifier: Modifier = Modifier) {
                 }
                 flash = next
                 camera?.setFlash(next)
-            }, Modifier.testTag(WanTestTags.CAMERA_FLASH)) { Text("闪光：" + flash.name) }
-            Button({
+            }, Modifier.testTag(WanTestTags.CAMERA_FLASH))
+            DuskButton("缩放 ×" + zoom, {
                 zoom = if (zoom >= 2f) 1f else zoom + 1f
                 camera?.setZoom(zoom)
-            }, Modifier.testTag(WanTestTags.CAMERA_ZOOM)) { Text("缩放 ×" + zoom) }
+            }, Modifier.testTag(WanTestTags.CAMERA_ZOOM))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button({ camera?.focus(0.5f, 0.5f) }, Modifier.testTag(WanTestTags.CAMERA_FOCUS)) { Text("点击对焦") }
-            Button({
-                val target = camera ?: return@Button
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement=Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            DuskButton("点击对焦", { camera?.focus(0.5f, 0.5f) }, Modifier.testTag(WanTestTags.CAMERA_FOCUS))
+            DuskButton("拍照", {
+                val target = camera ?: return@DuskButton
                 scope.launch { photo = runCatching { target.takePhoto().uri.toString() }.getOrNull() }
-            }, Modifier.testTag(WanTestTags.CAMERA_PHOTO)) { Text("拍照") }
-            Button({
-                val target = camera ?: return@Button
+            }, Modifier.testTag(WanTestTags.CAMERA_PHOTO))
+            DuskButton("录 2 秒", {
+                val target = camera ?: return@DuskButton
                 scope.launch {
                     runCatching {
                         target.startRecording()
@@ -114,11 +119,11 @@ fun CameraLabScreen(modifier: Modifier = Modifier) {
                         video = target.stopRecording().uri.toString()
                     }
                 }
-            }, Modifier.testTag(WanTestTags.CAMERA_RECORD)) { Text("录 2 秒") }
+            }, Modifier.testTag(WanTestTags.CAMERA_RECORD))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button({
-                val target = camera ?: return@Button
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement=Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            DuskButton("模拟拒绝权限", {
+                val target = camera ?: return@DuskButton
                 scope.launch {
                     target.stop()
                     target.startWithPermission(
@@ -130,9 +135,9 @@ fun CameraLabScreen(modifier: Modifier = Modifier) {
                         lens = lens,
                     )
                 }
-            }, Modifier.testTag(WanTestTags.CAMERA_DENY)) { Text("模拟拒绝权限") }
-            Button({
-                val target = camera ?: return@Button
+            }, Modifier.testTag(WanTestTags.CAMERA_DENY))
+            DuskButton(if (analyzer == null) "启用帧分析" else "停用帧分析", {
+                val target = camera ?: return@DuskButton
                 if (analyzer == null) {
                     val created = DuskFrameAnalyzer { frames += 1 }
                     analyzer = created
@@ -141,7 +146,7 @@ fun CameraLabScreen(modifier: Modifier = Modifier) {
                     analyzer = null
                     target.setFrameAnalyzer(null)
                 }
-            }, Modifier.testTag(WanTestTags.CAMERA_ANALYZER)) { Text(if (analyzer == null) "启用帧分析" else "停用帧分析") }
+            }, Modifier.testTag(WanTestTags.CAMERA_ANALYZER))
         }
         Text("已分析帧：" + frames, Modifier.testTag(WanTestTags.CAMERA_FRAMES))
         Text("照片：" + (photo ?: "无"), Modifier.testTag(WanTestTags.CAMERA_PHOTO_URI), style = MaterialTheme.typography.bodySmall)

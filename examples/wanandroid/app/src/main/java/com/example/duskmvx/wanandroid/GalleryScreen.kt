@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -88,6 +89,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
 
 /** 画廊可打开的页面模板。 */
 private enum class GalleryTemplate(val key: String, val label: String, val summary: String) {
@@ -104,9 +107,10 @@ private enum class GalleryTemplate(val key: String, val label: String, val summa
 /** 画廊入口：先展示组件清单，点模板卡片进入整页演示。 */
 @Composable
 fun GalleryScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val systemDark = isSystemInDarkTheme()
-    var dark by rememberSaveable { mutableStateOf(systemDark) }
-    var rtl by rememberSaveable { mutableStateOf(false) }
+    val inheritedDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val inheritedRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var dark by rememberSaveable { mutableStateOf(inheritedDark) }
+    var rtl by rememberSaveable { mutableStateOf(inheritedRtl) }
     var large by rememberSaveable { mutableStateOf(false) }
     var reduced by rememberSaveable { mutableStateOf(false) }
     var contrast by rememberSaveable { mutableStateOf(false) }
@@ -161,22 +165,20 @@ private fun GalleryScreenContent(onBack: () -> Unit, modifier: Modifier, list: a
             contentPadding = PaddingValues(DuskSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(DuskSpacing.lg),
         ) {
-            item("materials") { LiquidGlassShowcase() }
-            item("display-options") { options() }
             item { DuskSectionHeader("按钮", supportingText = "四种变体、禁用与加载") }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm), verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
                         DuskButton("主要", {}, variant = DuskButtonVariant.PRIMARY)
                         DuskButton("次要", {}, variant = DuskButtonVariant.SECONDARY)
                         DuskButton("文字", {}, variant = DuskButtonVariant.TEXT)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm), verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
                         DuskButton("危险", {}, variant = DuskButtonVariant.DANGER)
                         DuskButton("禁用", {}, enabled = false)
                         DuskButton("加载", {}, loading = true)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm), verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
                         DuskIconButton(DuskIcons.Search, "搜索", {}, modifier = Modifier.testTag("gallery-icon-button"))
                         DuskIconButton(DuskIcons.Close, "关闭", {}, enabled = false)
                         DuskFloatingActionButton(DuskIcons.Check, "确认", {})
@@ -184,6 +186,8 @@ private fun GalleryScreenContent(onBack: () -> Unit, modifier: Modifier, list: a
                     }
                 }
             }
+            item("materials") { LiquidGlassShowcase() }
+            item("display-options") { options() }
             item { DuskSectionHeader("输入", supportingText = "文本、密码、搜索、勾选、开关、单选、下拉、滑杆") }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(DuskSpacing.md)) {
@@ -221,7 +225,7 @@ private fun GalleryScreenContent(onBack: () -> Unit, modifier: Modifier, list: a
                     DuskCard(variant = DuskCardVariant.OUTLINED, onClick = {}) { Text("描边卡片（可点击）") }
                     DuskListItem("列表项", supportingText = "支持主副标题与前后图标", leadingIcon = DuskIcons.Search, leadingContentDescription = "搜索", trailingIcon = DuskIcons.ArrowForward, trailingContentDescription = "进入", onClick = {})
                     DuskListItem("禁用列表项", supportingText = "不可点击", enabled = false)
-                    Row(horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm), verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
                         DuskTag("中性")
                         DuskTag("主色", variant = DuskTagVariant.PRIMARY)
                         DuskTag("强调", variant = DuskTagVariant.ACCENT)
@@ -252,7 +256,7 @@ private fun GalleryScreenContent(onBack: () -> Unit, modifier: Modifier, list: a
                     Box(Modifier.fillMaxWidth().height(220.dp)) {
                         DuskErrorState("加载失败", description = "检查网络后重试", retryText = "重试", onRetry = {})
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm), verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
                         DuskButton("弹窗", { dialog = "alert" }, variant = DuskButtonVariant.SECONDARY)
                         DuskButton("确认框", { dialog = "confirm" }, variant = DuskButtonVariant.SECONDARY)
                         DuskButton("底部弹层", { dialog = "sheet" }, variant = DuskButtonVariant.SECONDARY)

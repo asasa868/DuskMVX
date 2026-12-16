@@ -5,6 +5,18 @@ import android.os.SystemClock
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.Color
+import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.component.button.DuskIconButton
+import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.token.DuskDensity
+import com.lzq.dusk.ui.token.DuskGlassMaterial
+import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
+import com.lzq.dusk.ui.token.duskGlassColors
+import com.lzq.dusk.ui.token.duskReducedMotion
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -176,7 +188,7 @@ fun WanApp(
                         val destination = remember(route) { WanRoutes.decodeFeed(route.value) ?: FeedDestination(PageKey(Feed.HOME), Feed.HOME.title) }
                         var displayedKey by remember(destination) { mutableStateOf(destination.key) }
                         CompositionLocalProvider(LocalShared provides shared) {
-                            SecondaryPage(destination.title, { nav.pop() }, actions = { IconButton({ model.refresh(displayedKey) }, Modifier.testTag(WanTestTags.REFRESH)) { Icon(Icons.Rounded.Refresh, "刷新") } }) {
+                            SecondaryPage(destination.title, { nav.pop() }, actions = { DuskIconButton(Icons.Rounded.Refresh, "刷新",{ model.refresh(displayedKey) }, Modifier.testTag(WanTestTags.REFRESH)) }) {
                                 AccountFeedScreen(model, destination, navigator, onActive = { displayedKey = it })
                             }
                         }
@@ -201,9 +213,9 @@ fun WanApp(
                     entry<AboutRoute> {
                         SecondaryPage("关于暮光", { nav.pop() }) {
                             // 只读取公开应用与设备信息，不读取受限标识。
-                            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Text("关于暮光", style = MaterialTheme.typography.headlineMedium)
-                                Text("暮光阅读 " + appVersionName() + "\nDuskMVX 演示依赖 2.2.0\n内容来自玩安卓开放接口", style = MaterialTheme.typography.bodyLarge)
+                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(DuskDensity.page), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                                WanPageHeading("关于暮光", "让每一次探索都有所收获")
+                                Text("暮光阅读 " + appVersionName() + "\nDuskMVX " + com.lzq.dusk.ui.DuskUi.VERSION + "\n内容来自玩安卓开放接口", style = MaterialTheme.typography.bodyLarge)
                                 Text("当前设备：" + deviceLabel(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("开源许可：AndroidX 与 Compose 遵循 Apache 2.0；Coil 遵循 Apache 2.0。", style = MaterialTheme.typography.bodyMedium)
                                 TextButton({ openBrowser(context, "https://www.wanandroid.com/", model) }) { Text("查看接口来源") }
@@ -225,8 +237,8 @@ fun WanApp(
 /** 二级页面统一顶栏和返回目标，内容区不写死高度。 */
 @Composable
 fun SecondaryPage(title: String, back: () -> Unit, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }, navigationIcon = { IconButton(back, Modifier.testTag(WanTestTags.BACK)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回") } }, actions = actions, windowInsets = WindowInsets(0))
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        WanNavigationBar(title, navigation={DuskIconButton(Icons.AutoMirrored.Rounded.ArrowBack,"返回",back,Modifier.testTag(WanTestTags.BACK))},actions=actions)
         content()
     }
 }
@@ -234,6 +246,9 @@ fun SecondaryPage(title: String, back: () -> Unit, modifier: Modifier = Modifier
 /** 一级页在紧凑窗口使用底栏，中宽窗口使用导航侧栏。 */
 @Composable
 fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanNavigator, modifier: Modifier = Modifier) {
+    val reduced=duskReducedMotion()
+    val glassColors=duskGlassColors(DuskGlassMaterial.FROSTED,MaterialTheme.colorScheme,LocalDuskGlassPolicy.current.highContrast)
+    val menuColors=duskGlassColors(DuskGlassMaterial.THICK,MaterialTheme.colorScheme,LocalDuskGlassPolicy.current.highContrast)
     val labels = listOf("首页", "体系", "公众号", "导航", "我的")
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Dashboard, Icons.Rounded.Subscriptions, Icons.Rounded.Explore, Icons.Rounded.Person)
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -257,37 +272,37 @@ fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanN
         focus.clearFocus(); keyboard?.hide()
         if (selected == index) {
             tick++
-            scope.launch { animate(scroll.state.heightOffset, 0f) { value, _ -> scroll.state.heightOffset = value } }
+            scope.launch { if(reduced) scroll.state.heightOffset=0f else animate(scroll.state.heightOffset, 0f) { value, _ -> scroll.state.heightOffset = value } }
         } else {
             selected = index; pane = ""
         }
     }
     val navigationIcon: @Composable (Int) -> Unit = { index ->
-        BadgedBox(badge = { AnimatedVisibility(index == 4 && state.unread > 0, enter = scaleIn(), exit = scaleOut()) { Badge { Text(state.unread.toString()) } } }) { Icon(icons[index], null) }
+        BadgedBox(badge = { AnimatedVisibility(index == 4 && state.unread > 0, enter = if(reduced) EnterTransition.None else scaleIn(), exit = if(reduced) ExitTransition.None else scaleOut()) { Badge { Text(state.unread.toString()) } } }) { Icon(icons[index], null) }
     }
-    Row(modifier.fillMaxSize()) {
-        if (wide) NavigationRail(Modifier.fillMaxHeight().width(if (expanded) 128.dp else 88.dp), containerColor = MaterialTheme.colorScheme.surfaceContainer, header = { Icon(Icons.Rounded.AutoStories, null, Modifier.padding(20.dp)); Text("暮光", style = MaterialTheme.typography.titleMedium) }) { Spacer(Modifier.height(28.dp)); labels.forEachIndexed { index, label -> NavigationRailItem(selected == index, { select(index) }, { navigationIcon(index) }, label = { Text(label) }, modifier = Modifier.testTag(WanTestTags.NAV + index)) } }
+    Row(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (wide) NavigationRail(Modifier.fillMaxHeight().padding(8.dp).width(if (expanded) 120.dp else 80.dp).duskGlass(), containerColor = Color.Transparent, contentColor=glassColors.content, header = { Icon(Icons.Rounded.AutoStories, null, Modifier.padding(20.dp)); Text("暮光", style = MaterialTheme.typography.titleMedium) }) { Spacer(Modifier.height(28.dp)); labels.forEachIndexed { index, label -> NavigationRailItem(selected == index, { select(index) }, { navigationIcon(index) }, label = { Text(label) }, modifier = Modifier.testTag(WanTestTags.NAV + index)) } }
         Column(Modifier.weight(1f).nestedScroll(scroll.nestedScrollConnection)) {
             LargeTopAppBar(title = { Column { Text(if (selected == 0) "暮光阅读" else labels[selected], fontWeight = FontWeight.SemiBold) } },
                 actions = {
-                    IconButton({ if (selected == 1 && current.feed == Feed.TREE) catalogFiltering = !catalogFiltering else navigator.route(if (selected == 2 && current.feed == Feed.WX) "search/" + current.id else "search") }, Modifier.testTag(WanTestTags.SEARCH)) { Icon(if (selected == 1 && current.feed == Feed.TREE && catalogFiltering) Icons.Rounded.Close else Icons.Rounded.Search, if (selected == 1 && current.feed == Feed.TREE) "筛选体系章节" else "搜索") }
+                    DuskIconButton(if (selected == 1 && current.feed == Feed.TREE && catalogFiltering) Icons.Rounded.Close else Icons.Rounded.Search, if (selected == 1 && current.feed == Feed.TREE) "筛选体系章节" else "搜索",{ if (selected == 1 && current.feed == Feed.TREE) catalogFiltering = !catalogFiltering else navigator.route(if (selected == 2 && current.feed == Feed.WX) "search/" + current.id else "search") }, Modifier.testTag(WanTestTags.SEARCH))
                     Box {
-                        IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "更多") }
-                        DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem({ Text("刷新") }, { menu = false; if (selected == 4) model.account() else model.refresh(current) }, modifier = Modifier.testTag(WanTestTags.REFRESH))
+                        DuskIconButton(Icons.Rounded.MoreVert, "更多",{ menu = true })
+                        DropdownMenu(menu, { menu = false },modifier=Modifier.duskGlass(DuskGlassMaterial.THICK),containerColor=Color.Transparent) {
+                            DropdownMenuItem({ Text("刷新") }, { menu = false; if (selected == 4) model.account() else model.refresh(current) }, modifier = Modifier.testTag(WanTestTags.REFRESH),colors=MenuDefaults.itemColors(textColor=menuColors.content))
                             listOf(
                                 "设置" to "settings",
                                 "关于" to "about",
                                 "媒体实验室" to "media",
                                 "相机实验室" to "camera",
                                 "组件画廊" to "gallery",
-                            ).forEach { (title, route) -> DropdownMenuItem({ Text(title) }, { menu = false; navigator.route(route) }) }
+                            ).forEach { (title, route) -> DropdownMenuItem({ Text(title) }, { menu = false; navigator.route(route) },colors=MenuDefaults.itemColors(textColor=menuColors.content)) }
                         }
                     }
-                }, expandedHeight = 112.dp, scrollBehavior = scroll, windowInsets = WindowInsets(0))
+                }, modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp).duskGlass(),colors=TopAppBarDefaults.largeTopAppBarColors(containerColor=Color.Transparent,scrolledContainerColor=Color.Transparent,titleContentColor=glassColors.content,navigationIconContentColor=glassColors.content,actionIconContentColor=glassColors.content),expandedHeight = 112.dp * LocalDensity.current.fontScale.coerceAtLeast(1f), scrollBehavior = scroll, windowInsets = WindowInsets(0))
             AdaptiveSplit(expanded && selected in 1..3, modifier = Modifier.weight(1f), list = {
                 Box(Modifier.fillMaxSize()) {
-                    AnimatedContent(selected, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "一级页切换") { page ->
+                    AnimatedContent(selected, transitionSpec = { if(reduced) EnterTransition.None togetherWith ExitTransition.None else fadeIn() togetherWith fadeOut() }, label = "一级页切换") { page ->
                         holder.SaveableStateProvider(page) {
                             when (page) {
                                 in 0..3 -> DiscoveryScreen(model, page, localNavigator, tick, { current = it }, catalogFiltering)
@@ -297,13 +312,13 @@ fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanN
                     }
                 }
             }, detail = {
-                Surface(Modifier.fillMaxSize().padding(12.dp).testTag(WanTestTags.WIDE), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Surface(Modifier.fillMaxSize().padding(12.dp).testTag(WanTestTags.WIDE), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
                     val reading = WanRoutes.decodeReader(pane)
                     if (reading != null) ReaderScreenV2(model, reading, { pane = "" }, navigator)
                     else Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { Icon(Icons.Rounded.AutoStories, null); Text("选一篇，开始阅读", style = MaterialTheme.typography.headlineSmall); Text("让每一次探索都有所收获", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             })
-            if (!wide) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) { labels.forEachIndexed { index, label -> NavigationBarItem(selected == index, { select(index) }, { navigationIcon(index) }, label = { Text(label) }, modifier = Modifier.testTag(WanTestTags.NAV + index)) } }
+            if (!wide) WanBottomNavigation(labels,selected,::select,navigationIcon)
         }
     }
 }
@@ -322,6 +337,7 @@ fun AdaptiveSplit(expanded: Boolean, list: @Composable () -> Unit, detail: @Comp
 /** 通用列表保留分页、刷新、取消、重试和稳定条目身份。 */
 @Composable
 fun FeedScreen(model: WanViewModel, key: PageKey, navigator: WanNavigator, modifier: Modifier = Modifier, scrollTick: Int = 0, cover: String = "", onActive: (PageKey) -> Unit = {}, filter: String = "", onScrolling: (Boolean) -> Unit = {}, onEmpty: (() -> Unit)? = null) {
+    val reduced=duskReducedMotion()
     val all by model.state.collectAsStateWithLifecycle()
     val settings by model.storage.settings.collectAsStateWithLifecycle()
     val user by model.storage.user.collectAsStateWithLifecycle()
@@ -345,7 +361,7 @@ fun FeedScreen(model: WanViewModel, key: PageKey, navigator: WanNavigator, modif
     LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { onScrolling(it); if (it) fab = false } }
     LaunchedEffect(key, if (key.feed.requiresLogin) all.session else 0L, if (key.feed.requiresLogin) user.id else 0) { onActive(key); model.enter(key) }
     LaunchedEffect(key, all.session) { if (!key.feed.requiresLogin && model.needsEnter(key)) model.enter(key) }
-    LaunchedEffect(scrollTick) { if (scrollTick > 0) list.animateScrollToItem(0) }
+    LaunchedEffect(scrollTick) { if (scrollTick > 0) {if(reduced) list.scrollToItem(0) else list.animateScrollToItem(0)} }
     LaunchedEffect(key, pageItems.size, isOver, isRefreshing, isAppending, pageError, canAppend) {
         snapshotFlow {
             val layout = list.layoutInfo
@@ -363,7 +379,7 @@ fun FeedScreen(model: WanViewModel, key: PageKey, navigator: WanNavigator, modif
         return
     }
     PullToRefreshBox(isRefreshing && pageItems.isNotEmpty(), { model.refresh(key) }, modifier.fillMaxSize().testTag("feed-page-" + key.taskKey)) {
-        LazyColumn(Modifier.fillMaxSize().testTag(WanTestTags.LIST), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.fillMaxSize().testTag(WanTestTags.LIST), state = list, contentPadding = PaddingValues(horizontal=DuskDensity.page,vertical=20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (key.feed == Feed.HOME) item("home-header") { HomeHeader(model, navigator) }
             if (cover.isNotBlank() && !settings.noImages) item("route-cover") { RouteCover(cover, Modifier.fillMaxWidth().height(160.dp)) }
             if (visibleItems.isEmpty()) item("status") {
@@ -375,7 +391,7 @@ fun FeedScreen(model: WanViewModel, key: PageKey, navigator: WanNavigator, modif
                 val article = remember(row, key.feed) { if (key.feed == Feed.COLLECTIONS) model.client.collectionArticle(row) else model.client.article(row) }
                 ManagedEntry(model, key, row, navigator) {
                     if (article.link.isNotBlank() && article.title.isNotBlank() && key.feed !in setOf(Feed.FRIENDS, Feed.TOOLS, Feed.USER_TOOLS)) {
-                        ArticleCard(article, { navigator.article(ReaderDestination(article, siblings)) }, { model.favorite(article) }, Modifier.animateItem(), selected = model.isFavorite(article), noImages = settings.noImages,
+                        ArticleCard(article, { navigator.article(ReaderDestination(article, siblings)) }, { model.favorite(article) }, if(reduced) Modifier else Modifier.animateItem(), selected = model.isFavorite(article), noImages = settings.noImages,
                             onComment = if (key.feed == Feed.QA) {
                                 { comment = article.id }
                             } else {
@@ -389,7 +405,7 @@ fun FeedScreen(model: WanViewModel, key: PageKey, navigator: WanNavigator, modif
                             onCategory = { navigator.feed(FeedDestination(PageKey(Feed.ARTICLES, id = article.chapterId), article.category)) },
                             onAuthor = { navigator.feed(FeedDestination(if (article.userId > 0) PageKey(Feed.SHARES, id = article.userId) else PageKey(Feed.ARTICLES, query = article.author), article.author.ifBlank { article.shareUser })) })
                     } else {
-                        AccountRow(model, key, row, navigator, Modifier.animateItem())
+                        AccountRow(model, key, row, navigator, if(reduced) Modifier else Modifier.animateItem())
                     }
                 }
             }
@@ -416,6 +432,7 @@ fun FeedScreen(model: WanViewModel, key: PageKey, navigator: WanNavigator, modif
 /** 个人导航按账户、内容、待办与通用分组，重建后仍保留登录入口。 */
 @Composable
 fun ProfileNavigation(model: WanViewModel, navigator: WanNavigator, modifier: Modifier = Modifier, scrollTick: Int = 0) {
+    val reduced=duskReducedMotion()
     val user by model.storage.user.collectAsStateWithLifecycle()
     val all by model.state.collectAsStateWithLifecycle()
     val history by model.storage.historyEntries.collectAsStateWithLifecycle()
@@ -423,35 +440,35 @@ fun ProfileNavigation(model: WanViewModel, navigator: WanNavigator, modifier: Mo
     var addCollection by remember { mutableStateOf<Pair<Long, Int>?>(null) }
     LaunchedEffect(all.session, user.id) { if (addCollection != (all.session to user.id)) addCollection = null }
     LaunchedEffect(user.id) { model.account() }
-    LaunchedEffect(scrollTick) { if (scrollTick > 0) list.animateScrollToItem(0) }
+    LaunchedEffect(scrollTick) { if (scrollTick > 0) {if(reduced) list.scrollToItem(0) else list.animateScrollToItem(0)} }
     fun open(feed: Feed) {
         val action = { navigator.feed(FeedDestination(PageKey(feed, id = if (feed == Feed.SHARES) user.id else 0), if (feed == Feed.SHARES) "我的分享" else feed.title)) }
         if (feed in setOf(Feed.HISTORY, Feed.RANKING)) action() else model.authenticated(action)
     }
     val groups = listOf("账户" to listOf(Feed.COINS, Feed.RANKING, Feed.UNREAD), "内容" to listOf(Feed.COLLECTIONS, Feed.USER_TOOLS, Feed.SHARES, Feed.PRIVATE), "待办" to listOf(Feed.TODOS), "通用" to listOf(Feed.HISTORY))
-    LazyColumn(modifier.fillMaxSize().testTag("profile-list"), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.fillMaxSize().testTag("profile-list"), state = list, contentPadding = PaddingValues(DuskDensity.page), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         item("identity") {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (user.id > 0) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp, 10.dp, 28.dp, 10.dp), color = MaterialTheme.colorScheme.primary) {
+                            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primary) {
                                 Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) { Text(user.displayName.take(1), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimary) }
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(user.displayName, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(user.displayName, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primary) { Text("等级 " + all.coin.level, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary) }
                             }
                             IconButton({ open(Feed.UNREAD) }, Modifier.testTag("profile-messages")) {
-                                BadgedBox(badge = { androidx.compose.animation.AnimatedVisibility(all.unread > 0, enter = scaleIn(), exit = scaleOut()) { Badge { Text(all.unread.toString()) } } }) { Icon(Icons.Rounded.NotificationsNone, "站内消息", tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+                                BadgedBox(badge = { androidx.compose.animation.AnimatedVisibility(all.unread > 0, enter = if(reduced) EnterTransition.None else scaleIn(), exit = if(reduced) ExitTransition.None else scaleOut()) { Badge { Text(all.unread.toString()) } } }) { Icon(Icons.Rounded.NotificationsNone, "站内消息", tint = MaterialTheme.colorScheme.onSurface) }
                             }
                         }
-                        Text("积分 " + all.coin.coinCount + " · 排名 " + all.coin.rank, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("积分 " + all.coin.coinCount + " · 排名 " + all.coin.rank, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     } else {
-                        Text("你的知识，值得被珍藏", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        FilledTonalButton(navigator.login, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(WanTestTags.LOGIN)) { Text("登录 / 注册") }
+                        Text("你的知识，值得被珍藏", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+                        DuskButton("登录 / 注册",navigator.login, Modifier.fillMaxWidth().heightIn(min=DuskDensity.touch).testTag(WanTestTags.LOGIN))
                     }
-                    Text("读过的、喜欢的、准备做的，都在这里。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("读过的、喜欢的、准备做的，都在这里。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -459,7 +476,7 @@ fun ProfileNavigation(model: WanViewModel, navigator: WanNavigator, modifier: Mo
             item("group-" + group) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(group, Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
                         Column {
                             feeds.forEachIndexed { index, feed ->
                                 val icon = when (feed) {

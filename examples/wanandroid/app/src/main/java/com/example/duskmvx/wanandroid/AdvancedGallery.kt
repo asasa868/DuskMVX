@@ -21,12 +21,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import com.lzq.dusk.media.image.DuskImages
 import coil3.compose.AsyncImage
 import com.lzq.dusk.ui.component.action.*
+import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.feedback.*
 import com.lzq.dusk.ui.component.media.*
 import com.lzq.dusk.ui.component.picker.*
@@ -57,7 +57,7 @@ internal fun ReadingPlan(modifier: Modifier, close: () -> Unit) {
             DuskChoice("科学", "科学", listOf(DuskChoice("地理", "地理"))),
         )
     }
-    DuskBrandTheme(if (green) Color(0xFF146C63) else Color(0xFF93245D), dark) {
+    DuskBrandTheme(if (green) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary, dark) {
         Surface {
             DuskDetailPageScaffold(
                 title = "阅读计划", modifier = modifier, onBack = close, backContentDescription = "返回",
@@ -70,6 +70,7 @@ internal fun ReadingPlan(modifier: Modifier, close: () -> Unit) {
                     ))
                 },
             ) {
+                WanPageHeading("为下一次阅读留个位置", "选书、提醒与书摘，让计划自然延续。")
                 DuskBanner(message)
                 DuskDropdownMenu("主题选项", listOf(
                     DuskAction("切换品牌色") { green = !green },
@@ -98,7 +99,7 @@ private fun GalleryImages() {
     val images = remember { mutableStateListOf<Uri>() }
     var error by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { source = it }
-    Button({ picker.launch("image/*") }, enabled = images.size < 9) { Text("选择图片") }
+    DuskButton("选择图片",{ picker.launch("image/*") }, enabled = images.size < 9)
     if (error) DuskBanner("图片处理失败，请重新选择")
     DuskUpload(source, "上传至本地示例", transfer = { original ->
         val uri = DuskImages.compress(context, original)
@@ -137,7 +138,7 @@ internal fun NoteForm(modifier: Modifier, close: () -> Unit) {
             if (form.firstInvalid == "title") title.requestFocus() else body.requestFocus()
         }
     }, modifier = modifier, onBack = close, backContentDescription = "返回") {
-        Column(Modifier.semantics { isTraversalGroup = true }) {
+        Column(Modifier.semantics { isTraversalGroup = true }, verticalArrangement = Arrangement.spacedBy(20.dp)) {
             DuskFormField(form, "title", "标题", Modifier.fillMaxWidth().focusRequester(title))
             DuskFormField(form, "body", "正文", Modifier.fillMaxWidth().focusRequester(body), singleLine = false)
         }

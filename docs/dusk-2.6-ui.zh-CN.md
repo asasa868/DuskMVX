@@ -40,7 +40,7 @@ DuskFormPageScaffold("表单页", "提交", onSubmit = {
         if (form.firstInvalid == "title") title.requestFocus() else body.requestFocus()
     }
 }, modifier = modifier, onBack = close, backContentDescription = "返回") {
-    Column(Modifier.semantics { isTraversalGroup = true }) {
+    Column(Modifier.semantics { isTraversalGroup = true }, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         DuskFormField(form, "title", "标题", Modifier.fillMaxWidth().focusRequester(title))
         DuskFormField(form, "body", "正文", Modifier.fillMaxWidth().focusRequester(body), singleLine = false)
     }

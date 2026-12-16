@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 /*
  * @projectName com.example.duskmvx.wanandroid
  * @author Lzq
@@ -13,12 +14,16 @@ package com.example.duskmvx.wanandroid
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.token.DuskDensity
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,8 +57,8 @@ fun MediaLabScreen(modifier: Modifier = Modifier) {
     val snapshot by player.snapshot.collectAsStateWithLifecycle()
     val state = snapshot.state
     val url = WanLinks.mediaUrl
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("媒体实验室", style = MaterialTheme.typography.headlineSmall)
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(DuskDensity.page), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        WanPageHeading("媒体实验室", "让画面与声音，拥有舒适的空间。")
         Text("状态：" + state.label(), Modifier.testTag(WanTestTags.MEDIA_STATE))
         Text(
             "进度：" + snapshot.positionMs + "/" + snapshot.durationMs + " 毫秒，缓冲 " + snapshot.bufferedMs,
@@ -62,16 +67,16 @@ fun MediaLabScreen(modifier: Modifier = Modifier) {
         (state as? DuskPlaybackState.Error)?.let {
             Text("错误映射：" + it.error.name, Modifier.testTag(WanTestTags.MEDIA_ERROR), color = MaterialTheme.colorScheme.error)
         }
-        DuskPlayerSurface(player, Modifier.fillMaxWidth().height(200.dp).testTag(WanTestTags.MEDIA_SURFACE))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button({ url?.let { player.prepare(DuskMediaItem(it, "示例视频")) } }, enabled = url != null, modifier = Modifier.testTag(WanTestTags.MEDIA_PREPARE)) { Text("准备") }
-            Button({ player.play() }, Modifier.testTag(WanTestTags.MEDIA_PLAY)) { Text("播放") }
-            Button({ player.pause() }, Modifier.testTag(WanTestTags.MEDIA_PAUSE)) { Text("暂停") }
+        DuskPlayerSurface(player, Modifier.fillMaxWidth().aspectRatio(16f/9f).clip(MaterialTheme.shapes.large).testTag(WanTestTags.MEDIA_SURFACE))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement=Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            DuskButton("准备", { url?.let { player.prepare(DuskMediaItem(it, "示例视频")) } }, enabled = url != null, modifier = Modifier.testTag(WanTestTags.MEDIA_PREPARE))
+            DuskButton("播放", { player.play() }, Modifier.testTag(WanTestTags.MEDIA_PLAY))
+            DuskButton("暂停", { player.pause() }, Modifier.testTag(WanTestTags.MEDIA_PAUSE))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button({ player.seekTo(1000L) }, Modifier.testTag(WanTestTags.MEDIA_SEEK)) { Text("跳到 1s") }
-            Button({ player.stop() }, Modifier.testTag(WanTestTags.MEDIA_STOP)) { Text("停止") }
-            Button({ url?.let { player.prepare(DuskMediaItem(it, "示例视频")) } }, enabled = url != null, modifier = Modifier.testTag(WanTestTags.MEDIA_RETRY)) { Text("重试") }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement=Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            DuskButton("跳到 1s", { player.seekTo(1000L) }, Modifier.testTag(WanTestTags.MEDIA_SEEK))
+            DuskButton("停止", { player.stop() }, Modifier.testTag(WanTestTags.MEDIA_STOP))
+            DuskButton("重试", { url?.let { player.prepare(DuskMediaItem(it, "示例视频")) } }, enabled = url != null, modifier = Modifier.testTag(WanTestTags.MEDIA_RETRY))
         }
         Text(
             if (url == null) "等待设备用例注入 Mock 流地址（WanLinks.mediaUrl）" else "地址：" + url,

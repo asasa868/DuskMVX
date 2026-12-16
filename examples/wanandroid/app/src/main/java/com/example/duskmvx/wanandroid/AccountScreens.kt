@@ -13,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.*
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.duskmvx.wanandroid.core.*
@@ -25,6 +24,12 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.time.*
 import java.time.format.DateTimeFormatter
+import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.component.button.DuskButtonVariant
+import com.lzq.dusk.ui.component.feedback.DuskBottomSheet
+import com.lzq.dusk.ui.component.input.DuskTextField
+import com.lzq.dusk.ui.component.input.DuskPasswordField
+import com.lzq.dusk.ui.token.DuskDensity
 
 /** 登录表单仅在内存持有口令，注册校验在发请求前完成。 */
 @Composable
@@ -35,16 +40,15 @@ fun LoginSheet(model: WanViewModel, dismiss: ()->Unit) {
     var repeated by remember {mutableStateOf("")}
     var error by remember {mutableStateOf("")}
     val state by model.state.collectAsStateWithLifecycle()
-    ModalBottomSheet(onDismissRequest={model.dismissLogin();dismiss()}) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text(if(register)"让知识与你相伴" else "欢迎回到暮光",style=MaterialTheme.typography.headlineSmall)
-            Text("收藏、分享与待办，在你的账号中同步。",color=MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(username,{username=it;error=""},label={Text("用户名")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag(WanTestTags.USERNAME))
-            OutlinedTextField(password,{password=it;error=""},label={Text("密码")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth().testTag(WanTestTags.PASSWORD))
-            if(register) OutlinedTextField(repeated,{repeated=it;error=""},label={Text("确认密码")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth().testTag(WanTestTags.REPEATED))
+    DuskBottomSheet(onDismissRequest={model.dismissLogin();dismiss()}) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
+            WanPageHeading(if(register)"让知识与你相伴" else "欢迎回到暮光","收藏、分享与待办，在你的账号中同步。")
+            DuskTextField(username,{username=it;error=""},label="用户名",singleLine=true,modifier=Modifier.fillMaxWidth().testTag(WanTestTags.USERNAME))
+            DuskPasswordField(password,{password=it;error=""},label="密码",visibleContentDescription="隐藏密码",hiddenContentDescription="显示密码",modifier=Modifier.fillMaxWidth().testTag(WanTestTags.PASSWORD))
+            if(register) DuskPasswordField(repeated,{repeated=it;error=""},label="确认密码",visibleContentDescription="隐藏确认密码",hiddenContentDescription="显示确认密码",modifier=Modifier.fillMaxWidth().testTag(WanTestTags.REPEATED))
             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error,modifier=Modifier.testTag("form-error"))
-            Button({error=when {username.isBlank()||password.isBlank()->"请填写用户名和密码";register&&password!=repeated->"两次密码不一致";else->""};if(error.isBlank())model.login(username,password,if(register)repeated else null,onFailure={error=it}){password="";repeated="";dismiss()}},enabled=!state.actionRunning,modifier=Modifier.fillMaxWidth().testTag(WanTestTags.SUBMIT)) {Text(if(state.actionRunning)"正在连接…" else if(register)"注册" else "登录")}
-            TextButton({register=!register;error=""},Modifier.fillMaxWidth().testTag("login-mode")){Text(if(register)"已有账号，去登录" else "第一次来，注册账号")}
+            DuskButton(if(state.actionRunning)"正在连接…" else if(register)"注册" else "登录",{error=when {username.isBlank()||password.isBlank()->"请填写用户名和密码";register&&password!=repeated->"两次密码不一致";else->""};if(error.isBlank())model.login(username,password,if(register)repeated else null,onFailure={error=it}){password="";repeated="";dismiss()}},enabled=!state.actionRunning,modifier=Modifier.fillMaxWidth().testTag(WanTestTags.SUBMIT))
+            DuskButton(if(register)"已有账号，去登录" else "第一次来，注册账号",{register=!register;error=""},Modifier.fillMaxWidth().testTag("login-mode"),variant=DuskButtonVariant.TEXT)
         }
     }
 }
@@ -69,10 +73,10 @@ fun AccountFeedScreen(model: WanViewModel, destination: FeedDestination, navigat
     val key=if(original.feed==Feed.TODOS) original.copy(status=status.takeIf{it>=0},type=type.takeIf{it>0},priority=priority.takeIf{it>0},order=order) else if(original.feed==Feed.UNREAD && read)PageKey(Feed.READ)else if(original.feed==Feed.MAVEN_SEARCH)original.copy(query=mavenSearch)else original
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            if(original.feed==Feed.MAVEN_SEARCH) Row(Modifier.padding(horizontal=16.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){OutlinedTextField(mavenQuery,{mavenQuery=it},label={Text("分组或 group:artifact")},modifier=Modifier.weight(1f),singleLine=true);TextButton({if(mavenQuery.isNotBlank()){mavenSearch=mavenQuery.trim();model.refresh(original.copy(query=mavenSearch))}}){Text("查询")}}
+            if(original.feed==Feed.MAVEN_SEARCH) Column(Modifier.padding(horizontal=DuskDensity.page),verticalArrangement=Arrangement.spacedBy(8.dp)){DuskTextField(mavenQuery,{mavenQuery=it},label="分组或 group:artifact",modifier=Modifier.fillMaxWidth(),singleLine=true);DuskButton("查询",{if(mavenQuery.isNotBlank()){mavenSearch=mavenQuery.trim();model.refresh(original.copy(query=mavenSearch))}},variant=DuskButtonVariant.TEXT)}
             if(original.feed==Feed.TODOS) {
                 // 固定图标槽宽度，避免选中切换时固有尺寸测量反复取消内容位移动画。
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal=16.dp)) {listOf(-1 to "全部",0 to "待完成",1 to "已完成").forEachIndexed{index,(value,label)->SegmentedButton(status==value,{status=value},shape=SegmentedButtonDefaults.itemShape(index,3),icon={Icon(Icons.Rounded.Check,null,Modifier.size(18.dp),tint=LocalContentColor.current.copy(alpha=if(status==value)1f else 0f))}){Text(label)}}}
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal=DuskDensity.page)) {listOf(-1 to "全部",0 to "待完成",1 to "已完成").forEachIndexed{index,(value,label)->SegmentedButton(status==value,{status=value},shape=SegmentedButtonDefaults.itemShape(index,3),icon={Icon(Icons.Rounded.Check,null,Modifier.size(18.dp),tint=LocalContentColor.current.copy(alpha=if(status==value)1f else 0f))}){Text(label)}}}
                 LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     item {FilterChip(type>0,{type=(type+1)%5},label={Text(if(type==0)"全部类型" else "类型 $type")})}
                     item {FilterChip(priority>0,{priority=(priority+1)%3},label={Text(if(priority==0)"全部优先级" else "优先级 $priority")})}
@@ -136,19 +140,19 @@ fun MutationSheet(model: WanViewModel, feed: Feed, row: JsonObject = JsonObject(
     var error by remember {mutableStateOf("")}
     var pickDate by remember {mutableStateOf(false)}
     val state by model.state.collectAsStateWithLifecycle()
-    ModalBottomSheet(onDismissRequest=dismiss) {Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    DuskBottomSheet(onDismissRequest=dismiss) {Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
         Text((if(id>0)"编辑" else "新增")+when(feed){Feed.TODOS->"待办";Feed.USER_TOOLS->"收藏网站";Feed.COLLECTIONS->"收藏文章";else->"分享文章"},style=MaterialTheme.typography.headlineSmall)
-        OutlinedTextField(title,{title=it;error=""},label={Text(if(feed==Feed.USER_TOOLS)"名称" else "标题")},modifier=Modifier.fillMaxWidth().testTag(WanTestTags.TITLE))
+        DuskTextField(title,{title=it;error=""},label=if(feed==Feed.USER_TOOLS)"名称" else "标题",singleLine=false,modifier=Modifier.fillMaxWidth().testTag(WanTestTags.TITLE))
         if(feed==Feed.TODOS) {
-            OutlinedTextField(content,{content=it;error=""},label={Text("内容")},modifier=Modifier.fillMaxWidth().testTag(WanTestTags.CONTENT))
+            DuskTextField(content,{content=it;error=""},label="内容",singleLine=false,modifier=Modifier.fillMaxWidth().testTag(WanTestTags.CONTENT))
             TextButton({pickDate=true},Modifier.testTag("todo-date")){Text("日期：$date")}
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(true,{type=type%4+1},label={Text("类型 $type")});FilterChip(true,{priority=priority%2+1},label={Text("优先级 $priority")})}
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(true,{type=type%4+1},label={Text("类型 $type")},modifier=Modifier.heightIn(min=DuskDensity.touch));FilterChip(true,{priority=priority%2+1},label={Text("优先级 $priority")},modifier=Modifier.heightIn(min=DuskDensity.touch))}
         }else {
-            OutlinedTextField(link,{link=it;error=""},label={Text("网页链接")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag(WanTestTags.LINK))
-            if(feed==Feed.COLLECTIONS) OutlinedTextField(author,{author=it;error=""},label={Text("作者")},modifier=Modifier.fillMaxWidth().testTag(WanTestTags.AUTHOR))
+            DuskTextField(link,{link=it;error=""},label="网页链接",singleLine=true,modifier=Modifier.fillMaxWidth().testTag(WanTestTags.LINK))
+            if(feed==Feed.COLLECTIONS) DuskTextField(author,{author=it;error=""},label="作者",singleLine=false,modifier=Modifier.fillMaxWidth().testTag(WanTestTags.AUTHOR))
         }
         if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error,modifier=Modifier.testTag("form-error"))
-        Button({
+        DuskButton(if(state.actionRunning)"正在保存…" else "保存",{
             error=when{title.isBlank()->"请填写标题或名称";feed!=Feed.TODOS && !safeWebUrl(link)->"请填写有效的网页链接";else->""}
             if(error.isBlank())model.action(onFailure={error=it}) {
                 when(feed) {
@@ -159,7 +163,7 @@ fun MutationSheet(model: WanViewModel, feed: Feed, row: JsonObject = JsonObject(
                 }
                 saved();dismiss();model.notice("已保存")
             }
-        },enabled=!state.actionRunning,modifier=Modifier.fillMaxWidth().testTag(WanTestTags.SUBMIT)){Text(if(state.actionRunning)"正在保存…" else "保存")}
+        },enabled=!state.actionRunning,modifier=Modifier.fillMaxWidth().testTag(WanTestTags.SUBMIT))
     }}
     if(pickDate) {val picker=rememberDatePickerState(initialSelectedDateMillis=LocalDate.parse(date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli());DatePickerDialog({pickDate=false},confirmButton={TextButton({picker.selectedDateMillis?.let{date=Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()};pickDate=false}){Text("确定")}},dismissButton={TextButton({pickDate=false}){Text("取消")}}){DatePicker(picker)}}
 }
@@ -170,10 +174,10 @@ fun AccountRow(model: WanViewModel, key: PageKey, row: JsonObject, navigator: Wa
     val title=remember(row){plainText(row.text("title"))}
     val content=remember(row){plainText(row.text("content"))}
     when(key.feed) {
-        Feed.TODOS->Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainerLow) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text(title,style=MaterialTheme.typography.titleMedium);Text(content);Text(row.text("dateStr")+" · 类型 "+row.int("type")+" · 优先级 "+row.int("priority"),style=MaterialTheme.typography.labelMedium)}}
+        Feed.TODOS->Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surface) {Column(Modifier.padding(DuskDensity.panel),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(title,style=MaterialTheme.typography.titleMedium);Text(content);Text(row.text("dateStr")+" · 类型 "+row.int("type")+" · 优先级 "+row.int("priority"),style=MaterialTheme.typography.labelMedium)}}
         Feed.RANKING->MenuRow(row.text("username"),"积分 "+row.int("coinCount")+" · 排名 "+row.text("rank"),{navigator.feed(FeedDestination(PageKey(Feed.SHARES,id=row.int("userId")),row.text("username")))},modifier)
         Feed.COINS->MenuRow(row.text("reason"),row.text("desc")+" · "+row.int("coinCount"),{},modifier)
-        Feed.UNREAD,Feed.READ->Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainerLow){Column(Modifier.padding(16.dp)){Text(title,style=MaterialTheme.typography.titleMedium);Text(content);Text(row.text("niceDate"),style=MaterialTheme.typography.labelSmall)}}
+        Feed.UNREAD,Feed.READ->Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surface){Column(Modifier.padding(DuskDensity.panel),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(title,style=MaterialTheme.typography.titleMedium);Text(content);Text(row.text("niceDate"),style=MaterialTheme.typography.labelSmall)}}
         Feed.USER_TOOLS->MenuRow(row.text("name"),row.text("link"),{navigator.article(ReaderDestination(model.client.toolArticle(row)))},modifier)
         else->CatalogRow(model,key,row,navigator,modifier)
     }

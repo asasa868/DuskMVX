@@ -33,6 +33,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.lzq.dusk.ui.component.button.DuskIconButton
+import com.lzq.dusk.ui.component.input.DuskSearchBar
+import com.lzq.dusk.ui.component.input.DuskTextField
+import com.lzq.dusk.ui.token.DuskDensity
+import com.lzq.dusk.ui.token.duskReducedMotion
 
 /** 四个内容域共用可滑动子页；每个子页保存独立列表状态。 */
 @Composable
@@ -51,9 +56,10 @@ fun DiscoveryScreen(model: WanViewModel, section: Int, navigator: WanNavigator, 
     if(tabs.isEmpty()) {FeedStatus(wx?:FeedState(loading=true),{model.refresh(wxKey)},{model.cancel(wxKey)},empty=emptyContent(Feed.WX_CHAPTERS));return}
     val pager=rememberPagerState {tabs.size}
     val scope=rememberCoroutineScope()
+    val reduced=duskReducedMotion()
     Column(Modifier.fillMaxSize()) {
-        PrimaryScrollableTabRow(pager.currentPage,edgePadding=16.dp) {tabs.forEachIndexed {index,(title,_) ->
-            Tab(pager.currentPage==index,{scope.launch{pager.animateScrollToPage(index)}},text={Text(title)},modifier=Modifier.testTag(WanTestTags.TAB+section+"-"+index))
+        PrimaryScrollableTabRow(pager.currentPage,edgePadding=DuskDensity.page,containerColor=MaterialTheme.colorScheme.background) {tabs.forEachIndexed {index,(title,_) ->
+            Tab(pager.currentPage==index,{scope.launch{if(reduced) pager.scrollToPage(index) else pager.animateScrollToPage(index)}},text={Text(title)},modifier=Modifier.heightIn(min=DuskDensity.touch).testTag(WanTestTags.TAB+section+"-"+index))
         }}
         HorizontalPager(pager,Modifier.weight(1f),key={tabs[it].second.taskKey}) {index ->
             val key=tabs[index].second
@@ -72,13 +78,15 @@ fun DiscoveryScreen(model: WanViewModel, section: Int, navigator: WanNavigator, 
 fun HomeHeader(model: WanViewModel, navigator: WanNavigator) {
     val state by model.state.collectAsStateWithLifecycle()
     val settings by model.storage.settings.collectAsStateWithLifecycle()
+    val reduced=duskReducedMotion()
     LaunchedEffect(Unit) {model.homeExtras()}
-    Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement=Arrangement.spacedBy(20.dp)) {
+        WanPageHeading("今天，读点好内容","从技术到灵感，把值得读的留给自己。")
         if(state.banners.isNotEmpty()) {
             val carousel=rememberCarouselState {state.banners.size}
             val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current
-            LaunchedEffect(carousel,lifecycle) {while(true) {delay(4000);if(!carousel.isScrollInProgress && lifecycle.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) carousel.animateScrollToItem((carousel.currentItem+1)%state.banners.size)}}
-            HorizontalCenteredHeroCarousel(carousel,Modifier.fillMaxWidth().height(160.dp).testTag("banner"),itemSpacing=8.dp) {index->
+            LaunchedEffect(carousel,lifecycle,reduced) {if(!reduced) while(true) {delay(4000);if(!carousel.isScrollInProgress && lifecycle.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) carousel.animateScrollToItem((carousel.currentItem+1)%state.banners.size)}}
+            HorizontalCenteredHeroCarousel(carousel,Modifier.fillMaxWidth().height(188.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).testTag("banner"),itemSpacing=12.dp) {index->
                 val banner=state.banners[index]
                 var failed by remember(banner.imagePath) {mutableStateOf(false)}
                 var loaded by remember(banner.imagePath) {mutableStateOf(false)}
@@ -86,7 +94,7 @@ fun HomeHeader(model: WanViewModel, navigator: WanNavigator) {
                 Card(onClick={navigator.article(ReaderDestination(banner.readerArticle()))},modifier=Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.large),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) {
                     Box(Modifier.fillMaxSize()) {
                         if(!settings.noImages && banner.imagePath.isNotBlank()) {
-                            key(attempt) {AsyncImage(coil3.request.ImageRequest.Builder(LocalContext.current).data(banner.imagePath).crossfade(true).build(),null,Modifier.fillMaxSize().testTag(if(loaded) "banner-image-loaded-"+banner.id else "banner-image-loading-"+banner.id),contentScale=ContentScale.Crop,
+                            key(attempt) {AsyncImage(coil3.request.ImageRequest.Builder(LocalContext.current).data(banner.imagePath).crossfade(!reduced).build(),null,Modifier.fillMaxSize().testTag(if(loaded) "banner-image-loaded-"+banner.id else "banner-image-loading-"+banner.id),contentScale=ContentScale.Crop,
                                 onSuccess={loaded=true;failed=false;DuskLog.i("轮播图片加载成功："+banner.imagePath+"；来源："+it.result.dataSource)},
                                 onError={failed=true;DuskLog.e("轮播图片加载失败："+banner.imagePath+"；原因："+it.result.throwable.javaClass.simpleName)})}
                             if(!loaded && !failed && index==carousel.currentItem) CircularWavyProgressIndicator(Modifier.align(androidx.compose.ui.Alignment.Center))
@@ -130,7 +138,8 @@ fun FilteredCatalog(model: WanViewModel, key: PageKey, navigator: WanNavigator, 
     var filter by rememberSaveable(key.taskKey) {mutableStateOf("")}
     val visible=key.feed!=Feed.TREE || expanded
     LaunchedEffect(visible){if(!visible)filter=""}
-    Column {AnimatedVisibility(visible){OutlinedTextField(filter,{filter=it},label={Text(if(key.feed==Feed.TREE) "筛选体系章节" else "筛选构件分组")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp).testTag("catalog-filter"))};FeedScreenV2(model,key,navigator,Modifier.weight(1f),scrollTick=scrollTick,filter=filter,onEmpty={filter=""})}
+    val reduced=duskReducedMotion()
+    Column {AnimatedVisibility(visible,enter=if(reduced) EnterTransition.None else fadeIn(),exit=if(reduced) ExitTransition.None else fadeOut()){DuskTextField(filter,{filter=it},label=if(key.feed==Feed.TREE) "筛选体系章节" else "筛选构件分组",singleLine=true,modifier=Modifier.fillMaxWidth().padding(horizontal=DuskDensity.page,vertical=12.dp).testTag("catalog-filter"))};FeedScreenV2(model,key,navigator,Modifier.weight(1f),scrollTick=scrollTick,filter=filter,onEmpty={filter=""})}
 }
 
 /** 项目分类直接切换文章列表，选中状态跨旋转保留。 */
@@ -145,13 +154,12 @@ fun ProjectScreen(model: WanViewModel, navigator: WanNavigator, tick: Int, activ
     if(page.items.isEmpty()) {FeedStatus(page,{model.refresh(key)},{model.cancel(key)},empty=emptyContent(Feed.PROJECT_TREE));return}
     val selected=id.takeIf {value->page.items.any{it.int("id")==value}}?:page.items.first().int("id")
     val categories=remember(page.items){page.items.map{it to plainText(it.text("name"))}}
-    Column {LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {items(categories){(row,title)->FilterChip(selected==row.int("id"),{id=row.int("id")},label={Text(title)})}};FeedScreenV2(model,PageKey(Feed.PROJECTS,id=selected),navigator,Modifier.weight(1f),scrollTick=tick,onActive=active)}
+    Column {LazyRow(contentPadding=PaddingValues(horizontal=DuskDensity.page),horizontalArrangement=Arrangement.spacedBy(8.dp)) {items(categories){(row,title)->FilterChip(selected==row.int("id"),{id=row.int("id")},label={Text(title)},modifier=Modifier.heightIn(min=DuskDensity.touch))}};FeedScreenV2(model,PageKey(Feed.PROJECTS,id=selected),navigator,Modifier.weight(1f),scrollTick=tick,onActive=active)}
 }
 
 /** 全屏搜索保存历史，公众号内搜索使用该公众号自己的接口。 */
 @Composable
 fun SearchScreen(model: WanViewModel, navigator: WanNavigator, back: ()->Unit, wx: Int = 0) {
-    val bar=rememberSearchBarState(initialValue=SearchBarValue.Expanded)
     var query by rememberSaveable {mutableStateOf("")}
     var submitted by rememberSaveable {mutableStateOf("")}
     var revision by remember {mutableIntStateOf(0)}
@@ -160,13 +168,16 @@ fun SearchScreen(model: WanViewModel, navigator: WanNavigator, back: ()->Unit, w
     val focus=LocalFocusManager.current
     fun submit(value:String) {val text=value.trim();if(text.isNotEmpty()){query=text;submitted=text;model.storage.rememberSearch(text);revision++;model.refresh(PageKey(if(wx>0) Feed.WX else Feed.SEARCH,id=wx,query=text));focus.clearFocus();keyboard?.hide()}}
     LaunchedEffect(Unit){model.hotkeys()}
-    LaunchedEffect(bar.currentValue){if(bar.currentValue==SearchBarValue.Collapsed)back()}
-    ExpandedFullScreenSearchBar(state=bar,inputField={SearchBarDefaults.InputField(query,{query=it},::submit,true,{},Modifier.testTag(WanTestTags.SEARCH_INPUT),placeholder={Text(if(wx>0) "搜索当前公众号" else "搜索文章、作者与灵感")},leadingIcon={IconButton(back,Modifier.testTag(WanTestTags.BACK)){Icon(Icons.AutoMirrored.Rounded.ArrowBack,"返回")}},trailingIcon={IconButton({submit(query)},Modifier.testTag(WanTestTags.SEARCH_SUBMIT)){Icon(Icons.Rounded.Search,"搜索")}})}) {
-        if(submitted.isNotEmpty()) FeedScreenV2(model,PageKey(if(wx>0) Feed.WX else Feed.SEARCH,id=wx,query=submitted),navigator,onEmpty={submitted=""})
-        else LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize()) {
+        SecondaryPage("搜索",back,actions={DuskIconButton(Icons.Rounded.Search,"搜索",{submit(query)},Modifier.testTag(WanTestTags.SEARCH_SUBMIT))}) {
+        DuskSearchBar(query,{query=it},{submit(query)},Modifier.fillMaxWidth().padding(horizontal=DuskDensity.page,vertical=12.dp).testTag(WanTestTags.SEARCH_INPUT),placeholder=if(wx>0) "搜索当前公众号" else "搜索文章、作者与灵感",clearContentDescription="清空搜索",onClear={query=""})
+        if(submitted.isNotEmpty()) FeedScreenV2(model,PageKey(if(wx>0) Feed.WX else Feed.SEARCH,id=wx,query=submitted),navigator,Modifier.weight(1f),onEmpty={submitted=""})
+        else LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(DuskDensity.page),verticalArrangement=Arrangement.spacedBy(20.dp)) {
+            item {WanPageHeading("发现下一篇好文章","从一个关键词，开始新的探索。")}
             item {Text("热门搜索",style=MaterialTheme.typography.titleMedium);ChipFlow(state.hotkeys.map{it.name to {submit(it.name)}})}
             item {Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("最近搜索",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);TextButton({model.storage.clearSearches();revision++}){Text("清空")}}}
             items(model.storage.searches().also{revision},key={it}) {text->Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){TextButton({submit(text)},Modifier.weight(1f)){Text(text,Modifier.fillMaxWidth())};IconButton({model.storage.removeSearch(text);revision++}){Icon(Icons.Rounded.Close,"删除搜索 $text")}}}
+        }
         }
     }
 }

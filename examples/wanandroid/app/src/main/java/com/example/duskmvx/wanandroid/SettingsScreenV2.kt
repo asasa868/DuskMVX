@@ -40,12 +40,14 @@ import com.lzq.dusk.telemetry.compose.duskExposure
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
 import com.lzq.dusk.ui.component.display.DuskDivider
+import com.lzq.dusk.ui.component.display.DuskCard
 import com.lzq.dusk.ui.component.display.DuskListItem
 import com.lzq.dusk.ui.component.display.DuskSectionHeader
 import com.lzq.dusk.ui.component.input.DuskSlider
 import com.lzq.dusk.ui.component.input.DuskSwitch
 import com.lzq.dusk.ui.page.DuskSettingsPageScaffold
 import com.lzq.dusk.ui.token.DuskSpacing
+import com.lzq.dusk.ui.token.DuskDensity
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -87,11 +89,11 @@ fun SettingsScreenV2(
     LaunchedEffect(revision) { cache = withContext(Dispatchers.IO) { context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } } }
     fun hour(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
     DuskSettingsPageScaffold(title = "设置", onBack = onBack, backContentDescription = "返回") {
-        LazyColumn(Modifier.fillMaxSize().testTag("settings-list"), contentPadding = PaddingValues(DuskSpacing.lg), verticalArrangement = Arrangement.spacedBy(DuskSpacing.md)) {
-            item { DuskSectionHeader("让阅读更像你", supportingText = "每一项选择都会保存在这台设备上。") }
+        LazyColumn(Modifier.fillMaxSize().testTag("settings-list"), contentPadding = PaddingValues(DuskDensity.page), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            item { WanPageHeading("让阅读更像你", "每一项选择都会保存在这台设备上。") }
             item { DuskSectionHeader("外观") }
             item {
-                Column {
+                DuskCard {
                     listOf("system" to "跟随系统", "light" to "浅色", "dark" to "深色", "auto" to "自动时段").forEach { (mode, title) ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(value.darkMode == mode, { model.storage.updateSettings { it.copy(darkMode = mode) } }, Modifier.testTag(WanTestTags.SETTINGS + mode))
@@ -120,7 +122,7 @@ fun SettingsScreenV2(
             item { SettingSwitchV2("离线阅读", "断网时显示上次缓存的正文", model.offlineReadingEnabled(), "offline-reading") { enabled -> model.storage.updateSettings { it.copy(offlineReading = enabled) }; model.setOfflineReading(enabled) } }
             item { SettingSwitchV2("首页显示置顶", "收起的置顶分组仍可随时展开", value.showTop, "top") { enabled -> model.storage.updateSettings { it.copy(showTop = enabled) } } }
             item {
-                Text("正文字号 " + value.textZoom + "%")
+                Text("正文字号 " + value.textZoom + "%",style=MaterialTheme.typography.titleMedium)
                 DuskSlider(value.textZoom.toFloat(), { zoom -> model.storage.previewTextZoom(zoom.toInt()) }, onValueChangeFinished = { model.storage.persistSettings() }, valueRange = 100f..145f, steps = 8, contentDescription = "正文字号", modifier = Modifier.testTag(WanTestTags.SETTINGS + "zoom"))
             }
             item { DuskListItem("清除缓存", supportingText = "当前占用 " + (cache / 1024) + " KB", onClick = { model.action { withContext(Dispatchers.IO) { check(cleanInternalCache(context)) { "缓存清理失败，请重试" } }; revision++; model.notice("缓存已清除") } }, modifier = Modifier.testTag(WanTestTags.SETTINGS + "cache")) }
@@ -257,13 +259,13 @@ fun SettingsScreenV2(
 /** 设置行文本允许多行，开关保留最小触控区域。 */
 @Composable
 fun SettingSwitchV2(title: String, description: String, checked: Boolean, tag: String, enabled: Boolean = true, change: (Boolean) -> Unit) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
+    DuskCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min=DuskDensity.touch), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DuskSwitch(checked, change, enabled = enabled, modifier = Modifier.width(56.dp).testTag(WanTestTags.SETTINGS + tag).semantics { contentDescription = title })
+            DuskSwitch(checked, change, enabled = enabled, modifier = Modifier.width(56.dp).heightIn(min=DuskDensity.touch).testTag(WanTestTags.SETTINGS + tag).semantics { contentDescription = title })
         }
     }
 }
