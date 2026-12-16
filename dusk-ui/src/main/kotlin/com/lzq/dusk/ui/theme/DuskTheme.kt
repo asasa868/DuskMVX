@@ -23,41 +23,68 @@ import com.lzq.dusk.compose.theme.resolveDuskDark
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.ui.DuskThemeMode
 import com.lzq.dusk.ui.token.DuskShapes
+import com.lzq.dusk.ui.token.DuskTypography
 
 /** 亮色品牌配色。 */
 val DuskLightColorScheme = lightColorScheme(
-    primary = Color(0xFF1F6FEB),
+    primary = Color(0xFF17685F),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFD8E6FF),
-    onPrimaryContainer = Color(0xFF06214A),
-    secondary = Color(0xFF4C5C92),
+    primaryContainer = Color(0xFFD7EDE5),
+    onPrimaryContainer = Color(0xFF123C34),
+    secondary = Color(0xFF46675C),
     onSecondary = Color(0xFFFFFFFF),
-    background = Color(0xFFF8F9FC),
-    onBackground = Color(0xFF1A1C1E),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1A1C1E),
-    surfaceVariant = Color(0xFFE3E6ED),
-    onSurfaceVariant = Color(0xFF44474E),
-    outline = Color(0xFF74777F),
+    secondaryContainer = Color(0xFFE1EBE4),
+    onSecondaryContainer = Color(0xFF263E34),
+    tertiary = Color(0xFF7A5735),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFF1E3D1),
+    onTertiaryContainer = Color(0xFF503B22),
+    background = Color(0xFFF3F6F5),
+    onBackground = Color(0xFF192A27),
+    surface = Color(0xFFFCFDFC),
+    onSurface = Color(0xFF192A27),
+    surfaceVariant = Color(0xFFE6EDE9),
+    onSurfaceVariant = Color(0xFF4B605A),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF8FAF8),
+    surfaceContainer = Color(0xFFEDF2EE),
+    surfaceContainerHigh = Color(0xFFE6EDE8),
+    surfaceContainerHighest = Color(0xFFDDE7E0),
+    outline = Color(0xFF6C8078),
+    outlineVariant = Color(0xFFD5E0D9),
+    surfaceTint = Color(0xFF17685F),
     error = Color(0xFFBA1A1A),
     onError = Color(0xFFFFFFFF),
 )
 
 /** 暗色品牌配色。 */
 val DuskDarkColorScheme = darkColorScheme(
-    primary = Color(0xFFA9C7FF),
-    onPrimary = Color(0xFF003063),
-    primaryContainer = Color(0xFF1B4A87),
-    onPrimaryContainer = Color(0xFFD8E6FF),
-    secondary = Color(0xFFB6C4FA),
-    onSecondary = Color(0xFF1D2B57),
-    background = Color(0xFF111318),
-    onBackground = Color(0xFFE2E2E6),
-    surface = Color(0xFF181A20),
-    onSurface = Color(0xFFE2E2E6),
-    surfaceVariant = Color(0xFF44474E),
-    onSurfaceVariant = Color(0xFFC4C6CF),
-    outline = Color(0xFF8E9099),
+    primary = Color(0xFFA0D5C8),
+    onPrimary = Color(0xFF073A30),
+    primaryContainer = Color(0xFF244D42),
+    onPrimaryContainer = Color(0xFFD7EDE5),
+    secondary = Color(0xFFB4CDBE),
+    onSecondary = Color(0xFF213A2E),
+    secondaryContainer = Color(0xFF30483C),
+    onSecondaryContainer = Color(0xFFD8E9DD),
+    tertiary = Color(0xFFE5C29C),
+    onTertiary = Color(0xFF432C13),
+    tertiaryContainer = Color(0xFF594126),
+    onTertiaryContainer = Color(0xFFF5DFC5),
+    background = Color(0xFF101716),
+    onBackground = Color(0xFFE3EDE8),
+    surface = Color(0xFF18201E),
+    onSurface = Color(0xFFE3EDE8),
+    surfaceVariant = Color(0xFF35473F),
+    onSurfaceVariant = Color(0xFFB5C7BF),
+    surfaceContainerLowest = Color(0xFF0C1210),
+    surfaceContainerLow = Color(0xFF141D19),
+    surfaceContainer = Color(0xFF1D2822),
+    surfaceContainerHigh = Color(0xFF26332B),
+    surfaceContainerHighest = Color(0xFF304036),
+    outline = Color(0xFF8A9F93),
+    outlineVariant = Color(0xFF3C4E43),
+    surfaceTint = Color(0xFFA0D5C8),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
 )
@@ -73,11 +100,7 @@ fun DuskTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DuskDarkColorScheme else DuskLightColorScheme,
-        shapes = DuskShapes.material,
-        content = content,
-    )
+    DuskThemeContent(duskColorScheme(darkTheme), content)
 }
 
 /**

@@ -16,19 +16,19 @@ import androidx.compose.ui.unit.dp
 /** 全局形状刻度。 */
 object DuskShapes {
     /** 小控件圆角。 */
-    val extraSmall: RoundedCornerShape = RoundedCornerShape(4.dp)
+    val extraSmall: RoundedCornerShape = RoundedCornerShape(8.dp)
 
     /** 标签与小按钮圆角。 */
-    val small: RoundedCornerShape = RoundedCornerShape(8.dp)
+    val small: RoundedCornerShape = RoundedCornerShape(12.dp)
 
     /** 常规卡片圆角。 */
-    val medium: RoundedCornerShape = RoundedCornerShape(12.dp)
+    val medium: RoundedCornerShape = RoundedCornerShape(20.dp)
 
     /** 容器与弹层圆角。 */
-    val large: RoundedCornerShape = RoundedCornerShape(16.dp)
+    val large: RoundedCornerShape = RoundedCornerShape(24.dp)
 
     /** 底部弹层与大面板圆角。 */
-    val extraLarge: RoundedCornerShape = RoundedCornerShape(28.dp)
+    val extraLarge: RoundedCornerShape = RoundedCornerShape(32.dp)
 
     /** Material 3 主题形状映射。 */
     val material: Shapes

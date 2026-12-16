@@ -59,5 +59,5 @@ class DuskBrandPalette(private val seed: Color) {
 @Composable
 fun DuskBrandTheme(seed: Color, dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val palette = remember(seed) { DuskBrandPalette(seed) }
-    MaterialTheme(colorScheme = if (dark) palette.dark else palette.light, shapes = DuskShapes.material, content = content)
+    DuskThemeContent(if (dark) palette.dark else palette.light, content)
 }

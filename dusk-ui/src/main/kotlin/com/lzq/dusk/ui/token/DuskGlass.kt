@@ -1,0 +1,95 @@
+/**
+ * @projectName com.lzq.dusk.ui.token
+ * @author Lzq
+ * @date : Created by Lzq on 2026/12/16 15:00
+ * @version 2.9.0
+ * @description: 玻璃材质与降级策略
+ *
+ * 将视觉材质与渲染能力分开，确保低版本和滚动中的阅读体验稳定。
+ */
+package com.lzq.dusk.ui.token
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.theme.duskContrast
+
+/** 玻璃按职责分为清透控件、磨砂输入、着色操作与厚浮层。 */
+enum class DuskGlassMaterial { CLEAR, FROSTED, TINTED, THICK }
+
+/** 宿主可以在滚动、节能或高对比场景显式关闭背景采样。 */
+@Immutable
+data class DuskGlassPolicy(
+    val effectsEnabled: Boolean = false,
+    val scrolling: Boolean = false,
+    val highContrast: Boolean = false,
+)
+
+/** 默认静态材质，实时背景由宿主在小范围明确启用。 */
+val LocalDuskGlassPolicy = compositionLocalOf { DuskGlassPolicy() }
+
+/** 所有条件满足时才允许硬件背景模糊，文字始终绘制在独立前景。 */
+fun duskGlassUsesBackdrop(apiLevel: Int, hardwareAccelerated: Boolean, hasBackdrop: Boolean, reducedMotion: Boolean, policy: DuskGlassPolicy): Boolean =
+    apiLevel >= 31 && hardwareAccelerated && hasBackdrop && policy.effectsEnabled &&
+        !policy.scrolling && !policy.highContrast && !reducedMotion
+
+/** 已通过黑白两种极端背景对比度约束的材质颜色。 */
+@Immutable
+data class DuskGlassColors(
+    val fill: Color,
+    val content: Color,
+    val rim: Color,
+    val shade: Color,
+    val elevation: Dp,
+)
+
+/** 生成四种材质，透明度不足以保障文字对比度时自动加厚填充。 */
+fun duskGlassColors(material: DuskGlassMaterial, scheme: ColorScheme, highContrast: Boolean = false): DuskGlassColors {
+    val dark = scheme.surface.luminance() < 0.5f
+    var base = if (material == DuskGlassMaterial.TINTED) scheme.primary else scheme.surface
+    val preferredInk = if (material == DuskGlassMaterial.TINTED) scheme.onPrimary else scheme.onSurface
+    require(base.alpha == 1f && preferredInk.alpha == 1f) { "玻璃主题底色与内容色必须不透明" }
+    val alpha = when (material) {
+        DuskGlassMaterial.CLEAR -> if (dark) 0.76f else 0.72f
+        DuskGlassMaterial.FROSTED -> if (dark) 0.90f else 0.88f
+        DuskGlassMaterial.TINTED -> 0.94f
+        DuskGlassMaterial.THICK -> 0.97f
+    }
+    val minimum = if (highContrast) 7f else 4.5f
+    var fill = base.copy(alpha = if (highContrast) 1f else alpha)
+    var ink = preferredInk
+    fun readable(candidate: Color, background: Color): Boolean {
+        val extremes = listOf(background.compositeOver(Color.White), background.compositeOver(Color.Black))
+        return extremes.all { color ->
+            duskContrast(candidate, color) >= minimum && (highContrast ||
+                (duskContrast(candidate, Color.White.copy(alpha = 0.10f).compositeOver(color)) >= minimum &&
+                    duskContrast(candidate, Color.Black.copy(alpha = 0.025f).compositeOver(color)) >= minimum))
+        }
+    }
+    var found = false
+    for (step in 0..100) {
+        fill = base.copy(alpha = if (highContrast) 1f else alpha + (1f - alpha) * step / 100f)
+        ink = listOf(preferredInk, Color.Black, Color.White).firstOrNull {
+            readable(it, fill)
+        } ?: continue
+        found = true
+        break
+    }
+    if (!found) {
+        ink = if (duskContrast(base, Color.Black) >= duskContrast(base, Color.White)) Color.Black else Color.White
+        val target = if (ink == Color.Black) Color.White else Color.Black
+        fill = (0..100).asSequence().map { lerp(base, target, it / 100f) }.first { readable(ink, it) }
+    }
+    return DuskGlassColors(
+        fill = fill, content = ink,
+        rim = if (highContrast) ink.copy(alpha = 0.5f) else Color.White.copy(alpha = if (dark) 0.22f else 0.66f),
+        shade = Color.Black.copy(alpha = if (dark) 0.20f else 0.08f),
+        elevation = if (material == DuskGlassMaterial.THICK) 8.dp else 2.dp,
+    )
+}

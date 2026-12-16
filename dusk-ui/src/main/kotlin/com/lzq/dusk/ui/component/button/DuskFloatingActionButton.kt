@@ -12,13 +12,25 @@ package com.lzq.dusk.ui.component.button
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.component.glass.duskPressEffect
+import com.lzq.dusk.ui.token.*
 import com.lzq.dusk.ui.token.DuskSpacing
 import com.lzq.dusk.ui.icon.DuskVectorIcon
 
@@ -41,21 +53,23 @@ fun DuskFloatingActionButton(
     extendedText: String? = null,
     enabled: Boolean = true,
 ) {
-    if (extendedText == null) {
-        FloatingActionButton(onClick = onClick, modifier = modifier, content = {
-            DuskVectorIcon(imageVector = icon, contentDescription = contentDescription)
-        })
-    } else {
-        ExtendedFloatingActionButton(
-            onClick = onClick,
-            modifier = modifier,
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            content = {
-                DuskVectorIcon(imageVector = icon, contentDescription = contentDescription)
-                Spacer(Modifier.width(DuskSpacing.sm))
-                Text(text = extendedText)
-            },
-        )
+    val source = remember { MutableInteractionSource() }
+    val colors = duskGlassColors(DuskGlassMaterial.TINTED, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = source,
+        modifier = modifier.heightIn(min = 56.dp).duskPressEffect(source, enabled).then(
+            if (enabled) Modifier.duskGlass(DuskGlassMaterial.TINTED, CircleShape, elevated = true) else Modifier,
+        ),
+        shape = CircleShape,
+        contentPadding = PaddingValues(horizontal = if (extendedText == null) DuskSpacing.lg else DuskSpacing.xl, vertical = DuskSpacing.lg),
+        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colors.content),
+    ) {
+        DuskVectorIcon(imageVector = icon, contentDescription = contentDescription)
+        if (extendedText != null) {
+            Spacer(Modifier.width(DuskSpacing.sm))
+            Text(text = extendedText)
+        }
     }
 }

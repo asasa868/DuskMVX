@@ -79,6 +79,15 @@ import com.lzq.dusk.ui.component.scaffold.DuskPullRefresh
 import com.lzq.dusk.ui.component.scaffold.DuskTabRow
 import com.lzq.dusk.ui.icon.DuskIcons
 import com.lzq.dusk.ui.token.DuskSpacing
+import com.lzq.dusk.ui.token.*
+import com.lzq.dusk.ui.theme.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 
 /** 画廊可打开的页面模板。 */
 private enum class GalleryTemplate(val key: String, val label: String, val summary: String) {
@@ -95,6 +104,32 @@ private enum class GalleryTemplate(val key: String, val label: String, val summa
 /** 画廊入口：先展示组件清单，点模板卡片进入整页演示。 */
 @Composable
 fun GalleryScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val systemDark = isSystemInDarkTheme()
+    var dark by rememberSaveable { mutableStateOf(systemDark) }
+    var rtl by rememberSaveable { mutableStateOf(false) }
+    var large by rememberSaveable { mutableStateOf(false) }
+    var reduced by rememberSaveable { mutableStateOf(false) }
+    var contrast by rememberSaveable { mutableStateOf(false) }
+    var effects by rememberSaveable { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val list = rememberLazyListState()
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, if (large) 1.6f else density.fontScale),
+        LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+        LocalDuskReducedMotion provides reduced,
+        LocalDuskThemeOptions provides DuskThemeOptions(highContrast = contrast),
+        LocalDuskGlassPolicy provides DuskGlassPolicy(effectsEnabled = effects, scrolling = list.isScrollInProgress, highContrast = contrast),
+    ) {
+        DuskTheme(dark) {
+            GalleryScreenContent(onBack, modifier, list) {
+                GalleryDisplayOptions(dark, { dark = it }, rtl, { rtl = it }, large, { large = it }, reduced, { reduced = it }, contrast, { contrast = it }, effects, { effects = it })
+            }
+        }
+    }
+}
+
+@Composable
+private fun GalleryScreenContent(onBack: () -> Unit, modifier: Modifier, list: androidx.compose.foundation.lazy.LazyListState, options: @Composable () -> Unit) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf("") }
     var text by rememberSaveable { mutableStateOf("暮光") }
@@ -121,10 +156,13 @@ fun GalleryScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier,
     ) {
         LazyColumn(
+            state = list,
             modifier = Modifier.fillMaxSize().testTag(WanTestTags.GALLERY),
             contentPadding = PaddingValues(DuskSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(DuskSpacing.lg),
         ) {
+            item("materials") { LiquidGlassShowcase() }
+            item("display-options") { options() }
             item { DuskSectionHeader("按钮", supportingText = "四种变体、禁用与加载") }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {

@@ -11,15 +11,22 @@
 package com.lzq.dusk.ui.component.button
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.icon.DuskVectorIcon
+import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.component.glass.duskPressEffect
+import com.lzq.dusk.ui.token.DuskGlassMaterial
 
 /**
  * 图标按钮。
@@ -41,7 +48,14 @@ fun DuskIconButton(
     tint: Color = LocalContentColor.current,
 ) {
     // 固定 48dp 布局尺寸：既满足最小触控目标，也让视觉基线与列表行对齐。
-    IconButton(onClick = onClick, modifier = modifier.size(48.dp), enabled = enabled) {
-        DuskVectorIcon(imageVector = icon, contentDescription = contentDescription, tint = tint)
+    val source = remember { MutableInteractionSource() }
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(48.dp).duskPressEffect(source, enabled).then(if (enabled) Modifier.duskGlass(DuskGlassMaterial.CLEAR, CircleShape) else Modifier),
+        enabled = enabled,
+        interactionSource = source,
+        colors = IconButtonDefaults.iconButtonColors(contentColor = tint),
+    ) {
+        DuskVectorIcon(imageVector = icon, contentDescription = contentDescription, tint = if (enabled) tint else LocalContentColor.current)
     }
 }

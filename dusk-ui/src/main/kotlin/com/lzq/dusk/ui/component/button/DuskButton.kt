@@ -13,18 +13,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.theme.DuskTheme
+import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.component.glass.duskPressEffect
+import com.lzq.dusk.ui.token.*
 
 /** 按钮视觉层级。 */
 enum class DuskButtonVariant {
@@ -60,11 +68,18 @@ fun DuskButton(
     loading: Boolean = false,
     variant: DuskButtonVariant = DuskButtonVariant.PRIMARY,
 ) {
+    val active = enabled && !loading
+    val source = remember { MutableInteractionSource() }
+    val glass = duskGlassColors(
+        if (variant == DuskButtonVariant.PRIMARY) DuskGlassMaterial.TINTED else DuskGlassMaterial.CLEAR,
+        MaterialTheme.colorScheme,
+        LocalDuskGlassPolicy.current.highContrast,
+    )
     val colors = when (variant) {
-        DuskButtonVariant.PRIMARY -> ButtonDefaults.buttonColors()
+        DuskButtonVariant.PRIMARY -> ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = glass.content)
         DuskButtonVariant.SECONDARY -> ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = Color.Transparent,
+            contentColor = glass.content,
         )
         DuskButtonVariant.TEXT -> ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
@@ -77,8 +92,15 @@ fun DuskButton(
     }
     Button(
         onClick = onClick,
-        modifier = modifier,
-        enabled = enabled && !loading,
+        modifier = modifier.heightIn(min = DuskDensity.touch).duskPressEffect(source, active).then(
+            if (active && variant in listOf(DuskButtonVariant.PRIMARY, DuskButtonVariant.SECONDARY)) {
+                Modifier.duskGlass(if (variant == DuskButtonVariant.PRIMARY) DuskGlassMaterial.TINTED else DuskGlassMaterial.CLEAR, CircleShape)
+            } else Modifier,
+        ),
+        enabled = active,
+        interactionSource = source,
+        shape = CircleShape,
+        contentPadding = PaddingValues(horizontal = DuskSpacing.xl, vertical = DuskSpacing.md),
         colors = colors,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -86,7 +108,7 @@ fun DuskButton(
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = androidx.compose.material3.LocalContentColor.current,
                 )
                 Spacer(Modifier.width(8.dp))
             }
