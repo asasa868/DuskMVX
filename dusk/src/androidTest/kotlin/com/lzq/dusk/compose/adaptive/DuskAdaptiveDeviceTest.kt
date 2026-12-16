@@ -30,13 +30,24 @@ import androidx.test.uiautomator.UiDevice
 import com.lzq.dusk.compose.activity.DuskWindowWidthClass
 import java.io.File
 import org.junit.Assert.*
+import org.junit.After
+import org.junit.Before
+import org.junit.rules.TestRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DuskAdaptiveDeviceTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule(order = 0) val guard: TestRule = AdaptiveDeviceGuard()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<ComponentActivity>()
+    private var page: ComponentActivity? = null
+
+    @Before fun rememberPage() { page = compose.activity }
+
+    @After fun finishPage() {
+        page?.let { finishAdaptiveActivity(compose, it) }
+    }
 
     @Test fun windowAndReadingOrder() {
         val args = InstrumentationRegistry.getArguments()
