@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 暮光阅读示例的英文文案，补齐翻译以满足 Lint 的 MissingTranslation 检查 -->
+    <string name="reading_preview">Sunrise over the valley
+Tap to open the gallery</string>
+    <string name="media_label">Media experience</string>
+    <string name="scan_label">Scan QR code</string>
+</resources>
