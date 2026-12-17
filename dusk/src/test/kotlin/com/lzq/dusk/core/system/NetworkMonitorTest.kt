@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.core.system
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
@@ -21,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -151,6 +153,26 @@ class NetworkMonitorTest {
         assertTrue("能力恢复后必须恢复连接", monitor.isConnected.value)
         callback.onUnavailable()
         assertFalse("系统报告不可用时必须断网", monitor.isConnected.value)
+        monitor.stop()
+    }
+
+    @Test
+    fun foregroundResumeRechecksActiveNetworkAfterBackgroundStart() {
+        // 应用在后台完成初始化时系统尚未向本应用放行活动网络，启动瞬间只能判为断网。
+        val wifi = ShadowNetwork.newInstance(ConnectivityManager.TYPE_WIFI)
+        shadow.setNetworkCapabilities(wifi, capabilities(NetworkCapabilities.TRANSPORT_WIFI))
+        shadow.setActiveNetworkInfo(null)
+        val monitor = AndroidNetworkMonitor(application)
+        monitor.start()
+        assertFalse("后台启动且活动网络被屏蔽时初始为断网", monitor.isConnected.value)
+
+        // 应用进入前台后系统放行同一网络，但没有新的网络回调；恢复时必须按当前活动网络重算。
+        shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_WIFI))
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+
+        assertTrue("回到前台后必须重新判定为已连接", monitor.isConnected.value)
+        assertEquals(DuskNetworkType.WIFI, monitor.networkType.value)
+        controller.close()
         monitor.stop()
     }
 

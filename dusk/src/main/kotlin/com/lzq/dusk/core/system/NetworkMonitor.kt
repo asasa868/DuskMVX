@@ -10,10 +10,12 @@
  */
 package com.lzq.dusk.core.system
 
+import android.app.Activity
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Bundle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,6 +70,7 @@ class AndroidNetworkMonitor(private val application: Application) : NetworkMonit
 
     private var callback: ConnectivityManager.NetworkCallback? = null
     @Volatile private var currentNetwork: Network? = null
+    private var lifecycleCallbacks: Application.ActivityLifecycleCallbacks? = null
 
     override val isConnected: StateFlow<Boolean> = connected.asStateFlow()
     override val networkType: StateFlow<DuskNetworkType> = type.asStateFlow()
@@ -114,6 +117,26 @@ class AndroidNetworkMonitor(private val application: Application) : NetworkMonit
             started.set(false)
             return
         }
+        // 应用在后台完成初始化时，系统可能尚未向本应用放行活动网络；前台恢复后没有新的网络回调，
+        // 必须按生命周期再算一次，否则连通状态会一直停留在启动时的断网结果。
+        val callbacks = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) = refresh(manager)
+
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+            override fun onActivityStarted(activity: Activity) = Unit
+
+            override fun onActivityPaused(activity: Activity) = Unit
+
+            override fun onActivityStopped(activity: Activity) = Unit
+
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        }
+        application.registerActivityLifecycleCallbacks(callbacks)
+        synchronized(lock) { lifecycleCallbacks = callbacks }
+        refresh(manager)
     }
 
     override fun stop() {
@@ -127,6 +150,20 @@ class AndroidNetworkMonitor(private val application: Application) : NetworkMonit
         if (manager != null && active != null) {
             runCatching { manager.unregisterNetworkCallback(active) }
         }
+        val lifecycle = synchronized(lock) {
+            val current = lifecycleCallbacks
+            lifecycleCallbacks = null
+            current
+        }
+        if (lifecycle != null) {
+            runCatching { application.unregisterActivityLifecycleCallbacks(lifecycle) }
+        }
+    }
+
+    /** 前台恢复时按系统当前放行的默认网络重新判定。 */
+    private fun refresh(manager: ConnectivityManager) {
+        currentNetwork = manager.activeNetwork
+        update(manager.getNetworkCapabilities(currentNetwork))
     }
 
     /**
