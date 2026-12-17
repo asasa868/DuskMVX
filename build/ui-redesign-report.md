@@ -1,6 +1,6 @@
 # DuskMVX 2.9.0 界面升级报告
 
-日期：2026-12-16。分支 asasa868/dusk-29-ui，基点 a3903c5。
+日期：2026-12-16 至 2026-12-17。分支 asasa868/dusk-29-ui，基点 a3903c5。
 
 ## E1
 
@@ -17,8 +17,8 @@
 | E1 契约 | 完成 | 计划文件存在，参考研究存在 |
 | 一：基础与样板 | 完成 | Windows UI110项、Lint、Release、API与包边界通过；96图严格零像素差异 |
 | 二：组件模板模块 | 完成 | c13b934；输入导航、展示反馈、七模板及模块全部集成；UI110项通过 |
-| 三：阅读示例 | 验收收尾 | core119项通过；API37布局7/7、阅读7/7、视觉与画廊4/4；窄列表导航补充修正复验中 |
-| 四：全量验收 | 进行中 | Linux主库707/UI110零跳过；Windows/Linux各96图严格零差异；三形态候选、228依赖合规及API37启动内存预算通过；全设备回归及API26/34收尾中 |
+| 三：阅读示例 | 完成 | core119项通过；API37布局7/7、阅读7/7、视觉与画廊4/4；窄栏导航与硬件玻璃已复验（8426a8e） |
+| 四：全量验收 | 完成（API34 缺口） | API37完整120/120；Windows严格基线110/110；Linux 96×4严格零差异（dusk-ui自c338d4a未变）；候选消费者、性能、合规与API26 11项通过；API34设备被占未验证 |
 
 ## 阶段一实现
 
@@ -128,3 +128,52 @@ WSL Ubuntu已确认存在但缺Java与SDK，正在本任务专用/home/admin/dus
 - 2.8合规文件因原compliance输出路径曾只改版本号，已恢复原内容；2.9证据移至build/dusk-2.9-compliance.json。仅本分支持续开发，没有推送、合并或发布。补做starterCheck/Release及2.0/2.1隔离候选消费者的Debug、R8和行为测试，结果待收集；候选只写任务快照仓库。
 
 21:48补充：Linux非记录严格复验成功，XML核对96个唯一场景全部pixelDifferences=0且changed:false，四配置零跳过；证据build/linux-strict.log、build/linux-strict-report-check.log、build/linux-strict-evidence.tgz。与Windows分别维护独立栅格基线，不以跨系统像素容差放宽门禁。窄栏和硬件验证已提交8426a8e。完整API37仍运行，尚未标全通过。
+
+
+## 2026-12-17 续作核对与根因修正
+
+上一会话因模型切换/等待输出中断，本轮先核对后台终态，未重放已完成构建、提交或设备动作。
+
+- API37 首轮完整回归 120 项中 8 项失败（build/device-full-api37.log，21:31–21:54，耗时 1396.02 秒）：收藏撤销关闭 1 项、离线收藏 2 项、平台集成 4 项、设置主题持久化 1 项，不能标整组通过。
+- Windows 后台六个快照均已成功并收集结果：20261216-213834（示例 debug+androidTest，131 任务，2 分 31 秒）、214055（starter starterCheck+Release，8 分 16 秒）、214144（dusk 2.9.0 候选发布）、214435-e8130b94（consumer-2.1）、214435-faebb78f（consumer-2.0）、214710（示例 debug+androidTest）。
+- 根因一（设置主题）：MainActivity 的珊瑚主题与动态色分支位于不同调用点，切换分支会丢弃整棵页面组合，导航栈随之重建并退回首页；改用 movableContentOf 承载页面，分支切换只迁移内容。SettingsDeviceTest#themeImagesTopAndDynamicPersist 复验通过，提交 c462084。
+- 根因二（离线收藏）：本机 eth0 被系统标记为计费网络，应用在后台完成初始化时被 netpolicy 以 APP_BACKGROUND 屏蔽活动网络；AndroidNetworkMonitor 在该时刻判为断网，进入前台后没有新的网络回调，状态一直停留。示例因此常驻离线横幅，离线阅读开启时直接回退缓存正文，OfflineFavoriteDeviceTest 2 项在「原文加载完成」处超时。改为活动恢复时按当前活动网络重算，停止监听时注销生命周期回调；新增 Robolectric 用例 foregroundResumeRechecksActiveNetworkAfterBackgroundStart，NetworkMonitorTest 5 项通过（快照 20261217-105626-15fe7508），提交 ea9c9da。未改公开接口、网络请求或断言。
+- 根因三（测试等待）：首页头图增高后首篇可能尚未组合，离线/平台用例先滚动列表再确认节点；收藏撤销关闭失败时补充截图、层级与语义树取证，提交 65018f4。
+
+## 2026-12-17 API37 完整回归
+
+- 复验快照 20261217-103705-c3aa7c2b 的 8 项失败用例：6 项通过、2 项失败（均为离线收藏，等待「原文加载完成」超时），据此定位网络状态根因；证据 build/device-retest-api37.log。
+- 最终快照 20261217-105301-2966b947（含上述修正）：应用 APK SHA256 B2FD192262CD4BC131A0AEA13133F8B7F7DEB1873FE6D988B4A7E71A755BC650，测试 APK 10309D3D0FDF2220C3A3D2B5A4D313815AFC80A48ED667DBDBC85E0BB980C997。安装后完整回归 120 项全部通过，0 失败、0 跳过，耗时 1040.383 秒，证据 build/device-full-api37-2.log。首轮失败日志保留，不作为通过证据。
+- 硬件玻璃 GlassDeviceTest 1 项通过，证据 build/device-glass-api37-2.log；测试自行开启动画倍率并在结束时恢复。
+- 设备动画倍率在全部设备工作结束后恢复为 0/0/0；std_api37 与 std_api26 租约均已释放。
+
+## 2026-12-17 最终门禁
+
+- Release 与基准：快照 20261217-111731-fb409d2e 成功，325 任务、5 分 47 秒。Release APK D1C31BC9AE341E4199BDD9DA754669EE95F2030E442169B5AB7084FB7395D2D0，基准 APK E85467764854B347F336079A1A8C8D6ADCCF423AFF9054501FCE454786AF4983；Debug 与测试 APK 哈希与设备回归所用一致。
+- 默认候选：快照 20261217-112642-f0c5a06d（dusk + dusk-ui，80 任务、45 秒）。
+- 性能门禁通过：主 AAR 1623393/1800000 字节，UI AAR 679021/750000，Release APK 6954387/7500000；JIT 首帧中位 1613.693447ms、匿名内存峰值 75348KiB；Profile 组 1314.933277ms、78228KiB，均在预算内，证据 build/performance-gate-api37-6.log、build/performance-api37-6。此前三次采样未通过：两次因宿主同时运行 4 台模拟器与并发构建争用超预算（2887.2/2547.3ms），重启设备后一次因目标进程未就绪失败（首迭代检测不到目标包），原始日志 build/device-performance-api37-3/4/5.log 与 performance-api37-3 保留；最后一次干净运行通过，未放宽预算。
+- 合规通过：dusk 129 个制品、dusk-ui 132 个制品，各含 16 个原生库，16KB 装载段对齐全部达标；2.9.0 共 228 项依赖，公告零命中，7 项权限来源；证据 build/compliance-1129.log 与 build/dusk-2.9-compliance.json。
+- 候选消费者通过：consumer-2.0 的 MigrationSampleTest 2 项、consumer-2.1 的 OfflineFirstSampleTest 6 项均 0 失败 0 跳过；同轮 assembleDebug、assembleRelease、verifySingleCoordinate、reportPomDependencies（pomDependencies=52）、verifyConsumerProguard、verifyR8Trimming 全部成功；证据 build/wbuild/20261216-214435-faebb78f 与 20261216-214435-e8130b94。
+- starter 检查通过：starterCheck + assembleRelease 成功，快照 20261216-214055-a32e474d。
+- 界面库完整测试：最终源码快照 20261217-114640-54f47022 执行 26 个测试类、110 项测试，0 失败、0 跳过，含 96×4 严格截图基线；dusk-ui 自 c338d4a 起无源码差异，Linux 96×4 严格基线结论继续有效。
+
+## 2026-12-17 API26 适配
+
+std_api26（实际 SDK 26）以 owner dusk29ui-42ae3c86 领取，安装与 API37 回归相同的最终 Debug/测试 APK（哈希一致），运行 WanRedesignLayoutDeviceTest 7 项、GlassDeviceTest 1 项、GalleryDeviceTest 3 项，共 11 项全部通过，0 失败、0 跳过，耗时 51.329 秒，证据 build/device-api26.log。列表与阅读页截图已拉回 build/evidence-api26，玻璃在 API26 按设计使用静态材质，未出现模糊采样或前景失真。
+
+API34 未验证：std_api34 全程由 compose-entry-1215-9299 持有，dusk280_api34 属 2.8 收口任务，本轮未抢占、未安装、未干预。
+
+## 未验证项
+
+- 实体折叠屏、平板与真机未验证；截图与性能均为模拟器筛查。
+- 16KB 仅做静态装载段对齐检查，未在 16KB 真机装载验证。
+- API34 设备适配未验证（设备被占）。
+- Linux 严格基线沿用 c338d4a 结论，未随本次 dusk 变更重跑；dusk-ui 源码零差异。
+
+## 本轮提交
+
+- ea9c9da fix(core): 前台恢复时重算网络连通状态
+- c462084 fix(example): 主题分支切换保留阅读导航状态
+- 65018f4 test(example): 修正首屏滚动等待并补充失败取证
+- 3d177ec docs(ui): 补充 2.9 界面升级入口与开发状态
+- 报告定稿提交见分支最新提交（本报告不记录自身哈希）。
