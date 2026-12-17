@@ -88,8 +88,8 @@ class OfflineFavoriteDeviceTest {
     }
 
     private fun openArticle() {
-        compose.waitUntilEvidence(15000) { compose.onAllNodesWithTag(WanTestTags.ARTICLE + 1).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE + 1))
+        compose.waitUntilEvidence(15000) { compose.onAllNodesWithTag(WanTestTags.ARTICLE + 1).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(WanTestTags.ARTICLE + 1).performClick()
         compose.waitUntilEvidence(15000) { compose.onAllNodesWithTag(WanTestTags.READER).fetchSemanticsNodes().isNotEmpty() }
     }

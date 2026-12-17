@@ -85,7 +85,13 @@ class AccountDeviceTest {
         compose.waitUntilEvidence(30000){backend.collectionRows.isNotEmpty()};val id=backend.collectionRows.first()["id"] as Int
         // 先收起第一次收藏的撤销提示：Dismiss 的点击可能被动画吞掉，提示到时会自动消失，等它离开语义树即可。
         compose.waitUntilEvidence(30000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()}
-        compose.clickUntilEffect(hasContentDescription("Dismiss"),30000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isEmpty()}
+        try {
+            compose.clickUntilEffect(hasContentDescription("Dismiss"),30000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isEmpty()}
+        } catch (error: Throwable) {
+            capture("T6-favorite-dismiss-failed")
+            File(app.getExternalFilesDir(null),"v2-evidence/T6-favorite-dismiss-semantics.txt").writeText(compose.onRoot(useUnmergedTree=true).printToString())
+            throw error
+        }
         // 切换态仍为已收藏，此时再点一次就是取消收藏，同样等切换态确认点击生效，再核对请求与撤销结果。
         awaitFavoriteToggle(isOn())
         compose.onNodeWithContentDescription("收藏文章").performClick()
