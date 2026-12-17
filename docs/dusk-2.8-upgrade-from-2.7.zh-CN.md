@@ -10,7 +10,7 @@
 
 适配层和 Android 17/18 的检查范围见[窗口、输入与本地化指南](dusk-2.8-adaptation.zh-CN.md)，媒体功能见[媒体与系统体验指南](dusk-2.8-media.zh-CN.md)，依赖与权限基线见[合规清单](dusk-2.8-compliance.json)。
 
-2.8.0 是开发版本。公开发布后再统一升级主库与界面库的版本。只依赖主库的应用继续使用原坐标，现有主题、逐应用语言、窗口宽度枚举和列表页调用均可保留。2.4 的聚合坐标与旧代码沿用[原消费夹具](../scripts/fixtures/consumer-2.4/build.gradle.kts)，无需新增界面库声明。示例默认仍从 2.7.0 解析，传入空的 `-PduskPublicCoordinate=` 可联调本地源码。
+2.8.0 已于 2026-12-17 公开发布。将聚合坐标更新为 `com.github.asasa868:DuskMVX:2.8.0`；直接声明模块时，统一使用 `com.github.asasa868.DuskMVX:dusk:2.8.0` 与 `com.github.asasa868.DuskMVX:ui:2.8.0`。只依赖主库的应用继续使用原坐标，现有主题、逐应用语言、窗口宽度枚举和列表页调用均可保留。2.4 的聚合坐标与旧代码沿用[原消费夹具](../scripts/fixtures/consumer-2.4/build.gradle.kts)，无需新增界面库声明。示例默认从 2.8.0 解析，传入空的 `-PduskPublicCoordinate=` 可联调本地源码。
 
 ## 按页面接入
 

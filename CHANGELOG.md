@@ -1,6 +1,13 @@
 # Changelog
 
-当前公开版本为 [2.7.0](https://github.com/asasa868/DuskMVX/releases/tag/2.7.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+当前公开版本为 [2.8.0](https://github.com/asasa868/DuskMVX/releases/tag/2.8.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+
+## 2.8.0 — 2026-12-17
+
+- A 线补齐窗口分栏、折叠姿态、键鼠输入、字号和本地化能力，详见[适配指南](docs/dusk-2.8-adaptation.zh-CN.md)。B 线新增画廊、播放控件、扫码、通知、桌面小组件和快捷方式，详见[媒体与系统体验](docs/dusk-2.8-media.zh-CN.md)。
+- [从 2.7 升级](docs/dusk-2.8-upgrade-from-2.7.zh-CN.md)可保留原页面和依赖入口。聚合坐标为 `com.github.asasa868:DuskMVX:2.8.0`；按需使用模块坐标 `com.github.asasa868.DuskMVX:dusk:2.8.0` 与 `com.github.asasa868.DuskMVX:ui:2.8.0`，版本统一为 `2.8.0`。
+- 标签指向 `d79309f`。发布前本地收口通过 Android 14 库设备测试 11 项、示例设备测试 112 项，均零失败、零错误、零跳过；96 张截图逐像素一致，双渠道候选和五组旧宿主门禁通过。正式发布提交的受控工作流 [49978435560](https://github.com/asasa868/DuskMVX/actions/runs/49978435560) 通过 Android 17 设备回归与候选门禁，人工审批后发布作业成功。
+- 两库的公开 AAR 和源码包均与 Release 附件逐字节一致，公开消费复验与摘要见[渠道记录](docs/release.md#280--2026-12-17)。
 
 ## 2.7.0 — 2026-12-15
 

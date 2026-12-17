@@ -4,7 +4,7 @@
 
 最低支持安卓 8。播放控件、扫码、通知、快捷方式和图片加载接口随 `:dusk` 提供。画廊与桌面组件需要同版本的 `:dusk-ui`。沿用 [WanApplication](../examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt) 的 DuskApplication 初始化，在应用启动时安装核心插件，媒体插件按需加载。相机、系统通知和桌面入口分别由使用它们的页面或接收器管理。
 
-在仓库根目录运行 `bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :app:assembleDebug`，安装调试包后打开「媒体体验」。[入口与操作](../examples/wanandroid/app/src/media28/java/com/example/duskmvx/wanandroid/MediaActivity.kt) 仅在清空公开坐标的候选调试变体中启用。默认示例继续验证已发布的 2.7.0。仅需验证编译时可把任务换成 `:app:compileDebugKotlin :app:compileDebugAndroidTestKotlin`。
+在仓库根目录运行 `bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :app:assembleDebug`，安装调试包后打开「媒体体验」。[入口与操作](../examples/wanandroid/app/src/media28/java/com/example/duskmvx/wanandroid/MediaActivity.kt) 仅在清空公开坐标的源码调试变体中启用。默认示例验证已发布的 2.8.0。仅需验证编译时可把任务换成 `:app:compileDebugKotlin :app:compileDebugAndroidTestKotlin`。
 
 ## 图片加载与缓存
 
