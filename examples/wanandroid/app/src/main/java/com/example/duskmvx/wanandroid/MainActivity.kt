@@ -39,6 +39,8 @@ import com.lzq.dusk.ui.theme.DuskBrandTheme
 import com.lzq.dusk.ui.theme.DuskThemeOptions
 import com.lzq.dusk.ui.theme.LocalDuskThemeOptions
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.remember
 
 /** 暮光阅读首页。 */
 class MainActivity : DuskComposeActivity() {
@@ -93,7 +95,8 @@ class MainActivity : DuskComposeActivity() {
             val dark=preferenceScheme.background.luminance()<0.5f
             CompositionLocalProvider(LocalDuskThemeOptions provides DuskThemeOptions(dynamicColor = settings.dynamic)) {
             DuskUiTheme(themeMode=if(dark) DuskThemeMode.DARK else DuskThemeMode.LIGHT) {
-                val page: @Composable () -> Unit = {
+                // 主题分支切换时页面必须留在同一个可移动内容里：否则整棵页面组合会被丢弃重建，导航退回首页。
+                val page = remember { movableContentOf {
                     val scheme=MaterialTheme.colorScheme
                     SideEffect {
                         @Suppress("DEPRECATION")
@@ -102,7 +105,7 @@ class MainActivity : DuskComposeActivity() {
                         window.navigationBarColor=scheme.background.toArgb()
                     }
                     WanApp(model, calculateWindowSizeClass(this).widthSizeClass, pendingDeepLink, ::consumeDeepLink)
-                }
+                } }
                 when {
                     settings.dynamic && android.os.Build.VERSION.SDK_INT>=31 -> page()
                     settings.style=="coral" -> DuskBrandTheme(preferenceScheme.primary,dark,content=page)
