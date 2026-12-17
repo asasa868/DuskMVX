@@ -1,11 +1,11 @@
-# 暮光阅读（DuskMVX 2.7.0）
+# 暮光阅读（DuskMVX 2.8.0）
 
-示例默认从 JitPack 获取 2.7.0 的主库与界面库。已有项目见[从 2.6 升级到 2.7](../../docs/dusk-2.7-upgrade-from-2.6.zh-CN.md)。
+示例默认从 JitPack 获取 2.8.0 的主库与界面库。已有项目见[从 2.7 升级到 2.8](../../docs/dusk-2.8-upgrade-from-2.7.zh-CN.md)。
 
 ```properties
 duskLocalCoordinate=io.github.asasa868:dusk-local:2.0.0
 duskUiLocalCoordinate=io.github.asasa868:dusk-ui-local:2.0.0
-duskPublicCoordinate=com.github.asasa868:DuskMVX:2.7.0
+duskPublicCoordinate=com.github.asasa868:DuskMVX:2.8.0
 ```
 
 运行 `:core:verifyPublishedCoordinate` 可核对聚合入口和两个模块的版本。联调仓库源码时，在 Gradle 命令后加 `-PduskPublicCoordinate=`，复合构建会将两个本地占位坐标替换为对应的源码模块。
