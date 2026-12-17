@@ -1,14 +1,14 @@
-# 暮光阅读（DuskMVX 2.8.0）
+# 暮光阅读（DuskMVX 2.9.0 开发版）
 
-示例默认从 JitPack 获取 2.8.0 的主库与界面库。已有项目见[从 2.7 升级到 2.8](../../docs/dusk-2.8-upgrade-from-2.7.zh-CN.md)。
+2.9.0 开发期示例默认通过复合构建使用仓库内主库与界面库；当前公开版仍为 2.8.0。已有项目见[从 2.7 升级到 2.8](../../docs/dusk-2.8-upgrade-from-2.7.zh-CN.md)。
 
 ```properties
 duskLocalCoordinate=io.github.asasa868:dusk-local:2.0.0
 duskUiLocalCoordinate=io.github.asasa868:dusk-ui-local:2.0.0
-duskPublicCoordinate=com.github.asasa868:DuskMVX:2.8.0
+duskPublicCoordinate=
 ```
 
-运行 `:core:verifyPublishedCoordinate` 可核对聚合入口和两个模块的版本。联调仓库源码时，在 Gradle 命令后加 `-PduskPublicCoordinate=`，复合构建会将两个本地占位坐标替换为对应的源码模块。
+运行 `:core:verifyPublishedCoordinate` 可核对聚合入口和两个模块的版本。示例默认已在本地复合构建模式；显式传入 `-PduskPublicCoordinate=` 也会确保两个本地占位坐标替换为对应的源码模块。
 
 从「我的 → 组件画廊」打开「阅读计划」可切换品牌色和明暗模式，选择分类、提醒时间并评分。图片经 `DuskImages` 压缩后写入本机缓存。「列表页」支持分组、分页、长按排序和侧滑归档。「表单页」提交空表单时会定位到首个错误字段。
 

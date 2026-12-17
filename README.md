@@ -47,7 +47,7 @@ DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。
 | webview | `DuskSafeWebView`（Compose `AndroidView` 承载）；`DuskWebViewPolicy` 默认拒绝混合内容、SSL 错误一律取消、关闭本地文件访问；`DuskJsBridge`；渲染进程崩溃恢复与 `DuskCustomTabs` 兜底 |
 | testing | 纯 Kotlin 测试基座 `DuskTestHarness`，按用例隔离容器、依赖、网络、存储、WebView 与浮层事件源；`FakeKeyValueStore`、`FakeNetworkMonitor`、`FakePermissionRequester`、`FakeDuskClock`、`DuskEventRecorder` |
 
-使用 2.8.0 源码调试时，按[适配指南](docs/dusk-2.8-adaptation.zh-CN.md)和[媒体指南](docs/dusk-2.8-media.zh-CN.md)核对示例入口与宿主边界。每次升级都应核对[运行依赖和权限清单](docs/dusk-2.8-compliance.json)。
+使用 2.9.0 开发源码调试时，按[2.9 界面指南](docs/dusk-2.9-ui.zh-CN.md)、[适配指南](docs/dusk-2.8-adaptation.zh-CN.md)和[媒体指南](docs/dusk-2.8-media.zh-CN.md)核对示例入口与宿主边界。每次升级都应核对对应版本的运行依赖和权限清单；当前开发基线见 [2.9 清单](docs/dusk-2.9-compliance.json)。
 
 ## 接入
 
@@ -201,7 +201,7 @@ override fun content() {
 
 它同时是 2.0 配方的可执行来源：单层 `DuskApplication`、`DuskComposeActivity` 与自适应 Compose 布局、`DuskNetwork` 执行接口、Coil 3 复用宿主 `OkHttpClient`、`DuskSafeWebView` 阅读页与 JUnit 4/5 测试基座。
 
-示例默认从 JitPack 解析 `com.github.asasa868:DuskMVX:2.8.0`。联调仓库源码时，在下面的命令末尾加 `-PduskPublicCoordinate=`。
+2.9.0 开发期示例默认通过复合构建联调仓库源码；当前公开版仍为 `2.8.0`。需要显式指定时，`-PduskPublicCoordinate=` 仍可用于切回本地复合构建（默认已是本地）。
 
 ```bash
 bash gradlew -p examples/wanandroid \
