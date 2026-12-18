@@ -176,4 +176,28 @@ API34 未验证：std_api34 全程由 compose-entry-1215-9299 持有，dusk280_a
 - c462084 fix(example): 主题分支切换保留阅读导航状态
 - 65018f4 test(example): 修正首屏滚动等待并补充失败取证
 - 3d177ec docs(ui): 补充 2.9 界面升级入口与开发状态
+
+## 2026-12-18 发布性能门禁修复（事项 139）
+
+### E2 实现清单
+
+- 基点：`9bfc71b12a12159746f2e28fef25a31adb54069f`，分支 `fix/29-release-perf`；开始时工作区无差异。
+- 失败现场：release.yml run `50203360706` 的 candidate job `154829826359`，设备回归 120/120 与启动基准 2/2 已完成，Profile 首帧中位数 `1951.974072ms` 超过既定 `1800ms`，release 作业跳过；本任务不创建标签、不启动发布。
+- 已确认旧 `baseline-prof.txt` 与 2.8.0 完全相同。对 2.9 nonMinifiedRelease APK 的 Dex 方法表逐项核对，旧 Profile 的 876 条示例方法规则只有 660 条匹配，216 条已失效，且没有 `com/lzq/dusk/ui/` 方法规则；首次真实采集的 986 条示例与 152 条共享 UI 方法规则全部匹配。新版主题、玻璃材质及改版首屏的编译覆盖确实缺失，不能据此单独量化 UI 本身的额外耗时。
+- 计划改动仅为重新生成的示例 Baseline Profile 和本记录，不修改视觉实现、公开 API、预算、性能断言或截图基线。
+- 自测计划：Windows API37 同设备旧/新 Profile 两组各 5 次冷启动，原生 JUnit 与原始 JSON 完整性检查、`performance_gate.py`、Release APK 非空 `baseline.prof`、`:app:assembleRelease`、`:app:testDebugUnitTest`，以及推送后的四作业 CI。
+- 构建与采集均在 Windows；Mac 仅作源码、证据与轻量 Python 检查。设备 owner 为 `task_8fadbb8b6744`，租用 `std_api37` / `emulator-5554`，1080×2400、420dpi、x86_64、SwiftShader，三项系统动画关闭；本地模拟器不代表 GitHub 候选或实体设备的绝对性能。
+- 环境失败留档：长快照路径导致带时间戳的 Profile 输出路径达 274 字符，adb 拉取失败；默认微基准运行器另在 IsolationActivity 收尾超时。显式宏基准运行器与单类过滤能排除后者，但长路径下插件即使返回成功仍无新规则；不得把该次成功退出认定生成成功。后续使用获准入口与更短的独占快照根目录复验。
+
+### E3 验证记录
+
+验证进行中；以下结论待真实产物与原始样本补齐，不以历史通过替代本轮验证。
 - 报告定稿提交见分支最新提交（本报告不记录自身哈希）。
+
+### E3 验证完成（2026-12-18）
+
+- Windows 快照 `20261218-102604-ad5ff9a5` 在 `std_api37` / `emulator-5554` 真实采集 2.9 Baseline Profile；生成文件 30,467 行（源文件提交后 30,467 行，SHA-256 `d8e48856f0433b4599ab54fd07b37d4eab61971f9065c719052d4599c4fdaced`）。相对旧 Profile，示例方法规则由 876 条失效比对恢复为 986 条匹配，并新增 51 条 `com/lzq/dusk/ui/` 类规则；新采集规则覆盖 2.9 首屏与首页滚动路径。
+- Windows 快照 `20261218-110527-82b9e6cf` 完成 `:app:assembleRelease`、`:app:testDebugUnitTest` 与 `:benchmark:connectedBenchmarkReleaseAndroidTest`（StartupBenchmark 两项，JUnit `tests=2 failures=0 errors=0 skipped=0`）。原始 JSON 10 个样本：JIT `[1450.5254,1352.559,1370.7721,1475.5063,1376.7348]`，中位 `1376.7348ms`，匿名内存最大 `80108KiB`；Profile `[1252.0322,1243.0549,1226.4953,1220.0204,1207.4501]`，中位 `1226.4953ms`，匿名内存最大 `92520KiB`。本地模拟器仅用于同设备验证，GitHub runner 的绝对数值仍以 CI 为准。
+- 使用新构建的 `dusk` / `dusk-ui` AAR（`1623657` / `679021` 字节）与 Release APK（`6954387` 字节）执行原始 `scripts/performance_gate.py`，输出全部通过：JIT `1376.7348/2000`、Profile `1226.4953/1800`、匿名内存 `80108/98304` 与 `92520/98304`；未修改 `scripts/performance_budget.json` 或门禁断言。Release APK `assets/dexopt/baseline.prof` 非空（16,989 bytes，SHA-256 `6a7326973426962dbabddbe22af6c04c027e23cc478ad8f6bdaae8de8ae6fcce`）。
+- 构建日志：`build/wbuild/perf-after.log`、`build/wbuild/performance-gate-after.log`；原始 JSON/JUnit/APK/AAR 及提取 Profile 保留在 `build/wbuild/perf-after-artifacts/`。失败的路径检查与长路径采集日志保留在 `build/wbuild/profile-regenerate.log`、`build/wbuild/profile-short.log`，均未作为成功证据。
+- 未验证项：本机模拟器与 GitHub candidate runner/实体设备存在环境差异；API34、实体折叠屏/平板/真机及本轮完整 120 项设备回归未重跑。四作业 CI 需推送后由协调者观察；本任务不触发 release.yml。
