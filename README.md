@@ -2,9 +2,11 @@
 
 [![](https://jitpack.io/v/asasa868/DuskMVX.svg)](https://jitpack.io/#asasa868/DuskMVX)
 
-DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。**[当前公开版本 2.8.0](https://github.com/asasa868/DuskMVX/releases/tag/2.8.0)** 于 2026-12-17 发布。框架以多 Activity 和 Compose 组织页面，启动时自动装配内置插件，宿主只需覆写需要调整的配置。
+DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。**[当前公开版本 2.9.0](https://github.com/asasa868/DuskMVX/releases/tag/2.9.0)** 于 2026-12-19 发布。框架以多 Activity 和 Compose 组织页面，启动时自动装配内置插件，宿主只需覆写需要调整的配置。
 
 ## 版本说明
+
+**2.9.0**（2026-12-19 发布，公开坐标 `com.github.asasa868:DuskMVX:2.9.0`）：界面库升级[玻璃材质、主题与可读性、排版与交互动效](docs/dusk-2.9-ui.zh-CN.md)，统一输入导航与七套页面模板并改版暮光阅读界面。既有主题与组件调用保持兼容，2.8 项目统一更新版本号即可。
 
 **2.8.0**（2026-12-17 发布，公开坐标 `com.github.asasa868:DuskMVX:2.8.0`）：A 线补齐[窗口分栏、折叠姿态、键鼠输入与本地化适配](docs/dusk-2.8-adaptation.zh-CN.md)，B 线提供[画廊、播放控件、扫码、通知、桌面小组件和快捷方式](docs/dusk-2.8-media.zh-CN.md)。[从 2.7 升级](docs/dusk-2.8-upgrade-from-2.7.zh-CN.md)可保留原页面和依赖入口，按需接入新能力。
 
@@ -47,7 +49,7 @@ DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。
 | webview | `DuskSafeWebView`（Compose `AndroidView` 承载）；`DuskWebViewPolicy` 默认拒绝混合内容、SSL 错误一律取消、关闭本地文件访问；`DuskJsBridge`；渲染进程崩溃恢复与 `DuskCustomTabs` 兜底 |
 | testing | 纯 Kotlin 测试基座 `DuskTestHarness`，按用例隔离容器、依赖、网络、存储、WebView 与浮层事件源；`FakeKeyValueStore`、`FakeNetworkMonitor`、`FakePermissionRequester`、`FakeDuskClock`、`DuskEventRecorder` |
 
-使用 2.9.0 开发源码调试时，按[2.9 界面指南](docs/dusk-2.9-ui.zh-CN.md)、[适配指南](docs/dusk-2.8-adaptation.zh-CN.md)和[媒体指南](docs/dusk-2.8-media.zh-CN.md)核对示例入口与宿主边界。每次升级都应核对对应版本的运行依赖和权限清单；当前开发基线见 [2.9 清单](docs/dusk-2.9-compliance.json)。
+使用 2.9.0 源码调试时，按[2.9 界面指南](docs/dusk-2.9-ui.zh-CN.md)、[适配指南](docs/dusk-2.8-adaptation.zh-CN.md)和[媒体指南](docs/dusk-2.8-media.zh-CN.md)核对示例入口与宿主边界。每次升级都应核对对应版本的运行依赖和权限清单；当前版本清单见 [2.9 清单](docs/dusk-2.9-compliance.json)。
 
 ## 接入
 
@@ -83,11 +85,11 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.github.asasa868:DuskMVX:2.8.0")
+    implementation("com.github.asasa868:DuskMVX:2.9.0")
 }
 ```
 
-仅需主库时改用 `com.github.asasa868.DuskMVX:dusk:2.8.0`。选择 `com.github.asasa868.DuskMVX:ui:2.8.0` 会自动引入同版主库。聚合入口提供 POM 和空 JAR，下载独立 AAR 时请使用模块坐标。
+仅需主库时改用 `com.github.asasa868.DuskMVX:dusk:2.9.0`。选择 `com.github.asasa868.DuskMVX:ui:2.9.0` 会自动引入同版主库。聚合入口提供 POM 和空 JAR，下载独立 AAR 时请使用模块坐标。
 
 ### Application
 
@@ -201,7 +203,7 @@ override fun content() {
 
 它同时是 2.0 配方的可执行来源：单层 `DuskApplication`、`DuskComposeActivity` 与自适应 Compose 布局、`DuskNetwork` 执行接口、Coil 3 复用宿主 `OkHttpClient`、`DuskSafeWebView` 阅读页与 JUnit 4/5 测试基座。
 
-2.9.0 开发期示例默认通过复合构建联调仓库源码；当前公开版仍为 `2.8.0`。需要显式指定时，`-PduskPublicCoordinate=` 仍可用于切回本地复合构建（默认已是本地）。
+示例默认从 JitPack 解析 `com.github.asasa868:DuskMVX:2.9.0`。联调仓库源码时，在下面的命令末尾加 `-PduskPublicCoordinate=`。
 
 ```bash
 bash gradlew -p examples/wanandroid \
@@ -246,7 +248,7 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
-| [2.9 玻璃材质与暮光阅读界面（开发中）](docs/dusk-2.9-ui.zh-CN.md) | 共享材质、排版、交互动效与低版本降级；验收状态见工作树升级报告 |
+| [2.9 玻璃材质与暮光阅读界面](docs/dusk-2.9-ui.zh-CN.md) | 共享材质、排版、交互动效与低版本降级 |
 | [2.8 窗口、输入与本地化](docs/dusk-2.8-adaptation.zh-CN.md) | 窗口断点、列表详情、折叠屏、输入方式、字号、本地化与 Android 17/18 复核边界 |
 | [2.8 媒体与系统体验](docs/dusk-2.8-media.zh-CN.md) | 图片加载与画廊、播放控件、扫码、通知、Glance 小组件与快捷方式 |
 | [2.8 依赖与隐私合规清单](docs/dusk-2.8-compliance.json) | 运行依赖、许可证、公告和宿主权限基线 |

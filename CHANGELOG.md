@@ -1,6 +1,13 @@
 # Changelog
 
-当前公开版本为 [2.8.0](https://github.com/asasa868/DuskMVX/releases/tag/2.8.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+当前公开版本为 [2.9.0](https://github.com/asasa868/DuskMVX/releases/tag/2.9.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+
+## 2.9.0 — 2026-12-19
+
+- 界面库新增玻璃材质、主题与可读性选项、排版与动效令牌，并统一输入控件导航与七套页面模板；暮光阅读界面同步改版，详见[2.9 界面指南](docs/dusk-2.9-ui.zh-CN.md)。既有 DuskTheme、DuskUiTheme、DuskBrandTheme 和组件调用保持兼容。
+- 聚合坐标为 `com.github.asasa868:DuskMVX:2.9.0`；按需使用模块坐标 `com.github.asasa868.DuskMVX:dusk:2.9.0` 与 `com.github.asasa868.DuskMVX:ui:2.9.0`，版本统一为 `2.9.0`。
+- 标签指向 `7d23d60`。受控工作流 [50448829422](https://github.com/asasa868/DuskMVX/actions/runs/50448829422) 的 candidate 通过 970 项测试（库与界面库单测 710 / 110、buildSrc 14、候选消费者 16、Android 17 示例设备回归 120）与 2 项启动基准（预算 3400 / 3200ms，实测中位 2344.44 / 2160.43ms）；release 环境人工审批后发布成功。
+- 两库的公开 AAR 和源码包均与 Release 附件、发布前候选逐字节一致，公开消费复验与摘要见[渠道记录](docs/release.md#290--2026-12-19)。
 
 ## 2.8.0 — 2026-12-17
 

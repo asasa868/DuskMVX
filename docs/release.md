@@ -2,7 +2,7 @@
 
 > 版本兼容与演进规则见[版本演进策略](versioning-strategy.md)。
 
-DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.8.0` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
+DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.9.0` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
 
 | 写法 | 坐标 | 实际内容 |
 |---|---|---|
@@ -243,6 +243,23 @@ python3 scripts/release_gate.py central \
 发布后 `release_gate.py jitpack` 通过，两个 AAR 与两个源码包均与发布附件逐字节一致。聚合入口 `com.github.asasa868:DuskMVX:2.6.0` 直接依赖同版双模块，配套 JAR 仅含清单，大小 265 字节。UI 以 `compile` 范围依赖同版主库。映射主库坐标并按字段核对排除项后，两个 POM 的 51 和 6 项依赖均与发布附件相符。两个模块的 `.module` 与 `-ksp.jar` 均返回 HTTP 404。
 
 [升级演练](../scripts/fixtures/consumer-2.6/verify.sh) 使用公开 JitPack 仓库通过 2.4 旧宿主与 2.5 聚合、双模块两种接入方式的验证。暮光阅读默认使用公开聚合入口，联调与回退见[升级指南](dusk-2.6-upgrade-from-2.5.zh-CN.md)。
+
+### 2.9.0 — 2026-12-19
+
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.9.0) 于 2026-12-19T07:36:01Z（北京时间 2026-12-19 15:36）完成，非草稿、非预发布。标签 `2.9.0` 指向 `7d23d602224b8b4069e6aa7ad86e8ae9da442a05`。[受控发布工作流 50448829422](https://github.com/asasa868/DuskMVX/actions/runs/50448829422) 的 candidate 与 release 作业均成功，包含 970 项测试（dusk 710、dusk-ui 110、buildSrc 14、候选消费者 16、Android 17 示例设备回归 120）与 2 项启动基准（预算 3400 / 3200ms，实测中位 2344.44 / 2160.43ms）；release 环境经人工审批后完成标签、JitPack 校验与发布，归档 8 个附件。
+
+发布后以同标签和完整提交运行 `release_gate.py jitpack`，7 个公开制品 URL、聚合依赖与构建状态门禁通过（退出码 0）。四个公开 AAR/源码包均与 Release 对应附件逐字节相等，且与发布前最终候选摘要一致。
+
+| JitPack 模块 | 文件 | 字节数 | SHA-256 |
+| --- | --- | ---: | --- |
+| `com.github.asasa868.DuskMVX:dusk:2.9.0` | `dusk-2.9.0.aar` | 1623657 | `ddb71d664f837b6b5edb69d7103b3f75d4f64e9a8c1f42e711bdcc1f29d5bd82` |
+| `com.github.asasa868.DuskMVX:dusk:2.9.0` | `dusk-2.9.0-sources.jar` | 383037 | `dc1ce863680f29549a2ee54ce1f0247f3c28f5c1e6404871b20e71852990c6ff` |
+| `com.github.asasa868.DuskMVX:ui:2.9.0` | `ui-2.9.0.aar` | 679021 | `862ed4032d30007211fc83f48e98ee337f782463c946ac7709570918d0e2b4e5` |
+| `com.github.asasa868.DuskMVX:ui:2.9.0` | `ui-2.9.0-sources.jar` | 107448 | `fc9672e54df9952c026719875acef6ca874abb1dfffd02609e0225f1ab886327` |
+
+聚合入口 `com.github.asasa868:DuskMVX:2.9.0` 的 POM 为 788 字节，恰好直接依赖同版 dusk 与 ui 两个 AAR；配套 JAR 265 字节，仅含 `META-INF/MANIFEST.MF`。两个模块的 JitPack POM 为 11268 / 2624 字节，Release POM 为 11579 / 2936 字节；二者存在渠道坐标、名称、元数据标记和 XML 表达差异，映射主库坐标后，51 / 6 项直接依赖、依赖管理及排除项全部一致。UI 以 `compile` 范围依赖同版主库。JitPack 两模块的 `.module` 与 `-ksp.jar` 均返回 HTTP 404；Release 附件保留 Maven 形态 `.module`，分别为 15954 / 5070 字节。
+
+公开消费复验在 Windows 构建机通过既有转发入口执行，Dusk 唯一仓库为真实 `https://jitpack.io`。[2.4 旧宿主](../scripts/fixtures/consumer-2.4) 的 14 项测试及 Debug 构建通过；[2.6 宿主](../scripts/fixtures/consumer-2.6) 聚合与双模块方式各通过 19 项测试；[2.7 宿主](../scripts/fixtures/consumer-2.7) 两种方式各通过 23 项测试，五组均零失败、零错误、零跳过。2.6 与 2.7 的两种方式均完成 Debug/Release 构建、坐标、POM 依赖、消费者混淆规则与 R8 裁剪检查，依赖报告中的两个 AAR 摘要与上表一致；2.4 无摘要报告，另核对其 Windows Gradle 缓存中的两个公开 AAR 字节数与摘要一致。暮光阅读的默认坐标已切至 `com.github.asasa868:DuskMVX:2.9.0`，界面与兼容说明见[2.9 界面指南](dusk-2.9-ui.zh-CN.md)。
 
 ### 2.8.0 — 2026-12-17
 
