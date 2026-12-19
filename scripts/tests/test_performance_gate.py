@@ -37,7 +37,11 @@ class BudgetTest(unittest.TestCase):
             gate.startup(self.data, self.suite)
 
     def test_startup_uses_raw_median(self):
-        self.metrics["timeToInitialDisplayMs"] = {"median": 1, "runs": [1, 1, 3000, 3000, 3000]}
+        benchmark = self.data["benchmarks"][0]
+        limit = gate.LIMITS[benchmark["name"]]
+        benchmark["metrics"]["timeToInitialDisplayMs"] = {
+            "median": 1, "runs": [1, 1, limit + 1, limit + 1, limit + 1],
+        }
         with self.assertRaises(ValueError):
             gate.startup(self.data, self.suite)
 
