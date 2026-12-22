@@ -2,7 +2,7 @@
 
 `dusk-ui` 是 DuskMVX 的可选 Android Compose 界面库，提供默认主题与令牌、Compose Foundation 自绘的 Apple/HIG 风格通用组件、七个页面模板、通用数据输入与反馈组件、媒体展示组件，以及显式的玻璃组件主题。主库 `:dusk` 不依赖本制品；应用按需单独引入 `dusk-ui` 时会同时获得同版主库。
 
-> **版本状态**：2.10.0 当前为开发中版本，尚未发布到 JitPack 或 Maven Central。当前公开版本仍为 2.9.0；下文中的 `<version>` 在 2.10.0 发布后使用 `2.10.0`，当前工作树联调请使用仓库内复合构建，不要把 2.10.0 当成已发布坐标。
+> **版本状态**：2.10.0 已于 2026-12-22 发布到 JitPack（[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.10.0)），Maven Central 渠道尚未核验；下文中的 `<version>` 使用 `2.10.0`。升级见[2.9 → 2.10 迁移指南](../dusk-2.10-upgrade-from-2.9.zh-CN.md)，仓库内源码联调仍可使用复合构建。
 
 ## 定位与边界
 
@@ -22,7 +22,7 @@ dependencies {
 }
 ```
 
-`ui` 坐标会传递引入同版 `com.github.asasa868.DuskMVX:dusk:<version>`。只使用主库时只声明 `dusk`；同时声明两个模块时，请使用同一个版本变量。2.10.0 发布前，普通宿主仍应保持 2.9.0 或使用已核验的公开版本；仓库内的联调方式见[验证文档](verification.md)。
+`ui` 坐标会传递引入同版 `com.github.asasa868.DuskMVX:dusk:<version>`。只使用主库时只声明 `dusk`；同时声明两个模块时，请使用同一个版本变量。2.10.0 已发布，普通宿主可直接使用该版本；仓库内源码联调方式见[验证文档](verification.md)。
 
 ## 最小主题用法
 

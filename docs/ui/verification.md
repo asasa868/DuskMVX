@@ -1,6 +1,6 @@
 # 验证与截图
 
-本页列出 `dusk-ui` 在 2.10 开发线中的本地与持续集成验证方式。所有 Gradle/Kotlin/Lint/截图操作都必须经仓库根 `gradlew` 或 `scripts/wbuild.py` 转发 Windows 构建机，不在 Mac 本机启动高消耗 Gradle 构建；Windows 直接命令写入 `~/.wbuild/session.log`，转发快照和报告保存在 `build/wbuild/`。
+本页列出 `dusk-ui` 在 2.10 中的本地与持续集成验证方式。所有 Gradle/Kotlin/Lint/截图操作都必须经仓库根 `gradlew` 或 `scripts/wbuild.py` 转发 Windows 构建机，不在 Mac 本机启动高消耗 Gradle 构建；Windows 直接命令写入 `~/.wbuild/session.log`，转发快照和报告保存在 `build/wbuild/`。
 
 ## 库侧门禁
 

@@ -1,8 +1,8 @@
-# 暮光阅读示例（DuskMVX 2.10 开发线）
+# 暮光阅读示例（DuskMVX 2.10）
 
 `examples/wanandroid` 是 DuskMVX 仓库内的示例应用与消费者工程，不是发布用的业务库。它演示如何把 `dusk-ui` 的通用组件、暮光品牌主题、显式玻璃组件主题、阅读业务内部模块和视觉回归宿主组合成一个可运行的 Android 应用。
 
-> **版本口径**：示例当前的 `examples/wanandroid/gradle.properties` 默认公开坐标仍为 `com.github.asasa868:DuskMVX:2.9.0`。2.10.0 尚未发布；联调当前工作树时在命令后加 `-PduskPublicCoordinate=`，复合构建会把依赖替换为仓库内 `:dusk` 和 `:dusk-ui`。2.10.0 正式发布后再统一更新默认坐标。
+> **版本口径**：示例的 `examples/wanandroid/gradle.properties` 默认公开坐标为 `com.github.asasa868:DuskMVX:2.10.0`（2026-12-22 已发布）。联调当前工作树时在命令后加 `-PduskPublicCoordinate=`，复合构建会把依赖替换为仓库内 `:dusk` 和 `:dusk-ui`。
 
 ## 工程结构
 
@@ -24,7 +24,7 @@
    - `auto` 默认在 22:00–07:00 进入暗色，并监听系统时间变化；
    - `style` 支持 `twilight` 与 `coral`；
    - Android 12 及以上可开启动态取色，低版本回退到示例色板；
-   - 使用 `MaterialExpressiveTheme` 和 `MotionScheme.expressive()`，同步状态栏/导航栏颜色，并通过示例内部 `WanGlassTheme` 在当前 2.10 源码联调时显式包裹 `DuskGlassTheme`，使示例控件启用玻璃外观；消费已发布 2.9 坐标时沿用 2.9 组件默认玻璃，不引用 2.10 新 API。
+   - 使用 `MaterialExpressiveTheme` 和 `MotionScheme.expressive()`，同步状态栏/导航栏颜色，并通过示例内部 `WanGlassTheme` 在使用 2.10 公开坐标或当前源码联调时显式包裹 `DuskGlassTheme`，使示例控件启用玻璃外观；消费已发布 2.9 坐标时沿用 2.9 组件默认玻璃，不引用 2.10 新 API。
 2. [`WanTwilightTheme.kt`](../../../examples/wanandroid/core/src/main/java/com/example/duskmvx/wanandroid/core/ui/WanTwilightTheme.kt) 保存示例专用的暮光绿色色板、亮暗方案和 `WanTwilightPalette` 种子生成器，提供 `WanTwilightTheme` 与 `WanTwilightBrandTheme`。这些品牌配色属于示例，不是 `dusk-ui` 默认主题。
 3. `MainActivity` 在 `WanTheme` 内使用 `DuskUiTheme` 连接主库主题模式；动态色、珊瑚风格和默认暮光风格分别落到宿主页面。视觉测试专用 `WanVisualTwilightTheme` 冻结示例色板，作为 Roborazzi 基线输入。
 
@@ -58,7 +58,7 @@ bash gradlew -p examples/wanandroid -PduskPublicCoordinate= \
   :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
 ```
 
-使用默认 2.9.0 公开坐标时去掉 `-PduskPublicCoordinate=`，并先运行：
+使用默认 2.10.0 公开坐标时去掉 `-PduskPublicCoordinate=`，并先运行：
 
 ```bash
 bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate --no-daemon --stacktrace
@@ -91,7 +91,7 @@ bash gradlew -p examples/wanandroid -PduskPublicCoordinate= \
   --tests '*DuskVisualTest' --no-daemon --stacktrace
 ```
 
-2.10 开发线已把 96 张基线更新为中性默认 + 示例暮光玻璃的新风格并完成零差异自动回归；截图的人工视觉审图仍待项目负责人确认，自动测试通过不等于负责人已审图。原生文字与矢量栅格在 Linux/Windows 间有平台色阶差异，Linux 优先读取 `linux/` 下同名图，缺失时回退共享图。
+2.10.0 已把 96 张主基线更新为中性默认 + 示例暮光玻璃的新风格，并在 Linux runner 重录 96 张 `linux/` 平台副本，两套基线均完成零差异自动回归。原生文字与矢量栅格在 Linux/Windows 间有平台色阶差异，Linux 优先读取 `linux/` 下同名图，缺失时回退共享图。
 
 ## 相关文档
 

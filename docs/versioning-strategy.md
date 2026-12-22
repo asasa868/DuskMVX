@@ -4,10 +4,10 @@
 
 ## 已核实的基线
 
-- 2.5 起同一版本线发布两个制品：主库 `:dusk`（JitPack `com.github.asasa868.DuskMVX:dusk:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk:<版本>`，命名空间 `com.lzq.dusk`）与可选 UI 制品 `:dusk-ui`（JitPack `com.github.asasa868.DuskMVX:ui:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk-ui:<版本>`，命名空间 `com.lzq.dusk.ui`）；2.4 及以前只有 `:dusk` 单制品。JitPack 的 2.5.0、2.6.0、2.7.0、2.8.0 和 2.9.0 正式标签、聚合入口及两个模块均已核验，Maven Central 的上传、解析与产物字节尚未核验。
+- 2.5 起同一版本线发布两个制品：主库 `:dusk`（JitPack `com.github.asasa868.DuskMVX:dusk:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk:<版本>`，命名空间 `com.lzq.dusk`）与可选 UI 制品 `:dusk-ui`（JitPack `com.github.asasa868.DuskMVX:ui:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk-ui:<版本>`，命名空间 `com.lzq.dusk.ui`）；2.4 及以前只有 `:dusk` 单制品。JitPack 的 2.5.0、2.6.0、2.7.0、2.8.0、2.9.0 和 2.10.0 正式标签、聚合入口及两个模块均已核验，Maven Central 的上传、解析与产物字节尚未核验。
 - JitPack 多模块仓库的仓库级坐标 `com.github.asasa868:DuskMVX:<版本>` 自 2.5 起是聚合 POM（本体为 265 字节空 jar，依赖 `dusk` 与 `ui` 两个模块）；纯坐标声明实测可编译运行，但会连带引入 UI 制品，只依赖主库时应改用模块坐标 `com.github.asasa868.DuskMVX:dusk:<版本>`（实测：空 jar + 两个 AAR 上类路径，16 个消费用例通过）。
-- 当前公开版本为 [2.9.0](release.md#290--2026-12-19)，暮光阅读默认使用同版 JitPack 聚合入口。
-- 2.10.0 当前为未发布开发线，不改变仓库门面与示例默认公开坐标。该开发线包含界面库公开面调整（阅读业务模块移除、默认组件改为 Foundation 自绘、玻璃主题显式 opt-in），发布前仍须按本文完成兼容评审、候选、设备与人工审批；完成标签和公开渠道核验前，不把 2.10.0 记为已发布版本。当前文档入口见 [dusk-ui 文档](ui/README.md)、[暮光阅读示范](showcase/wanandroid/README.md)与[2.9 → 2.10 迁移指南](dusk-2.10-upgrade-from-2.9.zh-CN.md)。
+- 当前公开版本为 [2.10.0](release.md#2100--2026-12-22)，暮光阅读示例默认使用同版 JitPack 聚合入口。
+- 2.10.0 已发布并完成标签与公开渠道核验：界面库公开面调整包含阅读业务模块移除、默认组件改为 Compose Foundation 自绘、玻璃主题改为显式 opt-in；主库门面与聚合入口不变。升级方法见[2.9 → 2.10 迁移指南](dusk-2.10-upgrade-from-2.9.zh-CN.md)，文档入口见 [dusk-ui 文档](ui/README.md)与[暮光阅读示范](showcase/wanandroid/README.md)。
 - 配置基线：`minSdk=26`、`compileSdk=37`（minor API 2）、`targetSdk=37`、JVM target 17、Gradle 9.9.4、Android Gradle Plugin 9.5.3、Kotlin 2.5.0、KSP 2.3.15；CI 使用 Temurin JDK 21 与 Android SDK 37.2 / Build Tools 37.0.0。来源为 [`ProjectConfigs.kt`](../buildSrc/src/main/java/ProjectConfigs.kt)、[版本目录](../gradle/libs.versions.toml)、[Gradle Wrapper](../gradle/wrapper/gradle-wrapper.properties) 与 [CI 工作流](../.github/workflows/ci.yml)。
 - 这些数值说明仓库当前配置与 CI 基线，不是对所有历史版本组合或所有 API 26 以上设备的兼容承诺；仓库没有多版本工具链矩阵。
 - `examples/wanandroid` 是唯一保留的示例与消费者验证工程，不是独立发行库。

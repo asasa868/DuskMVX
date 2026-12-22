@@ -204,4 +204,4 @@ fun ManualGlassButton(onClick: () -> Unit) {
 
 - `DuskGlassTheme`、`DuskGlassMaterial`、`DuskGlassPolicy`、`DuskGlassColors`、`DuskGlassBackdrop` 和两个手动修饰符都在 `dusk-ui` 内，不新增独立皮肤制品。
 - 仓库没有 `dusk-ui-skin`，也没有第二套 UI 发布坐标；边界检查脚本会拒绝新增该类配置。
-- 2.10.0 发布前，本文的坐标与源码联调口径见[验证与截图](verification.md)；2.9 的暮光玻璃外观不是 2.10 默认行为，恢复方式见[迁移指南](../dusk-2.10-upgrade-from-2.9.zh-CN.md)。
+- 2.10.0 已发布，公开坐标与源码联调口径见[验证与截图](verification.md)；2.9 的暮光玻璃外观不是 2.10 默认行为，恢复方式见[迁移指南](../dusk-2.10-upgrade-from-2.9.zh-CN.md)。

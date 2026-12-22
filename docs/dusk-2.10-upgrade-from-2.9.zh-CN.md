@@ -4,27 +4,25 @@
  @date : Created by Lzq on 2026/12/22 15:00
  @version 2.10.0
  @description: 从 2.9 升级到 2.10 的界面库迁移指南
-
- 2.10.0 当前为开发中版本，尚未发布。
 -->
 
 # 从 2.9 升级到 2.10
 
 2.10.0 是 `dusk-ui` 的界面体系整理版本：阅读业务离开发布库，标准组件改为 Compose Foundation 自绘的 Apple/HIG 风格，默认主题改为中性系统色，玻璃组件主题改为显式 opt-in。主库 `:dusk` 的既有能力不在本指南的破坏性变更范围内。
 
-> **发布状态**：2.10.0 当前为开发中版本，尚未创建标签、发布到 JitPack 或回填公开坐标。根 `gradle.properties` 的版本和 `examples/wanandroid` 默认公开坐标仍为 2.9.0。本文中的 `2.10.0` 仅在发布后作为坐标版本；当前源码联调请使用仓库内复合构建或夹具，不要把它当成已发布版本。
+> **发布状态**：2.10.0 已于 2026-12-22 正式发布（[GitHub Release](https://github.com/asasa868/DuskMVX/releases/tag/2.10.0)），标签 `2.10.0` 指向 `c016cbd`，公开坐标 `com.github.asasa868:DuskMVX:2.10.0` 已核验；`examples/wanandroid` 默认公开坐标已切到 2.10.0。仓库内源码联调仍可使用 `-PduskPublicCoordinate=` 走复合构建。
 
 ## 1. 依赖坐标与升级顺序
 
-2.10.0 发布后，模块坐标保持不变，只替换版本号：
+升级到 2.10.0 时模块坐标保持不变，只替换版本号：
 
-| 现有写法 | 2.10.0 发布后的写法 | 行为 |
+| 现有写法 | 2.10.0 写法 | 行为 |
 | --- | --- | --- |
 | 聚合入口 `com.github.asasa868:DuskMVX:<version>` | `com.github.asasa868:DuskMVX:2.10.0` | 聚合 POM 同时带入同版 `dusk` 与 `ui` |
 | 仅主库 `com.github.asasa868.DuskMVX:dusk:<version>` | `com.github.asasa868.DuskMVX:dusk:2.10.0` | 不自动引入 `dusk-ui` |
 | 仅界面库 `com.github.asasa868.DuskMVX:ui:<version>` | `com.github.asasa868.DuskMVX:ui:2.10.0` | 传递引入同版主库 |
 
-发布前在当前工作树联调时，不要用 2.9.0 已发布坐标代替 2.10 源码；使用 `-PduskPublicCoordinate=` 让示例切换到 `includeBuild("../..")`，或运行 `scripts/fixtures/consumer-ui-core` 的复合构建夹具。2.10.0 正式发布后再统一回填默认公开坐标。
+在当前工作树联调 2.10 源码时，使用 `-PduskPublicCoordinate=` 让示例切换到 `includeBuild("../..")`，或运行 `scripts/fixtures/consumer-ui-core` 的复合构建夹具；正式宿主直接使用公开的 2.10.0 坐标。
 
 建议顺序：
 
@@ -164,7 +162,7 @@ fun exampleLink(context: Context) = DuskWidgetLink(
 - 严格检查：`bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :ui-modules:testDebugUnitTest --tests '*DuskVisualTest'`
 - 录制候选：追加 `-PrecordDuskUi=true`，候选写入 `build/outputs/dusk-screenshots/`
 
-2.10 开发线已把 96 张示例基线更新为 Apple/HIG 自绘 + 显式暮光玻璃风格，并完成自动零差异回归；人工视觉审图仍以项目负责人结论为准。
+2.10.0 已把 96 张示例主基线更新为 Apple/HIG 自绘 + 显式暮光玻璃风格，`linux/` 下 96 张平台副本已在 Linux runner 重录，并完成自动零差异回归。
 
 另外新增独立的非阅读消费夹具 `scripts/fixtures/consumer-ui-core`：
 
@@ -190,7 +188,7 @@ fun exampleLink(context: Context) = DuskWidgetLink(
 - 主 `:dusk` 模块的 `DuskPlayerControls`、`DuskPageStateHost`、`DuskPagedContent`、`DuskOverlayHost`、扫描页及调试面板仍存在既有 Material3 控件；它们不属于 `dusk-ui`，本次 2.10 不改动。
 - `DuskTextField`/`DuskPasswordField` 仍基于 `BasicTextField(value = ...)` 与 `PasswordVisualTransformation`，Compose 新版本会给出弃用提示；当前仍可用，后续版本可独立迁移到 `TextFieldState`/`BasicSecureTextField`。
 - `consumer-ui-core` 当前在 Windows 构建机录制并由 `ui-core-windows` CI 严格验证；未生成其 `linux/` 平台副本。
-- 2.10.0 尚未发布。发布前仍需负责人完成 96 张示例截图人工审图、受控候选工作流审批、标签和公开坐标回填；本次开发线本地验收不能替代正式发布审批。
+- 2.10.0 已发布并完成公开消费复验（2.4、2.6、2.7 旧宿主）；2.7 旧模块符号移除边界由 `Modules27BoundaryTest` 核对，阅读业务实现与迁移见[阅读业务内部模块](showcase/wanandroid/modules.md)。
 
 ## 10. 升级验证
 

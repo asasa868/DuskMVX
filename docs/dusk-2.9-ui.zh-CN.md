@@ -1,6 +1,6 @@
 # 2.9 玻璃材质与暮光阅读界面
 
-> 本文记录 2.9.0 已发布的界面实现，保留历史设计与截图说明。2.10 开发线的默认组件改为 Foundation 自绘 Apple/HIG 风格、默认中性且无玻璃，请以 [dusk-ui 文档](ui/README.md)与[2.9 → 2.10 迁移指南](dusk-2.10-upgrade-from-2.9.zh-CN.md)为准；暮光示范见[暮光阅读示例](showcase/wanandroid/README.md)。
+> 本文记录 2.9.0 已发布的界面实现，保留历史设计与截图说明。2.10 起默认组件改为 Foundation 自绘 Apple/HIG 风格、默认中性且无玻璃，请以 [dusk-ui 文档](ui/README.md)与[2.9 → 2.10 迁移指南](dusk-2.10-upgrade-from-2.9.zh-CN.md)为准；暮光示范见[暮光阅读示例](showcase/wanandroid/README.md)。
 
 本页描述 2.9.0 的界面实现；2.9.0 已于 2026-12-19 发布，发布校验与公开制品摘要见[渠道记录](release.md#290--2026-12-19)。
 
