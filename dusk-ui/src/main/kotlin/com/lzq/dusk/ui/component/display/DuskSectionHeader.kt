@@ -2,7 +2,7 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 16:56
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 分区标题
  *
  * 标题 + 可选说明 + 可选文字操作；操作按钮只在文案与回调同时存在时出现，并带 48dp 触控高度。
@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
 import com.lzq.dusk.ui.token.DuskDensity
@@ -51,14 +51,14 @@ fun DuskSectionHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            DuskText(
                 text = title,
                 modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (supportingText != null) {
-                Text(
+                DuskText(
                     text = supportingText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

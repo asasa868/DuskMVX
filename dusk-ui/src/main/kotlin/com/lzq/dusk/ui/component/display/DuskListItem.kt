@@ -2,7 +2,7 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 16:45
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 列表项
  *
  * 单行主文案与可选辅助信息、前置图标及尾部内容；整行承担点击语义，高度随字号增长。
@@ -19,19 +19,25 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import com.lzq.dusk.ui.component.base.DuskSurface
+import com.lzq.dusk.ui.component.base.DuskText
+import com.lzq.dusk.ui.component.base.duskPressFeedback
 import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.icon.DuskIcons
 import com.lzq.dusk.ui.icon.DuskVectorIcon
+import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
 import com.lzq.dusk.ui.token.DuskDensity
+import com.lzq.dusk.ui.token.DuskGlassMaterial
+import com.lzq.dusk.ui.token.DuskShapes
 import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
@@ -62,55 +68,84 @@ fun DuskListItem(
     enabled: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val clickModifier = if (onClick == null) Modifier else Modifier.clickable(
-        interactionSource = interactionSource, indication = androidx.compose.material3.ripple(),
-        enabled = enabled, role = Role.Button, onClick = onClick,
-    )
+    val glassEnabled = LocalDuskGlassThemeEnabled.current
+    val clickModifier = if (onClick == null) {
+        Modifier
+    } else {
+        Modifier.clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            enabled = enabled,
+            role = Role.Button,
+            onClick = onClick,
+        )
+    }
+    val feedback = when {
+        onClick == null -> Modifier
+        glassEnabled -> Modifier.duskPressEffect(interactionSource, enabled)
+        else -> Modifier.duskPressFeedback(
+            interactionSource = interactionSource,
+            enabled = enabled,
+            pressedScale = 0.985f,
+            focusShape = DuskShapes.medium,
+        )
+    }
     // 可点击行默认给出「可进入」的视觉提示；不可点击的信息行保持干净。
     val effectiveTrailingIcon = trailingIcon ?: if (onClick != null) DuskIcons.ArrowForward else null
-    Row(
+    DuskSurface(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = DuskDensity.row)
-            .duskPressEffect(interactionSource, enabled = enabled && onClick != null)
             .alpha(if (enabled || onClick == null) 1f else 0.38f)
-            .then(clickModifier)
-            .padding(horizontal = DuskDensity.panel, vertical = DuskSpacing.md),
-        verticalAlignment = Alignment.CenterVertically,
+            .then(feedback)
+            .then(clickModifier),
+        shape = DuskShapes.medium,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        glassMaterial = if (glassEnabled && onClick != null) DuskGlassMaterial.CLEAR else null,
     ) {
-        if (leadingIcon != null) {
-            DuskVectorIcon(imageVector = leadingIcon, contentDescription = leadingContentDescription)
-            Spacer(Modifier.width(DuskSpacing.md))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = headline,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (supportingText != null) {
-                Text(
-                    text = supportingText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+        Row(
+            modifier = Modifier.padding(horizontal = DuskDensity.panel, vertical = DuskSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leadingIcon != null) {
+                DuskVectorIcon(imageVector = leadingIcon, contentDescription = leadingContentDescription)
+                Spacer(Modifier.width(DuskSpacing.md))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                DuskText(
+                    text = headline,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (supportingText != null) {
+                    DuskText(
+                        text = supportingText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-        }
-        if (trailingText != null) {
-            Spacer(Modifier.width(DuskSpacing.sm))
-            Text(
-                text = trailingText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (effectiveTrailingIcon != null) {
-            Spacer(Modifier.width(DuskSpacing.sm))
-            DuskVectorIcon(imageVector = effectiveTrailingIcon, contentDescription = trailingContentDescription)
+            if (trailingText != null) {
+                Spacer(Modifier.width(DuskSpacing.sm))
+                DuskText(
+                    text = trailingText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (effectiveTrailingIcon != null) {
+                Spacer(Modifier.width(DuskSpacing.sm))
+                DuskVectorIcon(
+                    imageVector = effectiveTrailingIcon,
+                    contentDescription = trailingContentDescription,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

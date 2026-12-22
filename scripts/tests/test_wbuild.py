@@ -277,8 +277,8 @@ class ForwardingTest(unittest.TestCase):
 
     def test_additional_module_reports_are_returned_as_verification_evidence(self):
         for module in ("examples/modules/app", "examples/modules/login", "examples/modules/main-compose", "buildSrc",
-                       "examples/wanandroid/app", "examples/wanandroid/core",
-                       "scripts/api-metadata"):
+                       "examples/wanandroid/app", "examples/wanandroid/core", "examples/wanandroid/ui-modules",
+                       "scripts/api-metadata", "scripts/fixtures/consumer-ui-core"):
             with self.subTest(module=module):
                 self.archive_member = module + "/build/reports/result.txt"
                 self.assertEqual(0, self.invoke(["help"]))
@@ -348,6 +348,15 @@ class ForwardingTest(unittest.TestCase):
         for path in ("scripts/fixtures/consumer-2.7/build/reports/result.txt",
                      "scripts/fixtures/consumer-2.7/build/test-results/result.xml",
                      "scripts/fixtures/consumer-2.7/build/outputs/mapping/release/mapping.txt"):
+            with self.subTest(path=path):
+                self.archive_member = path
+                self.assertEqual(0, self.invoke(["help"]))
+                self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
+
+    def test_consumer_ui_core_report_paths_are_returned(self):
+        for path in ("scripts/fixtures/consumer-ui-core/build/reports/consumer-ui-core-dependencies.txt",
+                     "scripts/fixtures/consumer-ui-core/build/test-results/testDebugUnitTest/TEST-fixture.xml",
+                     "scripts/fixtures/consumer-ui-core/build/outputs/ui-core-screenshots/neutral-light.png"):
             with self.subTest(path=path):
                 self.archive_member = path
                 self.assertEqual(0, self.invoke(["help"]))

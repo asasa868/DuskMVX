@@ -29,13 +29,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.duskmvx.wanandroid.core.WanClient
 import com.example.duskmvx.wanandroid.core.WanViewModel
 import com.example.duskmvx.wanandroid.core.ui.WanTheme
+import com.example.duskmvx.wanandroid.core.ui.WanTwilightBrandTheme
+import com.example.duskmvx.wanandroid.core.ui.WanTwilightTheme
 import com.lzq.dusk.Dusk
 import com.lzq.dusk.compose.activity.DuskComposeActivity
 import com.lzq.dusk.find
 import com.lzq.dusk.session.DuskCookieJar
 import com.lzq.dusk.core.ui.DuskThemeMode
 import com.lzq.dusk.ui.theme.DuskUiTheme
-import com.lzq.dusk.ui.theme.DuskBrandTheme
 import com.lzq.dusk.ui.theme.DuskThemeOptions
 import com.lzq.dusk.ui.theme.LocalDuskThemeOptions
 import androidx.compose.runtime.CompositionLocalProvider
@@ -108,8 +109,8 @@ class MainActivity : DuskComposeActivity() {
                 } }
                 when {
                     settings.dynamic && android.os.Build.VERSION.SDK_INT>=31 -> page()
-                    settings.style=="coral" -> DuskBrandTheme(preferenceScheme.primary,dark,content=page)
-                    else -> page()
+                    settings.style=="coral" -> WanTwilightBrandTheme(preferenceScheme.primary,dark,content=page)
+                    else -> WanTwilightTheme(dark, content=page)
                 }
             }
             }

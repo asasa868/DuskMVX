@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import com.example.duskmvx.wanandroid.core.ui.WanTwilightTheme
 import com.lzq.dusk.compose.page.DuskPageState
 import com.lzq.dusk.compose.page.DuskPageStateHost
 import com.lzq.dusk.ui.component.button.DuskButton
@@ -124,7 +125,7 @@ fun GalleryScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         LocalDuskThemeOptions provides DuskThemeOptions(highContrast = contrast),
         LocalDuskGlassPolicy provides DuskGlassPolicy(effectsEnabled = effects, scrolling = list.isScrollInProgress, highContrast = contrast),
     ) {
-        DuskTheme(dark) {
+        WanTwilightTheme(dark) {
             GalleryScreenContent(onBack, modifier, list) {
                 GalleryDisplayOptions(dark, { dark = it }, rtl, { rtl = it }, large, { large = it }, reduced, { reduced = it }, contrast, { contrast = it }, effects, { effects = it })
             }

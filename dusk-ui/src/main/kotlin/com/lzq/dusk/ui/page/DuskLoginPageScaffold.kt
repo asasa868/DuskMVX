@@ -2,10 +2,10 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 19:17
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 登录页面模板
  *
- * 品牌区 + 表单槽 + 主次操作；标题、副标题、按钮文案与表单全部由宿主提供，
+ * 标识区 + 表单槽 + 主次操作；标题、副标题、按钮文案与表单全部由宿主提供，
  * 组件不内置任何登录方式假设。
  */
 package com.lzq.dusk.ui.page
@@ -19,12 +19,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.component.button.DuskButtonVariant
 import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskSpacing
 
@@ -36,7 +36,7 @@ import com.lzq.dusk.ui.token.DuskSpacing
  * @param onPrimaryClick 主操作回调。
  * @param modifier 外部修饰符。
  * @param subtitle 副标题。
- * @param logo 品牌区内容槽。
+ * @param logo 标识区内容槽。
  * @param primaryEnabled 主操作是否可用。
  * @param primaryLoading 主操作是否加载中。
  * @param secondaryText 次操作文案，为空时不渲染。
@@ -68,9 +68,9 @@ fun DuskLoginPageScaffold(
         if (logo != null) {
             logo()
         }
-        Text(text = title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+        DuskText(text = title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
         if (subtitle != null) {
-            Text(
+            DuskText(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -87,7 +87,7 @@ fun DuskLoginPageScaffold(
             loading = primaryLoading,
         )
         if (secondaryText != null && onSecondaryClick != null) {
-            TextButton(onClick = onSecondaryClick) { Text(secondaryText) }
+            DuskButton(text = secondaryText, onClick = onSecondaryClick, variant = DuskButtonVariant.TEXT)
         }
     }
 }

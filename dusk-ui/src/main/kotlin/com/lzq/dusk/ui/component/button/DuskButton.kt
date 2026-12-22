@@ -2,40 +2,46 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 10:00
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 基础按钮组件
  *
  * 无状态 + 回调 + 可透传 Modifier；加载态只改变展示，不吞掉点击语义。
  */
 package com.lzq.dusk.ui.component.button
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import com.lzq.dusk.ui.theme.DuskTheme
-import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.component.base.DuskCircularSpinner
+import com.lzq.dusk.ui.component.base.DuskSurface
+import com.lzq.dusk.ui.component.base.DuskText
+import com.lzq.dusk.ui.component.base.duskPressFeedback
 import com.lzq.dusk.ui.component.glass.duskPressEffect
-import com.lzq.dusk.ui.token.*
+import com.lzq.dusk.ui.theme.DuskTheme
+import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
+import com.lzq.dusk.ui.token.DuskDensity
+import com.lzq.dusk.ui.token.DuskGlassMaterial
+import com.lzq.dusk.ui.token.DuskSpacing
+import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
+import com.lzq.dusk.ui.token.duskGlassColors
 
 /** 按钮视觉层级。 */
 enum class DuskButtonVariant {
@@ -72,60 +78,83 @@ fun DuskButton(
     variant: DuskButtonVariant = DuskButtonVariant.PRIMARY,
 ) {
     val active = enabled && !loading
-    val reduced = duskReducedMotion()
+    val glassEnabled = LocalDuskGlassThemeEnabled.current
+    val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
-    val glass = duskGlassColors(
-        if (variant == DuskButtonVariant.PRIMARY) DuskGlassMaterial.TINTED else DuskGlassMaterial.CLEAR,
-        MaterialTheme.colorScheme,
-        LocalDuskGlassPolicy.current.highContrast,
-    )
-    val colors = when (variant) {
-        DuskButtonVariant.PRIMARY -> ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = glass.content)
-        DuskButtonVariant.SECONDARY -> ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
-            contentColor = glass.content,
-        )
-        DuskButtonVariant.TEXT -> ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.primary,
-        )
-        DuskButtonVariant.DANGER -> ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.error,
-            contentColor = MaterialTheme.colorScheme.onError,
-        )
+    val glassMaterial = when (variant) {
+        DuskButtonVariant.PRIMARY -> DuskGlassMaterial.TINTED
+        DuskButtonVariant.SECONDARY -> DuskGlassMaterial.CLEAR
+        else -> null
     }
-    Button(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = DuskDensity.touch).duskPressEffect(source, active).then(
-            if (active && variant in listOf(DuskButtonVariant.PRIMARY, DuskButtonVariant.SECONDARY)) {
-                Modifier.duskGlass(if (variant == DuskButtonVariant.PRIMARY) DuskGlassMaterial.TINTED else DuskGlassMaterial.CLEAR, CircleShape)
-            } else Modifier,
-        ),
-        enabled = active,
-        interactionSource = source,
+    val glass = if (glassEnabled) {
+        glassMaterial?.let {
+            duskGlassColors(it, scheme, LocalDuskGlassPolicy.current.highContrast)
+        }
+    } else {
+        null
+    }
+    val baseContainer: Color = when (variant) {
+        DuskButtonVariant.PRIMARY -> if (glass != null) Color.Transparent else scheme.primary
+        DuskButtonVariant.SECONDARY -> if (glass != null) Color.Transparent else scheme.secondaryContainer
+        DuskButtonVariant.TEXT -> Color.Transparent
+        DuskButtonVariant.DANGER -> scheme.error
+    }
+    val container = if (!active && variant != DuskButtonVariant.TEXT) {
+        if (glassEnabled) scheme.surfaceContainerHigh.copy(alpha = 0.55f) else baseContainer.copy(alpha = 0.38f)
+    } else {
+        if (glassEnabled && glassMaterial != null && !active) scheme.surfaceContainerHigh.copy(alpha = 0.55f) else baseContainer
+    }
+    val content = if (!active) {
+        scheme.onSurface.copy(alpha = 0.50f)
+    } else when (variant) {
+        DuskButtonVariant.PRIMARY -> glass?.content ?: scheme.onPrimary
+        DuskButtonVariant.SECONDARY -> glass?.content ?: scheme.onSecondaryContainer
+        DuskButtonVariant.TEXT -> if (glassEnabled) glass?.content ?: scheme.primary else scheme.primary
+        DuskButtonVariant.DANGER -> scheme.onError
+    }
+    val interaction = if (glassEnabled) {
+        Modifier.duskPressEffect(source, active)
+    } else {
+        Modifier.duskPressFeedback(source, active, pressedScale = 0.96f, focusShape = CircleShape)
+    }
+    DuskSurface(
+        modifier = modifier.heightIn(min = DuskDensity.touch)
+            .then(interaction)
+            .clickable(
+                interactionSource = source,
+                indication = null,
+                enabled = active,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         shape = CircleShape,
-        contentPadding = PaddingValues(horizontal = DuskSpacing.xl, vertical = DuskSpacing.md),
-        colors = colors,
+        color = container,
+        contentColor = content,
+        glassMaterial = if (active && glassEnabled) glassMaterial else null,
+        contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(horizontal = DuskSpacing.xl, vertical = DuskSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (loading) {
-                if (reduced) {
-                    CircularProgressIndicator(
-                        progress = { 0.75f },
-                        modifier = Modifier.size(16.dp).clearAndSetSemantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate },
-                        strokeWidth = 2.dp,
-                        color = androidx.compose.material3.LocalContentColor.current,
-                    )
-                } else {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = androidx.compose.material3.LocalContentColor.current,
-                    )
-                }
+                DuskCircularSpinner(
+                    modifier = Modifier.size(16.dp).semantics {
+                        progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                    },
+                    size = 16.dp,
+                    strokeWidth = 2.dp,
+                    color = content,
+                    trackColor = content.copy(alpha = 0.22f),
+                )
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text = text)
+            DuskText(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = content,
+                maxLines = 1,
+            )
         }
     }
 }

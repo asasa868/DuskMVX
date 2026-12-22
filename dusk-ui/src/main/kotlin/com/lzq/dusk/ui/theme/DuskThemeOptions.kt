@@ -14,13 +14,16 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import androidx.compose.material3.*
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.lzq.dusk.ui.token.*
 
-/** 动态色默认关闭以保持品牌，显式高对比与系统设置取更严格的一侧。 */
+/** 动态色默认关闭以保持默认外观，显式高对比与系统设置取更严格的一侧。 */
 @Immutable
 data class DuskThemeOptions(val dynamicColor: Boolean = false, val highContrast: Boolean = false)
 

@@ -3,4 +3,12 @@
     <!-- Only the two generic action labels are built in; all other copy comes from the host. -->
     <string name="dusk_ui_action_confirm">Confirm</string>
     <string name="dusk_ui_action_cancel">Cancel</string>
+    <string name="dusk_ui_picker_previous_month">Previous month</string>
+    <string name="dusk_ui_picker_next_month">Next month</string>
+    <string name="dusk_ui_picker_hour">Hour</string>
+    <string name="dusk_ui_picker_minute">Minute</string>
+    <string name="dusk_ui_picker_increase_hour">Increase hour</string>
+    <string name="dusk_ui_picker_decrease_hour">Decrease hour</string>
+    <string name="dusk_ui_picker_increase_minute">Increase minute</string>
+    <string name="dusk_ui_picker_decrease_minute">Decrease minute</string>
 </resources>

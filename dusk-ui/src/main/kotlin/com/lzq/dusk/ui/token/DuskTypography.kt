@@ -3,7 +3,7 @@
  * @author Lzq
  * @date : Created by Lzq on 2026/12/16 15:00
  * @version 2.9.0
- * @description: 阅读友好的排版令牌
+ * @description: 通用清晰排版令牌
  *
  * 沿用系统字体与字号缩放，以行距和字重建立层次。
  */

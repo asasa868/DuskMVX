@@ -2,7 +2,7 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 16:52
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 角标
  *
  * 计数为空时渲染小圆点，超过上限显示 `上限+`；颜色取自主题错误容器色，保证亮暗都有对比度。
@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
@@ -59,7 +59,7 @@ fun DuskBadge(
                 .padding(horizontal = DuskSpacing.sm, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
+            DuskText(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onError,

@@ -215,15 +215,15 @@ class DuskPageScaffoldTest {
             DuskTheme {
                 DuskAboutPageScaffold(
                     title = "关于",
-                    appName = "暮光阅读",
+                    appName = "示例应用",
                     version = "2.5.0",
-                    description = "示例应用",
+                    description = "示例描述",
                     footer = { Text("开源许可") },
                 ) { Text("用户协议") }
             }
         }
 
-        compose.onNodeWithText("暮光阅读").assertExists()
+        compose.onNodeWithText("示例应用").assertExists()
         compose.onNodeWithText("2.5.0").assertExists()
         compose.onNodeWithText("用户协议").assertExists()
         compose.onNodeWithText("开源许可").assertExists()

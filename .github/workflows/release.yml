@@ -36,6 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           bash gradlew --version
+          python3 scripts/check_ui_boundaries.py
           python3 -m unittest discover -s scripts/tests -p 'test_*.py'
           python3 scripts/doc_snippets.py --check
       - name: 双制品编译、单测、Lint、包边界与接口基线
@@ -53,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           # 候选必须验证当前提交源码：清空公开坐标走仓库内复合构建，避免消费 gradle.properties 回填的已发布归档。
-          bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug -PduskPublicCoordinate= --stacktrace
+          bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate :core:testDebugUnitTest :ui-modules:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug -PduskPublicCoordinate= --stacktrace
       - name: 开启模拟器硬件加速
         run: |
           set -euo pipefail

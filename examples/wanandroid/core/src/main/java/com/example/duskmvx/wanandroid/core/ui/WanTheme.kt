@@ -60,7 +60,9 @@ fun WanTheme(settings: WanSettings = WanSettings(), content: @Composable () -> U
                 }
             }
         }
-        content()
+        WanGlassTheme {
+            content()
+        }
     }
 }
 

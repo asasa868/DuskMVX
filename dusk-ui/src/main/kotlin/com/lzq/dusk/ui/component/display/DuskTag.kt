@@ -2,7 +2,7 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 16:48
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 标签
  *
  * 颜色全部取自主题的容器色与对应内容色，亮暗自动成立；标签不带状态，也不承担点击。
@@ -13,10 +13,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.token.DuskSpacing
 
 /** 标签视觉层级。 */
@@ -68,7 +68,7 @@ fun DuskTag(
             content = colors.onErrorContainer
         }
     }
-    Text(
+    DuskText(
         text = text,
         modifier = modifier
             .background(color = container, shape = CircleShape)

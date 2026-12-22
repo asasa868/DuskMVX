@@ -2,29 +2,22 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 17:20
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 进度条
  *
  * 传进度时渲染确定性进度，传空时保留不确定进度语义；减少动效时静态展示。
  */
 package com.lzq.dusk.ui.component.feedback
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import com.lzq.dusk.ui.token.duskReducedMotion
+import com.lzq.dusk.ui.component.base.DuskLinearProgress
 
 /**
  * 进度条。
@@ -39,25 +32,19 @@ fun DuskProgressBar(
     progress: Float? = null,
     contentDescription: String? = null,
 ) {
-    val semanticsModifier = if (contentDescription == null) {
-        modifier.fillMaxWidth()
-    } else {
-        modifier.fillMaxWidth().semantics { this.contentDescription = contentDescription }
-    }
-    if (progress == null && duskReducedMotion()) {
-        // 静态占位仍保留不确定进度语义，不冒充已完成百分比。
-        Box(semanticsModifier.height(6.dp).clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }) {
-            Box(Modifier.fillMaxWidth(0.4f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+    val clamped = progress?.let { if (it.isNaN()) 0f else it.coerceIn(0f, 1f) }
+    val semanticsModifier = modifier.fillMaxWidth().semantics {
+        if (contentDescription != null) this.contentDescription = contentDescription
+        progressBarRangeInfo = if (clamped == null) {
+            ProgressBarRangeInfo.Indeterminate
+        } else {
+            ProgressBarRangeInfo(clamped, 0f..1f)
         }
-    } else if (progress == null) {
-        LinearProgressIndicator(modifier = semanticsModifier, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
-    } else {
-        LinearProgressIndicator(
-            progress = { if (progress.isNaN()) 0f else progress.coerceIn(0f, 1f) },
-            modifier = semanticsModifier,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        )
     }
+    DuskLinearProgress(
+        progress = clamped,
+        modifier = semanticsModifier,
+        color = MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    )
 }

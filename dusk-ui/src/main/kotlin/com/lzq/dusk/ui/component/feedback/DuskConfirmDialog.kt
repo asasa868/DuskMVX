@@ -2,7 +2,7 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 17:03
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 确认弹窗
  *
  * 只有「确定/取消」使用 `values` 与 `values-en` 里的内置资源，其余文案仍由宿主传入；
@@ -10,22 +10,24 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.lzq.dusk.ui.R
+import com.lzq.dusk.ui.component.base.DuskDialog
+import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
-import com.lzq.dusk.ui.component.glass.duskGlass
-import com.lzq.dusk.ui.token.DuskGlassMaterial
 import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
-import com.lzq.dusk.ui.token.duskGlassColors
+import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 确认弹窗。
@@ -52,27 +54,38 @@ fun DuskConfirmDialog(
     destructive: Boolean = false,
     dismissible: Boolean = true,
 ) {
-    val glass = duskGlassColors(DuskGlassMaterial.THICK, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
-    DuskFeedbackMotion {
-        AlertDialog(
-            onDismissRequest = { if (dismissible) onDismiss() },
-            modifier = modifier.duskGlass(DuskGlassMaterial.THICK, DuskShapes.extraLarge, elevated = true),
-            shape = DuskShapes.extraLarge,
-            containerColor = Color.Transparent,
-            titleContentColor = glass.content,
-            textContentColor = glass.content,
-            tonalElevation = 0.dp,
-            title = title?.let { { Text(it, style = MaterialTheme.typography.titleMedium) } },
-            text = { Text(text = message, style = MaterialTheme.typography.bodyMedium) },
-            confirmButton = {
-                DuskButton(
-                    text = confirmText, onClick = onConfirm,
-                    variant = if (destructive) DuskButtonVariant.DANGER else DuskButtonVariant.PRIMARY,
-                )
-            },
-            dismissButton = {
-                DuskButton(text = cancelText, onClick = onDismiss, variant = DuskButtonVariant.TEXT)
-            },
+    DuskDialog(
+        onDismissRequest = { if (dismissible) onDismiss() },
+        modifier = modifier,
+        dismissOnClickOutside = dismissible,
+        dismissOnBackPress = dismissible,
+        shape = DuskShapes.extraLarge,
+    ) {
+        if (title != null) {
+            DuskText(
+                text = title,
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        DuskText(
+            text = message,
+            modifier = Modifier.padding(top = DuskSpacing.xs),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = DuskSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DuskButton(text = cancelText, onClick = onDismiss, variant = DuskButtonVariant.TEXT)
+            DuskButton(
+                text = confirmText,
+                onClick = onConfirm,
+                variant = if (destructive) DuskButtonVariant.DANGER else DuskButtonVariant.PRIMARY,
+            )
+        }
     }
 }

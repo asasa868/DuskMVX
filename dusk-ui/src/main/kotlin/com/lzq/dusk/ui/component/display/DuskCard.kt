@@ -2,34 +2,35 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 16:40
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 内容卡片
  *
- * 三种视觉层级共用同一套圆角令牌；可点击时整卡承担点击语义并保证最小触控高度。
+ * 以 Compose Foundation 自绘中性卡片；显式玻璃主题下切换为玻璃材质，
+ * 可点击时整卡承担点击语义并保证最小触控高度。
  */
 package com.lzq.dusk.ui.component.display
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.lzq.dusk.ui.component.glass.duskGlass
+import com.lzq.dusk.ui.component.base.DuskSurface
+import com.lzq.dusk.ui.component.base.duskPressFeedback
 import com.lzq.dusk.ui.component.glass.duskPressEffect
+import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
 import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
 import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
-import com.lzq.dusk.ui.token.duskGlassColors
 
 /** 卡片视觉层级。 */
 enum class DuskCardVariant {
@@ -61,43 +62,56 @@ fun DuskCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = DuskShapes.large
-    val glass = duskGlassColors(DuskGlassMaterial.THICK, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
-    val colors = when (variant) {
-        DuskCardVariant.FILLED -> CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        DuskCardVariant.OUTLINED -> CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-        DuskCardVariant.ELEVATED -> CardDefaults.elevatedCardColors(
-            containerColor = Color.Transparent,
-            contentColor = glass.content,
-            disabledContainerColor = Color.Transparent,
-        )
-    }
-    val elevation = CardDefaults.cardElevation(
-        defaultElevation = 0.dp, pressedElevation = 0.dp, focusedElevation = 0.dp,
-        hoveredElevation = 0.dp, draggedElevation = 0.dp, disabledElevation = 0.dp,
-    )
-    val border = if (variant == DuskCardVariant.OUTLINED) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
+    val scheme = MaterialTheme.colorScheme
+    val glassEnabled = LocalDuskGlassThemeEnabled.current
     val interactionSource = remember { MutableInteractionSource() }
-    val surface = if (variant == DuskCardVariant.ELEVATED) {
-        Modifier.duskGlass(DuskGlassMaterial.THICK, shape, elevated = true)
-    } else Modifier
-    val cardModifier = modifier.heightIn(min = DuskDensity.touch)
-        .duskPressEffect(interactionSource, enabled = enabled && onClick != null).then(surface)
-    val body: @Composable ColumnScope.() -> Unit = {
-        Column(modifier = Modifier.padding(DuskDensity.panel)) { content() }
-    }
-    if (onClick == null) {
-        Card(modifier = cardModifier, shape = shape, colors = colors, elevation = elevation, border = border, content = body)
-    } else {
-        Card(
-            onClick = onClick,
-            modifier = cardModifier,
-            enabled = enabled,
-            shape = shape,
-            colors = colors,
-            elevation = elevation,
-            border = border,
+    val interactive = when {
+        onClick == null -> Modifier
+        glassEnabled -> Modifier.duskPressEffect(interactionSource, enabled)
+        else -> Modifier.duskPressFeedback(
             interactionSource = interactionSource,
-            content = body,
+            enabled = enabled,
+            pressedScale = 0.985f,
+            focusShape = shape,
         )
+    }
+    val click = if (onClick == null) {
+        Modifier
+    } else {
+        Modifier.clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            enabled = enabled,
+            role = Role.Button,
+            onClick = onClick,
+        )
+    }
+    val container = when (variant) {
+        DuskCardVariant.FILLED, DuskCardVariant.ELEVATED -> scheme.surface
+        DuskCardVariant.OUTLINED -> scheme.surface
+    }
+    val border = if (variant == DuskCardVariant.OUTLINED) {
+        BorderStroke(1.dp, scheme.outlineVariant)
+    } else {
+        null
+    }
+    val glassMaterial = when (variant) {
+        DuskCardVariant.OUTLINED -> DuskGlassMaterial.CLEAR
+        DuskCardVariant.FILLED, DuskCardVariant.ELEVATED -> DuskGlassMaterial.THICK
+    }
+    DuskSurface(
+        modifier = modifier.heightIn(min = DuskDensity.touch)
+            .alpha(if (onClick != null && !enabled) 0.48f else 1f)
+            .then(interactive)
+            .then(click),
+        shape = shape,
+        color = container,
+        contentColor = scheme.onSurface,
+        border = border,
+        shadowElevation = if (variant == DuskCardVariant.ELEVATED) 6.dp else 0.dp,
+        glassMaterial = glassMaterial,
+        glassElevated = variant == DuskCardVariant.ELEVATED,
+    ) {
+        Column(modifier = Modifier.padding(DuskDensity.panel)) { content() }
     }
 }

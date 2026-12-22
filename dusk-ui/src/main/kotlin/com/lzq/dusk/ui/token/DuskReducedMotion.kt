@@ -17,7 +17,7 @@ import android.provider.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 
-/** 宿主可以为低刺激阅读模式显式关闭动效。 */
+/** 宿主可以为低刺激显示模式显式关闭动效。 */
 val LocalDuskReducedMotion = compositionLocalOf { false }
 
 /** 主题根部共享系统监听，避免每个玻璃控件各自注册观察者。 */

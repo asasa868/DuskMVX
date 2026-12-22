@@ -2,17 +2,21 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 16:54
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 分隔线
  *
  * 横向与纵向共用一组参数；默认 1dp 并使用主题轮廓色，可选起始缩进对齐列表文字。
  */
 package com.lzq.dusk.ui.component.display
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,12 +41,12 @@ fun DuskDivider(
     color: Color = MaterialTheme.colorScheme.outlineVariant,
 ) {
     if (vertical) {
-        VerticalDivider(modifier = modifier, thickness = thickness, color = color)
+        Box(modifier.fillMaxHeight().width(thickness).background(color))
     } else {
-        HorizontalDivider(
-            modifier = if (insetStart == 0.dp) modifier else modifier.padding(start = insetStart),
-            thickness = thickness,
-            color = color,
+        Box(
+            modifier.fillMaxWidth()
+                .then(if (insetStart == 0.dp) Modifier else Modifier.padding(start = insetStart))
+                .height(thickness).background(color),
         )
     }
 }

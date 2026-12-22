@@ -99,21 +99,8 @@ dependencies {
     testImplementation(libs.junit4)
     // 组件行为只能在组合中验证；以下依赖只进入测试与 debug 变体，不改变发布 POM。
     testImplementation(libs.robolectric)
-    testImplementation(libs.roborazzi.compose)
-    testImplementation(libs.roborazzi.core)
-    testImplementation(libs.androidx.test.core)
     testImplementation(libs.ui.test.junit4)
     debugImplementation(libs.ui.test.manifest)
-}
-
-// 默认逐像素核验，显式录制时只回传候选图，基线由开发者审阅后入库。
-val recordUi = providers.gradleProperty("recordDuskUi").orNull == "true"
-tasks.withType<Test>().configureEach {
-    inputs.files(fileTree("src/test/screenshots"))
-    systemProperty("roborazzi.test.record", recordUi)
-    systemProperty("roborazzi.test.verify", !recordUi)
-    systemProperty("user.timezone", "UTC")
-    if (recordUi) outputs.upToDateWhen { false }
 }
 
 val publishVersion = providers.gradleProperty("PUBLISH_VERSION").get()

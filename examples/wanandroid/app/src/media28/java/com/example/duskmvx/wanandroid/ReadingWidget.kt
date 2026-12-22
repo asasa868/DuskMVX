@@ -11,13 +11,20 @@ package com.example.duskmvx.wanandroid
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.graphics.Color
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import com.lzq.dusk.ui.widget.DuskLinkWidget
 import com.lzq.dusk.ui.widget.DuskWidgetLink
 
 // region snippet:media-widget
 class ReadingWidget : DuskLinkWidget() {
-    private fun link(context: Context, title: String) = DuskWidgetLink(title, "轻触打开画廊", mediaIntent(context, "gallery"))
+    private fun link(context: Context, title: String) = DuskWidgetLink(
+        title = title,
+        description = "轻触打开画廊",
+        target = mediaIntent(context, "gallery"),
+        backgroundColor = Color(0xFF14564D),
+        contentColor = Color.White,
+    )
     override fun preview(context: Context) = link(context, "山谷日出")
     override suspend fun load(context: Context) = link(context,
         context.getSharedPreferences("reading", Context.MODE_PRIVATE).getString("scene", null) ?: "山谷日出")

@@ -2,7 +2,7 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 17:15
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 空态
  *
  * 图标、标题、说明与操作全部由宿主传入；操作回调抛异常只记录日志并保持空态，不连带页面崩溃。
@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +22,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.core.plugin.builtin.DuskLog
+import com.lzq.dusk.ui.component.base.DuskIcon
+import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
 import com.lzq.dusk.ui.token.DuskDensity
@@ -56,21 +56,21 @@ fun DuskEmptyState(
         verticalArrangement = Arrangement.spacedBy(DuskSpacing.md),
     ) {
         if (icon != null) {
-            Icon(
+            DuskIcon(
                 imageVector = icon,
                 contentDescription = iconContentDescription,
                 modifier = Modifier.size(48.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(
+        DuskText(
             text = message,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
         if (description != null) {
-            Text(
+            DuskText(
                 text = description,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

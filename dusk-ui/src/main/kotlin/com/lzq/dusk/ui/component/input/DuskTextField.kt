@@ -2,38 +2,23 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 16:15
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 单行/多行文本输入
  *
- * 基于 Material 3 描边输入框，高度随字号与行数自适应；标签、占位、辅助与错误文案全部由宿主传入。
+ * 基于 Compose Foundation 自绘输入框，高度随字号与行数自适应；标签、占位、辅助与错误文案全部由宿主传入。
  */
 package com.lzq.dusk.ui.component.input
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.TextFieldColors
-import androidx.compose.material3.Text
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.error
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.lzq.dusk.ui.component.glass.duskGlass
-import com.lzq.dusk.ui.component.glass.duskPressEffect
-import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
-import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.duskGlassColors
+import com.lzq.dusk.ui.component.base.DuskIcon
+import com.lzq.dusk.ui.component.button.DuskIconButton
 
 /**
  * 文本输入框。
@@ -74,88 +59,43 @@ fun DuskTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
-    OutlinedTextField(
+    val trailing: (@Composable () -> Unit)? = when {
+        trailingIcon == null -> null
+        onTrailingIconClick == null -> {
+            {
+                DuskIcon(
+                    imageVector = trailingIcon,
+                    contentDescription = trailingContentDescription,
+                    modifier = Modifier.size(24.dp),
+                    tint = LocalContentColor.current,
+                )
+            }
+        }
+        else -> {
+            {
+                DuskIconButton(
+                    icon = trailingIcon,
+                    contentDescription = trailingContentDescription,
+                    onClick = onTrailingIconClick,
+                    enabled = enabled,
+                )
+            }
+        }
+    }
+    DuskInputField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier
-            .duskGlass(DuskGlassMaterial.FROSTED, DuskShapes.medium)
-            .then(if (errorText == null) Modifier else Modifier.semantics { error(errorText.orEmpty()) }),
+        modifier = modifier,
+        label = label,
+        placeholder = placeholder,
+        supportingText = supportingText,
+        errorText = errorText,
         enabled = enabled,
-        label = label?.let { { Text(it) } },
-        placeholder = placeholder?.let { { Text(it) } },
-        leadingIcon = leadingIcon?.let { vector ->
-            { Icon(imageVector = vector, contentDescription = leadingContentDescription) }
-        },
-        trailingIcon = trailingIcon?.let { vector ->
-            if (onTrailingIconClick == null) {
-                { Icon(imageVector = vector, contentDescription = trailingContentDescription) }
-            } else {
-                {
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val colors = duskGlassColors(DuskGlassMaterial.TINTED, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
-                    IconButton(
-                        onClick = onTrailingIconClick,
-                        enabled = enabled,
-                        interactionSource = interactionSource,
-                        modifier = Modifier.duskGlass(DuskGlassMaterial.TINTED, DuskShapes.extraLarge)
-                            .duskPressEffect(interactionSource, enabled),
-                        colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(
-                            containerColor = Color.Transparent, contentColor = colors.content,
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = vector,
-                            contentDescription = trailingContentDescription,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-            }
-        },
-        supportingText = (errorText ?: supportingText)?.let { { Text(it) } },
-        isError = errorText != null,
-        colors = duskInputColors(errorText != null),
-        shape = DuskShapes.medium,
         singleLine = singleLine,
+        leadingIcon = leadingIcon,
+        leadingContentDescription = leadingContentDescription,
+        trailingContent = trailing,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-    )
-}
-
-@Composable
-internal fun duskInputColors(isError: Boolean): TextFieldColors {
-    val scheme = MaterialTheme.colorScheme
-    val content = duskGlassColors(DuskGlassMaterial.FROSTED, scheme, LocalDuskGlassPolicy.current.highContrast).content
-    val border = if (isError) scheme.error else scheme.outlineVariant
-    val focusedBorder = if (isError) scheme.error else scheme.primary
-    return OutlinedTextFieldDefaults.colors(
-        focusedTextColor = if (isError) scheme.error else content,
-        unfocusedTextColor = content,
-        disabledTextColor = scheme.onSurface.copy(alpha = 0.38f),
-        errorTextColor = scheme.error,
-        focusedContainerColor = Color.Transparent,
-        unfocusedContainerColor = Color.Transparent,
-        disabledContainerColor = Color.Transparent,
-        errorContainerColor = Color.Transparent,
-        focusedBorderColor = focusedBorder,
-        unfocusedBorderColor = border,
-        disabledBorderColor = scheme.outline.copy(alpha = 0.38f),
-        errorBorderColor = scheme.error,
-        focusedLabelColor = focusedBorder,
-        unfocusedLabelColor = content,
-        disabledLabelColor = scheme.onSurface.copy(alpha = 0.38f),
-        errorLabelColor = scheme.error,
-        focusedPlaceholderColor = content.copy(alpha = 0.72f),
-        unfocusedPlaceholderColor = content.copy(alpha = 0.72f),
-        disabledPlaceholderColor = scheme.onSurface.copy(alpha = 0.38f),
-        errorPlaceholderColor = scheme.error.copy(alpha = 0.72f),
-        focusedLeadingIconColor = content,
-        unfocusedLeadingIconColor = content,
-        disabledLeadingIconColor = scheme.onSurface.copy(alpha = 0.38f),
-        errorLeadingIconColor = scheme.error,
-        focusedTrailingIconColor = content,
-        unfocusedTrailingIconColor = content,
-        disabledTrailingIconColor = scheme.onSurface.copy(alpha = 0.38f),
-        errorTrailingIconColor = scheme.error,
     )
 }

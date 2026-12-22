@@ -2,10 +2,10 @@
  * @projectName com.lzq.dusk.ui.component.media
  * @author Lzq
  * @date : Created by Lzq on 2026/12/15 16:40
- * @version 2.8.0
+ * @version 2.10.0
  * @description: 图片查看器与滑动画廊
  *
- * 根据实际可视尺寸请求图片，加载、重试与缩放状态按页隔离。翻页按钮跟随阅读方向。
+ * 根据实际可视尺寸请求图片，加载、重试与缩放状态按页隔离。翻页按钮跟随布局方向。
  */
 package com.lzq.dusk.ui.component.media
 
@@ -18,7 +18,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +37,7 @@ import com.lzq.dusk.ui.R
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
 import com.lzq.dusk.ui.component.button.DuskIconButton
+import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.feedback.DuskEmptyState
 import com.lzq.dusk.ui.component.feedback.DuskErrorState
 import com.lzq.dusk.ui.component.feedback.DuskLoading
@@ -106,10 +106,12 @@ private fun GalleryNavigation(index: Int, count: Int, move: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = DuskDensity.row).padding(horizontal = DuskSpacing.sm),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         DuskIconButton(DuskIcons.ArrowBack, stringResource(R.string.dusk_ui_gallery_prev), { move(index - 1) }, enabled = index > 0)
-        Text(
-            stringResource(R.string.dusk_ui_gallery_page, index + 1, count),
-            Modifier.weight(1f, fill = false).padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        DuskText(
+            text = stringResource(R.string.dusk_ui_gallery_page, index + 1, count),
+            modifier = Modifier.weight(1f, fill = false).padding(horizontal = 8.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         DuskIconButton(DuskIcons.ArrowForward, stringResource(R.string.dusk_ui_gallery_next), { move(index + 1) }, enabled = index < count - 1)
     }

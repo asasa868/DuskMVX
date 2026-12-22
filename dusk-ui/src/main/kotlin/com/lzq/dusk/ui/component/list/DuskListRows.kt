@@ -2,25 +2,29 @@
  * @projectName com.lzq.dusk.ui.component.list
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 21:46
- * @version 2.6.0
+ * @version 2.10.0
  * @description: 分组异构列表与条目操作
  *
  * 分组标题和不同内容类型共享稳定键协议，分页条目可单独使用同一手势容器。
  */
 package com.lzq.dusk.ui.component.list
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.component.base.DuskSurface
+import com.lzq.dusk.ui.component.base.DuskText
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -75,9 +79,16 @@ fun DuskActionRow(
             add(CustomAccessibilityAction(swipeLabel) { swipe(); true })
         }
     }) {
-        if (dx != 0f) Text(swipeLabel, Modifier.align(Alignment.CenterEnd).clearAndSetSemantics {})
-        Surface(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        if (dx != 0f) {
+            DuskText(
+                text = swipeLabel,
+                modifier = Modifier.align(Alignment.CenterEnd).clearAndSetSemantics {},
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DuskSurface(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .graphicsLayer { translationX = dx; translationY = dy }
                 .pointerInput(direction) {
                     detectHorizontalDragGestures(
@@ -102,6 +113,10 @@ fun DuskActionRow(
                         },
                     ) { change, amount -> change.consume(); dy += amount.y }
                 },
+            shape = RectangleShape,
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
         ) { content() }
     }
 }

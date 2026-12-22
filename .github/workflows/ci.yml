@@ -33,15 +33,20 @@ jobs:
           bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease :dusk:verifyPackageBoundaries :dusk:duskApiCheck \
             :dusk-ui:testDebugUnitTest :dusk-ui:lintDebug :dusk-ui:assembleRelease :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck \
             :buildSrc:test --no-daemon --stacktrace --configuration-cache
+      - name: 验证非阅读 UI 核心消费夹具
+        run: |
+          bash gradlew -p scripts/fixtures/consumer-ui-core \
+            assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+            --tests '*UiCoreContractTest' --tests '*UiCoreInteractionTest' \
+            --no-daemon --stacktrace
       - name: 复核发布依赖、许可证、公告及权限清单
         run: |
           bash gradlew -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs --no-daemon --stacktrace
           python3 scripts/check_page_alignment.py
           python3 scripts/compliance.py
-      - name: 核对文件共享测试与四种截图配置
+      - name: 核对文件共享测试
         run: |
           python3 - <<'PY'
-          import re
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
@@ -52,33 +57,7 @@ jobs:
               if int(suite.get('tests', 0)) == 0 or suite.get('skipped') != '0':
                   raise SystemExit(f'{name} 必须在 Linux 完整执行')
               print(f"{name} 通过 {suite.get('tests')} 项，零跳过")
-
-          module = Path('dusk-ui')
-          report = module / 'build/test-results/testDebugUnitTest/TEST-com.lzq.dusk.ui.visual.DuskVisualTest.xml'
-          suite = ET.parse(report).getroot()
-          modes = {'light', 'dark', 'rtl', 'large'}
-          scenes = {'widget', 'scan', 'player', 'gallery', 'controls', 'pickers', 'media', 'list', 'detail', 'form', 'settings', 'search', 'login', 'about',
-                    'account', 'inbox', 'favorites', 'history', 'lookup', 'preferences', 'profile', 'agreement', 'feedback'}
-          scenes.add('adaptive')
-          expected = {f'{scene}-{mode}.png' for scene in scenes for mode in modes}
-          baselines = {p.name for p in (module / 'src/test/screenshots').glob('*.png')}
-          output = suite.findtext('system-out') or ''
-          compared = set(re.findall(r'Roborazzi: ([a-z0-9_-]+[.]png) .*pixelDifferences=0,.*changed:false', output))
-          if suite.get('skipped') != '0' or expected != baselines or compared != baselines:
-              raise SystemExit(f'基线差异 {expected ^ baselines}，未通过逐像素比对 {baselines ^ compared}')
-          print(f'已核对 {len(compared)} 张截图，像素差异为零')
           PY
-      - name: 保存界面测试报告与截图差异
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dusk-ui-visual
-          path: |
-            dusk-ui/build/test-results/testDebugUnitTest/
-            dusk-ui/build/reports/tests/testDebugUnitTest/
-            dusk-ui/build/outputs/roborazzi/
-            dusk-ui/src/test/screenshots/*_compare.png
-            dusk-ui/src/test/screenshots/*_actual.png
       - name: 候选制品校验（Maven 与 JitPack 两种形态）
         run: |
           bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace
@@ -89,11 +68,67 @@ jobs:
             -PPUBLISH_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_ARTIFACT_ID=dusk \
             -PPUBLISH_UI_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_UI_ARTIFACT_ID=ui \
             -PPUBLISH_VERSION="$(git rev-parse HEAD)"
-      - name: 校验脚本单测与文档同源
+      - name: 校验 UI 边界、脚本单测与文档同源
         run: |
+          python3 scripts/check_ui_boundaries.py
           python3 -m unittest discover -s scripts/tests -p 'test_*.py'
           python3 scripts/doc_snippets.py --check
           python3 scripts/check_translations.py
+
+  ui-core-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '12266719'
+          packages: platform-tools
+      - name: 安装项目固定 Android 工具
+        shell: cmd
+        run: sdkmanager.bat "platforms;android-37.2" "build-tools;37.0.0"
+      - name: 验证 Windows 截图基线与零像素差异
+        shell: bash
+        run: |
+          # 原生文字与矢量栅格存在平台差异；截图基线在 Windows 构建机录制，故视觉门禁固定在 Windows。
+          bash gradlew -p scripts/fixtures/consumer-ui-core testDebugUnitTest \
+            --tests '*UiCoreVisualTest' --no-daemon --stacktrace
+          python - <<'PY'
+          import re
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          module = Path('scripts/fixtures/consumer-ui-core')
+          report = module / 'build/test-results/testDebugUnitTest/TEST-io.github.asasa868.duskmvx.fixture.uicore.UiCoreVisualTest.xml'
+          suite = ET.parse(report).getroot()
+          expected = {
+              'neutral-light.png', 'neutral-dark.png', 'glass-light.png', 'glass-dark.png',
+              'glass-nested-off.png', 'glass-rtl-large.png', 'form-neutral-light.png', 'settings-neutral-dark.png',
+          }
+          baselines = {p.name for p in (module / 'src/test/screenshots').glob('*.png')}
+          output = suite.findtext('system-out') or ''
+          compared = set(re.findall(r'Roborazzi: ([a-z0-9_-]+[.]png) .*pixelDifferences=0,.*changed:false', output))
+          if (suite.get('skipped') != '0' or suite.get('failures') != '0' or suite.get('errors') != '0'
+                  or expected != baselines or compared != baselines):
+              raise SystemExit(f'UI 核心夹具截图差异：基线={expected ^ baselines}，未零差异={baselines ^ compared}')
+          print(f'已核对 {len(compared)} 张 UI 核心夹具截图，像素差异为零')
+          PY
+      - name: 保存 Windows 视觉证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-core-windows-visual
+          path: |
+            scripts/fixtures/consumer-ui-core/build/test-results/testDebugUnitTest/
+            scripts/fixtures/consumer-ui-core/build/reports/tests/testDebugUnitTest/
+            scripts/fixtures/consumer-ui-core/src/test/screenshots/*_compare.png
+            scripts/fixtures/consumer-ui-core/src/test/screenshots/*_actual.png
 
   examples:
     runs-on: ubuntu-latest
@@ -116,11 +151,45 @@ jobs:
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
       - name: 核验暮光阅读公开坐标、组装示例并运行单元测试
         run: |
-          bash gradlew -p examples/${{ matrix.consumer }} :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
+          bash gradlew -p examples/${{ matrix.consumer }} :core:verifyPublishedCoordinate :core:testDebugUnitTest :ui-modules:compileDebugKotlin :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
 
-      - name: 编译仓库内媒体配方及设备用例
+      - name: 编译仓库内媒体配方及设备用例并运行业务与视觉单测
         run: |
-          bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin --no-daemon --stacktrace
+          bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin :ui-modules:testDebugUnitTest --no-daemon --stacktrace
+
+      - name: 核对四个模式的 96 张视觉基线
+        run: |
+          python3 - <<'PY'
+          import re
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          module = Path('examples/wanandroid/ui-modules')
+          report = module / 'build/test-results/testDebugUnitTest/TEST-com.example.duskmvx.wanandroid.ui.visual.DuskVisualTest.xml'
+          suite = ET.parse(report).getroot()
+          modes = {'light', 'dark', 'rtl', 'large'}
+          scenes = {'widget', 'scan', 'player', 'gallery', 'controls', 'pickers', 'media', 'list', 'detail', 'form', 'settings', 'search', 'login', 'about',
+                    'account', 'inbox', 'favorites', 'history', 'lookup', 'preferences', 'profile', 'agreement', 'feedback', 'adaptive'}
+          expected = {f'{scene}-{mode}.png' for scene in scenes for mode in modes}
+          baselines = {p.name for p in (module / 'src/test/screenshots').glob('*.png')}
+          output = suite.findtext('system-out') or ''
+          compared = set(re.findall(r'Roborazzi: ([a-z0-9_-]+[.]png) .*pixelDifferences=0,.*changed:false', output))
+          if suite.get('skipped') != '0' or expected != baselines or compared != baselines:
+              raise SystemExit(f'基线差异 {expected ^ baselines}，未通过逐像素比对 {baselines ^ compared}')
+          print(f'已核对 {len(compared)} 张截图，像素差异为零')
+          PY
+
+      - name: 保存示例视觉报告与截图差异
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-modules-visual
+          path: |
+            examples/wanandroid/ui-modules/build/test-results/testDebugUnitTest/
+            examples/wanandroid/ui-modules/build/test-results/roborazzi/
+            examples/wanandroid/ui-modules/build/reports/tests/testDebugUnitTest/
+            examples/wanandroid/ui-modules/src/test/screenshots/*_compare.png
+            examples/wanandroid/ui-modules/src/test/screenshots/*_actual.png
 
   starter:
     runs-on: ubuntu-latest

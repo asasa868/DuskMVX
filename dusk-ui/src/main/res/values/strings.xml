@@ -3,4 +3,12 @@
     <!-- 仅允许内置的通用操作文案：确认与取消；其余文案一律由宿主传入。 -->
     <string name="dusk_ui_action_confirm">确定</string>
     <string name="dusk_ui_action_cancel">取消</string>
+    <string name="dusk_ui_picker_previous_month">上个月</string>
+    <string name="dusk_ui_picker_next_month">下个月</string>
+    <string name="dusk_ui_picker_hour">小时</string>
+    <string name="dusk_ui_picker_minute">分钟</string>
+    <string name="dusk_ui_picker_increase_hour">增加小时</string>
+    <string name="dusk_ui_picker_decrease_hour">减少小时</string>
+    <string name="dusk_ui_picker_increase_minute">增加分钟</string>
+    <string name="dusk_ui_picker_decrease_minute">减少分钟</string>
 </resources>

@@ -16,9 +16,9 @@ import com.lzq.dusk.core.plugin.DuskConfiguration
 import com.lzq.dusk.core.plugin.builtin.CorePlugin
 import com.lzq.dusk.push.event.DuskPushMessage
 import com.lzq.dusk.push.plugin.PushPlugin
-import com.lzq.dusk.ui.modules.account.Accounts
-import com.lzq.dusk.ui.modules.message.*
-import com.lzq.dusk.ui.modules.settings.*
+import com.example.duskmvx.wanandroid.ui.modules.account.Accounts
+import com.example.duskmvx.wanandroid.ui.modules.message.*
+import com.example.duskmvx.wanandroid.ui.modules.settings.*
 import kotlinx.coroutines.flow.*
 import java.util.UUID
 

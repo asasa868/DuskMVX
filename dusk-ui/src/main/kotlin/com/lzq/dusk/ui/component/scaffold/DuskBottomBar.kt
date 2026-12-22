@@ -2,43 +2,44 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 17:27
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 底部导航栏
  *
- * 条目由宿主提供（文案、图标、选中态与回调），组件只负责排布与主题配色；
- * 每项沿用 Material 3 的 48dp 触控目标与 Tab 语义。
+ * 条目由宿主提供（文案、图标、选中态与回调），组件以 Foundation 自绘胶囊容器；
+ * 每项保持 48dp 触控目标与 Tab 语义。
  */
 package com.lzq.dusk.ui.component.scaffold
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.lzq.dusk.ui.component.base.DuskSurface
+import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.icon.DuskVectorIcon
-import com.lzq.dusk.ui.component.glass.duskGlass
-import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
+import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
 import com.lzq.dusk.ui.token.DuskGlassMaterial
 import com.lzq.dusk.ui.token.DuskMotion
 import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.duskGlassColors
 import com.lzq.dusk.ui.token.duskReducedMotion
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 底部导航条目。
@@ -70,51 +71,68 @@ fun DuskBottomBar(
     items: List<DuskBottomBarItem>,
     modifier: Modifier = Modifier,
 ) {
-    val selectedIndex = items.indexOfFirst { it.selected }
-    val glassColors = duskGlassColors(DuskGlassMaterial.FROSTED, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
+    val scheme = MaterialTheme.colorScheme
+    val glassEnabled = LocalDuskGlassThemeEnabled.current
     val reducedMotion = duskReducedMotion()
-    BoxWithConstraints(modifier = modifier) {
-        val itemWidth = if (items.isEmpty()) 0.dp else maxWidth / items.size
-        val offset by animateDpAsState(
-            targetValue = if (selectedIndex < 0) 0.dp else itemWidth * selectedIndex,
-            animationSpec = DuskMotion.travel(reducedMotion),
-            label = "DuskNavigationTravel",
-        )
-        val lensColors = duskGlassColors(DuskGlassMaterial.CLEAR, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
-        NavigationBar(
-            modifier = Modifier.fillMaxWidth()
-                .duskGlass(DuskGlassMaterial.FROSTED, DuskShapes.large)
-                .drawBehind {
-                    if (selectedIndex >= 0 && items.isNotEmpty()) {
-                        val lensWidth = itemWidth.toPx()
-                        val logicalOffset = offset.toPx()
-                        val x = if (layoutDirection == LayoutDirection.Ltr) logicalOffset else size.width - logicalOffset - lensWidth
-                        val inset = 4.dp.toPx()
-                        val top = 4.dp.toPx()
-                        val lensSize = Size((lensWidth - inset * 2).coerceAtLeast(0f), (size.height - top * 2).coerceAtLeast(0f))
-                        val corner = CornerRadius(lensSize.height / 2f)
-                        val topLeft = Offset(x + inset, top)
-                        drawRoundRect(lensColors.fill, topLeft, lensSize, corner)
-                        drawRoundRect(lensColors.rim, topLeft, lensSize, corner, style = Stroke(1.dp.toPx()))
-                    }
-                },
-            containerColor = Color.Transparent,
+    Box(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+        DuskSurface(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+            shape = DuskShapes.extraLarge,
+            color = scheme.surface.copy(alpha = 0.96f),
+            contentColor = scheme.onSurface,
+            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
+            shadowElevation = 8.dp,
+            glassMaterial = DuskGlassMaterial.FROSTED,
+            glassElevated = true,
         ) {
-            items.forEach { item ->
-                NavigationBarItem(
-                    selected = item.selected,
-                    onClick = item.onClick,
-                    icon = { DuskVectorIcon(imageVector = item.icon, contentDescription = item.contentDescription) },
-                    label = { Text(item.label, Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
-                    enabled = item.enabled,
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = glassColors.content,
-                        selectedTextColor = glassColors.content,
-                        indicatorColor = Color.Transparent,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+                items.forEach { item ->
+                    val source = remember(item) { MutableInteractionSource() }
+                    val background by animateColorAsState(
+                        targetValue = if (item.selected) scheme.primary.copy(alpha = 0.14f) else Color.Transparent,
+                        animationSpec = DuskMotion.travel(reducedMotion),
+                        label = "DuskNavSelected",
+                    )
+                    val contentColor = when {
+                        !item.enabled -> scheme.onSurfaceVariant.copy(alpha = 0.38f)
+                        item.selected -> scheme.primary
+                        else -> scheme.onSurfaceVariant
+                    }
+                    DuskSurface(
+                        modifier = Modifier.weight(1f).heightIn(min = 64.dp)
+                            .selectable(
+                                selected = item.selected,
+                                enabled = item.enabled,
+                                role = Role.Tab,
+                                interactionSource = source,
+                                indication = null,
+                                onClick = item.onClick,
+                            ),
+                        shape = CircleShape,
+                        color = if (glassEnabled) Color.Transparent else background,
+                        contentColor = contentColor,
+                        glassMaterial = if (glassEnabled && item.selected) DuskGlassMaterial.CLEAR else null,
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            DuskVectorIcon(
+                                imageVector = item.icon,
+                                contentDescription = item.contentDescription,
+                                modifier = Modifier.size(22.dp),
+                                tint = contentColor,
+                            )
+                            DuskText(
+                                text = item.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = contentColor,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

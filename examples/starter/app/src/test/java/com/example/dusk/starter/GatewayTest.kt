@@ -10,7 +10,7 @@
 package com.example.dusk.starter
 
 import com.lzq.dusk.push.event.DuskPushMessage
-import com.lzq.dusk.ui.modules.account.*
+import com.example.duskmvx.wanandroid.ui.modules.account.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test

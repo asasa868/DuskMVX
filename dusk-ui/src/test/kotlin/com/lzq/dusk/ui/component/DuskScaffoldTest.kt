@@ -11,11 +11,14 @@ package com.lzq.dusk.ui.component
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -86,6 +89,27 @@ class DuskScaffoldTest {
 
         assertEquals("选中项必须可点", 1, home)
         assertEquals("禁用项不得回调", 0, settings)
+    }
+
+    @Test
+    fun bottomBarKeepsPageContentVisibleInsideBoundedColumn() {
+        compose.setContent {
+            DuskTheme {
+                Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("正文内容")
+                    }
+                    DuskBottomBar(
+                        items = listOf(
+                            DuskBottomBarItem("首页", DuskIcons.Search, selected = true, onClick = {}),
+                        ),
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("正文内容").assertIsDisplayed()
+        compose.onNodeWithText("首页").assertIsDisplayed()
     }
 
     @Test

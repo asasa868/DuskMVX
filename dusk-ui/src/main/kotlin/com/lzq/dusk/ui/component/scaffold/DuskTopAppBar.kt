@@ -2,31 +2,39 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 17:24
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 顶部应用栏
  *
- * 标题与导航图标都由宿主传入；导航按钮只在图标与回调同时存在时渲染，保证 48dp 触控目标。
+ * 使用 Foundation 自绘系统导航栏；标题与导航图标由宿主传入，保证 48dp 触控目标。
  */
 package com.lzq.dusk.ui.component.scaffold
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
-import com.lzq.dusk.ui.icon.DuskVectorIcon
-import com.lzq.dusk.ui.component.glass.duskGlass
-import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
+import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.component.base.DuskSurface
+import com.lzq.dusk.ui.component.base.DuskText
+import com.lzq.dusk.ui.component.button.DuskIconButton
+import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
 import com.lzq.dusk.ui.token.DuskGlassMaterial
+import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.duskGlassColors
 
 /**
  * 顶部应用栏。
@@ -38,7 +46,6 @@ import com.lzq.dusk.ui.token.duskGlassColors
  * @param onNavigationClick 导航回调，为空时不渲染导航按钮。
  * @param actions 右侧操作槽。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DuskTopAppBar(
     title: String,
@@ -48,33 +55,48 @@ fun DuskTopAppBar(
     onNavigationClick: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    val glassColors = duskGlassColors(DuskGlassMaterial.CLEAR, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
-    TopAppBar(
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        modifier = modifier.duskGlass(DuskGlassMaterial.CLEAR, DuskShapes.large),
-        navigationIcon = if (navigationIcon != null && onNavigationClick != null) {
-            {
-                IconButton(onClick = onNavigationClick) {
-                    DuskVectorIcon(imageVector = navigationIcon, contentDescription = navigationContentDescription)
-                }
-            }
-        } else {
-            {}
-        },
-        actions = actions,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = Color.Transparent,
-            navigationIconContentColor = glassColors.content,
-            titleContentColor = glassColors.content,
-            actionIconContentColor = glassColors.content,
+    val scheme = MaterialTheme.colorScheme
+    val glassEnabled = LocalDuskGlassThemeEnabled.current
+    DuskSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = if (glassEnabled) DuskShapes.large else RectangleShape,
+        color = scheme.surface.copy(alpha = 0.96f),
+        contentColor = scheme.onSurface,
+        border = if (glassEnabled) null else BorderStroke(
+            1.dp,
+            scheme.outlineVariant.copy(alpha = 0.52f),
         ),
-    )
+        glassMaterial = DuskGlassMaterial.CLEAR,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().statusBarsPadding()
+                    .heightIn(min = DuskDensity.touch).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (navigationIcon != null && onNavigationClick != null) {
+                    DuskIconButton(
+                        icon = navigationIcon,
+                        contentDescription = navigationContentDescription,
+                        onClick = onNavigationClick,
+                    )
+                }
+                DuskText(
+                    text = title,
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) { actions() }
+            }
+            if (!glassEnabled) {
+                Box(
+                    Modifier.fillMaxWidth().height(1.dp)
+                        .background(scheme.outlineVariant.copy(alpha = 0.55f)),
+                )
+            }
+        }
+    }
 }

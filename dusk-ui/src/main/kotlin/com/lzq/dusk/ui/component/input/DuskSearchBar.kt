@@ -2,7 +2,7 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 16:22
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 搜索输入条
  *
  * 前置搜索图标只作展示，后置清空按钮仅在有内容且宿主提供回调时出现；
@@ -10,27 +10,13 @@
  */
 package com.lzq.dusk.ui.component.input
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
-import com.lzq.dusk.ui.component.glass.duskGlass
-import com.lzq.dusk.ui.component.glass.duskPressEffect
+import com.lzq.dusk.ui.component.button.DuskIconButton
 import com.lzq.dusk.ui.icon.DuskIcons
-import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
-import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.duskGlassColors
 
 /**
  * 搜索输入条。
@@ -56,37 +42,28 @@ fun DuskSearchBar(
     onClear: (() -> Unit)? = null,
 ) {
     val clearAction = onClear
-    OutlinedTextField(
+    val trailing: (@Composable () -> Unit)? = if (clearAction != null && value.isNotEmpty()) {
+        {
+            DuskIconButton(
+                icon = DuskIcons.Close,
+                contentDescription = clearContentDescription,
+                onClick = clearAction,
+                enabled = enabled,
+            )
+        }
+    } else {
+        null
+    }
+    DuskInputField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.duskGlass(DuskGlassMaterial.FROSTED, DuskShapes.medium),
+        modifier = modifier,
+        placeholder = placeholder,
         enabled = enabled,
         singleLine = true,
-        placeholder = placeholder?.let { { Text(it) } },
-        leadingIcon = { Icon(imageVector = DuskIcons.Search, contentDescription = null) },
-        trailingIcon = if (clearAction != null && value.isNotEmpty()) {
-            {
-                val interactionSource = remember { MutableInteractionSource() }
-                val glassColors = duskGlassColors(DuskGlassMaterial.TINTED, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
-                IconButton(
-                    onClick = clearAction,
-                    enabled = enabled,
-                    interactionSource = interactionSource,
-                    modifier = Modifier.duskGlass(DuskGlassMaterial.TINTED, DuskShapes.extraLarge)
-                        .duskPressEffect(interactionSource, enabled),
-                    colors = IconButtonDefaults.iconButtonColors(
-                        containerColor = Color.Transparent, contentColor = glassColors.content,
-                    ),
-                ) {
-                    Icon(imageVector = DuskIcons.Close, contentDescription = clearContentDescription)
-                }
-            }
-        } else {
-            null
-        },
+        leadingIcon = DuskIcons.Search,
+        trailingContent = trailing,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-        colors = duskInputColors(isError = false),
-        shape = DuskShapes.medium,
     )
 }

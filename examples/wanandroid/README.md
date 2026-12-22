@@ -31,6 +31,7 @@ duskPublicCoordinate=com.github.asasa868:DuskMVX:2.9.0
 
 - `app/`：`WanApplication`（单层 `DuskApplication`，只增量覆盖日志/崩溃/网络）、`MainActivity`（`DuskComposeActivity` + `DuskOverlayHost`）、Compose 页面、WebView 阅读器、设备测试。
 - `core/`：接口契约、`WanGateway`/`WanClient`、kotlinx.serialization 模型、DataStore + Tink 加密会话、`WanViewModel`（统一分页四态与三种任务策略）、共享主题、单元测试与可编译配方。
+- `ui-modules/`：2.10.0 起从 `dusk-ui` 迁出的阅读业务与 Roborazzi 视觉宿主，仅供仓库内示例和模板复用，不发布制品，96 张主基线与 Linux 副本保持原样。
 - 依赖通过 `DuskDI` 惰性登记；跨页面跳转与全局提示走 `Dusk.to`、`Dusk.snackbar`、`Dusk.dialog`、`Dusk.loading`。
 - 敏感会话写入 `EncryptedKeyValueStore`（Tink AEAD），设置、搜索与浏览记录写入 DataStore；进程重建后启动时一次性水合。
 - Coil 3 通过 `SingletonImageLoader.Factory` 复用网络插件的 `OkHttpClient`，图片请求继承认证头、Cookie 与超时。
@@ -45,8 +46,11 @@ duskPublicCoordinate=com.github.asasa868:DuskMVX:2.9.0
 # 在仓库根执行
 bash gradlew -p examples/wanandroid \
   :core:verifyPublishedCoordinate :core:testDebugUnitTest \
+  :ui-modules:testDebugUnitTest \
   :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
 ```
+
+阅读业务模块与视觉基线的源码位于 `ui-modules/src/main/java/com/example/duskmvx/wanandroid/ui/modules`；录制候选图时追加 `-PrecordDuskUi=true`，验证命令为 `bash gradlew -p examples/wanandroid :ui-modules:testDebugUnitTest --tests '*DuskVisualTest'`。
 
 公开 AAR 关闭调试面板，即使示例使用 Debug 构建也不会显示面板。验证 Room 表格展示和抓包入口时，须使用本地 Debug 库。在仓库根运行 `bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :app:testDebugUnitTest`，设备回归也要加同一参数。
 

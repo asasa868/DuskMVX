@@ -5,7 +5,7 @@
  * @version 2.9.0
  * @description: 玻璃材质与降级策略
  *
- * 将视觉材质与渲染能力分开，确保低版本和滚动中的阅读体验稳定。
+ * 将视觉材质与渲染能力分开，确保低版本和滚动中的显示体验稳定。
  */
 package com.lzq.dusk.ui.token
 
@@ -26,7 +26,7 @@ enum class DuskGlassMaterial {
     CLEAR,
     /** 输入与承载信息的磨砂玻璃。 */
     FROSTED,
-    /** 主操作的品牌着色玻璃。 */
+    /** 主操作的强调着色玻璃。 */
     TINTED,
     /** 浮层与提示的厚玻璃。 */
     THICK,

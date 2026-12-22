@@ -2,7 +2,7 @@
  * @projectName com.lzq.dusk.ui.component.media
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 21:44
- * @version 2.6.0
+ * @version 2.10.0
  * @description: 图片上传与九宫格
  *
  * 宿主负责选图与传输，组件负责禁重、异常反馈和取消传播。
@@ -11,7 +11,6 @@ package com.lzq.dusk.ui.component.media
 
 import android.net.Uri
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip

@@ -36,6 +36,18 @@ val publishedFamily = setOf(
     "io.github.asasa868:Dusk",
     "io.github.asasa868:Dusk-ui",
 )
+// 2.9 公开坐标没有 DuskGlassTheme；按消费坐标选择玻璃开关实现，保持默认公开坐标的门禁可编译。
+val publishedMinor = Regex("^2\\.(\\d+)\\..*$").matchEntire(publishedVersion)?.groupValues?.get(1)?.toIntOrNull()
+val glassThemeSource = if (duskPublicCoordinate.isBlank() || publishedMinor == null || publishedMinor >= 10) {
+    "src/glass210/java"
+} else {
+    "src/glass29/java"
+}
+android {
+    sourceSets.named("main") {
+        kotlin.directories += glassThemeSource
+    }
+}
 dependencies {
     api(platform("androidx.compose:compose-bom:2026.12.00"))
     api("androidx.compose.material3:material3:1.5.0")

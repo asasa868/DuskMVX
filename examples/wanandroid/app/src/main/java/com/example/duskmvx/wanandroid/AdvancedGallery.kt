@@ -33,7 +33,7 @@ import com.lzq.dusk.ui.component.picker.*
 import com.lzq.dusk.ui.form.*
 import com.lzq.dusk.ui.page.DuskFormPageScaffold
 import com.lzq.dusk.ui.page.DuskDetailPageScaffold
-import com.lzq.dusk.ui.theme.DuskBrandTheme
+import com.example.duskmvx.wanandroid.core.ui.WanTwilightBrandTheme
 import java.time.LocalDate
 import java.time.LocalTime
 import java.io.File
@@ -57,7 +57,7 @@ internal fun ReadingPlan(modifier: Modifier, close: () -> Unit) {
             DuskChoice("科学", "科学", listOf(DuskChoice("地理", "地理"))),
         )
     }
-    DuskBrandTheme(if (green) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary, dark) {
+    WanTwilightBrandTheme(if (green) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary, dark) {
         Surface {
             DuskDetailPageScaffold(
                 title = "阅读计划", modifier = modifier, onBack = close, backContentDescription = "返回",

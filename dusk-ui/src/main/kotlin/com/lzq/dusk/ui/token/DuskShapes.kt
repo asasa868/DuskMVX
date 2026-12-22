@@ -5,7 +5,7 @@
  * @version 2.5.0
  * @description: 形状令牌
  *
- * 统一圆角刻度，并提供 Material 3 `Shapes` 映射，主题层无需重复定义。
+ * 统一圆角刻度，并提供既有 `Shapes` 互操作映射，主题层无需重复定义。
  */
 package com.lzq.dusk.ui.token
 
@@ -30,7 +30,7 @@ object DuskShapes {
     /** 底部弹层与大面板圆角。 */
     val extraLarge: RoundedCornerShape = RoundedCornerShape(32.dp)
 
-    /** Material 3 主题形状映射。 */
+    /** 与既有 `Shapes` 公开签名互操作的形状映射。 */
     val material: Shapes
         get() = Shapes(
             extraSmall = extraSmall,

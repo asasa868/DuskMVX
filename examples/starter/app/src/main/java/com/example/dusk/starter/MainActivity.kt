@@ -24,13 +24,13 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.lzq.dusk.ui.component.button.DuskButton
-import com.lzq.dusk.ui.modules.account.*
-import com.lzq.dusk.ui.modules.favorite.*
-import com.lzq.dusk.ui.modules.history.*
-import com.lzq.dusk.ui.modules.message.*
-import com.lzq.dusk.ui.modules.search.*
-import com.lzq.dusk.ui.modules.settings.*
-import com.lzq.dusk.ui.modules.store.*
+import com.example.duskmvx.wanandroid.ui.modules.account.*
+import com.example.duskmvx.wanandroid.ui.modules.favorite.*
+import com.example.duskmvx.wanandroid.ui.modules.history.*
+import com.example.duskmvx.wanandroid.ui.modules.message.*
+import com.example.duskmvx.wanandroid.ui.modules.search.*
+import com.example.duskmvx.wanandroid.ui.modules.settings.*
+import com.example.duskmvx.wanandroid.ui.modules.store.*
 import com.lzq.dusk.ui.theme.DuskTheme
 import com.lzq.dusk.ui.token.DuskSpacing
 

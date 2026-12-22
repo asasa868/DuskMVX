@@ -2,7 +2,7 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 16:50
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 文字头像
  *
  * 不引入图片加载库：展示 1-2 个字符的缩写，颜色默认取主题主容器色；
@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.component.base.DuskText
 
 /** 头像尺寸。 */
 enum class DuskAvatarSize(val size: Dp) {
@@ -68,7 +68,7 @@ fun DuskAvatar(
             .background(color = backgroundColor, shape = CircleShape).padding(8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        DuskText(
             text = initials,
             style = MaterialTheme.typography.labelLarge,
             color = contentColor,

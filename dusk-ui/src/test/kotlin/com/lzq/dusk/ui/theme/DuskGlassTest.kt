@@ -17,7 +17,7 @@ import org.junit.Test
 
 class DuskGlassTest {
     @Test fun allMaterialsRemainReadableOverExtremeBackdropsAndHighlights() {
-        val seeds = listOf(Color.Black, Color.White, Color.Yellow, Color.Blue, Color.Red, Color.Transparent, Color(0xFF17685F))
+        val seeds = listOf(Color.Black, Color.White, Color.Yellow, Color.Blue, Color.Red, Color.Transparent, Color(0xFF336699))
         val schemes = listOf(DuskLightColorScheme, DuskDarkColorScheme) + seeds.flatMap { DuskBrandPalette(it).let { p -> listOf(p.light, p.dark) } }
         for (scheme in schemes) for (material in DuskGlassMaterial.entries) for (high in listOf(false, true)) {
             val colors = duskGlassColors(material, scheme, high)

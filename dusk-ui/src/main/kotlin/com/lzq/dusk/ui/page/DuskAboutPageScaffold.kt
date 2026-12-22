@@ -2,10 +2,10 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 19:20
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 关于页面模板
  *
- * 品牌区 + 版本信息 + 可滚动条目与页脚；应用名、版本与描述均由宿主传入。
+ * 标识区 + 版本信息 + 可滚动条目与页脚；应用名、版本与描述均由宿主传入。
  */
 package com.lzq.dusk.ui.page
 
@@ -19,10 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.scaffold.DuskTopAppBar
 import com.lzq.dusk.ui.icon.DuskIcons
 import com.lzq.dusk.ui.token.DuskDensity
@@ -38,7 +38,7 @@ import com.lzq.dusk.ui.token.DuskSpacing
  * @param onBack 返回回调，为空时不渲染返回按钮。
  * @param backContentDescription 返回按钮描述。
  * @param actions 顶栏右侧操作槽。
- * @param logo 品牌区内容槽。
+ * @param logo 标识区内容槽。
  * @param description 应用描述。
  * @param footer 页脚内容槽。
  * @param content 条目内容槽（协议、开源许可等），同时作为尾随 lambda。
@@ -77,14 +77,14 @@ fun DuskAboutPageScaffold(
             if (logo != null) {
                 logo()
             }
-            Text(text = appName, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            Text(
+            DuskText(text = appName, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            DuskText(
                 text = version,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (description != null) {
-                Text(
+                DuskText(
                     text = description,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

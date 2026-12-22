@@ -2,7 +2,7 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 17:10
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 加载指示
  *
  * 圆环 + 可选文案居中排布；文案由宿主传入，组件不内置「加载中」之类的业务文案。
@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,9 +23,10 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.component.base.DuskCircularSpinner
+import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskSpacing
-import com.lzq.dusk.ui.token.duskReducedMotion
 
 /**
  * 加载指示。
@@ -49,22 +48,15 @@ fun DuskLoading(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        if (duskReducedMotion()) {
-            CircularProgressIndicator(
-                progress = { 0.75f },
-                modifier = Modifier.size(size).clearAndSetSemantics {},
-                strokeWidth = 3.dp,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            )
-        } else {
-            CircularProgressIndicator(
-                modifier = Modifier.size(size).clearAndSetSemantics {},
-                strokeWidth = 3.dp,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            )
-        }
+        DuskCircularSpinner(
+            modifier = Modifier.size(size).clearAndSetSemantics {},
+            size = size,
+            strokeWidth = 3.dp,
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        )
         if (text != null) {
-            Text(
+            DuskText(
                 text = text,
                 modifier = Modifier.padding(top = DuskSpacing.sm),
                 style = MaterialTheme.typography.bodyMedium,

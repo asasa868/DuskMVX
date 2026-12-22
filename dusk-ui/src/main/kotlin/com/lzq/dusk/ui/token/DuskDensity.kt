@@ -21,7 +21,7 @@ object DuskDensity {
     val touch = 48.dp
     /** 带辅助信息的列表行最小高度。 */
     val row = 64.dp
-    /** 阅读与表单页面的水平留白。 */
+    /** 页面与表单的水平留白。 */
     val page = 24.dp
     /** 内容卡片内边距。 */
     val panel = 20.dp

@@ -11,14 +11,17 @@
  */
 package com.lzq.dusk.ui.icon
 
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.Image
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -33,7 +36,12 @@ internal fun DuskVectorIcon(
 ) {
     val direction = LocalLayoutDirection.current
     val rendered = remember(imageVector, direction) { resolveIcon(imageVector, direction) }
-    Icon(imageVector = rendered, contentDescription = contentDescription, modifier = modifier, tint = tint)
+    Image(
+        painter = rememberVectorPainter(rendered),
+        contentDescription = contentDescription,
+        modifier = modifier,
+        colorFilter = if (tint.isSpecified) ColorFilter.tint(tint) else null,
+    )
 }
 
 /** 按布局方向选择原图或镜像副本；只有声明了 autoMirror 的图标会在 RTL 下翻转。 */

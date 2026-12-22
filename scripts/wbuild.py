@@ -29,6 +29,7 @@ REPORT_PREFIXES = (
     'buildSrc/build/',
     'examples/starter/app/build/',
     'examples/wanandroid/app/build/', 'examples/wanandroid/core/build/',
+    'examples/wanandroid/ui-modules/build/',
     'examples/wanandroid/benchmark/build/', 'examples/wanandroid/hilt-demo/build/',
     'examples/wanandroid/recipes/build/',
     'scripts/api-metadata/build/',
@@ -37,6 +38,7 @@ REPORT_PREFIXES = (
     'scripts/fixtures/consumer-2.4/build/', 'scripts/fixtures/consumer-2.5/build/',
     'scripts/fixtures/consumer-2.6/build/',
     'scripts/fixtures/consumer-2.7/build/',
+    'scripts/fixtures/consumer-ui-core/build/',
 )
 # 模块 → 接口基线文件名；只有显式 duskApiUpdate 且远端校验一致时才回填本地。
 API_BASELINES = {'dusk': 'dusk.api', 'dusk-ui': 'dusk-ui.api'}

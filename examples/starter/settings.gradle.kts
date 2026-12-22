@@ -26,6 +26,9 @@ dependencyResolutionManagement {
 }
 rootProject.name = "DuskStarter"
 include(":app")
+// 2.10 起阅读业务不再进入 dusk-ui；仓库内模板直接复用暮光示例中的内部模块。
+include(":ui-modules")
+project(":ui-modules").projectDir = file("../wanandroid/ui-modules")
 if (providers.gradleProperty("duskVersion").orNull.isNullOrBlank()) {
     includeBuild("../..") {
         dependencySubstitution {

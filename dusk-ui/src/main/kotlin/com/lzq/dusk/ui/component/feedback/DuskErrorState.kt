@@ -2,7 +2,7 @@
  * @projectName com.lzq.dusk.ui
  * @author Lzq
  * @date : Created by Lzq on 2026/12/14 17:18
- * @version 2.5.0
+ * @version 2.10.0
  * @description: 错误态
  *
  * 与空态同构，额外提供重试入口；重试回调抛异常只记录日志并保持错误态。
@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +25,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.core.plugin.builtin.DuskLog
+import com.lzq.dusk.ui.component.base.DuskIcon
+import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
 import com.lzq.dusk.ui.token.DuskDensity
@@ -59,14 +59,14 @@ fun DuskErrorState(
         verticalArrangement = Arrangement.spacedBy(DuskSpacing.md),
     ) {
         if (icon != null) {
-            Icon(
+            DuskIcon(
                 imageVector = icon,
                 contentDescription = iconContentDescription,
                 modifier = Modifier.size(48.dp),
                 tint = MaterialTheme.colorScheme.error,
             )
         }
-        Text(
+        DuskText(
             text = message,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.titleMedium,
@@ -74,7 +74,7 @@ fun DuskErrorState(
             textAlign = TextAlign.Center,
         )
         if (description != null) {
-            Text(
+            DuskText(
                 text = description,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
