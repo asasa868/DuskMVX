@@ -31,6 +31,7 @@ bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease \
   :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck :buildSrc:test
 bash gradlew -p examples/wanandroid \
   :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+python3 scripts/check_ui_boundaries.py
 python3 -m unittest discover -s scripts/tests -p 'test_*.py'
 python3 scripts/doc_snippets.py --check
 ```

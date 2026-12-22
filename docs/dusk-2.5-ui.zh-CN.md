@@ -1,5 +1,7 @@
 # 2.5 界面组件与页面模板
 
+> 本文记录 2.5.0 已发布的界面方案，保留历史说明与代码锚点。当前通用组件、默认中性主题与显式玻璃主题见 [dusk-ui 文档](ui/README.md)，2.10 迁移见 [2.9 → 2.10 迁移指南](dusk-2.10-upgrade-from-2.9.zh-CN.md)，暮光阅读示例见 [暮光阅读示范](showcase/wanandroid/README.md)。
+
 [2.5.0](https://github.com/asasa868/DuskMVX/releases/tag/2.5.0) 已发布。主库提供页面状态、分页和恢复能力。可选的 `dusk-ui` 在这些能力上提供组件和页面布局。先看[升级指南](dusk-2.5-upgrade-from-2.4.zh-CN.md)选择依赖方式。
 
 ## 接入与第一个按钮

@@ -1,0 +1,103 @@
+# DuskMVX 界面库（dusk-ui）
+
+`dusk-ui` 是 DuskMVX 的可选 Android Compose 界面库，提供默认主题与令牌、Compose Foundation 自绘的 Apple/HIG 风格通用组件、七个页面模板、通用数据输入与反馈组件、媒体展示组件，以及显式的玻璃组件主题。主库 `:dusk` 不依赖本制品；应用按需单独引入 `dusk-ui` 时会同时获得同版主库。
+
+> **版本状态**：2.10.0 当前为开发中版本，尚未发布到 JitPack 或 Maven Central。当前公开版本仍为 2.9.0；下文中的 `<version>` 在 2.10.0 发布后使用 `2.10.0`，当前工作树联调请使用仓库内复合构建，不要把 2.10.0 当成已发布坐标。
+
+## 定位与边界
+
+- `dusk-ui` 只承载通用界面能力：主题、令牌、通用组件、页面骨架、表单控制器、选择器、媒体展示和桌面快捷卡片。
+- 阅读业务、账号会话、消息、收藏、历史、搜索、设置和业务 `RecordStore` 不属于 `dusk-ui`。2.10.0 起旧 `com.lzq.dusk.ui.modules.*` 全部移除，示例实现迁到 [暮光阅读内部模块](../showcase/wanandroid/modules.md)。
+- Material3 在 `dusk-ui` 中只作为数据与互操作层保留：`MaterialTheme`、`ColorScheme`、`LocalContentColor`、`Shapes`、`Typography`、`MotionScheme`、亮暗和动态色构造。标准组件不再使用 Material3 控件的默认外观。
+- 2.10.0 默认主题是中性系统色，默认组件不绘制玻璃；`DuskGlassTheme` 是显式 opt-in。2.9 的暮光色板和固定玻璃外观不在通用库默认路径中。
+- 仓库不存在 `dusk-ui-skin` 制品或发布模块；新增发布模块或把业务放回 `dusk-ui` 会被边界门禁阻断。
+
+## 依赖接入
+
+JitPack 模块坐标为：
+
+```kotlin
+dependencies {
+    implementation("com.github.asasa868.DuskMVX:ui:<version>")
+}
+```
+
+`ui` 坐标会传递引入同版 `com.github.asasa868.DuskMVX:dusk:<version>`。只使用主库时只声明 `dusk`；同时声明两个模块时，请使用同一个版本变量。2.10.0 发布前，普通宿主仍应保持 2.9.0 或使用已核验的公开版本；仓库内的联调方式见[验证文档](verification.md)。
+
+## 最小主题用法
+
+在页面根组合处包一层 `DuskTheme`；已初始化 Dusk 容器并希望继承主库主题模式、语言与布局方向时使用 `DuskUiTheme`。
+
+```kotlin
+import androidx.compose.runtime.Composable
+import com.lzq.dusk.ui.theme.DuskTheme
+
+@Composable
+fun AppTheme(content: @Composable () -> Unit) {
+    DuskTheme(content = content)
+}
+```
+
+需要显式启用玻璃组件外观时，再包一层 `DuskGlassTheme`：
+
+```kotlin
+import androidx.compose.runtime.Composable
+import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.theme.DuskGlassTheme
+import com.lzq.dusk.ui.theme.DuskTheme
+
+@Composable
+fun GlassActions() {
+    DuskTheme {
+        DuskGlassTheme {
+            DuskButton(text = "Continue", onClick = {})
+        }
+    }
+}
+```
+
+`DuskTheme`、`DuskUiTheme` 和 `DuskBrandTheme` 不会重置玻璃开关；嵌套的 `DuskGlassTheme(enabled = false)` 只关闭其内部的标准组件玻璃外观。
+
+## 默认组件体系
+
+2.10.0 的标准组件由 Compose Foundation 原语自绘：
+
+- 使用系统字体、字号缩放、真实行高和 48dp 最小触控目标；
+- 自绘表面、圆角、边框、按压反馈、焦点环、菜单、浮层、进度与加载图形；
+- 保留公开函数签名、角色语义、禁用/加载/错误/选中状态和宿主回调；
+- Material3 只提供主题数据与颜色互操作，不承担默认控件的绘制和交互。
+
+完整的主题、玻璃、组件、页面模板和桌面组件说明见下列文档。
+
+## 文档目录
+
+| 文档 | 内容 |
+| --- | --- |
+| [主题与令牌](theme.md) | 默认中性主题、`DuskTheme`/`DuskUiTheme`/`DuskBrandTheme`、动态色、高对比、减少动效与设计令牌 |
+| [玻璃组件主题](glass.md) | `DuskGlassTheme`、四种材质、策略与降级、背景取样和手动玻璃修饰符 |
+| [组件与模板](components.md) | 按钮、展示、反馈、输入、骨架、选择器、媒体、页面模板、表单和桌面小组件的索引与槽位约定 |
+| [验证与截图](verification.md) | 非阅读消费夹具、边界门禁、截图命令、CI 接入和本地检查 |
+| [暮光阅读示例](../showcase/wanandroid/README.md) | 示例侧主题、显式玻璃、阅读业务内部模块和 96 张视觉基线 |
+| [2.9 → 2.10 迁移指南](../dusk-2.10-upgrade-from-2.9.zh-CN.md) | 移除业务 API、默认视觉变化、玻璃 opt-in、组件 Widget 与 API/BCV 变化 |
+
+## 验证命令
+
+在仓库根目录运行以下轻量检查：
+
+```bash
+python3 scripts/check_ui_boundaries.py
+python3 scripts/doc_snippets.py --check
+python3 scripts/check_translations.py
+```
+
+Gradle 验证统一经 Windows 构建机转发：
+
+```bash
+bash gradlew :dusk-ui:testDebugUnitTest :dusk-ui:lintDebug \
+  :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck
+
+bash gradlew -p scripts/fixtures/consumer-ui-core \
+  assembleDebug testDebugUnitTest verifyCurrentSourceDependency
+```
+
+消费夹具只通过复合构建消费当前工作树的 `:dusk-ui` 与传递 `:dusk`，不依赖 `examples/*`、`ui-modules` 或已发布 2.9 坐标。详细命令与证据口径见[验证与截图](verification.md)。

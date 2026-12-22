@@ -1,5 +1,7 @@
 # 2.8 媒体与系统体验
 
+> 本文保留 2.8 已发布的媒体与系统组件说明。2.10 起 `DuskWidgetLink` 的颜色参数与 Glance 回退见[组件与页面模板](ui/components.md)，主题、玻璃与视觉宿主变化见[2.9 → 2.10 迁移指南](dusk-2.10-upgrade-from-2.9.zh-CN.md)。
+
 ## 运行示例
 
 最低支持安卓 8。播放控件、扫码、通知、快捷方式和图片加载接口随 `:dusk` 提供。画廊与桌面组件需要同版本的 `:dusk-ui`。沿用 [WanApplication](../examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt) 的 DuskApplication 初始化，在应用启动时安装核心插件，媒体插件按需加载。相机、系统通知和桌面入口分别由使用它们的页面或接收器管理。
@@ -79,7 +81,13 @@ internal fun readingNotice(context: Context): Notification {
 <!-- snippet:begin id=media-widget source=examples/wanandroid/app/src/media28/java/com/example/duskmvx/wanandroid/ReadingWidget.kt -->
 ```kotlin
 class ReadingWidget : DuskLinkWidget() {
-    private fun link(context: Context, title: String) = DuskWidgetLink(title, "轻触打开画廊", mediaIntent(context, "gallery"))
+    private fun link(context: Context, title: String) = DuskWidgetLink(
+        title = title,
+        description = "轻触打开画廊",
+        target = mediaIntent(context, "gallery"),
+        backgroundColor = Color(0xFF14564D),
+        contentColor = Color.White,
+    )
     override fun preview(context: Context) = link(context, "山谷日出")
     override suspend fun load(context: Context) = link(context,
         context.getSharedPreferences("reading", Context.MODE_PRIVATE).getString("scene", null) ?: "山谷日出")
@@ -90,6 +98,8 @@ class ReadingReceiver : GlanceAppWidgetReceiver() {
 }
 ```
 <!-- snippet:end id=media-widget -->
+
+`DuskWidgetLink` 的 `backgroundColor` 与 `contentColor` 均可省略；省略时分别沿用 Glance 主题的 `surface` 与 `onSurface`，示例显式传入暮光品牌色。
 
 在[清单](../examples/wanandroid/app/src/media28/AndroidManifest.xml) 注册接收器和[提供方配置](../examples/wanandroid/app/src/media28/res/xml/reading_widget.xml)，保留[预览布局](../examples/wanandroid/app/src/media28/res/layout/reading_preview.xml)。长按桌面添加卡片后，在示例点击「刷新桌面画廊」，写入新标题并在协程调用 `ReadingWidget().updateAll(context)`。点击卡片打开画廊。未添加卡片时刷新不会自动放置组件。
 

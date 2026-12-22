@@ -1,5 +1,7 @@
 # 2.6 进阶组件、表单与视觉回归
 
+> 本文保留 2.6 已发布组件与表单说明。2.10.0 起视觉测试宿主迁至示例内部模块，默认组件与主题口径见 [dusk-ui 文档](ui/README.md)和 [2.9 → 2.10 迁移指南](dusk-2.10-upgrade-from-2.9.zh-CN.md)。
+
 沿用[基础组件与七个页面模板](dusk-2.5-ui.zh-CN.md)。在暮光阅读的组件画廊打开“阅读计划”或“表单页”，可对照[示例源码](../examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/AdvancedGallery.kt)逐项操作。只使用主库的项目按[升级指南](dusk-2.6-upgrade-from-2.5.zh-CN.md)选用界面库。
 
 ## 选择、反馈与操作
@@ -61,9 +63,9 @@ DuskFormPageScaffold("表单页", "提交", onSubmit = {
 
 ## 检查和更新截图
 
-[DuskVisualTest](../dusk-ui/src/test/kotlin/com/lzq/dusk/ui/visual/DuskVisualTest.kt) 用 Robolectric 和 Roborazzi 固定系统版本 34、美国英语、中密度和 390 × 760 画面。三组组件和七个模板分别测亮色、暗色、从右向左、1.6 倍字号，共 40 个场景组合。截图关闭动效。
+[DuskVisualTest](../examples/wanandroid/ui-modules/src/test/java/com/example/duskmvx/wanandroid/ui/visual/DuskVisualTest.kt) 用 Robolectric 和 Roborazzi 固定系统版本 34、美国英语、中密度和 390 × 760 画面。2.10.0 起，通用组件与暮光阅读示例的 24 个场景统一放在示例内部视觉宿主，分别测亮色、暗色、从右向左、1.6 倍字号，共 96 张主基线。截图关闭动效。
 
-1. 执行 `bash gradlew :dusk-ui:testDebugUnitTest --tests '*DuskVisualTest'`。持续集成还核对每个文件名和零像素差异记录，失败时下载 `dusk-ui-visual` 查看报告与差异图。
-2. 设计确需变化时，在同一命令后加 `-PrecordDuskUi=true`。待审图位于 `dusk-ui/build/outputs/dusk-screenshots/`，录制不会更新已提交基线。
-3. 逐张检查文本截断、方向、状态和对比度。确认后仅替换 [screenshots](../dusk-ui/src/test/screenshots/) 下对应图片。Linux 优先读取 `linux/` 内同名图，缺失时回退共享图。原生字体栅格差异按平台分别审核，保留零差异要求。
-4. 去掉录制参数，重跑界面库单测和 Linux 持续集成。确认四组配置齐全后再接受新基线。
+1. 执行 `bash gradlew -p examples/wanandroid :ui-modules:testDebugUnitTest --tests '*DuskVisualTest'`。持续集成还核对每个文件名和零像素差异记录，失败时查看该模块的测试报告与差异图。
+2. 设计确需变化时，在同一命令后加 `-PrecordDuskUi=true`。待审图位于 `examples/wanandroid/ui-modules/build/outputs/dusk-screenshots/`，录制不会更新已提交基线。
+3. 逐张检查文本截断、方向、状态和对比度。确认后仅替换 [screenshots](../examples/wanandroid/ui-modules/src/test/screenshots/) 下对应图片。Linux 优先读取 `linux/` 内同名图，缺失时回退共享图。原生字体栅格差异按平台分别审核，保留零差异要求。
+4. 去掉录制参数，重跑示例视觉宿主单测和 Linux 持续集成。确认四组配置齐全后再接受新基线。

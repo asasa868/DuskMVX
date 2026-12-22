@@ -10,7 +10,9 @@
 
 # 2.7 业务模块接入与替换
 
-[晨读模板](dusk-2.7-starter.zh-CN.md)演示了如何组合九个页面。只需要其中一页时，引入界面库 `com.github.asasa868.DuskMVX:ui:2.7.0` 并导入 `com.lzq.dusk.ui.modules` 下对应的子包即可。各页由宿主提供文案，放在有界容器中，页面内部处理滚动。宿主负责导航、用户身份与业务对象的生命周期。
+> 2.10.0 起，`dusk-ui` 只保留通用组件、页面模板、默认主题与玻璃主题；阅读业务已迁到示例内部模块 `examples/wanandroid/ui-modules`，包根为 `com.example.duskmvx.wanandroid.ui.modules`，旧 `com.lzq.dusk.ui.modules` 不再随 UI 制品发布。本文保留 2.7 接入说明作为历史对照；当前类型与包映射见[阅读业务内部模块](showcase/wanandroid/modules.md)，通用库口径见 [dusk-ui 文档](ui/README.md)，升级步骤见[2.9 → 2.10 迁移指南](dusk-2.10-upgrade-from-2.9.zh-CN.md)。
+
+[晨读模板](dusk-2.7-starter.zh-CN.md)演示了如何组合九个页面。2.7 时可直接引入界面库 `com.github.asasa868.DuskMVX:ui:2.7.0`；2.10.0 起改为引用示例仓库内的 `:ui-modules`，并导入 `com.example.duskmvx.wanandroid.ui.modules` 下对应的子包。各页由宿主提供文案，放在有界容器中，页面内部处理滚动。宿主负责导航、用户身份与业务对象的生命周期。
 
 ## 账号和会话
 

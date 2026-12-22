@@ -10,6 +10,8 @@
 
 # 用晨读模板启动新项目
 
+> 本文保留 2.7.0 晨读模板的运行与整页替换说明。2.10.0 起阅读业务由示例内部模块 `examples/wanandroid/ui-modules` 承载，当前结构与迁移见[阅读业务内部模块](showcase/wanandroid/modules.md)和[2.9 → 2.10 迁移指南](dusk-2.10-upgrade-from-2.9.zh-CN.md)。
+
 [examples/starter](../examples/starter) 是一个独立的 Android 应用工程，默认通过复合构建联调仓库内的主库和界面库。使用 JDK 21、Android SDK 37.2 和 Build Tools 37.0.0，设备最低 API 26。
 
 ## 跑通第一条路径
@@ -56,3 +58,5 @@ compose.setContent { Starter(app, mapOf(Page.ACCOUNT to custom)) }
 ## 复制到独立目录
 
 使用 [2.7.0 正式版](release.md#270--2026-12-15) 独立构建时，复制模板目录及仓库根目录的 `gradle/wrapper`、`gradlew.local` 和 `gradlew.bat`，将 `gradlew.local` 更名为 `gradlew`。在模板的 `gradle.properties` 写入 `duskVersion=2.7.0` 即可从 JitPack 解析同版主库和界面库。留空可在仓库中联调源码。复制后请更改应用标识、命名空间、包名和清单，按项目需要配置发布签名。
+
+2.10.0 起，晨读业务示例由 `examples/wanandroid/ui-modules` 承载，仓库内模板通过 `projectDir` 复用该内部模块，不再把 `com.lzq.dusk.ui.modules` 假设为已发布 API；通用组件与主题见 [dusk-ui 文档](ui/README.md)。

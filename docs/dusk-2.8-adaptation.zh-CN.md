@@ -8,6 +8,8 @@
 -->
 # 2.8 窗口、输入与本地化
 
+> 本文保留 2.8 已发布的自适应与输入适配说明；其中的视觉宿主路径已随 2.10 迁至示例内部模块。当前通用界面库与迁移口径见 [dusk-ui 文档](ui/README.md)和 [2.9 → 2.10 迁移指南](dusk-2.10-upgrade-from-2.9.zh-CN.md)。
+
 ## 按可用空间布局
 
 主库的 `com.lzq.dusk.compose.adaptive` 沿用现有宽度枚举。通过 `currentDuskWindow()` 读取自适应库 1.3.0 的窗口大小和姿态，旋转、分屏和拖动桌面窗口边缘时重新计算。把选择项、详情返回逻辑和滚动状态保存在两栏外。桌面标题栏、系统栏和输入法占用的空间由页面通过内边距扣除。
@@ -24,7 +26,7 @@
 
 以下截图用例模拟桌面折叠姿态。正式页面省略 `window` 即跟随系统。铰链范围使用窗口物理像素，组件会扣除自身偏移。横向折痕上下分区，纵向折痕左右分区。分隔、遮挡或未展平的铰链参与计算。多条折痕最多选面积最大的两个区域，每块至少宽 240、高 160，否则退回最大安全区。姿态标记本身不提供折痕坐标。
 
-<!-- snippet:begin id=adaptive.page source=dusk-ui/src/test/kotlin/com/lzq/dusk/ui/visual/DuskVisualTest.kt -->
+<!-- snippet:begin id=adaptive.page source=examples/wanandroid/ui-modules/src/test/java/com/example/duskmvx/wanandroid/ui/visual/DuskVisualTest.kt -->
 ```kotlin
 DuskListDetailPageScaffold(
     title = "Reading", showDetail = false,

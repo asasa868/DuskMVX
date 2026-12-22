@@ -2,6 +2,17 @@
 
 当前公开版本为 [2.9.0](https://github.com/asasa868/DuskMVX/releases/tag/2.9.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
 
+## 2.10.0 — 开发中（未发布）
+
+> 2.10.0 当前只在开发分支验证，尚未创建标签、发布到 JitPack 或回填公开坐标；当前公开版本仍为 2.9.0。以下为开发线变更摘要，不代表已发布结论。
+
+- 阅读业务解耦（P1）：`dusk-ui` 移除 `com.lzq.dusk.ui.modules.*` 下 35 个非生成 API 类型/容器、10 个顶层函数和 1 个 Compose 生成容器，不再提供业务兼容壳；账号、消息、收藏、历史、搜索、设置、`RecordStore` 与 96 张视觉基线迁到不发布的示例内部模块 `examples/wanandroid/ui-modules`，新包根为 `com.example.duskmvx.wanandroid.ui.modules`。迁移见[2.9 → 2.10 迁移指南](docs/dusk-2.10-upgrade-from-2.9.zh-CN.md)。
+- 自绘组件与默认主题（P2）：标准组件改为 Compose Foundation 自绘的 Apple/HIG 风格，默认主题改为中性系统色，默认无玻璃、无暮光品牌；Material3 仅保留 `ColorScheme`、`MaterialTheme`、`LocalContentColor`、`Shapes`、`Typography`、`MotionScheme`、亮暗/动态色构造等数据与互操作白名单。`DuskTheme`、`DuskUiTheme`、`DuskBrandTheme`、`DuskBrandPalette` 与 `duskContrast` 保留核心入口。
+- 玻璃主题显式 opt-in（P2/P3）：新增 `DuskGlassTheme(enabled = true)`，支持嵌套关闭；默认标准组件不绘制玻璃，需要恢复旧视觉时在主题外层显式启用。四种 `DuskGlassMaterial`、策略、背景取样、手动 `duskGlass`/`duskPressEffect` 和降级规则继续保留，未新增 `dusk-ui-skin` 或发布坐标。
+- 桌面小组件（P2）：`DuskWidgetLink` 不再硬编码 `#14564D` 背景和白色内容色，新增可选 `backgroundColor`/`contentColor` 参数，省略时回退 `GlanceTheme.colors.surface` 与 `onSurface`；旧 3 参数 JVM 构造入口保持兼容。
+- 布局修复与验证（P3）：修复 `DuskBottomBar` 在受高度约束槽内扩张并挤占正文的问题；新增独立的非阅读消费夹具 `scripts/fixtures/consumer-ui-core`（14 项测试、8 张中性/玻璃截图）及 `scripts/check_ui_boundaries.py`（8 项离线单测），锁定业务、示例、M3 控件与发布模块边界。
+- 文档（P4）：新增通用界面库文档 [`docs/ui/`](docs/ui/README.md)、暮光阅读示范 [`docs/showcase/wanandroid/`](docs/showcase/wanandroid/README.md) 和[迁移指南](docs/dusk-2.10-upgrade-from-2.9.zh-CN.md)，并给 2.5–2.9 旧界面文档补充历史导航。
+
 ## 2.9.0 — 2026-12-19
 
 - 界面库新增玻璃材质、主题与可读性选项、排版与动效令牌，并统一输入控件导航与七套页面模板；暮光阅读界面同步改版，详见[2.9 界面指南](docs/dusk-2.9-ui.zh-CN.md)。既有 DuskTheme、DuskUiTheme、DuskBrandTheme 和组件调用保持兼容。

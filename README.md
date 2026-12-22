@@ -6,6 +6,8 @@ DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。
 
 ## 版本说明
 
+**2.10.0（开发中，未发布）**：`dusk-ui` 标准组件改为 Compose Foundation 自绘的 Apple/HIG 风格，默认主题为中性系统色且无玻璃、无暮光品牌；新增 `DuskGlassTheme` 显式玻璃组件主题。阅读业务与 96 张暮光视觉基线迁到示例内部模块 `examples/wanandroid/ui-modules`，`dusk-ui` 不再发布 `com.lzq.dusk.ui.modules.*`。2.10.0 尚未发布，当前公开版本仍为 2.9.0；文档入口见[界面库文档](docs/ui/README.md)、[暮光阅读示范](docs/showcase/wanandroid/README.md)与[2.9 → 2.10 迁移指南](docs/dusk-2.10-upgrade-from-2.9.zh-CN.md)。
+
 **2.9.0**（2026-12-19 发布，公开坐标 `com.github.asasa868:DuskMVX:2.9.0`）：界面库升级[玻璃材质、主题与可读性、排版与交互动效](docs/dusk-2.9-ui.zh-CN.md)，统一输入导航与七套页面模板并改版暮光阅读界面。既有主题与组件调用保持兼容，2.8 项目统一更新版本号即可。
 
 **2.8.0**（2026-12-17 发布，公开坐标 `com.github.asasa868:DuskMVX:2.8.0`）：A 线补齐[窗口分栏、折叠姿态、键鼠输入与本地化适配](docs/dusk-2.8-adaptation.zh-CN.md)，B 线提供[画廊、播放控件、扫码、通知、桌面小组件和快捷方式](docs/dusk-2.8-media.zh-CN.md)。[从 2.7 升级](docs/dusk-2.8-upgrade-from-2.7.zh-CN.md)可保留原页面和依赖入口，按需接入新能力。
@@ -50,6 +52,8 @@ DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。
 | testing | 纯 Kotlin 测试基座 `DuskTestHarness`，按用例隔离容器、依赖、网络、存储、WebView 与浮层事件源；`FakeKeyValueStore`、`FakeNetworkMonitor`、`FakePermissionRequester`、`FakeDuskClock`、`DuskEventRecorder` |
 
 使用 2.9.0 源码调试时，按[2.9 界面指南](docs/dusk-2.9-ui.zh-CN.md)、[适配指南](docs/dusk-2.8-adaptation.zh-CN.md)和[媒体指南](docs/dusk-2.8-media.zh-CN.md)核对示例入口与宿主边界。每次升级都应核对对应版本的运行依赖和权限清单；当前版本清单见 [2.9 清单](docs/dusk-2.9-compliance.json)。
+
+2.10.0 开发线的通用界面库、显式玻璃主题和迁移口径以 [dusk-ui 文档](docs/ui/README.md)、[验证与截图](docs/ui/verification.md)和[2.9 → 2.10 迁移指南](docs/dusk-2.10-upgrade-from-2.9.zh-CN.md)为准；当前工作树联调只验证本地源码，不代表 2.10.0 已发布。
 
 ## 接入
 
@@ -207,11 +211,13 @@ override fun content() {
 
 ```bash
 bash gradlew -p examples/wanandroid \
-  :core:verifyPublishedCoordinate :core:testDebugUnitTest \
+  :core:verifyPublishedCoordinate :core:testDebugUnitTest :ui-modules:testDebugUnitTest \
   :app:assembleDebug :app:assembleRelease
 ```
 
 详见[暮光阅读 README](examples/wanandroid/README.md)。
+
+2.10.0 起，阅读业务与 96 张暮光视觉基线由 `examples/wanandroid/ui-modules` 内部模块承载，`dusk-ui` 不再发布 `com.lzq.dusk.ui.modules`。非阅读通用组件消费夹具位于 `scripts/fixtures/consumer-ui-core`，只经复合构建消费当前工作树的 `:dusk-ui` 与传递 `:dusk`，并锁定中性默认、显式玻璃与 RTL 大字号截图。
 
 ## 验证与发布门禁
 
@@ -219,8 +225,9 @@ bash gradlew -p examples/wanandroid \
 
 | 任务 | 内容 |
 | --- | --- |
-| library | `:dusk` 和 `:dusk-ui` 单测、Lint、Release 组装、包边界、二进制接口基线、`buildSrc` 单测；候选制品的 Maven 与 JitPack 两种形态校验；脚本单测与文档同源校验 |
-| examples | 暮光阅读公开聚合入口与两个模块的依赖身份校验、`:core` 单测与 Debug / Release 组装；仓库内 2.8 媒体配方及设备用例编译 |
+| library | `:dusk` 和 `:dusk-ui` 单测、Lint、Release 组装、包边界、二进制接口基线、`buildSrc` 单测；非阅读 UI 核心消费夹具编译、契约/交互单测与当前源码依赖校验；候选制品的 Maven 与 JitPack 两种形态校验；UI 边界脚本、脚本单测与文档同源校验 |
+| ui-core-windows | 在 Windows 上运行非阅读 UI 核心消费夹具的 8 张截图严格逐像素验证，确保与构建机录制平台一致并保存视觉证据 |
+| examples | 暮光阅读公开聚合入口与两个模块的依赖身份校验、`:core` 单测、`:ui-modules` 业务/视觉回归与 Debug / Release 组装；仓库内 2.8 媒体配方及设备用例编译 |
 | starter | 晨读模板的 `starterCheck`、Release 组装、页面替换与账号测试 |
 | consumer | 把单坐标发布到本地仓库，外部消费夹具执行单测、Debug、R8 Release、单坐标、POM 依赖树、消费者混淆规则与 R8 裁剪取证 |
 
@@ -235,9 +242,14 @@ bash gradlew -p examples/wanandroid \
 bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease \
   :dusk:verifyPackageBoundaries :dusk:duskApiCheck :buildSrc:test
 
-# 文档代码块与真实源码同源校验、脚本单测
+# UI 边界检查、文档代码块与真实源码同源校验、脚本单测
+python3 scripts/check_ui_boundaries.py
 python3 scripts/doc_snippets.py --check
 python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+
+# 非阅读 UI 核心消费夹具：编译、单测、截图与当前源码依赖身份
+bash gradlew -p scripts/fixtures/consumer-ui-core \
+  assembleDebug testDebugUnitTest verifyCurrentSourceDependency
 ```
 
 `dusk/api/dusk.api` 是二进制接口基线；CI 只检查，不自动更新。确认公开契约变更符合预期后，用 `:dusk:duskApiUpdate` 更新并随变更审查提交。
@@ -248,6 +260,9 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
+| [dusk-ui 界面库文档](docs/ui/README.md) | 2.10 开发线：默认中性主题、Foundation 自绘组件、显式玻璃主题、组件索引与验证（尚未发布） |
+| [暮光阅读示范](docs/showcase/wanandroid/README.md) | 示例侧 `WanTheme`/`WanTwilightTheme`、显式玻璃、阅读业务内部模块与 96 张视觉基线 |
+| [2.9 → 2.10 迁移指南](docs/dusk-2.10-upgrade-from-2.9.zh-CN.md) | 阅读业务移除、默认组件改版、玻璃 opt-in、Widget 颜色与 API/BCV 变化 |
 | [2.9 玻璃材质与暮光阅读界面](docs/dusk-2.9-ui.zh-CN.md) | 共享材质、排版、交互动效与低版本降级 |
 | [2.8 窗口、输入与本地化](docs/dusk-2.8-adaptation.zh-CN.md) | 窗口断点、列表详情、折叠屏、输入方式、字号、本地化与 Android 17/18 复核边界 |
 | [2.8 媒体与系统体验](docs/dusk-2.8-media.zh-CN.md) | 图片加载与画廊、播放控件、扫码、通知、Glance 小组件与快捷方式 |
