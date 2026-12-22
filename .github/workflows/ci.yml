@@ -95,6 +95,8 @@ jobs:
         run: sdkmanager.bat "platforms;android-37.2" "build-tools;37.0.0"
       - name: 验证 Windows 截图基线与零像素差异
         shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
           # 原生文字与矢量栅格存在平台差异；截图基线在 Windows 构建机录制，故视觉门禁固定在 Windows。
           bash gradlew -p scripts/fixtures/consumer-ui-core testDebugUnitTest \
