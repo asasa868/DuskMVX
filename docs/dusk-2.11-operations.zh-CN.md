@@ -1,6 +1,6 @@
-# 2.11 操作与排障（开发中）
+# 2.11 操作与排障
 
-2.11.0 未发布，当前最新发布仍是 2.10.0。本文用于当前源码的令牌、视觉与运行观测验证，不修改历史 [2.7 线上排障](dusk-2.7-operations.zh-CN.md)或 [2.10 发布记录](release.md)。新 API 见[升级指南](dusk-2.11-upgrade-from-2.10.zh-CN.md)，详细测试集合见[UI 验证](ui/verification.md)。
+2.11.0 已于 2026-12-24 发布。本文用于 2.11.0 的令牌、视觉与运行观测验证，不修改历史 [2.7 线上排障](dusk-2.7-operations.zh-CN.md)或 [2.10 发布记录](release.md)。新 API 见[升级指南](dusk-2.11-upgrade-from-2.10.zh-CN.md)，详细测试集合见[UI 验证](ui/verification.md)。
 
 ## 执行环境与证据绑定
 
@@ -106,7 +106,7 @@ Windows 只收对应 VisualTest 精确集合。完整候选由受控 workflow �
 
 候选需要同一完整提交、同一次 workflow 的 Linux/Windows 证据；release_gate record/verify/authorize-tag 均核 uiConsumers/runtime、文件集合、摘要、精确测试集合、零失败/错误/跳过及视觉/令牌语义。旧 schema=1、缺证、错平台、非 verify、其它 run/SHA 或下载后篡改均拒绝。不得手填 passed 绕过原始报告。实际 release 仍需原人工审批与标签授权；本文不授权提交、推送或发布。
 
-下载同一 run 的完整候选后，可只读复验发布清单。candidate_version 须预先设为已核对的候选版本，并与根 PUBLISH_VERSION 一致；当前工作树仍为 2.10.0，不提前改成 2.11.0：
+下载同一 run 的完整候选后，可只读复验发布清单。candidate_version 须预先设为已核对的候选版本，并与根 PUBLISH_VERSION 一致；2.11.0 发布后二者均为 2.11.0：
 
 ```bash
 python3 scripts/release_gate.py verify --root candidate-evidence \
@@ -120,7 +120,7 @@ python3 scripts/performance_gate.py --library-root "$library_snapshot" \
   --example-root "$example_snapshot" --reports "$benchmark_reports"
 ```
 
-本次 P4b 不执行上述产物门禁，也不运行 verifyCandidate/publish；库的候选任务有清理副作用，执行前须另核获准入口与回收约束。
+复验本文命令不默认执行上述产物门禁，也不运行 verifyCandidate/publish；库的候选任务有清理副作用，执行前须另核获准入口与回收约束。
 
 ## 运行面板自扰与零激活排查
 
@@ -134,7 +134,7 @@ bash gradlew :dusk:testDebugUnitTest :dusk:testReleaseUnitTest :dusk:lintDebug \
 bash gradlew -p scripts/fixtures/consumer-runtime-observe assembleDebug assembleRelease --no-daemon --stacktrace
 ```
 
-真机/模拟器交互按现有设备租约与 ARTEMIS 流程，由 P4c 执行；不占用他人设备。读 IO 两秒是预算，不能强杀单个系统调用；API26–29 复制 fd 无 CLOEXEC、部分目录竞态和取消交错未穷尽，详见[运行观测](dusk-2.11-runtime-observation.zh-CN.md)。
+真机/模拟器交互按现有设备租约与 ARTEMIS 流程执行；不占用他人设备。读 IO 两秒是预算，不能强杀单个系统调用；API26–29 复制 fd 无 CLOEXEC、部分目录竞态和取消交错未穷尽，详见[运行观测](dusk-2.11-runtime-observation.zh-CN.md)。
 
 ## 故障分类与敏感数据
 
@@ -149,4 +149,4 @@ bash gradlew -p scripts/fixtures/consumer-runtime-observe assembleDebug assemble
 
 日志、截图、诊断只能使用合成数据；默认遮罩仍露库表/键名，不视为匿名化。不要把真实原始值、请求头/正文、凭据写进日志、截图、命令参数或提交；新面板显隐只会话内存，退出/后台/停用恢复，不提供复制导出。既有 2.7 导出能力按历史文档单独审阅，不能外推为新面板功能。
 
-本次 P4b 只做文档/轻量 Python 校验；Tokens Studio 插件导入、真机 GPU、合流后完整 Gradle/设备及远端 CI/release 未验，结果须由后续实际证据补齐。
+2.11.0 已随发布候选完成合流后 Gradle、设备回归与远端 CI/release 验证；Tokens Studio 插件导入、真机 GPU、长时功耗仍属未验，结果须由后续实际证据补齐。

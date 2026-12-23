@@ -1,6 +1,6 @@
 # 主题与令牌
 
-`dusk-ui` 的主题入口位于 `com.lzq.dusk.ui.theme`，令牌位于 `com.lzq.dusk.ui.token`。2.10.0 默认采用中性系统色板和 Compose Foundation 自绘表面；默认没有玻璃、没有暮光品牌色。**2.11.0（开发中，未发布）**在此基础上增加结构化整套皮肤；本文新入口需要当前源码，已发布的默认依赖仍为 2.10.0。
+`dusk-ui` 的主题入口位于 `com.lzq.dusk.ui.theme`，令牌位于 `com.lzq.dusk.ui.token`。2.10.0 默认采用中性系统色板和 Compose Foundation 自绘表面；默认没有玻璃、没有暮光品牌色。**2.11.0**在此基础上增加结构化整套皮肤；本文新入口已在 2.11.0 公开坐标中可用，仓库内联调仍可使用当前源码。
 
 ## 默认主题
 
@@ -149,7 +149,7 @@ fun BrandPage() {
 
 `DuskTheme`、`DuskUiTheme` 和 `DuskBrandTheme` 只提供颜色与令牌，不会自动开启玻璃。标准组件只有在外层显式包裹 `DuskGlassTheme` 时才追加玻璃填充、高光、阴影和按压膨胀；需要玻璃主题时见[玻璃组件主题](glass.md)。
 
-## 2.11 整套皮肤（开发中）
+## 2.11 整套皮肤
 
 `DuskSkin(id, light, dark, tokens = DuskTokenSet.Default)` 保存稳定标识、完整亮暗 `ColorScheme` 与令牌。`id` 匹配 `[a-z][a-z0-9]*(?:-[a-z0-9]+)*`，不能用中文展示名或路径替代。构造时校验 48 个颜色角色及全部玻璃材质的普通/高对比可读性。`DuskSkins.Neutral` 与旧中性方案和默认令牌同源；`DuskSkins.brand(id, seed)` 复用 `DuskBrandPalette` 生成颜色，保留 Neutral 令牌。
 

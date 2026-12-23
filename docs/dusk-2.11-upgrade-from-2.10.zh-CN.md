@@ -1,6 +1,6 @@
-# 从 2.10 升级到 2.11（开发中）
+# 从 2.10 升级到 2.11
 
-2.11.0 尚未发布，当前最新发布与默认坐标仍为 2.10.0。本文的新符号需使用当前源码复合构建，不能通过现有 2.10.0 公开坐标获得；正式升版本与发布另行授权。
+2.11.0 已于 2026-12-24 正式发布，公开坐标 `com.github.asasa868:DuskMVX:2.11.0` 已核验；`examples/wanandroid` 默认公开坐标已切到 2.11.0。仓库内源码联调仍可使用复合构建（`-PduskPublicCoordinate=`）。
 
 ## 兼容性与范围
 
@@ -63,6 +63,6 @@ DuskRuntimePanel 的启用层级是 Debug 变体、Core.debug、DebugConfig.enab
 
 ## 升级验证与限制
 
-在同一候选检查双库测试/Lint/ABI/边界、双格式导出/golden、core 16 项、studio 36 项/16 图、独立主库宿主及 Release 零激活；精确命令与双平台证据见[验证](ui/verification.md)和[操作](dusk-2.11-operations.zh-CN.md)。不修改既有默认坐标为未发布版本，不用 ABI 基线更新掩盖旧签名变化。
+在同一候选检查双库测试/Lint/ABI/边界、双格式导出/golden、core 16 项、studio 36 项/16 图、独立主库宿主及 Release 零激活；精确命令与双平台证据见[验证](ui/verification.md)和[操作](dusk-2.11-operations.zh-CN.md)。发布时已把示例默认坐标切换为 2.11.0，不用 ABI 基线更新掩盖旧签名变化。
 
-前序 P1/P2/P3a/P3b 已有分包验证；本次文档校验不是合流后 Gradle 通过证明，P4c 仍需集成验证。未做旧 AAR 预编译消费者替换运行；Tokens Studio 插件导入、真机 GPU 模糊、长时功耗、部分目录竞态/取消/异常专项和真实远端 CI/release 未验。schema 2 会拒绝旧缺证候选，必须当前 run/SHA 重产两平台证据，未验项不写成已发布承诺。
+2.11.0 已随发布候选 51383614172 完成合流后库测试、Lint、ABI、包边界、双平台 UI 证据、示例设备回归与启动基准验证，并完成真实远端 CI/release 发布。未做旧 AAR 预编译消费者替换运行；Tokens Studio 插件导入、真机 GPU 模糊、长时功耗、部分目录竞态/取消/异常专项未验。schema 2 会拒绝旧缺证候选，必须当前 run/SHA 重产两平台证据。

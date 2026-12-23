@@ -2,17 +2,11 @@
 
 [![](https://jitpack.io/v/asasa868/DuskMVX.svg)](https://jitpack.io/#asasa868/DuskMVX)
 
-DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。**[当前公开版本 2.10.0](https://github.com/asasa868/DuskMVX/releases/tag/2.10.0)** 于 2026-12-22 发布。框架以多 Activity 和 Compose 组织页面，启动时自动装配内置插件，宿主只需覆写需要调整的配置。
-
-## 2.11.0（Unreleased / 开发中）
-
-2.11 尚未发布，最新公开版及默认依赖坐标仍是 2.10.0；新增 API 仅在当前源码工作树可用。沿用主库与可选 UI 两个制品，不新增发布模块、不升大版本；SDUI 顺延至 2.12，不在本次实现。
-
-- **A 线主库**：[运行观测面板](docs/dusk-2.11-runtime-observation.zh-CN.md)提供性能/告警、缓存、本地数据、后台/进程四区，只读刷新、会话遮罩；保留旧面板，Release 保留 ABI 且零激活，不依赖 dusk-ui。
-- **B 线界面库**：[整套皮肤](docs/ui/theme.md)、[玻璃策略](docs/ui/glass.md)、[结构化令牌与双格式导出](docs/ui/tokens.md)、[固定环境预览](docs/ui/preview.md)。默认中性、不自动开玻璃；旧入口与构造器保持。
-- [2.10 → 2.11 升级](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)、[操作与排障](docs/dusk-2.11-operations.zh-CN.md)、[验证与证据门禁](docs/ui/verification.md)：core 16/studio 36 项、studio 16 图与 release_gate schema 2 双平台证据。前序分包结果不能代替合流后集成或远端工作流验收；Tokens Studio 实际插件导入、真机 GPU 模糊等未验项在对应文档列出。
+DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。**[当前公开版本 2.11.0](https://github.com/asasa868/DuskMVX/releases/tag/2.11.0)** 于 2026-12-24 发布。框架以多 Activity 和 Compose 组织页面，启动时自动装配内置插件，宿主只需覆写需要调整的配置。
 
 ## 版本说明
+
+**2.11.0**（2026-12-24 发布，公开坐标 `com.github.asasa868:DuskMVX:2.11.0`）：A 线主库新增[运行观测面板](docs/dusk-2.11-runtime-observation.zh-CN.md)，提供性能/告警、缓存、本地数据、后台/进程四区，只读刷新、会话遮罩；保留旧面板，Release 保留 ABI 且零激活，不依赖 dusk-ui。B 线界面库新增[整套皮肤](docs/ui/theme.md)、[玻璃策略](docs/ui/glass.md)、[结构化令牌与双格式导出](docs/ui/tokens.md)与[固定环境预览](docs/ui/preview.md)；默认中性、不自动开玻璃，旧入口与构造器保持。升级见[2.10 → 2.11 升级](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)，操作与验证见[操作与排障](docs/dusk-2.11-operations.zh-CN.md)与[验证与证据门禁](docs/ui/verification.md)。
 
 **2.10.0**（2026-12-22 发布，公开坐标 `com.github.asasa868:DuskMVX:2.10.0`）：`dusk-ui` 标准组件改为 Compose Foundation 自绘的 Apple/HIG 风格，默认主题为中性系统色且无玻璃、无暮光品牌；新增 `DuskGlassTheme` 显式玻璃组件主题。阅读业务与 96 张暮光视觉基线迁到示例内部模块 `examples/wanandroid/ui-modules`，`dusk-ui` 不再发布 `com.lzq.dusk.ui.modules.*`。升级见[2.9 → 2.10 迁移指南](docs/dusk-2.10-upgrade-from-2.9.zh-CN.md)，接口与组件见[界面库文档](docs/ui/README.md)和[暮光阅读示范](docs/showcase/wanandroid/README.md)。
 
@@ -59,7 +53,7 @@ DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。
 | webview | `DuskSafeWebView`（Compose `AndroidView` 承载）；`DuskWebViewPolicy` 默认拒绝混合内容、SSL 错误一律取消、关闭本地文件访问；`DuskJsBridge`；渲染进程崩溃恢复与 `DuskCustomTabs` 兜底 |
 | testing | 纯 Kotlin 测试基座 `DuskTestHarness`，按用例隔离容器、依赖、网络、存储、WebView 与浮层事件源；`FakeKeyValueStore`、`FakeNetworkMonitor`、`FakePermissionRequester`、`FakeDuskClock`、`DuskEventRecorder` |
 
-使用 2.10.0 源码调试时，按 [dusk-ui 文档](docs/ui/README.md)、[暮光阅读示范](docs/showcase/wanandroid/README.md)、[验证与截图](docs/ui/verification.md)和[2.9 → 2.10 迁移指南](docs/dusk-2.10-upgrade-from-2.9.zh-CN.md)核对示例入口与宿主边界。每次升级都应核对对应版本的运行依赖和权限清单；当前版本清单见 [2.10 清单](docs/dusk-2.10-compliance.json)。
+使用 2.11.0 源码调试时，按 [dusk-ui 文档](docs/ui/README.md)、[暮光阅读示范](docs/showcase/wanandroid/README.md)、[验证与截图](docs/ui/verification.md)、[2.10 → 2.11 升级](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)与[2.11 操作与排障](docs/dusk-2.11-operations.zh-CN.md)核对示例入口与宿主边界。每次升级都应核对对应版本的运行依赖和权限清单；当前版本清单见 [2.11 清单](docs/dusk-2.11-compliance.json)。
 
 ## 接入
 
@@ -95,11 +89,11 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.github.asasa868:DuskMVX:2.10.0")
+    implementation("com.github.asasa868:DuskMVX:2.11.0")
 }
 ```
 
-仅需主库时改用 `com.github.asasa868.DuskMVX:dusk:2.10.0`。选择 `com.github.asasa868.DuskMVX:ui:2.10.0` 会自动引入同版主库。聚合入口提供 POM 和空 JAR，下载独立 AAR 时请使用模块坐标。
+仅需主库时改用 `com.github.asasa868.DuskMVX:dusk:2.11.0`。选择 `com.github.asasa868.DuskMVX:ui:2.11.0` 会自动引入同版主库。聚合入口提供 POM 和空 JAR，下载独立 AAR 时请使用模块坐标。
 
 ### Application
 
@@ -213,7 +207,7 @@ override fun content() {
 
 它同时是 2.0 配方的可执行来源：单层 `DuskApplication`、`DuskComposeActivity` 与自适应 Compose 布局、`DuskNetwork` 执行接口、Coil 3 复用宿主 `OkHttpClient`、`DuskSafeWebView` 阅读页与 JUnit 4/5 测试基座。
 
-示例默认从 JitPack 解析 `com.github.asasa868:DuskMVX:2.10.0`。联调仓库源码时，在下面的命令末尾加 `-PduskPublicCoordinate=`。
+示例默认从 JitPack 解析 `com.github.asasa868:DuskMVX:2.11.0`。联调仓库源码时，在下面的命令末尾加 `-PduskPublicCoordinate=`。
 
 ```bash
 bash gradlew -p examples/wanandroid \
@@ -223,7 +217,7 @@ bash gradlew -p examples/wanandroid \
 
 详见[暮光阅读 README](examples/wanandroid/README.md)。
 
-2.10.0 起，阅读业务与 96 张暮光视觉基线由 `examples/wanandroid/ui-modules` 内部模块承载，`dusk-ui` 不再发布 `com.lzq.dusk.ui.modules`。非阅读通用组件消费夹具位于 `scripts/fixtures/consumer-ui-core`，只经复合构建消费当前工作树的 `:dusk-ui` 与传递 `:dusk`，并锁定中性默认、显式玻璃与 RTL 大字号截图。
+2.10.0 起，阅读业务与 96 张暮光视觉基线由 `examples/wanandroid/ui-modules` 内部模块承载，`dusk-ui` 不再发布 `com.lzq.dusk.ui.modules`。非阅读通用组件消费夹具位于 `scripts/fixtures/consumer-ui-core`，只经复合构建消费当前工作树的 `:dusk-ui` 与传递 `:dusk`，并锁定中性默认、显式玻璃与 RTL 大字号截图。2.11.0 新增第二个非阅读消费夹具 `scripts/fixtures/consumer-ui-studio`，覆盖整套皮肤、双格式令牌 golden 与 16 张 Windows 视觉截图，不依赖阅读业务。
 
 ## 验证与发布门禁
 
@@ -266,13 +260,17 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
-| [dusk-ui 界面库文档](docs/ui/README.md) | 默认中性主题、Foundation 自绘组件、显式玻璃主题、组件索引与验证 |
+| [dusk-ui 界面库文档](docs/ui/README.md) | 默认中性主题、Foundation 自绘组件、整套皮肤、结构化令牌与双格式导出、固定预览、显式玻璃主题与验证 |
+| [2.10 → 2.11 升级指南](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md) | 整套皮肤、结构化令牌与导出、固定预览、运行观测面板、Release 零激活与 API/BCV 变化 |
+| [2.11 运行观测面板](docs/dusk-2.11-runtime-observation.zh-CN.md) | 性能/告警、缓存、本地数据、后台/进程四区、只读刷新、会话遮罩与启用层级 |
+| [2.11 操作与排障](docs/dusk-2.11-operations.zh-CN.md) | 令牌与 golden 校验、双平台消费证据、发布门禁与排障 |
 | [暮光阅读示范](docs/showcase/wanandroid/README.md) | 示例侧 `WanTheme`/`WanTwilightTheme`、显式玻璃、阅读业务内部模块与 96 张视觉基线 |
 | [2.9 → 2.10 迁移指南](docs/dusk-2.10-upgrade-from-2.9.zh-CN.md) | 阅读业务移除、默认组件改版、玻璃 opt-in、Widget 颜色与 API/BCV 变化 |
 | [2.9 玻璃材质与暮光阅读界面](docs/dusk-2.9-ui.zh-CN.md) | 共享材质、排版、交互动效与低版本降级 |
 | [2.8 窗口、输入与本地化](docs/dusk-2.8-adaptation.zh-CN.md) | 窗口断点、列表详情、折叠屏、输入方式、字号、本地化与 Android 17/18 复核边界 |
 | [2.8 媒体与系统体验](docs/dusk-2.8-media.zh-CN.md) | 图片加载与画廊、播放控件、扫码、通知、Glance 小组件与快捷方式 |
-| [2.10 依赖与隐私合规清单](docs/dusk-2.10-compliance.json) | 运行依赖、许可证、公告和宿主权限基线 |
+| [2.11 依赖与隐私合规清单](docs/dusk-2.11-compliance.json) | 运行依赖、许可证、公告和宿主权限基线 |
+| [2.10 依赖与隐私合规清单](docs/dusk-2.10-compliance.json) | 历史版本运行依赖、许可证、公告和宿主权限基线 |
 | [2.8 依赖与隐私合规清单](docs/dusk-2.8-compliance.json) | 历史版本运行依赖、许可证、公告和宿主权限基线 |
 | [2.7 → 2.8 升级指南](docs/dusk-2.8-upgrade-from-2.7.zh-CN.md) | 旧宿主坐标升级、系统适配与媒体接入边界 |
 | [2.7 业务模块接入与替换](docs/dusk-2.7-modules.zh-CN.md) | 账号、消息、收藏、历史、搜索与设置页面的接入和替换 |

@@ -1,6 +1,6 @@
 # 固定主题预览与工作台夹具
 
-**2.11.0（开发中，未发布）**。公开入口 `com.lzq.dusk.ui.preview.DuskThemePreview` 在有界画布内预览一个完整皮肤，不需要 DuskContainer，不调用 DuskUiTheme，不注册系统 ContentObserver，也不偷偷读取系统动态色。运行主题仍采用真实系统观察与严格策略，见[主题](theme.md)。
+**2.11.0**。公开入口 `com.lzq.dusk.ui.preview.DuskThemePreview` 在有界画布内预览一个完整皮肤，不需要 DuskContainer，不调用 DuskUiTheme，不注册系统 ContentObserver，也不偷偷读取系统动态色。运行主题仍采用真实系统观察与严格策略，见[主题](theme.md)。
 
 ## 冻结配置与输入
 
@@ -112,4 +112,4 @@ bash gradlew -p scripts/fixtures/consumer-ui-studio \
 
 严格要求 16 图精确集合、Roborazzi unchanged、每条日志 pixelDifferences=0/changed:false。逐图模式/环境/测试身份/基线摘要在 `build/reports/ui-studio-visual/*.json`；Roborazzi actual/diff 与 results 在 `build/test-results/roborazzi/`，原始候选路径应以对应快照报告为准。转发证据从 `build/wbuild/<snapshot>/scripts/fixtures/consumer-ui-studio/build/` 读取。Linux 仅跑非视觉 20 项，不能把 Windows 基线当 Linux 零差异基线。
 
-P3b 已记录 Windows studio 36 项、16 图及 core 16 项/8 图通过；P4b 本次仅核对文档与轻量 Python，不重跑 Gradle/截图。合流后全量验证由 P4c 承担，远端 CI/release 工作流未实际运行。完整门禁、产物与未验范围见[验证与截图](verification.md)。
+2.11.0 发布候选记录 Windows studio 36 项、16 图及 core 16 项/8 图通过（release_gate schema 2 双平台证据）。完整门禁、产物与未验范围见[验证与截图](verification.md)。

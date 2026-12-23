@@ -1,6 +1,6 @@
 # 设计令牌与双格式导出
 
-**2.11.0（开发中，未发布）**。Kotlin 结构模型是唯一手工维护来源；运行主题、组件、预览和导出共用解析链。入口分别位于 `com.lzq.dusk.ui.theme`、`com.lzq.dusk.ui.token`、`com.lzq.dusk.ui.theme.export`。运行策略见[主题](theme.md)，固定环境见[预览](preview.md)。
+**2.11.0**。Kotlin 结构模型是唯一手工维护来源；运行主题、组件、预览和导出共用解析链。入口分别位于 `com.lzq.dusk.ui.theme`、`com.lzq.dusk.ui.token`、`com.lzq.dusk.ui.theme.export`。运行策略见[主题](theme.md)，固定环境见[预览](preview.md)。
 
 ## 字段目录与单位
 

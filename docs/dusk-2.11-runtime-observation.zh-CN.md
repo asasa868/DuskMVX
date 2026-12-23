@@ -1,6 +1,6 @@
-# 2.11 运行观测（开发中）
+# 2.11 运行观测
 
-2.11.0 尚未发布，当前最新发布为 2.10.0。本页描述 A 线主库能力：运行面板位于 `:dusk`，不依赖 dusk-ui、暮光阅读或第二 UI 夹具，没有新增发布制品。B 线见[界面库](ui/README.md)，接入差异见[升级指南](dusk-2.11-upgrade-from-2.10.zh-CN.md)。
+2.11.0 已于 2026-12-24 发布。本页描述 A 线主库能力：运行面板位于 `:dusk`，不依赖 dusk-ui、暮光阅读或第二 UI 夹具，没有新增发布制品。B 线见[界面库](ui/README.md)，接入差异见[升级指南](dusk-2.11-upgrade-from-2.10.zh-CN.md)。
 
 ## 公开入口与启用层级
 
@@ -77,8 +77,8 @@ null 保留为未知，显示“—”或“未报告”，不换成 0。空表�
 
 ## 验证现状
 
-前序 P2 有 API26/34/37 上目录各 10 项、Debug/Release 宿主各 1 项，共 36 项证据；主库 Debug 789 项（跳过 7）、Release 684 项（跳过 7）零失败，跳过为 Windows 上 POSIX FileProvider 路径用例。这是前序快照，合流后完整验证仍交 P4c。
+前序 P2 有 API26/34/37 上目录各 10 项、Debug/Release 宿主各 1 项，共 36 项证据；主库 Debug 789 项（跳过 7）、Release 684 项（跳过 7）零失败，跳过为 Windows 上 POSIX FileProvider 路径用例。上述库测试与独立宿主检查已随 2.11.0 发布候选复核。
 
-未穷尽换链接/重命名竞态，未模拟 /proc/self/fd 不可用、close 抛错或真实 4096 条压力；快速停用重装、暂停后撤销同意、切区取消交错缺独立设备回归。空/错误区和性能图缺独立设备截图；长时功耗、帧开销、真机 GPU、完整启动基准未验。CI/release 实际运行待验证，见[门禁](ui/verification.md)。
+未穷尽换链接/重命名竞态，未模拟 /proc/self/fd 不可用、close 抛错或真实 4096 条压力；快速停用重装、暂停后撤销同意、切区取消交错缺独立设备回归。空/错误区和性能图缺独立设备截图；长时功耗、帧开销、真机 GPU 未验；示例启动基准已随发布候选通过。见[门禁](ui/verification.md)。
 
 源码：[Debug 面板](../dusk/src/debug/kotlin/com/lzq/dusk/debug/panel/DuskRuntimePanel.kt)、[来源与快照](../dusk/src/debug/kotlin/com/lzq/dusk/debug/observe/)、[主门面](../dusk/src/main/kotlin/com/lzq/dusk/debug/DuskDebug.kt)、[本地数据](../dusk/src/debug/kotlin/com/lzq/dusk/storage/plugin/RuntimeLocalData.kt)、[Release 空入口](../dusk/src/release/kotlin/com/lzq/dusk/debug/panel/DuskRuntimePanel.kt)。

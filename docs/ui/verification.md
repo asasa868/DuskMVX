@@ -1,6 +1,6 @@
 # 验证与截图
 
-本页保留 2.10 基础流程并补充 2.11 开发中的新增门禁。当前最新发布仍是 2.10.0，2.11 未发布。所有 Gradle/Kotlin/Lint/截图操作都必须经仓库根 `gradlew` 或 `scripts/wbuild.py` 转发 Windows 构建机，不在 Mac 本机启动高消耗 Gradle 构建；Windows 直接命令写入 `~/.wbuild/session.log`，转发快照和报告保存在 `build/wbuild/`。
+本页保留 2.10 基础流程并补充 2.11 的新增门禁。2.11.0 已发布（2026-12-24）。所有 Gradle/Kotlin/Lint/截图操作都必须经仓库根 `gradlew` 或 `scripts/wbuild.py` 转发 Windows 构建机，不在 Mac 本机启动高消耗 Gradle 构建；Windows 直接命令写入 `~/.wbuild/session.log`，转发快照和报告保存在 `build/wbuild/`。
 
 ## 库侧门禁
 
@@ -106,7 +106,7 @@ python3 scripts/check_translations.py
 
 ## 2.11 设计令牌、ABI 与边界
 
-以下命令须在当前候选执行；本次文档任务没有运行 Gradle：
+以下命令须在当前候选执行：
 
 ```bash
 bash gradlew :dusk-ui:exportDesignTokens :dusk-ui:checkDesignTokens \
@@ -115,7 +115,7 @@ bash gradlew :dusk-ui:exportDesignTokens :dusk-ui:checkDesignTokens \
   :dusk:verifyPackageBoundaries :dusk:duskApiCheck --no-daemon --stacktrace
 ```
 
-前序 P3a 的 dusk-ui 单测为 154 项零失败/错误/跳过，export/check 各另运行 2 项任务测试，双模块 ABI 与包边界通过；这是前序快照，合流后需重验，不与夹具数重复相加作发布总数。主库还须 testReleaseUnitTest 验证零激活。
+2.11.0 发布候选 [51383614172](https://github.com/asasa868/DuskMVX/actions/runs/51383614172) 中 dusk-ui 单测 154 项零失败/错误/跳过，主库 Debug 789、Release 684 项零失败/错误（7 项跳过为 Windows 上 POSIX FileProvider 路径用例），export/check、Lint、双模块 ABI 与包边界均通过；清单总数 1910 项，不与夹具数重复相加。
 
 export 调编译后的 DuskThemeExport；四个 Neutral profile × 两格式为 8 JSON 加 manifest 共 9 文件。check 只读核验集合/schema/coverage/规范字节/运行重建/golden，不覆写 golden；单独 check 不先生成来修复损坏输出。两次独立导出须逐字节一致，见[令牌](tokens.md)。
 
@@ -206,6 +206,6 @@ reports/runtime-observe/ 包含 Debug/Release APK、两变体依赖及测试，�
 
 ## 当前未验项
 
-P4b 只做文档/Python 校验，未运行 Gradle/Kotlin/Robolectric/ABI/打包/模拟器。前序 P3b 的 Windows core 16/studio 36 项、8+16 图通过，P3a 库/令牌通过，不能代替 P4c 合流后全量验证。
+2.11.0 已随发布候选 51383614172 与受控发布工作流完成合流后的库测试、Lint、ABI、包边界、双平台 UI 证据、示例设备回归与启动基准验证。
 
-Tokens Studio 插件实际导入/版本、真机 GPU 实时模糊、长时功耗/帧开销未验。观测目录竞态、API26–29 复制 fd 无 CLOEXEC、取消交错/异常专项见[运行观测](../dusk-2.11-runtime-observation.zh-CN.md)。远端 CI/release 尚未实际运行；runner SDK/权限/缓存、artifact 传递、真实依赖报告/日志格式待实际确认。不放宽断言、名单、像素阈值或摘要校验。
+Tokens Studio 插件实际导入/版本、真机 GPU 实时模糊、长时功耗/帧开销未验。观测目录竞态、API26–29 复制 fd 无 CLOEXEC、取消交错/异常专项见[运行观测](../dusk-2.11-runtime-observation.zh-CN.md)。不放宽断言、名单、像素阈值或摘要校验。

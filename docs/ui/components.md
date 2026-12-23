@@ -2,9 +2,9 @@
 
 `dusk-ui` 的公开组件按职责分布在 `com.lzq.dusk.ui.component`、`com.lzq.dusk.ui.form`、`com.lzq.dusk.ui.page`、`com.lzq.dusk.ui.icon`、`com.lzq.dusk.ui.widget`。所有组件由宿主提供状态、文案和回调，通过 `Modifier` 接入宿主布局，不内置阅读业务或业务数据模型。
 
-## 2.11 开发中的主题接线
+## 2.11 主题接线
 
-当前最新发布是 2.10.0；以下新增能力来自 2.11 工作树，未发布。旧组件函数、回调、状态和旧 data class 构造器保持；本次新增公开面集中在主题/令牌/导出/预览，没有新增业务组件或第三个制品。
+以下新增能力属于已发布的 2.11.0。旧组件函数、回调、状态和旧 data class 构造器保持；本次新增公开面集中在主题/令牌/导出/预览，没有新增业务组件或第三个制品。
 
 - DuskSkin(id, light, dark, tokens) 可同时替换颜色、排版、5 个均匀圆角、8 个间距、6 个语义尺寸、动效与玻璃材质。按钮、卡片、内容行、输入、反馈、导航、选择器、媒体和页面模板中已接线的主题用途读取当前 duskThemeTokens()；私有几何/装饰细节不因此成为可定制 API。
 - 新 DuskSkinTheme/DuskUiSkinTheme 负责皮肤作用域；DuskSkins.Neutral 与旧默认一致，DuskSkins.brand 复用品牌配色生成器。旧 DuskTheme/DuskUiTheme 继承最近显式皮肤令牌并按自身模式选亮暗；DuskBrandTheme 覆盖颜色且继承令牌，保留不消费动态色的行为。退出内层恢复外层，兄弟作用域隔离。

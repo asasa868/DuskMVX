@@ -2,7 +2,7 @@
 
 `dusk-ui` 的玻璃能力分为两层：`DuskGlassTheme` 控制标准组件是否采用玻璃外观，`DuskGlassPolicy`、`DuskGlassBackdrop` 与绘制修饰符控制静态材质和实时背景采样。2.10.0 默认不开启任何玻璃组件外观。
 
-2.11.0（开发中，未发布）将材质及绘制参数纳入 `DuskSkin.tokens.glass`；默认值、旧 API 与 opt-in 语义保留。完整字段见[令牌目录](tokens.md)，优先级见[整套皮肤](theme.md#组合解析顺序)。
+2.11.0 将材质及绘制参数纳入 `DuskSkin.tokens.glass`；默认值、旧 API 与 opt-in 语义保留。完整字段见[令牌目录](tokens.md)，优先级见[整套皮肤](theme.md#组合解析顺序)。
 
 ## `DuskGlassTheme` 显式 opt-in
 
@@ -211,7 +211,7 @@ fun ManualGlassButton(onClick: () -> Unit) {
 - 仓库没有 `dusk-ui-skin`，也没有第二套 UI 发布坐标；边界检查脚本会拒绝新增该类配置。
 - 2.10.0 已发布，公开坐标与源码联调口径见[验证与截图](verification.md)；2.9 的暮光玻璃外观不是 2.10 默认行为，恢复方式见[迁移指南](../dusk-2.10-upgrade-from-2.9.zh-CN.md)。
 
-## 2.11 皮肤参数与固定边界（开发中）
+## 2.11 皮肤参数与固定边界
 
 `DuskGlassTokens.clear/frosted/tinted/thick` 分别含 `base`（`SURFACE` 或 `PRIMARY`）、`lightAlpha`、`darkAlpha` 与 `elevation: Dp`。其余配置含 rim/shade/highlight 的七个 alpha、`blurRadius`、`edgeWidth` 与 `pressScale`；参数默认值与[字段目录](tokens.md#玻璃与策略)一致。每种材质解析输出 `fill/content/rim/shade/elevation`，快照的 `glass.resolved` 与运行组件使用同一解析函数。高光叠加计算和实际 renderer 读取相同的 `highlightWhiteAlpha` / `highlightBlackAlpha`；定制模糊半径或按压比例会进入绘制参数。
 

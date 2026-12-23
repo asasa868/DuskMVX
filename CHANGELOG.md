@@ -1,16 +1,19 @@
 # Changelog
 
-当前公开版本为 [2.10.0](https://github.com/asasa868/DuskMVX/releases/tag/2.10.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+当前公开版本为 [2.11.0](https://github.com/asasa868/DuskMVX/releases/tag/2.11.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
 
-## Unreleased — 2.11.0（开发中）
+## 2.11.0 — 2026-12-24
 
-未发布，版本声明与默认坐标仍为 2.10.0。仅兼容新增，沿用 :dusk/:dusk-ui，不新增发布制品、不升大版本；SDUI 顺延 2.12。升级见[2.10 → 2.11](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)。
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.0) 于 2026-12-23T18:39:37Z（北京时间 2026-12-24 02:39）完成，非草稿、非预发布。标签 `2.11.0` 指向 `64b60f4269cdf687505cdf4807ce9eb31a0ef1d8`。[受控发布工作流 51383614172](https://github.com/asasa868/DuskMVX/actions/runs/51383614172) 的 candidate 与 release 作业均成功，包含 1910 项测试（主库 1473、dusk-ui 154、buildSrc 14、候选消费者 16、Android 17 示例设备回归 120、UI 夹具 52、运行观测宿主 81）与 2 项启动基准（预算 3400 / 3200ms，实测中位 2308.72 / 2166.36ms）；release 环境经人工审批后完成标签、JitPack 校验与发布，归档 8 个附件。
+
+仅兼容新增，沿用 :dusk/:dusk-ui，不新增发布制品、不升大版本；SDUI 顺延 2.12。升级见[2.10 → 2.11](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)。
 
 - 主库：新增 DuskRuntimePanel(modifier) 与 DuskDebug.registerRoomPreviewOrder(database, table, column)。四分区只读观测，复用既有采集与已创建实例；状态区分未提供/未初始化/错误/部分可用，默认全值遮罩且显隐仅会话内存。Release 保留公开 ABI、DEBUG_TOOLS=false 零激活，旧 DuskDebugPanel 保留。见[运行观测](docs/dusk-2.11-runtime-observation.zh-CN.md)。
 - 界面库：新增 DuskSkin/DuskSkins、DuskTokenSet 及结构令牌、DuskSkinTheme/DuskUiSkinTheme、duskThemeTokens/duskThemeGlassColors；接线现有组件/模板的主题用途，旧公开常量仍代表默认值，旧主题与构造器保留。高对比/减少动效/48dp 下限及玻璃 opt-in/降级保持。见[主题](docs/ui/theme.md)。
 - 设计与预览：DuskThemeExport.snapshot/toJson/toTokensStudioJson、只读 DuskThemeSnapshot、DuskThemePreviewConfig/DuskThemePreview；自有 schema v1 与 Tokens Studio legacy、确定性导出/check/golden。预览无容器/系统观察者、强制静态玻璃，内部画廊不公开。见[令牌](docs/ui/tokens.md)与[预览](docs/ui/preview.md)。
 - 消费与门禁：第二个非阅读 consumer-ui-studio，完整皮肤/独立两格式 golden、36 项测试/16 张 Windows 图；core 扩展至 16 项并保留原 8 图。依赖正反例、ui_fixture_evidence、release_gate schema 2、CI/release Linux+Windows 证据及独立主库 Debug/Release 宿主接入，原归档消费/R8 门禁保留。见[验证](docs/ui/verification.md)与[操作](docs/dusk-2.11-operations.zh-CN.md)。
-- 验证边界：前序分包验证不等于合流后全量通过；远端 CI/release 未实际运行，Tokens Studio 实际插件导入、真机 GPU 实时模糊、长时功耗/开销未验，API26–29 复制 fd 无 CLOEXEC，部分目录竞态/取消/异常专项未穷尽。详细限制随对应文档保留，不构成发布通过声明。
+- 发布与消费：聚合坐标为 `com.github.asasa868:DuskMVX:2.11.0`；按需使用模块坐标 `com.github.asasa868.DuskMVX:dusk:2.11.0` 与 `com.github.asasa868.DuskMVX:ui:2.11.0`，版本统一为 `2.11.0`。两库的公开 AAR 和源码包均与 Release 附件逐字节一致，主库与 UI 的 AAR 摘要与发布候选清单一致；公开消费复验通过了 2.4、2.6、2.7 旧宿主，摘要见[渠道记录](docs/release.md#2110--2026-12-24)。
+- 验证边界：发布候选与受控发布工作流已实际运行并通过，合流后的库测试、Lint、ABI、包边界、双平台 UI 证据、示例设备回归与启动基准均以同一发布提交完成；Tokens Studio 实际插件导入、真机 GPU 实时模糊、长时功耗/开销未验，API26–29 复制 fd 无 CLOEXEC，部分目录竞态/取消/异常专项未穷尽。详细限制随对应文档保留。
 
 ## 2.10.0 — 2026-12-22
 
