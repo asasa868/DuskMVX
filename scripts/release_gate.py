@@ -11,7 +11,12 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-REQUIRED_CHECKS = {"build", "tests", "lint", "candidate", "consumer"}
+try:
+    import ui_fixture_evidence as ui_evidence
+except ModuleNotFoundError:
+    from scripts import ui_fixture_evidence as ui_evidence
+
+REQUIRED_CHECKS = {"build", "tests", "lint", "candidate", "consumer", "ui-linux", "ui-windows", "runtime"}
 REQUIRED_TEST_MODULES = ("dusk", "dusk-device", "dusk-ui")
 COMMIT_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 VERSION_PATTERN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z][0-9A-Za-z.-]*)?$")
@@ -106,11 +111,13 @@ def record_candidate(root, output, commit, checks, version):
     check_commit(commit)
     if set(checks) != REQUIRED_CHECKS or any(value != "passed" for value in checks.values()):
         raise GateError("构建、测试、静态检查、产物和消费者检查必须全部通过")
-    manifest = {"schema": 1, "commit": commit, "version": validate_version(version),
+    manifest = {"schema": 2, "commit": commit, "version": validate_version(version),
                 "checks": dict(checks),
                 "tests": count_tests(root), "consumerTests": count_consumer_tests(root),
                 "moduleTests": count_module_tests(root),
                 "consumer": consumer_evidence(root, version),
+                "uiConsumers": ui_consumer_evidence(root, commit),
+                "runtime": runtime_evidence(root, commit),
                 "sha256": file_hashes(root, output)}
     Path(output).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return manifest
@@ -122,7 +129,7 @@ def verify_candidate(root, manifest_path, commit, version):
         manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise GateError("候选清单不可读取") from error
-    if not isinstance(manifest, dict) or manifest.get("schema") != 1 or manifest.get("commit") != commit:
+    if not isinstance(manifest, dict) or manifest.get("schema") != 2 or manifest.get("commit") != commit:
         raise GateError("候选提交与标签提交不一致")
     if manifest.get("version") != version:
         raise GateError("候选清单版本与本次发布版本不一致")
@@ -139,7 +146,30 @@ def verify_candidate(root, manifest_path, commit, version):
         raise GateError("必要模块报告与候选清单不一致")
     if manifest.get("consumer") != consumer_evidence(root, version):
         raise GateError("消费者单坐标或裁剪证据与候选清单不一致")
+    if manifest.get("uiConsumers") != ui_consumer_evidence(root, commit):
+        raise GateError("界面消费证据与候选清单不一致")
+    if manifest.get("runtime") != runtime_evidence(root, commit):
+        raise GateError("运行观测证据与候选清单不一致")
     return manifest
+
+
+def ui_consumer_evidence(root, commit):
+    """两夹具在两平台均为候选必需证据，不能被归档消费者报告替代。"""
+    try:
+        return {fixture: {platform: ui_evidence.validate(
+            Path(root) / "reports" / ("consumer-ui-" + fixture) / platform,
+            fixture, platform, commit) for platform in ("linux", "windows")}
+            for fixture in ("core", "studio")}
+    except (OSError, ValueError, TypeError, KeyError, ET.ParseError) as error:
+        raise GateError("界面消费证据不完整或无效：" + str(error)) from error
+
+
+def runtime_evidence(root, commit):
+    """绑定独立主库宿主、调试观测与发布零激活回归。"""
+    try:
+        return ui_evidence.validate_runtime(Path(root) / "reports/runtime-observe", commit)
+    except (OSError, ValueError, TypeError, KeyError, ET.ParseError) as error:
+        raise GateError("运行观测证据不完整或无效：" + str(error)) from error
 
 
 def count_consumer_tests(root):

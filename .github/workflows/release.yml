@@ -15,7 +15,7 @@ env:
   CANDIDATE_SENTINEL: 'SENTINEL_DUSKMVX_CI_54C29F'
 
 jobs:
-  candidate:
+  candidate-linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -46,6 +46,46 @@ jobs:
             :dusk:verifyPackageBoundaries :dusk:duskApiCheck \
             :dusk-ui:testDebugUnitTest :dusk-ui:lintDebug :dusk-ui:assembleRelease \
             :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck :buildSrc:test --stacktrace
+      - name: 验证 core linux 消费证据
+        run: |
+          set -euo pipefail
+          bash gradlew -p scripts/fixtures/consumer-ui-core assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+            --tests '*UiCoreContractTest' --tests '*UiCoreInteractionTest' --tests '*UiCoreScopeAccessibilityTest' --no-daemon --stacktrace
+          python3 scripts/ui_fixture_evidence.py --fixture core --platform linux --commit "$GITHUB_SHA" \
+            --module scripts/fixtures/consumer-ui-core --output candidate-evidence/reports/consumer-ui-core/linux
+      - name: 验证 studio linux 消费证据
+        run: |
+          set -euo pipefail
+          bash gradlew -p scripts/fixtures/consumer-ui-studio assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+            --tests '*UiStudioThemeContractTest' --tests '*UiStudioPreviewTest' --tests '*UiStudioInteractionTest' --tests '*UiStudioTokenExportTest' --no-daemon --stacktrace
+          python3 scripts/ui_fixture_evidence.py --fixture studio --platform linux --commit "$GITHUB_SHA" \
+            --module scripts/fixtures/consumer-ui-studio --output candidate-evidence/reports/consumer-ui-studio/linux
+      - name: 验证独立主库运行观测宿主与发布零激活
+        run: |
+          set -euo pipefail
+          bash gradlew :dusk:testReleaseUnitTest :dusk:duskApiCheck --no-daemon --stacktrace
+          bash gradlew -p scripts/fixtures/consumer-runtime-observe assembleDebug assembleRelease --no-daemon --stacktrace
+          mkdir -p scripts/fixtures/consumer-runtime-observe/build/reports
+          for variant in debug release; do
+            bash gradlew -p scripts/fixtures/consumer-runtime-observe dependencies --configuration "${variant}RuntimeClasspath" --no-daemon --console=plain > "scripts/fixtures/consumer-runtime-observe/build/reports/${variant}-dependencies.txt"
+          done
+          python3 scripts/ui_fixture_evidence.py --runtime --commit "$GITHUB_SHA" \
+            --module scripts/fixtures/consumer-runtime-observe --output candidate-evidence/reports/runtime-observe
+      - name: 保存 Linux 原始消费与观测报告
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-consumers-linux-diagnostics-${{ github.sha }}
+          path: |
+            candidate-evidence/reports/
+            scripts/fixtures/consumer-ui-core/build/reports/
+            scripts/fixtures/consumer-ui-core/build/test-results/
+            scripts/fixtures/consumer-ui-studio/build/reports/
+            scripts/fixtures/consumer-ui-studio/build/test-results/
+            scripts/fixtures/consumer-ui-studio/build/outputs/ui-studio-tokens/
+            scripts/fixtures/consumer-runtime-observe/build/reports/
+            dusk/build/test-results/testReleaseUnitTest/
+          if-no-files-found: error
       - name: 复核发布依赖、许可证、公告及权限清单
         run: |
           bash gradlew -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs --no-daemon --stacktrace
@@ -109,7 +149,7 @@ jobs:
           cp scripts/fixtures/consumer-2.5/build/outputs/mapping/release/mapping.txt candidate-evidence/reports/consumer/r8-mapping.txt
           cp scripts/fixtures/consumer-2.5/build/outputs/mapping/release/usage.txt candidate-evidence/reports/consumer/r8-usage.txt
           cp scripts/fixtures/consumer-2.5/proguard-rules.pro candidate-evidence/reports/consumer/proguard-rules.pro
-      - name: 绑定候选提交与产物
+      - name: 整理 Linux 候选产物
         run: |
           set -euo pipefail
           version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
@@ -130,7 +170,93 @@ jobs:
           cp dusk/build/reports/candidate-validation.txt candidate-evidence/reports/dusk/
           cp -R dusk-ui/build/reports/lint-results-debug.* candidate-evidence/reports/dusk-ui/
           cp dusk-ui/build/reports/candidate-validation.txt candidate-evidence/reports/dusk-ui/
-          python3 scripts/release_gate.py record --root candidate-evidence --manifest candidate-evidence/manifest.json --commit "$GITHUB_SHA" --version "$version" --check build=passed --check tests=passed --check lint=passed --check candidate=passed --check consumer=passed
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate-linux-${{ github.sha }}
+          path: candidate-evidence/
+          if-no-files-found: error
+          retention-days: 30
+
+  ui-consumers-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '12266719'
+          packages: platform-tools
+      - name: 安装项目固定 Android 工具
+        shell: cmd
+        run: sdkmanager.bat "platforms;android-37.2" "build-tools;37.0.0"
+      - name: 验证 core windows 消费证据
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          set -euo pipefail
+          bash gradlew -p scripts/fixtures/consumer-ui-core assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+            --tests '*UiCoreVisualTest' --no-daemon --stacktrace
+          python scripts/ui_fixture_evidence.py --fixture core --platform windows --commit "$GITHUB_SHA" \
+            --module scripts/fixtures/consumer-ui-core --output candidate-evidence/reports/consumer-ui-core/windows
+      - name: 验证 studio windows 消费证据
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          set -euo pipefail
+          bash gradlew -p scripts/fixtures/consumer-ui-studio assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+            --tests '*UiStudioVisualTest' --no-daemon --stacktrace
+          python scripts/ui_fixture_evidence.py --fixture studio --platform windows --commit "$GITHUB_SHA" \
+            --module scripts/fixtures/consumer-ui-studio --output candidate-evidence/reports/consumer-ui-studio/windows
+      - name: 上传同提交 Windows 消费证据
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-consumers-windows-${{ github.sha }}
+          path: candidate-evidence/
+          if-no-files-found: error
+          retention-days: 30
+      - name: 保存 Windows 原始视觉报告与差异
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-consumers-windows-diagnostics-${{ github.sha }}
+          path: |
+            scripts/fixtures/consumer-ui-core/build/test-results/
+            scripts/fixtures/consumer-ui-core/build/reports/
+            scripts/fixtures/consumer-ui-core/src/test/screenshots/*_compare.png
+            scripts/fixtures/consumer-ui-core/src/test/screenshots/*_actual.png
+            scripts/fixtures/consumer-ui-studio/build/test-results/
+            scripts/fixtures/consumer-ui-studio/build/reports/
+            scripts/fixtures/consumer-ui-studio/src/test/screenshots/*_compare.png
+            scripts/fixtures/consumer-ui-studio/src/test/screenshots/*_actual.png
+          if-no-files-found: error
+
+  candidate:
+    needs: [candidate-linux, ui-consumers-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: candidate-linux-${{ github.sha }}
+          path: candidate-evidence
+      - uses: actions/download-artifact@v8
+        with:
+          name: ui-consumers-windows-${{ github.sha }}
+          path: candidate-evidence
+      - name: 绑定同次运行两平台候选证据
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          version="$(sed -n 's/^PUBLISH_VERSION=//p' gradle.properties)"
+          python3 scripts/release_gate.py record --root candidate-evidence --manifest candidate-evidence/manifest.json --commit "$GITHUB_SHA" --version "$version" --check build=passed --check tests=passed --check lint=passed --check candidate=passed --check consumer=passed --check ui-linux=passed --check ui-windows=passed --check runtime=passed
       - uses: actions/upload-artifact@v7
         with:
           name: release-candidate-${{ github.sha }}

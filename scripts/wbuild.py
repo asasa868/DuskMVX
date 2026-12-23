@@ -39,6 +39,8 @@ REPORT_PREFIXES = (
     'scripts/fixtures/consumer-2.6/build/',
     'scripts/fixtures/consumer-2.7/build/',
     'scripts/fixtures/consumer-ui-core/build/',
+    'scripts/fixtures/consumer-ui-studio/build/',
+    'scripts/fixtures/consumer-runtime-observe/build/',
 )
 # 模块 → 接口基线文件名；只有显式 duskApiUpdate 且远端校验一致时才回填本地。
 API_BASELINES = {'dusk': 'dusk.api', 'dusk-ui': 'dusk-ui.api'}

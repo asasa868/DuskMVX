@@ -362,8 +362,36 @@ class ForwardingTest(unittest.TestCase):
                 self.assertEqual(0, self.invoke(["help"]))
                 self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
 
+    def test_consumer_ui_studio_report_paths_are_returned(self):
+        for suffix in ("reports/consumer-ui-studio-dependencies.txt",
+                       "test-results/testDebugUnitTest/TEST-fixture.xml",
+                       "outputs/ui-studio-screenshots/preview-custom-light.png",
+                       "outputs/ui-studio-tokens/skin-generic.json"):
+            path = "scripts/fixtures/consumer-ui-studio/build/" + suffix
+            with self.subTest(path=path):
+                self.archive_member = path
+                self.assertEqual(0, self.invoke(["help"]))
+                self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
+
     def test_ui_sources_outside_report_allowlist_are_rejected(self):
         self.archive_member = "dusk-ui/src/main/kotlin/com/lzq/dusk/ui/DuskUi.kt"
+        with self.assertRaises(ValueError):
+            self.invoke(["help"])
+        self.assertFalse(list((self.root / "build/wbuild").glob("*/reports.tgz")))
+
+    def test_runtime_observe_host_reports_and_apks_are_returned(self):
+        for path in ("scripts/fixtures/consumer-runtime-observe/build/reports/androidTests/connected/index.html",
+                     "scripts/fixtures/consumer-runtime-observe/build/test-results/testDebugUnitTest/TEST-fixture.xml",
+                     "scripts/fixtures/consumer-runtime-observe/build/outputs/apk/debug/consumer-runtime-observe-debug.apk",
+                     "scripts/fixtures/consumer-runtime-observe/build/outputs/apk/release/consumer-runtime-observe-release.apk",
+                     "dusk/build/outputs/runtime-host/release/consumer-runtime-observe-release.apk"):
+            with self.subTest(path=path):
+                self.archive_member = path
+                self.assertEqual(0, self.invoke(["help"]))
+                self.assertTrue(list((self.root / "build/wbuild").glob("*/" + path)))
+
+    def test_runtime_observe_sources_are_outside_report_allowlist(self):
+        self.archive_member = "scripts/fixtures/consumer-runtime-observe/src/main/AndroidManifest.xml"
         with self.assertRaises(ValueError):
             self.invoke(["help"])
         self.assertFalse(list((self.root / "build/wbuild").glob("*/reports.tgz")))

@@ -3,9 +3,11 @@
 import hashlib
 import importlib.util
 import json
+import re
 import shutil
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import URLError
@@ -63,6 +65,78 @@ class ReleaseGateTest(unittest.TestCase):
             "com.lzq.dusk.testing.harness.DuskTestHarness\ncom.lzq.dusk.testing.fakes.FakeKeyValueStore\n",
             encoding="utf-8")
         (consumer / "proguard-rules.pro").write_text("# 消费者不新增规则\n", encoding="utf-8")
+        self.write_ui_evidence()
+
+    def write_ui_evidence(self):
+        """构造离线夹具证据，保持门禁测试覆盖完整候选结构。"""
+        for fixture in ("core", "studio"):
+            source = Path(__file__).parents[1] / "fixtures" / ("consumer-ui-" + fixture)
+            for platform in ("linux", "windows"):
+                root = self.root / "reports" / ("consumer-ui-" + fixture) / platform
+                (root / "test-results").mkdir(parents=True)
+                expected = gate.ui_evidence.expected_suites(fixture, platform)
+                for name, cases in expected.items():
+                    suite = ET.Element("testsuite", name=name, tests=str(len(cases)), failures="0", errors="0", skipped="0")
+                    for case in cases:
+                        ET.SubElement(suite, "testcase", classname=name, name=case)
+                    if platform == "windows":
+                        ET.SubElement(suite, "system-out").text = "\n".join(
+                            "Roborazzi: " + image + ".png The differ result :ComparisonResult(pixelDifferences=0, pixelCount=296400) changed:false"
+                            for image in gate.ui_evidence.IMAGES[fixture].values())
+                    ET.ElementTree(suite).write(root / "test-results" / ("TEST-" + name + ".xml"), encoding="utf-8")
+                dep = "mode=local-composite\nincludedBuild=/workspace\n"
+                for config in ("debugCompileClasspath", "debugRuntimeClasspath"):
+                    dep += (f"configuration={config}\nrequestedDirectDusk=[io.github.asasa868:Dusk-ui]\n"
+                            "projects=[:, :dusk, :dusk-ui]\npublishedDusk=[]\n"
+                            "uiIdentity=:Dusk|:dusk-ui\nduskIdentity=:Dusk|:dusk\n"
+                            "resolvedEdges=[:Dusk|:dusk-ui->:Dusk|:dusk]\n")
+                (root / "dependencies.txt").write_text(dep, encoding="utf-8")
+                (root / "dependency-contract-negatives.txt").write_text(
+                    "positive=passed\ndirect-dusk=rejected\npublished-ui=rejected\nexample-project=rejected\n"
+                    "one-classpath-only=rejected\nmissing-ui-edge=rejected\nwrong-build=rejected\n", encoding="utf-8")
+                if platform == "windows":
+                    (root / "baselines").mkdir()
+                    names = set(gate.ui_evidence.IMAGES[fixture].values())
+                    for name in names:
+                        shutil.copy2(source / "src/test/screenshots" / (name + ".png"), root / "baselines" / (name + ".png"))
+                    results = root / "test-results" / "roborazzi" / "results"; results.mkdir(parents=True)
+                    for index, name in enumerate(names):
+                        (results / (str(index) + ".json")).write_text(json.dumps({"golden_file_path": name + ".png", "type": "unchanged"}), encoding="utf-8")
+                    if fixture == "studio":
+                        (root / "visual").mkdir()
+                        for method, image in gate.ui_evidence.IMAGES[fixture].items():
+                            (root / "visual" / (image + ".json")).write_text(json.dumps({
+                                "name": image, "test": "UiStudioVisualTest." + method, "mode": "verify", "platform": "Windows",
+                                "api": 34, "locale": "en-US", "timezone": "UTC", "width": 390, "height": 760,
+                                "result": "passed", "baselineSha256": hashlib.sha256((source / "src/test/screenshots" / (image + ".png")).read_bytes()).hexdigest()}), encoding="utf-8")
+                else:
+                    if fixture == "studio":
+                        (root / "tokens").mkdir()
+                        for name in ("skin-generic.json", "skin-tokens-studio.json"):
+                            shutil.copy2(source / "src/test/resources" / name, root / "tokens" / name)
+                        token_root = root / "tokens"
+                        report = {"schemaVersion": 1, "skinId": "studio-compact", "mode": "light", "independentGolden": True,
+                                  "genericFormat": "dusk.design-tokens-v1", "nativeFormat": "tokens-studio-legacy",
+                                  "genericPaths": sorted(gate.ui_evidence.read_json(token_root / "skin-generic.json")["tokens"]),
+                                  "nativePaths": sorted(gate.ui_evidence.native_paths(gate.ui_evidence.read_json(token_root / "skin-tokens-studio.json"))),
+                                  "genericSha256": gate.ui_evidence.digest(token_root / "skin-generic.json"), "nativeSha256": gate.ui_evidence.digest(token_root / "skin-tokens-studio.json"), "result": "passed"}
+                        (root / "token-export.json").write_text(json.dumps(report), encoding="utf-8")
+                evidence = gate.ui_evidence.summarize(root, fixture, platform, COMMIT)
+                (root / "evidence.json").write_text(json.dumps(evidence), encoding="utf-8")
+        runtime = self.root / "reports" / "runtime-observe"
+        for variant, suites in gate.ui_evidence.RUNTIME_SUITES.items():
+            result = runtime / "test-results" / variant; result.mkdir(parents=True)
+            for name, cases in suites.items():
+                suite = ET.Element("testsuite", name=name, tests=str(len(cases)), failures="0", errors="0", skipped="0")
+                for case in cases: ET.SubElement(suite, "testcase", classname=name, name=case)
+                ET.ElementTree(suite).write(result / ("TEST-" + name + ".xml"), encoding="utf-8")
+            (runtime / (variant + "-dependencies.txt")).write_text(f"{variant}RuntimeClasspath io.github.asasa868:Dusk -> project :dusk\n", encoding="utf-8")
+            apk = runtime / "apk" / variant; apk.mkdir(parents=True)
+            import zipfile
+            with zipfile.ZipFile(apk / (variant + ".apk"), "w") as archive:
+                archive.writestr("AndroidManifest.xml", b"manifest"); archive.writestr("classes.dex", b"dex")
+        evidence = gate.ui_evidence.summarize_runtime(runtime, COMMIT)
+        (runtime / "evidence.json").write_text(json.dumps(evidence), encoding="utf-8")
 
     def write_consumer_report(self, consumer):
         (consumer / "consumer-dependencies.txt").write_text(
@@ -131,14 +205,190 @@ class ReleaseGateTest(unittest.TestCase):
         actual = gate.verify_candidate(self.root, self.manifest, COMMIT, VERSION)
 
         self.assertEqual(expected, actual)
-        self.assertEqual(9 + len(gate.REQUIRED_TEST_MODULES), len(actual["sha256"]))
+        legacy = {name for name in actual["sha256"] if not name.startswith(("reports/consumer-ui-", "reports/runtime-observe/"))}
+        self.assertEqual(9 + len(gate.REQUIRED_TEST_MODULES), len(legacy))
+        self.assertEqual(2, actual["schema"])
+        self.assertEqual({"core", "studio"}, set(actual["uiConsumers"]))
+        self.assertEqual(8, len(actual["uiConsumers"]["core"]["windows"]["images"]))
+        self.assertEqual(16, len(actual["uiConsumers"]["studio"]["windows"]["images"]))
         self.assertEqual(COORDINATE, actual["consumer"]["coordinate"])
         self.assertEqual(self.candidate_digest, actual["consumer"]["sha256"])
         self.assertEqual(list(gate.TRIM_REQUIRED_ABSENT), actual["consumer"]["trimmed"])
         self.assertEqual(0, actual["consumer"]["proguardDirectives"])
-        self.assertEqual(2 + 3 * len(gate.REQUIRED_TEST_MODULES), actual["tests"])
+        self.assertEqual(2 + 3 * len(gate.REQUIRED_TEST_MODULES) + 133, actual["tests"])
         self.assertEqual(2, actual["consumerTests"])
         self.assertEqual(dict.fromkeys(gate.REQUIRED_TEST_MODULES, 3), actual["moduleTests"])
+
+    def test_each_platform_and_runtime_evidence_is_mandatory(self):
+        paths = [self.root / "reports" / ("consumer-ui-" + fixture) / platform / "evidence.json"
+                 for fixture in ("core", "studio") for platform in ("linux", "windows")]
+        paths.append(self.root / "reports/runtime-observe/evidence.json")
+        for path in paths:
+            with self.subTest(path=path):
+                saved = path.read_bytes()
+                path.write_text("", encoding="utf-8")
+                try:
+                    with self.assertRaises(gate.GateError): self.record()
+                finally: path.write_bytes(saved)
+
+    def test_ui_semantic_corruption_is_rejected_even_with_refreshed_hashes(self):
+        """重新签写本地摘要也不能掩盖错误的原始报告语义。"""
+        for fixture in ("core", "studio"):
+            for platform in ("linux", "windows"):
+                root = self.root / "reports" / ("consumer-ui-" + fixture) / platform
+                xml = next((root / "test-results").glob("TEST-*.xml"))
+                dependency = root / "dependencies.txt"
+                changes = [(xml, xml.read_text().replace('skipped="0"', 'skipped="1"')),
+                           (xml, xml.read_text().replace('failures="0"', 'failures="1"')),
+                           (xml, xml.read_text().replace('errors="0"', 'errors="1"')),
+                           (xml, re.sub(r'tests="[0-9]+"', 'tests="0"', xml.read_text())),
+                           (xml, xml.read_text().replace('<testcase ', '<testcase broken="1" ', 1).replace('</testsuite>', '<failure>hidden</failure></testsuite>')),
+                           (xml, xml.read_text().replace('name="', 'name="wrong', 1)),
+                           (dependency, dependency.read_text().replace('publishedDusk=[]', 'publishedDusk=[io.github.asasa868:Dusk-ui:2.10.0]')),
+                           (dependency, dependency.read_text().replace(':Dusk|:dusk-ui->:Dusk|:dusk', ':Dusk|:dusk->:Dusk|:dusk-ui')),
+                           (dependency, dependency.read_text().replace('debugRuntimeClasspath', 'otherClasspath')),
+                           (dependency, (self.root / "reports/consumer/consumer-dependencies.txt").read_text())]
+                if platform == "windows":
+                    visual = next((root / "test-results/roborazzi/results").glob("*.json"))
+                    data = json.loads(visual.read_text())
+                    for kind in ("added", "changed", "recorded"):
+                        changes.append((visual, json.dumps(dict(data, type=kind))))
+                    changes.append((visual, json.dumps(dict(data, golden_file_path="extra.png"))))
+                    changes.append((xml, xml.read_text().replace('</testsuite>', '<system-out>Roborazzi: extra.png pixelDifferences=9, changed:true</system-out></testsuite>')))
+                    changes.append((xml, xml.read_text().replace('</testsuite>', '<system-out>Roborazzi: neutral-light.png pixelDifferences=1, changed:true</system-out></testsuite>')))
+                for index, (path, text) in enumerate(changes):
+                    with self.subTest(fixture=fixture, platform=platform, corruption=index):
+                        saved = path.read_bytes(); path.write_text(text, encoding="utf-8")
+                        try:
+                            with self.assertRaises((ValueError, OSError, ET.ParseError)):
+                                gate.ui_evidence.summarize(root, fixture, platform, COMMIT)
+                            with self.assertRaises(gate.GateError): self.record()
+                        finally: path.write_bytes(saved)
+
+    def test_ui_identity_mode_and_download_tampering_are_rejected(self):
+        for fixture in ("core", "studio"):
+            for platform in ("linux", "windows"):
+                root = self.root / "reports" / ("consumer-ui-" + fixture) / platform
+                path = root / "evidence.json"; saved = path.read_bytes()
+                for key, value in (("commit", "b" * 40), ("platform", "other"), ("mode", "record")):
+                    with self.subTest(fixture=fixture, platform=platform, key=key):
+                        data = json.loads(saved); data[key] = value
+                        path.write_text(json.dumps(data), encoding="utf-8")
+                        try:
+                            with self.assertRaises(gate.GateError): self.record()
+                        finally: path.write_bytes(saved)
+        self.record()
+        path = self.root / "reports/consumer-ui-studio/windows/dependencies.txt"
+        path.write_text(path.read_text() + "tampered\n", encoding="utf-8")
+        with self.assertRaises(gate.GateError):
+            gate.verify_candidate(self.root, self.manifest, COMMIT, VERSION)
+
+    def test_missing_exports_images_and_token_groups_are_rejected(self):
+        token_root = self.root / "reports/consumer-ui-studio/linux"
+        paths = [token_root / "tokens/skin-generic.json", token_root / "tokens/skin-tokens-studio.json", token_root / "token-export.json"]
+        for fixture in ("core", "studio"):
+            root = self.root / "reports" / ("consumer-ui-" + fixture) / "windows"
+            paths += [next((root / "baselines").glob("*.png")), next((root / "test-results/roborazzi/results").glob("*.json"))]
+        for path in paths:
+            with self.subTest(path=path):
+                moved = path.with_suffix(".missing"); path.rename(moved)
+                try:
+                    with self.assertRaises(gate.GateError): self.record()
+                finally: moved.rename(path)
+        for name in ("skin-generic.json", "skin-tokens-studio.json"):
+            path = token_root / "tokens" / name; saved = path.read_bytes()
+            data = json.loads(saved)
+            if name == "skin-generic.json": del data["tokens"]["dusk.color.primary"]
+            else: del data["dusk"]["color"]
+            path.write_text(json.dumps(data), encoding="utf-8")
+            try:
+                with self.assertRaises(gate.GateError): self.record()
+            finally: path.write_bytes(saved)
+        path = token_root / "tokens/skin-generic.json"; saved = path.read_bytes()
+        for key, value in (("schemaVersion", 2), ("schema", "wrong")):
+            data = json.loads(saved); data[key] = value; path.write_text(json.dumps(data), encoding="utf-8")
+            try:
+                with self.assertRaises(gate.GateError): self.record()
+            finally: path.write_bytes(saved)
+
+    def test_runtime_release_reports_and_host_archives_are_mandatory(self):
+        root = self.root / "reports/runtime-observe"
+        paths = [next((root / "test-results/release").glob("*.xml")),
+                 next((root / "test-results/debug").glob("*.xml")), next((root / "apk/release").glob("*.apk")), root / "debug-dependencies.txt"]
+        for path in paths:
+            with self.subTest(path=path):
+                saved = path.read_bytes(); path.write_text("invalid", encoding="utf-8")
+                try:
+                    with self.assertRaises(gate.GateError): self.record()
+                finally: path.write_bytes(saved)
+
+    def test_collection_and_validation_roundtrip_for_both_platforms_and_runtime(self):
+        """用离线构建目录验证工作流实际使用的复制与核验入口。"""
+        for fixture in ("core", "studio"):
+            for platform in ("linux", "windows"):
+                root = self.root / "reports" / ("consumer-ui-" + fixture) / platform
+                module = self.root / "collection-source" / fixture / platform
+                reports = module / "build/reports"; reports.mkdir(parents=True)
+                (reports / "tests").mkdir()
+                (reports / "tests/index.html").write_text("tests", encoding="utf-8")
+                shutil.copytree(root / "test-results", module / "build/test-results")
+                shutil.copy2(root / "dependencies.txt", reports / ("consumer-ui-" + fixture + "-dependencies.txt"))
+                shutil.copy2(root / "dependency-contract-negatives.txt", reports)
+                if platform == "windows":
+                    shutil.copytree(root / "baselines", module / "src/test/screenshots")
+                    if fixture == "studio": shutil.copytree(root / "visual", reports / "ui-studio-visual")
+                elif fixture == "studio":
+                    shutil.copytree(root / "tokens", module / "build/outputs/ui-studio-tokens")
+                    shutil.copy2(root / "token-export.json", reports / "consumer-ui-studio-token-export.json")
+                output = self.root / "collected" / fixture / platform
+                result = gate.ui_evidence.collect(module, output, fixture, platform, COMMIT)
+                self.assertEqual(result, gate.ui_evidence.validate(output, fixture, platform, COMMIT))
+                self.assertIn("html/index.html", result["sha256"])
+        root = self.root / "reports/runtime-observe"
+        checkout = self.root / "runtime-checkout"
+        module = checkout / "scripts/fixtures/consumer-runtime-observe"
+        (module / "build/reports").mkdir(parents=True)
+        for variant in ("debug", "release"):
+            shutil.copytree(root / "test-results" / variant, checkout / "dusk/build/test-results" / ("test" + variant.title() + "UnitTest"))
+            shutil.copytree(root / "apk" / variant, module / "build/outputs/apk" / variant)
+            shutil.copy2(root / (variant + "-dependencies.txt"), module / "build/reports")
+        output = self.root / "collected/runtime"
+        with patch.object(gate.ui_evidence, "REPO", checkout):
+            result = gate.ui_evidence.collect_runtime(module, output, COMMIT)
+            self.assertEqual(result, gate.ui_evidence.validate_runtime(output, COMMIT))
+
+    def test_export_summary_format_version_and_coverage_are_semantically_required(self):
+        root = self.root / "reports/consumer-ui-studio/linux"
+        path = root / "token-export.json"; saved = path.read_bytes()
+        for key, value in (("schemaVersion", 2), ("genericFormat", "unknown"), ("nativeFormat", "unknown"),
+                           ("independentGolden", False), ("genericPaths", []), ("nativePaths", []),
+                           ("genericSha256", "0" * 64), ("nativeSha256", "0" * 64)):
+            with self.subTest(key=key):
+                data = json.loads(saved); data[key] = value; path.write_text(json.dumps(data), encoding="utf-8")
+                try:
+                    with self.assertRaises(ValueError): gate.ui_evidence.token_evidence(root)
+                    with self.assertRaises(gate.GateError): self.record()
+                finally: path.write_bytes(saved)
+
+    def test_visual_missing_duplicate_logs_extra_baseline_and_record_metadata_are_rejected(self):
+        for fixture in ("core", "studio"):
+            root = self.root / "reports" / ("consumer-ui-" + fixture) / "windows"
+            xml = next((root / "test-results").glob("TEST-*.xml")); saved = xml.read_bytes()
+            document = ET.fromstring(saved); log = document.find("system-out").text
+            for text in ("", log + "\n" + log.splitlines()[0]):
+                with self.subTest(fixture=fixture, log=text[:20]):
+                    document.find("system-out").text = text; ET.ElementTree(document).write(xml, encoding="utf-8")
+                    try:
+                        with self.assertRaises(ValueError): gate.ui_evidence.summarize(root, fixture, "windows", COMMIT)
+                    finally: xml.write_bytes(saved)
+            extra = root / "baselines/extra.png"
+            extra.write_bytes(b"extra")
+            with self.assertRaises(gate.GateError): self.record()
+            extra.rename(self.root / (fixture + "-extra.png"))
+        root = self.root / "reports/consumer-ui-studio/windows"
+        path = next((root / "visual").glob("*.json")); data = json.loads(path.read_text()); data["mode"] = "record"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaises(ValueError): gate.ui_evidence.summarize(root, "studio", "windows", COMMIT)
 
     def test_another_commit_is_rejected(self):
         self.record()

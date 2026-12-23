@@ -33,12 +33,45 @@ jobs:
           bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease :dusk:verifyPackageBoundaries :dusk:duskApiCheck \
             :dusk-ui:testDebugUnitTest :dusk-ui:lintDebug :dusk-ui:assembleRelease :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck \
             :buildSrc:test --no-daemon --stacktrace --configuration-cache
-      - name: 验证非阅读 UI 核心消费夹具
+      - name: 验证 core linux 消费证据
         run: |
-          bash gradlew -p scripts/fixtures/consumer-ui-core \
-            assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
-            --tests '*UiCoreContractTest' --tests '*UiCoreInteractionTest' \
-            --no-daemon --stacktrace
+          set -euo pipefail
+          bash gradlew -p scripts/fixtures/consumer-ui-core assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+            --tests '*UiCoreContractTest' --tests '*UiCoreInteractionTest' --tests '*UiCoreScopeAccessibilityTest' --no-daemon --stacktrace
+          python3 scripts/ui_fixture_evidence.py --fixture core --platform linux --commit "$GITHUB_SHA" \
+            --module scripts/fixtures/consumer-ui-core --output candidate-evidence/reports/consumer-ui-core/linux
+      - name: 验证 studio linux 消费证据
+        run: |
+          set -euo pipefail
+          bash gradlew -p scripts/fixtures/consumer-ui-studio assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+            --tests '*UiStudioThemeContractTest' --tests '*UiStudioPreviewTest' --tests '*UiStudioInteractionTest' --tests '*UiStudioTokenExportTest' --no-daemon --stacktrace
+          python3 scripts/ui_fixture_evidence.py --fixture studio --platform linux --commit "$GITHUB_SHA" \
+            --module scripts/fixtures/consumer-ui-studio --output candidate-evidence/reports/consumer-ui-studio/linux
+      - name: 验证独立主库运行观测宿主与发布零激活
+        run: |
+          set -euo pipefail
+          bash gradlew :dusk:testReleaseUnitTest :dusk:duskApiCheck --no-daemon --stacktrace
+          bash gradlew -p scripts/fixtures/consumer-runtime-observe assembleDebug assembleRelease --no-daemon --stacktrace
+          mkdir -p scripts/fixtures/consumer-runtime-observe/build/reports
+          for variant in debug release; do
+            bash gradlew -p scripts/fixtures/consumer-runtime-observe dependencies --configuration "${variant}RuntimeClasspath" --no-daemon --console=plain > "scripts/fixtures/consumer-runtime-observe/build/reports/${variant}-dependencies.txt"
+          done
+          python3 scripts/ui_fixture_evidence.py --runtime --commit "$GITHUB_SHA" \
+            --module scripts/fixtures/consumer-runtime-observe --output candidate-evidence/reports/runtime-observe
+      - name: 保存 Linux 消费与运行观测证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-consumers-linux-${{ github.sha }}
+          path: |
+            candidate-evidence/reports/
+            scripts/fixtures/consumer-ui-core/build/reports/
+            scripts/fixtures/consumer-ui-core/build/test-results/
+            scripts/fixtures/consumer-ui-studio/build/reports/
+            scripts/fixtures/consumer-ui-studio/build/test-results/
+            scripts/fixtures/consumer-ui-studio/build/outputs/ui-studio-tokens/
+            scripts/fixtures/consumer-runtime-observe/build/reports/
+          if-no-files-found: error
       - name: 复核发布依赖、许可证、公告及权限清单
         run: |
           bash gradlew -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs --no-daemon --stacktrace
@@ -93,44 +126,42 @@ jobs:
       - name: 安装项目固定 Android 工具
         shell: cmd
         run: sdkmanager.bat "platforms;android-37.2" "build-tools;37.0.0"
-      - name: 验证 Windows 截图基线与零像素差异
+      - name: 验证 core windows 消费证据
         shell: bash
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          # 原生文字与矢量栅格存在平台差异；截图基线在 Windows 构建机录制，故视觉门禁固定在 Windows。
-          bash gradlew -p scripts/fixtures/consumer-ui-core testDebugUnitTest \
+          set -euo pipefail
+          bash gradlew -p scripts/fixtures/consumer-ui-core assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
             --tests '*UiCoreVisualTest' --no-daemon --stacktrace
-          python - <<'PY'
-          import re
-          import xml.etree.ElementTree as ET
-          from pathlib import Path
-
-          module = Path('scripts/fixtures/consumer-ui-core')
-          report = module / 'build/test-results/testDebugUnitTest/TEST-io.github.asasa868.duskmvx.fixture.uicore.UiCoreVisualTest.xml'
-          suite = ET.parse(report).getroot()
-          expected = {
-              'neutral-light.png', 'neutral-dark.png', 'glass-light.png', 'glass-dark.png',
-              'glass-nested-off.png', 'glass-rtl-large.png', 'form-neutral-light.png', 'settings-neutral-dark.png',
-          }
-          baselines = {p.name for p in (module / 'src/test/screenshots').glob('*.png')}
-          output = suite.findtext('system-out') or ''
-          compared = set(re.findall(r'Roborazzi: ([a-z0-9_-]+[.]png) .*pixelDifferences=0,.*changed:false', output))
-          if (suite.get('skipped') != '0' or suite.get('failures') != '0' or suite.get('errors') != '0'
-                  or expected != baselines or compared != baselines):
-              raise SystemExit(f'UI 核心夹具截图差异：基线={expected ^ baselines}，未零差异={baselines ^ compared}')
-          print(f'已核对 {len(compared)} 张 UI 核心夹具截图，像素差异为零')
-          PY
-      - name: 保存 Windows 视觉证据
+          python scripts/ui_fixture_evidence.py --fixture core --platform windows --commit "$GITHUB_SHA" \
+            --module scripts/fixtures/consumer-ui-core --output candidate-evidence/reports/consumer-ui-core/windows
+      - name: 验证 studio windows 消费证据
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          set -euo pipefail
+          bash gradlew -p scripts/fixtures/consumer-ui-studio assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+            --tests '*UiStudioVisualTest' --no-daemon --stacktrace
+          python scripts/ui_fixture_evidence.py --fixture studio --platform windows --commit "$GITHUB_SHA" \
+            --module scripts/fixtures/consumer-ui-studio --output candidate-evidence/reports/consumer-ui-studio/windows
+      - name: 保存 Windows 视觉证据与差异
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ui-core-windows-visual
           path: |
-            scripts/fixtures/consumer-ui-core/build/test-results/testDebugUnitTest/
-            scripts/fixtures/consumer-ui-core/build/reports/tests/testDebugUnitTest/
+            candidate-evidence/reports/
+            scripts/fixtures/consumer-ui-core/build/test-results/
+            scripts/fixtures/consumer-ui-core/build/reports/
             scripts/fixtures/consumer-ui-core/src/test/screenshots/*_compare.png
             scripts/fixtures/consumer-ui-core/src/test/screenshots/*_actual.png
+            scripts/fixtures/consumer-ui-studio/build/test-results/
+            scripts/fixtures/consumer-ui-studio/build/reports/
+            scripts/fixtures/consumer-ui-studio/src/test/screenshots/*_compare.png
+            scripts/fixtures/consumer-ui-studio/src/test/screenshots/*_actual.png
+          if-no-files-found: error
 
   examples:
     runs-on: ubuntu-latest
