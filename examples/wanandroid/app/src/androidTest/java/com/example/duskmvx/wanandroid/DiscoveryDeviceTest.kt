@@ -38,7 +38,7 @@ class DiscoveryDeviceTest {
         compose.onNodeWithTag(WanTestTags.SEARCH_INPUT).performTextInput("Compose 中文 & Kotlin")
         compose.onNodeWithTag(WanTestTags.SEARCH_SUBMIT).performClick();requested("/article/query/0/json")
         assertEquals("Compose 中文 & Kotlin",backend.forms.single{it.containsKey("k")}["k"])
-        compose.onNodeWithTag(WanTestTags.ARTICLE+1).assertExists();assertEquals("Compose 中文 & Kotlin",app.storage.searches().first());capture("T4-search")
+        compose.awaitTag(WanTestTags.ARTICLE+1);compose.onNodeWithTag(WanTestTags.ARTICLE+1).assertExists();assertEquals("Compose 中文 & Kotlin",app.storage.searches().first());capture("T4-search")
         compose.onNodeWithTag(WanTestTags.BACK).performClick();compose.onNodeWithTag(WanTestTags.NAV+0).assertIsSelected()
     }
     @Test fun treeFilterChapterAndEveryKnowledgeTab(){
@@ -56,7 +56,7 @@ class DiscoveryDeviceTest {
     @Test fun navigationToolsAndMavenHaveActualDestinations(){
         nav(3);requested("/navi/json");capture("T5-navigation")
         tab(3,1);requested("/friend/json");tab(3,2);requested("/tools/list/json")
-        tab(3,3);requested("/maven_pom/package/json");compose.onNodeWithText("androidx.compose").performClick();requested("/maven_pom/search/json?k=androidx.compose")
-        compose.onNodeWithText("androidx.compose:runtime:1.13.0").assertIsDisplayed().performClick();capture("T5-maven")
+        tab(3,3);requested("/maven_pom/package/json");compose.waitUntilEvidence(10000,"等待 Maven 包列表"){compose.onAllNodesWithText("androidx.compose").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("androidx.compose").performClick();requested("/maven_pom/search/json?k=androidx.compose")
+        compose.waitUntilEvidence(10000,"等待 Maven 搜索结果"){compose.onAllNodesWithText("androidx.compose:runtime:1.13.0").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("androidx.compose:runtime:1.13.0").assertIsDisplayed().performClick();capture("T5-maven")
     }
 }
