@@ -84,6 +84,12 @@ android {
 
 }
 
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        (variant as com.android.build.api.variant.HasUnitTestBuilder).enableUnitTest = true
+    }
+}
+
 tasks.withType<GenerateModuleMetadata>().configureEach {
     enabled = System.getenv("JITPACK") != "true"
 }
@@ -345,11 +351,29 @@ abstract class DuskAbiExtract : DefaultTask() {
                 val entries = jar.entries()
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
-                    check(listOf("debug/export/", "debug/flags/", "telemetry/jank/DebugPerformance",
-                        "telemetry/jank/PerformanceSample").none { entry.name.startsWith("com/lzq/dusk/" + it) }) {
+                    check(listOf("debug/export/", "debug/flags/", "debug/observe/",
+                        "telemetry/jank/DebugPerformance", "telemetry/jank/RuntimePerformance",
+                        "telemetry/jank/PerformanceSample", "storage/plugin/RuntimeLocalDataSnapshot",
+                        "storage/plugin/RuntimeDatabaseSnapshot", "storage/plugin/RuntimeTableSnapshot",
+                        "storage/plugin/RuntimeStore", "storage/plugin/LocalDataLoadState",
+                        "storage/plugin/LocalDataFailure").none { entry.name.startsWith("com/lzq/dusk/" + it) }) {
                         "发布制品包含调试实现：" + entry.name
                     }
-                    if (!entry.isDirectory) jar.getInputStream(entry).use { it.readBytes() }
+                    if (!entry.isDirectory) jar.getInputStream(entry).use { input ->
+                        val code = input.readBytes().toString(Charsets.ISO_8859_1)
+                        if (entry.name.startsWith("com/lzq/dusk/debug/panel/DuskRuntimePanelKt") ||
+                            entry.name.startsWith("com/lzq/dusk/storage/plugin/RuntimeLocalData")) {
+                            check(listOf("com/lzq/dusk/debug/DuskDebug", "com/lzq/dusk/debug/plugin/DebugRuntime",
+                                "com/lzq/dusk/debug/observe/", "androidx/compose/material", "androidx/compose/foundation/",
+                                "androidx/compose/ui/node/", "androidx/compose/ui/platform/", "android/view/",
+                                "android/app/", "java/io/", "java/nio/file/", "java/lang/Thread",
+                                "java/util/concurrent/", "kotlinx/coroutines/", "android/os/Handler",
+                                "androidx/room/", "androidx/datastore/", "android/database/", "okhttp3/",
+                                "java/net/", "java/lang/reflect/").none(code::contains)) {
+                                "发布观测空入口引用运行能力：" + entry.name
+                            }
+                        }
+                    }
                     if (!entry.isDirectory && entry.name.endsWith(".class") && !entry.name.startsWith("META-INF/")) classes++
                 }
                 if (classes == 0) throw GradleException("classes.jar 不含 .class")
@@ -398,12 +422,15 @@ val duskApiCheck by tasks.registering(kotlinx.validation.KotlinApiCompareTask::c
 val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
     group = "verification"
     description = "检查生产源码的能力包依赖方向与禁用依赖"
-    val sources = fileTree("src/main") { include("**/*.kt", "**/*.java") }
+    val sources = files(listOf("main", "debug", "release").map { sourceSet ->
+        fileTree("src/$sourceSet") { include("**/*.kt", "**/*.java") }
+    })
     inputs.files(sources)
     val moduleDirectory = layout.projectDirectory.asFile
     doLast {
         // 全局红线：历史包袱、商业 SDK 与任何测试库都不允许出现在生产源码中。
         val global = listOf(
+            "com.lzq.dusk.ui", "com.example.duskmvx",
             "androidx.appcompat", "androidx.fragment", "com.google.gson", "io.reactivex",
             "org.greenrobot.eventbus", "com.lzq.dawn", "com.google.auto.service",
             "org.junit", "junit", "kotlinx.coroutines.test", "org.robolectric",

@@ -65,6 +65,18 @@ object DuskDebug {
     fun roomRows(name: String, table: String, limit: Int = 100): List<Map<String, String?>> =
         DebugRuntime.roomRows(name, table, limit)
 
+    /**
+     * 为已登记数据库的表登记最近行排序列，仅在调试启用时保存在当前进程。
+     *
+     * 排序列必须来自真实表结构，顺序固定降序并以主键确定次序；不接收查询片段或路径。
+     * 重置调试状态后登记失效，发布构建无动作。
+     */
+    fun registerRoomPreviewOrder(database: String, table: String, column: String) {
+        if (com.lzq.dusk.telemetry.jank.DEBUG_TOOLS && DebugRuntime.enabled) {
+            com.lzq.dusk.storage.plugin.RuntimeLocalData.registerOrder(database, table, column)
+        }
+    }
+
     /** 导出脱敏诊断文本，可交给系统分享。 */
     fun exportDiagnostics(): String = DebugRuntime.exportDiagnostics()
 }

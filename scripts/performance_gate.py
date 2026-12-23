@@ -56,6 +56,7 @@ def library(path, key):
     check(key, path.stat().st_size, LIMITS[key])
     with ZipFile(path) as aar, ZipFile(BytesIO(aar.read("classes.jar"))) as jar:
         if key == "mainAarBytes":
+            runtime_stubs(jar)
             # 公开面板签名保留。发布变体不得引用抓包界面或心跳调度代码。
             for entry, forbidden in {
                 "telemetry/jank/DebugAlerts": (b"ScheduledExecutorService", b"android/os/Handler", b"dusk.main.stall"),
@@ -64,6 +65,41 @@ def library(path, key):
                 code = jar.read("com/lzq/dusk/" + entry + ".class")
                 if any(marker in code for marker in forbidden):
                     raise ValueError(f"发布制品包含调试实现 {entry}")
+
+
+def runtime_stubs(jar):
+    """逐一校验新空入口，历史兼容壳继续由既有规则约束。"""
+    root = "com/lzq/dusk/"
+    required = ("debug/panel/DuskRuntimePanelKt.class", "storage/plugin/RuntimeLocalData.class")
+    forbidden = (
+        b"com/lzq/dusk/debug/DuskDebug", b"com/lzq/dusk/debug/plugin/DebugRuntime",
+        b"com/lzq/dusk/debug/observe/", b"telemetry/jank/DebugPerformance",
+        b"androidx/compose/material", b"androidx/compose/foundation/",
+        b"androidx/compose/ui/node/", b"androidx/compose/ui/platform/",
+        b"android/view/", b"android/app/", b"android/content/Context",
+        b"java/io/", b"java/nio/file/", b"java/lang/Thread", b"java/util/concurrent/",
+        b"kotlinx/coroutines/", b"android/os/Handler", b"android/os/StatFs",
+        b"androidx/room/", b"androidx/datastore/", b"android/database/",
+        b"okhttp3/", b"java/net/", b"java/lang/reflect/",
+    )
+    names = set(jar.namelist())
+    if any(root + entry not in names for entry in required):
+        raise ValueError("发布制品缺少运行观测空入口")
+    for name in sorted(names):
+        if not name.startswith(root) or not name.endswith(".class"):
+            continue
+        relative = name[len(root):]
+        if relative.startswith(("debug/observe/", "telemetry/jank/RuntimePerformance",
+                                "storage/plugin/RuntimeLocalDataSnapshot",
+                                "storage/plugin/RuntimeDatabaseSnapshot",
+                                "storage/plugin/RuntimeTableSnapshot",
+                                "storage/plugin/RuntimeStore", "storage/plugin/LocalDataLoadState",
+                                "storage/plugin/LocalDataFailure")):
+            raise ValueError(f"发布制品包含真实观测类型 {relative}")
+        if relative.startswith(("debug/panel/DuskRuntimePanelKt", "storage/plugin/RuntimeLocalData")):
+            code = jar.read(name)
+            if any(marker in code for marker in forbidden):
+                raise ValueError(f"发布观测空入口引用运行能力 {relative}")
 
 
 def main():

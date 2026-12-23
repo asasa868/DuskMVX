@@ -1943,6 +1943,7 @@ public final class com/lzq/dusk/debug/DuskDebug {
 	public final fun initializationSnapshot ()Lcom/lzq/dusk/core/plugin/DuskInitializationSnapshot;
 	public final fun overrideFlag (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun records ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun registerRoomPreviewOrder (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun roomDatabaseNames ()Ljava/util/List;
 	public final fun roomRows (Ljava/lang/String;Ljava/lang/String;I)Ljava/util/List;
 	public static synthetic fun roomRows$default (Lcom/lzq/dusk/debug/DuskDebug;Ljava/lang/String;Ljava/lang/String;IILjava/lang/Object;)Ljava/util/List;
@@ -2029,6 +2030,10 @@ public final class com/lzq/dusk/debug/panel/ComposableSingletons$DuskDebugPanelK
 
 public final class com/lzq/dusk/debug/panel/DuskDebugPanelKt {
 	public static final fun DuskDebugPanel (Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/lzq/dusk/debug/panel/DuskRuntimePanelKt {
+	public static final fun DuskRuntimePanel (Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/lzq/dusk/debug/plugin/DebugConfig {

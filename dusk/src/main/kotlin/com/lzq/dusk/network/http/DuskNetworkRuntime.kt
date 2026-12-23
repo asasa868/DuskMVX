@@ -52,6 +52,11 @@ object DuskNetworkRuntime {
         ).also { network = it }
     }
 
+    /** 仅访问已经登记的包装对象，不为观测创建网络客户端。 */
+    internal fun debugSnapshotIfCreated(): NetworkDebugSnapshot = synchronized(lock) {
+        network?.debugSnapshotIfCreated() ?: NetworkDebugSnapshot(created = false)
+    }
+
     /** 把一次请求结果投递给宿主注册的错误处理器；处理器自身异常不影响请求结果。 */
     internal fun report(result: DuskHttpResult<*>) {
         val handler = errorHandler ?: return
@@ -70,3 +75,17 @@ object DuskNetworkRuntime {
         }
     }
 }
+
+/** 现有客户端与缓存的只读数值，空值表示尚未创建或不适用。 */
+internal data class NetworkDebugSnapshot(
+    val created: Boolean,
+    val cacheConfigured: Boolean? = null,
+    val cacheBytes: Long? = null,
+    val cacheMaxBytes: Long? = null,
+    val runningCalls: Int? = null,
+    val queuedCalls: Int? = null,
+    val cacheError: NetworkCacheError? = null,
+)
+
+/** 缓存读取失败的分类，不携带异常文本或路径。 */
+internal enum class NetworkCacheError { IO, CLOSED, ACCESS_DENIED }

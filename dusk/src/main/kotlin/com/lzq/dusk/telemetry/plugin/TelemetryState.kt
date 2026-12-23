@@ -29,6 +29,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** 只读数值状态，不持有下游实例，也不改变同意或监控挂载。 */
+internal data class TelemetryDebugStatus(
+    val installed: Boolean,
+    val enabled: Boolean,
+    val consent: Boolean,
+    val jankStatsEnabled: Boolean,
+    val sinkCount: Int,
+    val monitorActive: Boolean,
+    val slowFrameMillis: Long,
+    val mainStallMillis: Long,
+)
+
 /**
  * 埋点运行时状态。
  *
@@ -62,6 +74,15 @@ internal class TelemetryState(
     private var monitor: DuskJankMonitor? = null
 
     @Volatile
+    private var monitorActive = false
+
+    private var slowFrameMillis = 0L
+    private var mainStallMillis = 0L
+
+    @Volatile
+    private var generation = 0L
+
+    @Volatile
     private var currentActivity: () -> Activity? = { null }
 
     @Volatile
@@ -73,6 +94,19 @@ internal class TelemetryState(
     /** 曝光判定阈值，转成纳秒供帧时钟使用。 */
     internal val exposureMinVisibleNanos: Long
         get() = exposureMinVisibleMillis * NANOS_PER_MILLI
+
+    /** 返回已经登记的状态，不创建引擎或注册观察者。 */
+    @Synchronized
+    internal fun debugStatus(): TelemetryDebugStatus = TelemetryDebugStatus(
+        installed = installed,
+        enabled = enabled,
+        consent = mutableConsent.value,
+        jankStatsEnabled = jankStatsEnabled,
+        sinkCount = sinks.size,
+        monitorActive = monitorActive,
+        slowFrameMillis = slowFrameMillis,
+        mainStallMillis = mainStallMillis,
+    )
 
     /** 冻结插件配置并启动帧监控；未启用或未同意时只登记状态，不挂载任何帧回调。 */
     @Synchronized
@@ -86,6 +120,8 @@ internal class TelemetryState(
         installed = true
         enabled = config.enabled ?: true
         jankStatsEnabled = config.jankStatsEnabled
+        slowFrameMillis = config.slowFrameMillis
+        mainStallMillis = config.mainStallMillis
         exposureMinVisibleMillis = config.exposureMinVisibleMillis.coerceAtLeast(0L)
         crashReporter = config.crashReporter
         sinks.addAll(config.sinks.toList())
@@ -94,18 +130,50 @@ internal class TelemetryState(
         this.currentActivity = currentActivity
         this.isForeground = isForeground
         if (jankStatsEnabled) {
+            val installedGeneration = generation
+            val createEngine = jankEngineFactory ?: { window: Window -> JankStatsEngine(window) }
             val created = DuskJankMonitor(
                 application = application,
                 currentActivity = { this.currentActivity() },
                 isForeground = { this.isForeground() },
-                isAllowed = { isJankAllowed() },
-                emit = ::emitJank,
+                isAllowed = { generation == installedGeneration && isJankAllowed() },
+                emit = { duration, isJank ->
+                    if (generation == installedGeneration && isJankAllowed()) emitJank(duration, isJank)
+                },
                 alerts = if (config.mainStallMillis > 0 || config.slowFrameMillis > 0) {
                     DebugAlerts(config.mainStallMillis, config.slowFrameMillis) { name, fields ->
-                        if (isJankAllowed() && this.isForeground()) deliver(name, fields)
+                        if (generation == installedGeneration && isJankAllowed() && this.isForeground()) deliver(name, fields)
                     }
                 } else null,
-                engineFactory = jankEngineFactory ?: { window -> JankStatsEngine(window) },
+                engineFactory = { window ->
+                    val delegate = createEngine(window)
+                    object : DuskJankEngine {
+                        @Volatile
+                        private var running = false
+
+                        override fun start(onFrame: (Long, Boolean) -> Unit) {
+                            running = true
+                            try {
+                                delegate.start { duration, isJank ->
+                                    if (running && generation == installedGeneration) onFrame(duration, isJank)
+                                }
+                                if (running && generation == installedGeneration) monitorActive = true
+                            } catch (error: Throwable) {
+                                running = false
+                                throw error
+                            }
+                        }
+
+                        override fun stop() {
+                            running = false
+                            try {
+                                delegate.stop()
+                            } finally {
+                                if (generation == installedGeneration) monitorActive = false
+                            }
+                        }
+                    }
+                },
             )
             monitor = created
             created.start()
@@ -119,8 +187,12 @@ internal class TelemetryState(
     }
 
     private fun resetLocked() {
+        generation++
         monitor?.stop()
         monitor = null
+        monitorActive = false
+        slowFrameMillis = 0
+        mainStallMillis = 0
         installed = false
         enabled = false
         jankStatsEnabled = true
@@ -135,6 +207,7 @@ internal class TelemetryState(
     }
 
     /** 更新同意状态；打开时若已在前台会立刻挂载，关闭时立刻卸载。 */
+    @Synchronized
     fun setConsent(granted: Boolean) {
         if (mutableConsent.value == granted) return
         mutableConsent.value = granted

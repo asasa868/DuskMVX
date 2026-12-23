@@ -24,6 +24,8 @@ import com.lzq.dusk.network.http.DuskNetworkDebugPhase
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 import com.lzq.dusk.storage.plugin.DuskStorageRuntime
 import java.text.SimpleDateFormat
+import java.util.ArrayDeque
+import java.util.Collections
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
@@ -32,7 +34,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
@@ -44,10 +45,19 @@ internal object DebugRuntime {
     private const val DEFAULT_PREVIEW_BYTES = 1024
     private const val DEFAULT_ROW_LIMIT = 100
     private const val MAX_ROW_LIMIT = 500
+    private const val MAX_FLAG_ENTRIES = 200
+    private const val MAX_FLAG_KEY_LENGTH = 128
+    private const val MAX_FLAG_VALUE_LENGTH = 512
 
     private val lock = Any()
     private val nextId = AtomicLong(0)
     private val mutableRecords = MutableStateFlow<List<DuskNetworkRecord>>(emptyList())
+    private val mutableEnabled = MutableStateFlow(false)
+    private val mutableSession = MutableStateFlow(0L)
+    private val recordPayloadBytes = ArrayDeque<Long>()
+    private var estimatedPayloadBytes = 0L
+    private var generation = 0L
+    private var previewLimit = DEFAULT_PREVIEW_BYTES
 
     @Volatile
     private var container: DuskContainer? = null
@@ -58,47 +68,77 @@ internal object DebugRuntime {
     @Volatile
     private var captureLimit: Int = DEFAULT_CAPTURE_LIMIT
 
-    private val observer = DuskNetworkDebugObserver { event -> record(event) }
+    private var observer: DuskNetworkDebugObserver? = null
 
     /** 当前是否启用调试能力。 */
     val enabled: Boolean
         get() = effective
 
+    /** 生效状态变化供界面取消采集与恢复遮罩，不增加轮询。 */
+    internal val enabledState: StateFlow<Boolean> = mutableEnabled.asStateFlow()
+    internal val sessionVersion: StateFlow<Long> = mutableSession.asStateFlow()
+
     /** 是否已在首次网络请求前挂载抓包拦截器。 */
     val captureActive: Boolean
-        get() = effective && DuskNetworkDebugHooks.observer === observer
+        get() = synchronized(lock) { captureActiveLocked() }
 
     /** 抓包记录流。 */
     fun records(): StateFlow<List<DuskNetworkRecord>> = mutableRecords.asStateFlow()
 
     /** 清空抓包记录。 */
     fun clearRecords() {
-        mutableRecords.value = emptyList()
+        synchronized(lock) { clearRecordsLocked() }
+    }
+
+    /** 返回增量维护的缓冲数值，不扫描或序列化抓包内容。 */
+    internal fun bufferStatus(): NetworkCaptureBufferStatus = synchronized(lock) {
+        NetworkCaptureBufferStatus(
+            count = mutableRecords.value.size,
+            capacity = captureLimit,
+            estimatedPayloadBytes = estimatedPayloadBytes,
+            captureActive = captureActiveLocked(),
+            previewLimit = previewLimit,
+        )
+    }
+
+    /** 仅读取容器内已存在的开关中心，不解析依赖或拉取远端。 */
+    internal fun runtimeFlags(): RuntimeFlagsSnapshot? = synchronized(lock) {
+        if (!effective) return@synchronized null
+        val flags = container?.featureFlags ?: return@synchronized null
+        val values = flags.values.value.entries.asSequence().take(MAX_FLAG_ENTRIES).associate {
+            it.key.take(MAX_FLAG_KEY_LENGTH) to it.value.take(MAX_FLAG_VALUE_LENGTH)
+        }
+        RuntimeFlagsSnapshot(
+            values = Collections.unmodifiableMap(values),
+            overrideCount = flags.overrideSnapshot().size,
+            lastRefreshAtMillis = flags.lastRefreshAtMillis(),
+        )
     }
 
     /** 按生效判定安装调试能力。 */
     fun install(container: DuskContainer, config: DebugConfig) {
         if (!com.lzq.dusk.telemetry.jank.DEBUG_TOOLS) return
-        resetInternal()
-        this.container = container
-        effective = container.isDebug && (config.enabled ?: true)
-        captureLimit = config.captureLimit.coerceIn(1, MAX_CAPTURE_LIMIT)
-        DuskNetworkDebugHooks.bodyPreviewBytes =
-            config.captureBodyPreviewBytes.coerceIn(1, MAX_PREVIEW_BYTES)
-        if (!effective) return
-        com.lzq.dusk.telemetry.jank.debugSample(enabled = true)
-        // 抓包拦截器只能在客户端首次创建前挂载；已创建时保持 captureActive=false。
-        val canCapture = DuskNetworkRuntime.isInstalled && DuskNetworkRuntime.clientInitializations == 0
-        if (canCapture) {
-            DuskNetworkDebugHooks.observer = observer
+        synchronized(lock) {
+            resetInternal()
+            if (!container.isDebug || config.enabled == false) return
+            this.container = container
+            effective = true
+            captureLimit = config.captureLimit.coerceIn(1, MAX_CAPTURE_LIMIT)
+            previewLimit = config.captureBodyPreviewBytes.coerceIn(1, MAX_PREVIEW_BYTES)
+            DuskNetworkDebugHooks.bodyPreviewBytes = previewLimit
+            com.lzq.dusk.telemetry.jank.debugSample(enabled = true)
+            // 每代独立保存观察者，旧请求即使完成也不能写回新缓冲。
+            val installedGeneration = generation
+            observer = DuskNetworkDebugObserver { event -> record(event, installedGeneration) }
+            val canCapture = DuskNetworkRuntime.isInstalled && DuskNetworkRuntime.clientInitializations == 0
+            if (canCapture) DuskNetworkDebugHooks.observer = observer
+            mutableEnabled.value = true
         }
     }
 
     /** 回滚并清空全部调试状态。 */
     fun reset() {
-        resetInternal()
-        mutableRecords.value = emptyList()
-        nextId.set(0)
+        synchronized(lock) { resetInternal() }
     }
 
     /** 返回初始化快照；未启用时为空。 */
@@ -128,19 +168,19 @@ internal object DebugRuntime {
     }
 
     /** 设置运行期 Base URL；未启用或 network 插件未安装时返回 false。 */
-    fun setBaseUrl(url: String): Boolean {
-        if (!effective || !DuskNetworkRuntime.isInstalled) return false
-        val normalized = normalizeBaseUrl(url) ?: return false
+    fun setBaseUrl(url: String): Boolean = synchronized(lock) {
+        if (!effective || !DuskNetworkRuntime.isInstalled) return@synchronized false
+        val normalized = normalizeBaseUrl(url) ?: return@synchronized false
         DuskNetworkDebugHooks.baseUrlOverride = normalized
-        return true
+        true
     }
 
     /** 清除运行期 Base URL；没有覆盖或未启用时返回 false。 */
-    fun clearBaseUrl(): Boolean {
-        if (!effective) return false
+    fun clearBaseUrl(): Boolean = synchronized(lock) {
+        if (!effective) return@synchronized false
         val existed = DuskNetworkDebugHooks.baseUrlOverride != null
         DuskNetworkDebugHooks.baseUrlOverride = null
-        return existed
+        existed
     }
 
     /** 已创建的 DataStore 名称；未启用时为空。 */
@@ -293,34 +333,75 @@ internal object DebugRuntime {
 
 
     private fun resetInternal() {
-        if (com.lzq.dusk.telemetry.jank.DEBUG_TOOLS) com.lzq.dusk.telemetry.jank.debugSample(enabled = false)
+        generation += 1
+        mutableSession.value = generation
         effective = false
         container = null
+        clearRecordsLocked()
+        nextId.set(0)
         captureLimit = DEFAULT_CAPTURE_LIMIT
-        if (DuskNetworkDebugHooks.observer === observer) {
+        previewLimit = DEFAULT_PREVIEW_BYTES
+        val registeredObserver = DuskNetworkDebugHooks.observer
+        if (registeredObserver == null || registeredObserver === observer) {
             DuskNetworkDebugHooks.reset()
         } else {
             DuskNetworkDebugHooks.baseUrlOverride = null
         }
+        observer = null
+        mutableEnabled.value = false
+        if (com.lzq.dusk.telemetry.jank.DEBUG_TOOLS) com.lzq.dusk.storage.plugin.RuntimeLocalData.reset()
+        if (com.lzq.dusk.telemetry.jank.DEBUG_TOOLS) com.lzq.dusk.telemetry.jank.debugSample(enabled = false)
+    }
+
+    private fun captureActiveLocked(): Boolean =
+        effective && observer != null && DuskNetworkDebugHooks.observer === observer
+
+    private fun clearRecordsLocked() {
+        recordPayloadBytes.clear()
+        estimatedPayloadBytes = 0L
+        mutableRecords.value = emptyList()
     }
 
     private fun featureFlags(): FeatureFlags? =
         container?.featureFlags ?: container?.di?.findOrNull(FeatureFlags::class)
 
-    private fun record(event: DuskNetworkDebugEvent) {
+    private fun record(event: DuskNetworkDebugEvent, observedGeneration: Long) {
         if (event.phase == DuskNetworkDebugPhase.STARTED) return
-        val record = DuskNetworkRecord(
-            id = nextId.incrementAndGet(),
-            method = event.method,
-            url = event.url,
-            statusCode = event.statusCode,
-            durationMillis = event.durationMillis,
-            requestHeaders = event.requestHeaders,
-            responseHeaders = event.responseHeaders,
-            bodyPreview = event.bodyPreview,
-            atMillis = event.atMillis,
-        )
-        mutableRecords.update { current -> (current + record).takeLast(captureLimit) }
+        synchronized(lock) {
+            if (!effective || observedGeneration != generation) return
+            val record = DuskNetworkRecord(
+                id = nextId.incrementAndGet(),
+                method = event.method,
+                url = event.url,
+                statusCode = event.statusCode,
+                durationMillis = event.durationMillis,
+                requestHeaders = Collections.unmodifiableMap(LinkedHashMap(event.requestHeaders)),
+                responseHeaders = Collections.unmodifiableMap(LinkedHashMap(event.responseHeaders)),
+                bodyPreview = event.bodyPreview,
+                atMillis = event.atMillis,
+            )
+            val payloadBytes = payloadBytes(record)
+            val current = mutableRecords.value
+            val retained = if (current.size == captureLimit) {
+                estimatedPayloadBytes -= recordPayloadBytes.removeFirst()
+                current.drop(1)
+            } else {
+                current
+            }
+            recordPayloadBytes.addLast(payloadBytes)
+            estimatedPayloadBytes += payloadBytes
+            mutableRecords.value = Collections.unmodifiableList(retained + record)
+        }
+    }
+
+    // 仅计算保留的字符串载荷，不宣称包含对象头、集合与运行时堆开销。
+    private fun payloadBytes(record: DuskNetworkRecord): Long {
+        fun String.utf8Bytes(): Long = toByteArray(Charsets.UTF_8).size.toLong()
+        var bytes = record.method.utf8Bytes() + record.url.utf8Bytes() +
+            (record.bodyPreview?.utf8Bytes() ?: 0L)
+        record.requestHeaders.forEach { (key, value) -> bytes += key.utf8Bytes() + value.utf8Bytes() }
+        record.responseHeaders.forEach { (key, value) -> bytes += key.utf8Bytes() + value.utf8Bytes() }
+        return bytes
     }
 
     private fun normalizeBaseUrl(url: String): String? {
@@ -368,3 +449,19 @@ internal object DebugRuntime {
         "(?i)(\"?(?:authorization|cookie|set-cookie|token|secret|password)\"?\\s*[:=]\\s*)\"[^\"]*\"",
     )
 }
+
+/** 抓包缓冲数值；载荷字节仅为字符串的编码估算。 */
+internal data class NetworkCaptureBufferStatus(
+    val count: Int,
+    val capacity: Int,
+    val estimatedPayloadBytes: Long,
+    val captureActive: Boolean,
+    val previewLimit: Int,
+)
+
+/** 已存在功能开关中心的有界副本，不触发远端刷新。 */
+internal data class RuntimeFlagsSnapshot(
+    val values: Map<String, String>,
+    val overrideCount: Int,
+    val lastRefreshAtMillis: Long?,
+)

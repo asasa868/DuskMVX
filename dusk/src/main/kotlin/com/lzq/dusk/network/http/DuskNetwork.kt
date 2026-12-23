@@ -13,6 +13,7 @@ package com.lzq.dusk.network.http
 
 import com.lzq.dusk.network.failover.DuskFailoverCallFactory
 import com.lzq.dusk.network.failover.DuskFailoverPolicy
+import java.io.IOException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -70,6 +71,35 @@ class DuskNetwork internal constructor(
     /** 读取运行期配置，便于诊断与测试断言。 */
     val configuration: DuskNetworkOptions
         get() = options
+
+    /** 只读取已创建的客户端数值；未初始化时不触发工厂或磁盘缓存创建。 */
+    internal fun debugSnapshotIfCreated(): NetworkDebugSnapshot {
+        if (!clientLazy.isInitialized()) return NetworkDebugSnapshot(created = false)
+        val existing = clientLazy.value
+        val cache = existing.cache
+        var cacheError: NetworkCacheError? = null
+        val cacheBytes = try {
+            cache?.size()
+        } catch (_: IOException) {
+            cacheError = NetworkCacheError.IO
+            null
+        } catch (_: IllegalStateException) {
+            cacheError = NetworkCacheError.CLOSED
+            null
+        } catch (_: SecurityException) {
+            cacheError = NetworkCacheError.ACCESS_DENIED
+            null
+        }
+        return NetworkDebugSnapshot(
+            created = true,
+            cacheConfigured = cache != null,
+            cacheBytes = cacheBytes,
+            cacheMaxBytes = cache?.maxSize(),
+            runningCalls = existing.dispatcher.runningCallsCount(),
+            queuedCalls = existing.dispatcher.queuedCallsCount(),
+            cacheError = cacheError,
+        )
+    }
 
     /** 创建 Retrofit 服务接口。 */
     fun <T : Any> create(service: KClass<T>): T = retrofit.create(service.java)
