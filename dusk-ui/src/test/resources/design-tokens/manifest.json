@@ -1,0 +1,77 @@
+{
+  "profiles": [
+    {
+      "files": [
+        "neutral/light/normal/dusk.tokens.json",
+        "neutral/light/normal/dusk.tokens-studio.json"
+      ],
+      "inputs": {
+        "dark": false,
+        "dynamicColor": false,
+        "dynamicColorScheme": null,
+        "glassEnabled": false,
+        "highContrast": false,
+        "reducedMotion": false
+      },
+      "mode": "light",
+      "profile": "normal",
+      "skinId": "neutral",
+      "tokenIdCount": 158
+    },
+    {
+      "files": [
+        "neutral/light/high-contrast/dusk.tokens.json",
+        "neutral/light/high-contrast/dusk.tokens-studio.json"
+      ],
+      "inputs": {
+        "dark": false,
+        "dynamicColor": false,
+        "dynamicColorScheme": null,
+        "glassEnabled": false,
+        "highContrast": true,
+        "reducedMotion": false
+      },
+      "mode": "light",
+      "profile": "high-contrast",
+      "skinId": "neutral",
+      "tokenIdCount": 158
+    },
+    {
+      "files": [
+        "neutral/dark/normal/dusk.tokens.json",
+        "neutral/dark/normal/dusk.tokens-studio.json"
+      ],
+      "inputs": {
+        "dark": true,
+        "dynamicColor": false,
+        "dynamicColorScheme": null,
+        "glassEnabled": false,
+        "highContrast": false,
+        "reducedMotion": false
+      },
+      "mode": "dark",
+      "profile": "normal",
+      "skinId": "neutral",
+      "tokenIdCount": 158
+    },
+    {
+      "files": [
+        "neutral/dark/high-contrast/dusk.tokens.json",
+        "neutral/dark/high-contrast/dusk.tokens-studio.json"
+      ],
+      "inputs": {
+        "dark": true,
+        "dynamicColor": false,
+        "dynamicColorScheme": null,
+        "glassEnabled": false,
+        "highContrast": true,
+        "reducedMotion": false
+      },
+      "mode": "dark",
+      "profile": "high-contrast",
+      "skinId": "neutral",
+      "tokenIdCount": 158
+    }
+  ],
+  "schemaVersion": 1
+}

@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -43,8 +44,6 @@ import com.lzq.dusk.ui.component.base.DuskSurface
 import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 自绘输入框。
@@ -123,7 +122,7 @@ internal fun DuskInputField(
             Column(Modifier.fillMaxWidth()) {
                 DuskSurface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = DuskShapes.medium,
+                    shape = duskThemeTokens().shapes.material.medium,
                     color = container,
                     contentColor = content,
                     border = BorderStroke(if (focused || isError) 1.5.dp else 1.dp, borderColor),
@@ -142,7 +141,7 @@ internal fun DuskInputField(
                                 modifier = Modifier.size(20.dp),
                                 tint = if (isError && enabled) scheme.error else content,
                             )
-                            Spacer(Modifier.width(DuskSpacing.sm))
+                            Spacer(Modifier.width(duskThemeTokens().spacing.sm))
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             if (label != null) {
@@ -166,7 +165,7 @@ internal fun DuskInputField(
                             }
                         }
                         if (trailingContent != null) {
-                            Spacer(Modifier.width(DuskSpacing.xs))
+                            Spacer(Modifier.width(duskThemeTokens().spacing.xs))
                             trailingContent()
                         }
                     }

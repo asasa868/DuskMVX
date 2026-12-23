@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.scaffold
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
@@ -33,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.component.base.DuskCircularSpinner
-import com.lzq.dusk.ui.token.DuskDensity
 
 /**
  * 下拉刷新容器。
@@ -92,7 +92,7 @@ fun DuskPullRefresh(
             val indicator = if (isRefreshing) 1f else (pull.floatValue / threshold).coerceIn(0f, 1f)
             Box(
                 modifier = Modifier.align(Alignment.TopCenter)
-                    .padding(top = DuskDensity.touch / 2f)
+                    .padding(top = duskThemeTokens().density.minimumTouch / 2f)
                     .graphicsLayer {
                         alpha = indicator
                         translationY = if (isRefreshing) 0f else pull.floatValue * 0.22f

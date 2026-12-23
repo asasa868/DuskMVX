@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.scaffold
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,8 +38,6 @@ import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.icon.DuskVectorIcon
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskMotion
-import com.lzq.dusk.ui.token.DuskShapes
 import com.lzq.dusk.ui.token.duskReducedMotion
 
 /**
@@ -77,7 +76,7 @@ fun DuskBottomBar(
     Box(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
         DuskSurface(
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            shape = DuskShapes.extraLarge,
+            shape = duskThemeTokens().shapes.material.extraLarge,
             color = scheme.surface.copy(alpha = 0.96f),
             contentColor = scheme.onSurface,
             border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
@@ -90,7 +89,7 @@ fun DuskBottomBar(
                     val source = remember(item) { MutableInteractionSource() }
                     val background by animateColorAsState(
                         targetValue = if (item.selected) scheme.primary.copy(alpha = 0.14f) else Color.Transparent,
-                        animationSpec = DuskMotion.travel(reducedMotion),
+                        animationSpec = duskThemeTokens().motion.travel.spec(reducedMotion),
                         label = "DuskNavSelected",
                     )
                     val contentColor = when {

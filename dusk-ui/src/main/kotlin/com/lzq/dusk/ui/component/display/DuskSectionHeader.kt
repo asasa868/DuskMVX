@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,8 +25,6 @@ import androidx.compose.ui.semantics.semantics
 import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
-import com.lzq.dusk.ui.token.DuskDensity
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 分区标题。
@@ -47,7 +46,7 @@ fun DuskSectionHeader(
     actionContentDescription: String? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = DuskDensity.panel, vertical = DuskSpacing.md),
+        modifier = modifier.fillMaxWidth().padding(horizontal = duskThemeTokens().density.panel, vertical = duskThemeTokens().spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -70,7 +69,7 @@ fun DuskSectionHeader(
                 text = actionText,
                 onClick = onActionClick,
                 variant = DuskButtonVariant.TEXT,
-                modifier = Modifier.heightIn(min = DuskDensity.touch).then(
+                modifier = Modifier.heightIn(min = duskThemeTokens().density.minimumTouch).then(
                     if (actionContentDescription == null) Modifier else Modifier.semantics { contentDescription = actionContentDescription },
                 ),
             )

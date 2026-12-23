@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
@@ -22,7 +23,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.component.base.DuskText
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 角标。
@@ -56,7 +56,7 @@ fun DuskBadge(
             modifier = semanticsModifier
                 .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
                 .background(color = MaterialTheme.colorScheme.error, shape = CircleShape)
-                .padding(horizontal = DuskSpacing.sm, vertical = 2.dp),
+                .padding(horizontal = duskThemeTokens().spacing.sm, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
             DuskText(

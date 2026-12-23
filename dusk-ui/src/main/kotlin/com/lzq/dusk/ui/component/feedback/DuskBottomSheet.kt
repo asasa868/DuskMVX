@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -32,9 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.component.base.DuskDialog
 import com.lzq.dusk.ui.component.base.DuskText
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 底部弹层。
@@ -68,9 +67,9 @@ fun DuskBottomSheet(
         }
         Column(
             modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-                .padding(horizontal = DuskDensity.page)
-                .padding(top = DuskSpacing.md, bottom = DuskSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(DuskSpacing.md),
+                .padding(horizontal = duskThemeTokens().density.page)
+                .padding(top = duskThemeTokens().spacing.md, bottom = duskThemeTokens().spacing.md),
+            verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.md),
         ) {
             if (title != null) {
                 DuskText(

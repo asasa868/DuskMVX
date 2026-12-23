@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.button
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,10 +38,9 @@ import com.lzq.dusk.ui.component.base.duskPressFeedback
 import com.lzq.dusk.ui.component.glass.duskGlass
 import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
 import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
-import com.lzq.dusk.ui.token.duskGlassColors
+import com.lzq.dusk.ui.token.duskThemeGlassColors
 
 /**
  * 将关联动作放在同一玻璃体内，每个动作保留独立点击及禁用语义。
@@ -54,7 +54,7 @@ fun DuskButtonGroup(actions: List<DuskAction>, modifier: Modifier = Modifier) {
     val source = remember { MutableInteractionSource() }
     val glassEnabled = LocalDuskGlassThemeEnabled.current
     val glass = if (glassEnabled) {
-        duskGlassColors(DuskGlassMaterial.CLEAR, MaterialTheme.colorScheme, LocalDuskGlassPolicy.current.highContrast)
+        duskThemeGlassColors(DuskGlassMaterial.CLEAR)
     } else {
         null
     }
@@ -82,7 +82,7 @@ fun DuskButtonGroup(actions: List<DuskAction>, modifier: Modifier = Modifier) {
                 else -> MaterialTheme.colorScheme.primary
             }
             Box(
-                modifier = Modifier.heightIn(min = DuskDensity.touch)
+                modifier = Modifier.heightIn(min = duskThemeTokens().density.minimumTouch)
                     .then(feedback)
                     .clickable(
                         interactionSource = itemSource,

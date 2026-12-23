@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -17,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.lzq.dusk.ui.component.base.DuskText
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /** 标签视觉层级。 */
 enum class DuskTagVariant {
@@ -72,7 +72,7 @@ fun DuskTag(
         text = text,
         modifier = modifier
             .background(color = container, shape = CircleShape)
-            .padding(horizontal = DuskSpacing.md, vertical = DuskSpacing.xs),
+            .padding(horizontal = duskThemeTokens().spacing.md, vertical = duskThemeTokens().spacing.xs),
         style = MaterialTheme.typography.labelMedium,
         color = content,
     )

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.button
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
@@ -37,11 +38,9 @@ import com.lzq.dusk.ui.component.base.duskPressFeedback
 import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.theme.DuskTheme
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskSpacing
 import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
-import com.lzq.dusk.ui.token.duskGlassColors
+import com.lzq.dusk.ui.token.duskThemeGlassColors
 
 /** 按钮视觉层级。 */
 enum class DuskButtonVariant {
@@ -88,7 +87,7 @@ fun DuskButton(
     }
     val glass = if (glassEnabled) {
         glassMaterial?.let {
-            duskGlassColors(it, scheme, LocalDuskGlassPolicy.current.highContrast)
+            duskThemeGlassColors(it)
         }
     } else {
         null
@@ -118,7 +117,7 @@ fun DuskButton(
         Modifier.duskPressFeedback(source, active, pressedScale = 0.96f, focusShape = CircleShape)
     }
     DuskSurface(
-        modifier = modifier.heightIn(min = DuskDensity.touch)
+        modifier = modifier.heightIn(min = duskThemeTokens().density.minimumTouch)
             .then(interaction)
             .clickable(
                 interactionSource = source,
@@ -134,7 +133,7 @@ fun DuskButton(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = DuskSpacing.xl, vertical = DuskSpacing.md),
+            modifier = Modifier.padding(horizontal = duskThemeTokens().spacing.xl, vertical = duskThemeTokens().spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (loading) {

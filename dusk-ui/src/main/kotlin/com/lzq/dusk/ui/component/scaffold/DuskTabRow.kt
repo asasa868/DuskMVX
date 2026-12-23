@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.scaffold
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
@@ -39,10 +40,7 @@ import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.base.duskPressFeedback
 import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskMotion
-import com.lzq.dusk.ui.token.DuskShapes
 import com.lzq.dusk.ui.token.duskReducedMotion
 
 /**
@@ -63,7 +61,7 @@ fun DuskTabRow(
     enabled: Boolean = true,
 ) {
     if (tabs.isEmpty()) {
-        Box(modifier.heightIn(min = DuskDensity.touch))
+        Box(modifier.heightIn(min = duskThemeTokens().density.minimumTouch))
         return
     }
     val safeIndex = selectedIndex.coerceIn(tabs.indices)
@@ -74,7 +72,7 @@ fun DuskTabRow(
     val scrollState = rememberScrollState()
     DuskSurface(
         modifier = modifier.fillMaxWidth(),
-        shape = DuskShapes.extraLarge,
+        shape = duskThemeTokens().shapes.material.extraLarge,
         color = scheme.surfaceContainerLow,
         contentColor = scheme.onSurfaceVariant,
         border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
@@ -91,7 +89,7 @@ fun DuskTabRow(
                 val source = remember(index, label) { MutableInteractionSource() }
                 val background by animateColorAsState(
                     targetValue = if (selected) scheme.primary.copy(alpha = 0.14f) else Color.Transparent,
-                    animationSpec = DuskMotion.travel(reducedMotion),
+                    animationSpec = duskThemeTokens().motion.travel.spec(reducedMotion),
                     label = "DuskTabSelection",
                 )
                 val feedback = if (glassEnabled) {
@@ -101,7 +99,7 @@ fun DuskTabRow(
                 }
                 DuskSurface(
                     modifier = (if (scroll) Modifier.widthIn(min = 72.dp) else Modifier.weight(1f))
-                        .heightIn(min = DuskDensity.touch)
+                        .heightIn(min = duskThemeTokens().density.minimumTouch)
                         .then(feedback)
                         .selectable(
                             selected = selected,

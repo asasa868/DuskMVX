@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.button
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
@@ -33,10 +34,9 @@ import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.base.duskPressFeedback
 import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskSpacing
 import com.lzq.dusk.ui.token.DuskGlassMaterial
 import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
-import com.lzq.dusk.ui.token.duskGlassColors
+import com.lzq.dusk.ui.token.duskThemeGlassColors
 import com.lzq.dusk.ui.icon.DuskVectorIcon
 
 /**
@@ -63,7 +63,7 @@ fun DuskFloatingActionButton(
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val glass = if (glassEnabled) {
-        duskGlassColors(DuskGlassMaterial.TINTED, scheme, LocalDuskGlassPolicy.current.highContrast)
+        duskThemeGlassColors(DuskGlassMaterial.TINTED)
     } else {
         null
     }
@@ -104,7 +104,7 @@ fun DuskFloatingActionButton(
                 tint = content,
             )
             if (extendedText != null) {
-                Spacer(Modifier.width(DuskSpacing.sm))
+                Spacer(Modifier.width(duskThemeTokens().spacing.sm))
                 DuskText(text = extendedText, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
             }
         }

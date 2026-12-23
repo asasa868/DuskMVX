@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -45,9 +46,7 @@ import com.lzq.dusk.ui.icon.DuskIcons
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
 import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.duskGlassColors
-import com.lzq.dusk.ui.token.DuskSpacing
+import com.lzq.dusk.ui.token.duskThemeGlassColors
 
 /**
  * 下拉选项。
@@ -86,14 +85,14 @@ fun <T> DuskDropdown(
     val scheme = MaterialTheme.colorScheme
     val glassEnabled = LocalDuskGlassThemeEnabled.current
     val glass = if (glassEnabled) {
-        duskGlassColors(DuskGlassMaterial.CLEAR, scheme, LocalDuskGlassPolicy.current.highContrast)
+        duskThemeGlassColors(DuskGlassMaterial.CLEAR)
     } else {
         null
     }
     val feedback = if (glassEnabled) {
         Modifier.duskPressEffect(interactionSource, enabled)
     } else {
-        Modifier.duskPressFeedback(interactionSource, enabled, pressedScale = 0.985f, focusShape = DuskShapes.medium)
+        Modifier.duskPressFeedback(interactionSource, enabled, pressedScale = 0.985f, focusShape = duskThemeTokens().shapes.material.medium)
     }
     val selectedLabel = options.firstOrNull { it.value == selected }?.label
     Box(modifier = modifier) {
@@ -107,7 +106,7 @@ fun <T> DuskDropdown(
                     role = Role.Button,
                     onClick = { expanded = true },
                 ),
-            shape = DuskShapes.medium,
+            shape = duskThemeTokens().shapes.material.medium,
             color = if (glassEnabled) Color.Transparent else scheme.surface,
             contentColor = glass?.content ?: scheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
             border = BorderStroke(
@@ -130,7 +129,7 @@ fun <T> DuskDropdown(
                         alpha = if (selectedLabel == null) (if (enabled) 0.52f else 0.30f) else 1f,
                     ),
                 )
-                Spacer(Modifier.width(DuskSpacing.xs))
+                Spacer(Modifier.width(duskThemeTokens().spacing.xs))
                 DuskIcon(
                     imageVector = DuskIcons.ArrowDown,
                     contentDescription = null,

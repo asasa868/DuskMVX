@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -28,11 +29,7 @@ import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
 import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskMotion
-import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.DuskSpacing
 import com.lzq.dusk.ui.token.duskReducedMotion
 
 /** 标题可切换可见性，折叠后内容退出焦点树。 */
@@ -44,14 +41,14 @@ fun DuskAccordion(title: String, expanded: Boolean, onChange: (Boolean) -> Unit,
     val feedback = if (glassEnabled) {
         Modifier.duskPressEffect(interactionSource)
     } else {
-        Modifier.duskPressFeedback(interactionSource, pressedScale = 0.985f, focusShape = DuskShapes.medium)
+        Modifier.duskPressFeedback(interactionSource, pressedScale = 0.985f, focusShape = duskThemeTokens().shapes.material.medium)
     }
-    Column(modifier.animateContentSize(DuskMotion.grow(reduced))) {
+    Column(modifier.animateContentSize(duskThemeTokens().motion.grow.spec(reduced))) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = DuskDensity.row)
+            Modifier.fillMaxWidth().heightIn(min = duskThemeTokens().density.row)
                 .then(feedback)
                 .clickable(interactionSource = interactionSource, indication = null, role = Role.Button) { onChange(!expanded) }
-                .padding(horizontal = DuskDensity.panel, vertical = DuskSpacing.md)
+                .padding(horizontal = duskThemeTokens().density.panel, vertical = duskThemeTokens().spacing.md)
                 .semantics {
                     heading()
                     if (expanded) collapse { onChange(false); true } else expand { onChange(true); true }
@@ -71,7 +68,7 @@ fun DuskAccordion(title: String, expanded: Boolean, onChange: (Boolean) -> Unit,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (expanded) Box(Modifier.padding(horizontal = DuskDensity.panel, vertical = DuskSpacing.md)) { content() }
+        if (expanded) Box(Modifier.padding(horizontal = duskThemeTokens().density.panel, vertical = duskThemeTokens().spacing.md)) { content() }
     }
 }
 
@@ -81,10 +78,10 @@ fun DuskTooltip(label: String, message: String, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         DuskButton(text = label, onClick = { open = true }, variant = DuskButtonVariant.TEXT)
-        DuskMenuPopup(expanded = open, onDismissRequest = { open = false }, anchorHeight = DuskDensity.touch) {
+        DuskMenuPopup(expanded = open, onDismissRequest = { open = false }, anchorHeight = duskThemeTokens().density.minimumTouch) {
             DuskText(
                 text = message,
-                modifier = Modifier.widthIn(max = 320.dp).padding(DuskDensity.panel)
+                modifier = Modifier.widthIn(max = 320.dp).padding(duskThemeTokens().density.panel)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -98,14 +95,14 @@ fun DuskTooltip(label: String, message: String, modifier: Modifier = Modifier) {
 fun DuskBanner(message: String, modifier: Modifier = Modifier, action: @Composable (() -> Unit)? = null) {
     DuskSurface(
         modifier = modifier.fillMaxWidth(),
-        shape = DuskShapes.large,
+        shape = duskThemeTokens().shapes.material.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f)),
         shadowElevation = 2.dp,
         glassMaterial = DuskGlassMaterial.FROSTED,
     ) {
-        Column(Modifier.padding(DuskDensity.panel), verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
+        Column(Modifier.padding(duskThemeTokens().density.panel), verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm)) {
             DuskText(
                 text = message,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

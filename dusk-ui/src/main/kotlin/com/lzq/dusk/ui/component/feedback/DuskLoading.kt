@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -25,8 +26,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.component.base.DuskCircularSpinner
 import com.lzq.dusk.ui.component.base.DuskText
-import com.lzq.dusk.ui.token.DuskDensity
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 加载指示。
@@ -42,7 +41,7 @@ fun DuskLoading(
     size: Dp = 40.dp,
 ) {
     Column(
-        modifier = modifier.padding(DuskDensity.panel).semantics(mergeDescendants = true) {
+        modifier = modifier.padding(duskThemeTokens().density.panel).semantics(mergeDescendants = true) {
             progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
         },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -58,7 +57,7 @@ fun DuskLoading(
         if (text != null) {
             DuskText(
                 text = text,
-                modifier = Modifier.padding(top = DuskSpacing.sm),
+                modifier = Modifier.padding(top = duskThemeTokens().spacing.sm),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

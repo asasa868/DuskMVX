@@ -136,7 +136,7 @@ fun DuskTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    DuskThemeContent(duskColorScheme(darkTheme), content)
+    DuskRuntimeTheme(LocalDuskSkin.current ?: DuskSkins.Neutral, darkTheme, content = content)
 }
 
 /**

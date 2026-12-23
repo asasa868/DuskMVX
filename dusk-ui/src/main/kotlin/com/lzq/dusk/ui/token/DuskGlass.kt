@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.theme.duskContrast
 
 /** 玻璃按职责分为清透控件、磨砂输入、着色操作与厚浮层。 */
@@ -81,17 +80,16 @@ data class DuskGlassColors(
  * @return 可用于材质与前景的成套颜色。
  * @throws IllegalArgumentException 主题底色或内容色透明时抛出。
  */
-fun duskGlassColors(material: DuskGlassMaterial, scheme: ColorScheme, highContrast: Boolean = false): DuskGlassColors {
+fun duskGlassColors(material: DuskGlassMaterial, scheme: ColorScheme, highContrast: Boolean = false): DuskGlassColors =
+    resolveDuskGlassColors(material, scheme, highContrast, DuskGlassTokens.Default)
+
+internal fun resolveDuskGlassColors(material: DuskGlassMaterial, scheme: ColorScheme, highContrast: Boolean, tokens: DuskGlassTokens): DuskGlassColors {
     val dark = scheme.surface.luminance() < 0.5f
-    val base = if (material == DuskGlassMaterial.TINTED) scheme.primary else scheme.surface
-    val preferredInk = if (material == DuskGlassMaterial.TINTED) scheme.onPrimary else scheme.onSurface
+    val definition = tokens.material(material)
+    val base = if (definition.base == DuskGlassBase.PRIMARY) scheme.primary else scheme.surface
+    val preferredInk = if (definition.base == DuskGlassBase.PRIMARY) scheme.onPrimary else scheme.onSurface
     require(base.alpha == 1f && preferredInk.alpha == 1f) { "玻璃主题底色与内容色必须不透明" }
-    val alpha = when (material) {
-        DuskGlassMaterial.CLEAR -> if (dark) 0.76f else 0.72f
-        DuskGlassMaterial.FROSTED -> if (dark) 0.90f else 0.88f
-        DuskGlassMaterial.TINTED -> 0.94f
-        DuskGlassMaterial.THICK -> 0.97f
-    }
+    val alpha = if (dark) definition.darkAlpha else definition.lightAlpha
     val minimum = if (highContrast) 7f else 4.5f
     var fill = base.copy(alpha = if (highContrast) 1f else alpha)
     var ink = preferredInk
@@ -99,8 +97,8 @@ fun duskGlassColors(material: DuskGlassMaterial, scheme: ColorScheme, highContra
         val extremes = listOf(background.compositeOver(Color.White), background.compositeOver(Color.Black))
         return extremes.all { color ->
             duskContrast(candidate, color) >= minimum && (highContrast ||
-                (duskContrast(candidate, Color.White.copy(alpha = 0.10f).compositeOver(color)) >= minimum &&
-                    duskContrast(candidate, Color.Black.copy(alpha = 0.025f).compositeOver(color)) >= minimum))
+                (duskContrast(candidate, Color.White.copy(alpha = tokens.highlightWhiteAlpha).compositeOver(color)) >= minimum &&
+                    duskContrast(candidate, Color.Black.copy(alpha = tokens.highlightBlackAlpha).compositeOver(color)) >= minimum))
         }
     }
     var found = false
@@ -115,12 +113,13 @@ fun duskGlassColors(material: DuskGlassMaterial, scheme: ColorScheme, highContra
     if (!found) {
         ink = if (duskContrast(base, Color.Black) >= duskContrast(base, Color.White)) Color.Black else Color.White
         val target = if (ink == Color.Black) Color.White else Color.Black
-        fill = (0..100).asSequence().map { lerp(base, target, it / 100f) }.first { readable(ink, it) }
+        fill = (0..100).asSequence().map { lerp(base, target, it / 100f) }.firstOrNull { readable(ink, it) }
+            ?: throw IllegalArgumentException("dusk.glass.material.${material.name.lowercase()} 无法满足固定可读性约束")
     }
     return DuskGlassColors(
         fill = fill, content = ink,
-        rim = if (highContrast) ink.copy(alpha = 0.5f) else Color.White.copy(alpha = if (dark) 0.22f else 0.66f),
-        shade = Color.Black.copy(alpha = if (dark) 0.20f else 0.08f),
-        elevation = if (material == DuskGlassMaterial.THICK) 8.dp else 2.dp,
+        rim = if (highContrast) ink.copy(alpha = tokens.rimHighContrastAlpha) else Color.White.copy(alpha = if (dark) tokens.rimDarkAlpha else tokens.rimLightAlpha),
+        shade = Color.Black.copy(alpha = if (dark) tokens.shadeDarkAlpha else tokens.shadeLightAlpha),
+        elevation = definition.elevation,
     )
 }

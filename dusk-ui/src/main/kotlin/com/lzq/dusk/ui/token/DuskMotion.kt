@@ -9,30 +9,26 @@
  */
 package com.lzq.dusk.ui.token
 
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.snap
 
 /** 全局动效刻度。 */
 object DuskMotion {
     /** 按压膨胀与松手回弹，减少动效时直接落定。 */
     fun <T> press(reduced: Boolean = false): FiniteAnimationSpec<T> =
-        if (reduced) snap() else spring(dampingRatio = 0.68f, stiffness = 650f)
+        DuskMotionTokens.Default.press.spec(reduced)
 
     /** 选择镜头跟随目标移动。 */
     fun <T> travel(reduced: Boolean = false): FiniteAnimationSpec<T> =
-        if (reduced) snap() else spring(dampingRatio = 0.82f, stiffness = 450f)
+        DuskMotionTokens.Default.travel.spec(reduced)
 
     /** 内容与浮层舒展进入。 */
     fun <T> grow(reduced: Boolean = false): FiniteAnimationSpec<T> =
-        if (reduced) snap() else spring(dampingRatio = 0.85f, stiffness = 380f)
+        DuskMotionTokens.Default.grow.spec(reduced)
 
     /** 退出与拖动落定不产生回摆。 */
     fun <T> settle(reduced: Boolean = false): FiniteAnimationSpec<T> =
-        if (reduced) snap() else spring(dampingRatio = 1f, stiffness = 700f)
+        DuskMotionTokens.Default.settle.spec(reduced)
 
     /** 轻量状态切换时长（毫秒）。 */
     const val SHORT: Int = 150
@@ -44,8 +40,8 @@ object DuskMotion {
     const val LONG: Int = 400
 
     /** 标准缓动曲线。 */
-    val standard: Easing = FastOutSlowInEasing
+    val standard: Easing = DuskMotionTokens.Default.standard.easing
 
     /** 强调缓动曲线，用于关键操作反馈。 */
-    val emphasized: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    val emphasized: Easing = DuskMotionTokens.Default.emphasized.easing
 }

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.page
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -25,8 +26,6 @@ import androidx.compose.ui.Modifier
 import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.scaffold.DuskTopAppBar
 import com.lzq.dusk.ui.icon.DuskIcons
-import com.lzq.dusk.ui.token.DuskDensity
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 关于页面模板。
@@ -70,9 +69,9 @@ fun DuskAboutPageScaffold(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(DuskDensity.page),
+                .padding(duskThemeTokens().density.page),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(DuskSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.md),
         ) {
             if (logo != null) {
                 logo()
@@ -90,7 +89,7 @@ fun DuskAboutPageScaffold(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm)) {
                 content()
             }
             if (footer != null) {

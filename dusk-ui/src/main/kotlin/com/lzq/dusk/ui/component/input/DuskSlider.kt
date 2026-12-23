@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -52,7 +53,6 @@ import com.lzq.dusk.ui.component.base.DuskSurface
 import com.lzq.dusk.ui.component.base.duskPressFeedback
 import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
 import kotlin.math.roundToInt
 
@@ -129,7 +129,7 @@ fun DuskSlider(
     }
     BoxWithConstraints(
         modifier = semanticsModifier
-            .heightIn(min = DuskDensity.touch)
+            .heightIn(min = duskThemeTokens().density.minimumTouch)
             .onKeyEvent { event ->
                 if (!enabled || event.type != KeyEventType.KeyDown) {
                     false
@@ -156,7 +156,7 @@ fun DuskSlider(
         }
         val trackModifier = Modifier
             .fillMaxWidth()
-            .height(DuskDensity.touch)
+            .height(duskThemeTokens().density.minimumTouch)
             .pointerInput(enabled, range, activeSteps, layoutDirection, paddingPx, trackWidthPx) {
                 if (!enabled) return@pointerInput
                 fun emitAt(x: Float) {

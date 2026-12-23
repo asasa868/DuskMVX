@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.page
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -25,8 +26,6 @@ import androidx.compose.ui.Modifier
 import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
-import com.lzq.dusk.ui.token.DuskDensity
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 登录页面模板。
@@ -61,9 +60,9 @@ fun DuskLoginPageScaffold(
         modifier = modifier
             .fillMaxSize().duskPageCanvas()
             .verticalScroll(rememberScrollState())
-            .padding(DuskDensity.page),
+            .padding(duskThemeTokens().density.page),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(DuskSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.md),
     ) {
         if (logo != null) {
             logo()
@@ -76,7 +75,7 @@ fun DuskLoginPageScaffold(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DuskSpacing.md)) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.md)) {
             content()
         }
         DuskButton(

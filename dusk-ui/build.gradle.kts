@@ -404,3 +404,35 @@ val verifyCandidate = tasks.register("verifyCandidate") {
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     maxHeapSize = "2g"
 }
+
+// 复用 Android 单测的编译产物和 Robolectric 环境，不在构建脚本复制令牌数值。
+afterEvaluate {
+    val androidTests = tasks.named<org.gradle.api.tasks.testing.Test>("testDebugUnitTest").get()
+    fun designTask(name: String, action: String) = tasks.register<org.gradle.api.tasks.testing.Test>(name) {
+        group = if (action == "check") "verification" else "design"
+        description = if (action == "check") "只读校验设计产物与已审核基线；须先导出" else "导出四份中性设计快照及原生设计投影"
+        dependsOn(androidTests.dependsOn)
+        testClassesDirs = androidTests.testClassesDirs
+        classpath = androidTests.classpath
+        systemProperties(androidTests.systemProperties)
+        jvmArgs(androidTests.jvmArgs ?: emptyList<String>())
+        jvmArgumentProviders.addAll(androidTests.jvmArgumentProviders)
+        workingDir = project.layout.projectDirectory.asFile
+        systemProperty("dusk.designExportAction", action)
+        systemProperty("dusk.designExportModule", project.layout.projectDirectory.asFile.absolutePath)
+        filter { includeTestsMatching("com.lzq.dusk.ui.theme.export.DuskDesignArtifactTaskTest") }
+        useJUnit()
+        // 专用入口每次实际执行，检查任务不会触发生成或覆盖基线。
+        outputs.upToDateWhen { false }
+        outputs.cacheIf { false }
+        if (action == "export") outputs.dir(layout.buildDirectory.dir("outputs/design-tokens"))
+        else {
+            inputs.dir(layout.projectDirectory.dir("src/test/resources/design-tokens"))
+            mustRunAfter("exportDesignTokens")
+        }
+        outputs.file(layout.buildDirectory.file("reports/design-tokens/$action.txt"))
+    }
+    val export = designTask("exportDesignTokens", "export")
+    val check = designTask("checkDesignTokens", "check")
+    tasks.named("check") { dependsOn(export, check) }
+}

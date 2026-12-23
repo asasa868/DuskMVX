@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,8 +25,6 @@ import com.lzq.dusk.ui.component.base.DuskDialog
 import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
-import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 通用提示弹窗。
@@ -57,7 +56,7 @@ fun DuskAlertDialog(
         modifier = modifier,
         dismissOnClickOutside = dismissible,
         dismissOnBackPress = dismissible,
-        shape = DuskShapes.extraLarge,
+        shape = duskThemeTokens().shapes.material.extraLarge,
     ) {
         if (title != null) {
             DuskText(
@@ -69,13 +68,13 @@ fun DuskAlertDialog(
         }
         DuskText(
             text = message,
-            modifier = Modifier.padding(top = DuskSpacing.xs),
+            modifier = Modifier.padding(top = duskThemeTokens().spacing.xs),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = DuskSpacing.md),
-            horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm, Alignment.End),
+            modifier = Modifier.fillMaxWidth().padding(top = duskThemeTokens().spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (dismissText != null) {

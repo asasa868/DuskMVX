@@ -1,0 +1,1533 @@
+{
+  "mode": "dark",
+  "profile": {
+    "dynamicColorApplied": false,
+    "dynamicColorRequested": false,
+    "glassEnabled": false,
+    "highContrast": true,
+    "reducedMotion": false
+  },
+  "schema": "dusk.design-tokens",
+  "schemaVersion": 1,
+  "skinId": "neutral",
+  "tokens": {
+    "dusk.color.background": {
+      "type": "color",
+      "value": "#000000FF"
+    },
+    "dusk.color.error": {
+      "type": "color",
+      "value": "#FF7A70FF"
+    },
+    "dusk.color.errorContainer": {
+      "type": "color",
+      "value": "#8E1B14FF"
+    },
+    "dusk.color.inverseOnSurface": {
+      "type": "color",
+      "value": "#1C1C1EFF"
+    },
+    "dusk.color.inversePrimary": {
+      "type": "color",
+      "value": "#0B6FD2FF"
+    },
+    "dusk.color.inverseSurface": {
+      "type": "color",
+      "value": "#F2F2F7FF"
+    },
+    "dusk.color.onBackground": {
+      "type": "color",
+      "value": "#FFFFFFFF"
+    },
+    "dusk.color.onError": {
+      "type": "color",
+      "value": "#5A1109FF"
+    },
+    "dusk.color.onErrorContainer": {
+      "type": "color",
+      "value": "#FFDAD6FF"
+    },
+    "dusk.color.onPrimary": {
+      "type": "color",
+      "value": "#000000FF"
+    },
+    "dusk.color.onPrimaryContainer": {
+      "type": "color",
+      "value": "#FFFFFFFF"
+    },
+    "dusk.color.onPrimaryFixed": {
+      "type": "color",
+      "value": "#082D55FF"
+    },
+    "dusk.color.onPrimaryFixedVariant": {
+      "type": "color",
+      "value": "#1D4E82FF"
+    },
+    "dusk.color.onSecondary": {
+      "type": "color",
+      "value": "#27313DFF"
+    },
+    "dusk.color.onSecondaryContainer": {
+      "type": "color",
+      "value": "#FFFFFFFF"
+    },
+    "dusk.color.onSecondaryFixed": {
+      "type": "color",
+      "value": "#20252CFF"
+    },
+    "dusk.color.onSecondaryFixedVariant": {
+      "type": "color",
+      "value": "#404955FF"
+    },
+    "dusk.color.onSurface": {
+      "type": "color",
+      "value": "#FFFFFFFF"
+    },
+    "dusk.color.onSurfaceVariant": {
+      "type": "color",
+      "value": "#FFFFFFFF"
+    },
+    "dusk.color.onTertiary": {
+      "type": "color",
+      "value": "#4E2413FF"
+    },
+    "dusk.color.onTertiaryContainer": {
+      "type": "color",
+      "value": "#FFE6DBFF"
+    },
+    "dusk.color.onTertiaryFixed": {
+      "type": "color",
+      "value": "#382014FF"
+    },
+    "dusk.color.onTertiaryFixedVariant": {
+      "type": "color",
+      "value": "#643E2DFF"
+    },
+    "dusk.color.outline": {
+      "type": "color",
+      "value": "#8E8E93FF"
+    },
+    "dusk.color.outlineVariant": {
+      "type": "color",
+      "value": "#48484AFF"
+    },
+    "dusk.color.primary": {
+      "type": "color",
+      "value": "#7CC0FFFF"
+    },
+    "dusk.color.primaryContainer": {
+      "type": "color",
+      "value": "#0B3E66FF"
+    },
+    "dusk.color.primaryFixed": {
+      "type": "color",
+      "value": "#DCEBFFFF"
+    },
+    "dusk.color.primaryFixedDim": {
+      "type": "color",
+      "value": "#9CCBFFFF"
+    },
+    "dusk.color.scrim": {
+      "type": "color",
+      "value": "#000000FF"
+    },
+    "dusk.color.secondary": {
+      "type": "color",
+      "value": "#BCC5D2FF"
+    },
+    "dusk.color.secondaryContainer": {
+      "type": "color",
+      "value": "#37414DFF"
+    },
+    "dusk.color.secondaryFixed": {
+      "type": "color",
+      "value": "#E8EBF0FF"
+    },
+    "dusk.color.secondaryFixedDim": {
+      "type": "color",
+      "value": "#C4CCD8FF"
+    },
+    "dusk.color.surface": {
+      "type": "color",
+      "value": "#1C1C1EFF"
+    },
+    "dusk.color.surfaceBright": {
+      "type": "color",
+      "value": "#3A3A3CFF"
+    },
+    "dusk.color.surfaceContainer": {
+      "type": "color",
+      "value": "#1C1C1EFF"
+    },
+    "dusk.color.surfaceContainerHigh": {
+      "type": "color",
+      "value": "#2C2C2EFF"
+    },
+    "dusk.color.surfaceContainerHighest": {
+      "type": "color",
+      "value": "#3A3A3CFF"
+    },
+    "dusk.color.surfaceContainerLow": {
+      "type": "color",
+      "value": "#141416FF"
+    },
+    "dusk.color.surfaceContainerLowest": {
+      "type": "color",
+      "value": "#0B0B0CFF"
+    },
+    "dusk.color.surfaceDim": {
+      "type": "color",
+      "value": "#000000FF"
+    },
+    "dusk.color.surfaceTint": {
+      "type": "color",
+      "value": "#7CC0FFFF"
+    },
+    "dusk.color.surfaceVariant": {
+      "type": "color",
+      "value": "#3A3A3CFF"
+    },
+    "dusk.color.tertiary": {
+      "type": "color",
+      "value": "#F1B69AFF"
+    },
+    "dusk.color.tertiaryContainer": {
+      "type": "color",
+      "value": "#653823FF"
+    },
+    "dusk.color.tertiaryFixed": {
+      "type": "color",
+      "value": "#FFE6DBFF"
+    },
+    "dusk.color.tertiaryFixedDim": {
+      "type": "color",
+      "value": "#EAB8A2FF"
+    },
+    "dusk.density.compact": {
+      "type": "dimension",
+      "value": {
+        "amount": 32,
+        "unit": "dp"
+      }
+    },
+    "dusk.density.page": {
+      "type": "dimension",
+      "value": {
+        "amount": 24,
+        "unit": "dp"
+      }
+    },
+    "dusk.density.panel": {
+      "type": "dimension",
+      "value": {
+        "amount": 20,
+        "unit": "dp"
+      }
+    },
+    "dusk.density.regular": {
+      "type": "dimension",
+      "value": {
+        "amount": 40,
+        "unit": "dp"
+      }
+    },
+    "dusk.density.row": {
+      "type": "dimension",
+      "value": {
+        "amount": 64,
+        "unit": "dp"
+      }
+    },
+    "dusk.density.touch": {
+      "type": "dimension",
+      "value": {
+        "amount": 48,
+        "unit": "dp"
+      }
+    },
+    "dusk.font.system-default": {
+      "type": "font",
+      "value": {
+        "designFamily": "Roboto",
+        "id": "system-default",
+        "kind": "system-default"
+      }
+    },
+    "dusk.glass.config.blurRadius": {
+      "type": "dimension",
+      "value": {
+        "amount": 16,
+        "unit": "dp"
+      }
+    },
+    "dusk.glass.config.edgeWidth": {
+      "type": "dimension",
+      "value": {
+        "amount": 1,
+        "unit": "dp"
+      }
+    },
+    "dusk.glass.config.highlightBlackAlpha": {
+      "type": "number",
+      "value": 0.025
+    },
+    "dusk.glass.config.highlightWhiteAlpha": {
+      "type": "number",
+      "value": 0.1
+    },
+    "dusk.glass.config.pressScale": {
+      "type": "number",
+      "value": 1.035
+    },
+    "dusk.glass.config.rimDarkAlpha": {
+      "type": "number",
+      "value": 0.22
+    },
+    "dusk.glass.config.rimHighContrastAlpha": {
+      "type": "number",
+      "value": 0.5
+    },
+    "dusk.glass.config.rimLightAlpha": {
+      "type": "number",
+      "value": 0.66
+    },
+    "dusk.glass.config.shadeDarkAlpha": {
+      "type": "number",
+      "value": 0.2
+    },
+    "dusk.glass.config.shadeLightAlpha": {
+      "type": "number",
+      "value": 0.08
+    },
+    "dusk.glass.material.clear.base": {
+      "type": "string",
+      "value": "SURFACE"
+    },
+    "dusk.glass.material.clear.darkAlpha": {
+      "type": "number",
+      "value": 0.76
+    },
+    "dusk.glass.material.clear.elevation": {
+      "type": "dimension",
+      "value": {
+        "amount": 2,
+        "unit": "dp"
+      }
+    },
+    "dusk.glass.material.clear.lightAlpha": {
+      "type": "number",
+      "value": 0.72
+    },
+    "dusk.glass.material.frosted.base": {
+      "type": "string",
+      "value": "SURFACE"
+    },
+    "dusk.glass.material.frosted.darkAlpha": {
+      "type": "number",
+      "value": 0.9
+    },
+    "dusk.glass.material.frosted.elevation": {
+      "type": "dimension",
+      "value": {
+        "amount": 2,
+        "unit": "dp"
+      }
+    },
+    "dusk.glass.material.frosted.lightAlpha": {
+      "type": "number",
+      "value": 0.88
+    },
+    "dusk.glass.material.thick.base": {
+      "type": "string",
+      "value": "SURFACE"
+    },
+    "dusk.glass.material.thick.darkAlpha": {
+      "type": "number",
+      "value": 0.97
+    },
+    "dusk.glass.material.thick.elevation": {
+      "type": "dimension",
+      "value": {
+        "amount": 8,
+        "unit": "dp"
+      }
+    },
+    "dusk.glass.material.thick.lightAlpha": {
+      "type": "number",
+      "value": 0.97
+    },
+    "dusk.glass.material.tinted.base": {
+      "type": "string",
+      "value": "PRIMARY"
+    },
+    "dusk.glass.material.tinted.darkAlpha": {
+      "type": "number",
+      "value": 0.94
+    },
+    "dusk.glass.material.tinted.elevation": {
+      "type": "dimension",
+      "value": {
+        "amount": 2,
+        "unit": "dp"
+      }
+    },
+    "dusk.glass.material.tinted.lightAlpha": {
+      "type": "number",
+      "value": 0.94
+    },
+    "dusk.glass.resolved.clear.content": {
+      "type": "color",
+      "value": "#FFFFFFFF"
+    },
+    "dusk.glass.resolved.clear.elevation": {
+      "type": "dimension",
+      "value": {
+        "amount": 2,
+        "unit": "dp"
+      }
+    },
+    "dusk.glass.resolved.clear.fill": {
+      "type": "color",
+      "value": "#1C1C1EFF"
+    },
+    "dusk.glass.resolved.clear.rim": {
+      "type": "color",
+      "value": "#FFFFFF80"
+    },
+    "dusk.glass.resolved.clear.shade": {
+      "type": "color",
+      "value": "#00000033"
+    },
+    "dusk.glass.resolved.frosted.content": {
+      "type": "color",
+      "value": "#FFFFFFFF"
+    },
+    "dusk.glass.resolved.frosted.elevation": {
+      "type": "dimension",
+      "value": {
+        "amount": 2,
+        "unit": "dp"
+      }
+    },
+    "dusk.glass.resolved.frosted.fill": {
+      "type": "color",
+      "value": "#1C1C1EFF"
+    },
+    "dusk.glass.resolved.frosted.rim": {
+      "type": "color",
+      "value": "#FFFFFF80"
+    },
+    "dusk.glass.resolved.frosted.shade": {
+      "type": "color",
+      "value": "#00000033"
+    },
+    "dusk.glass.resolved.thick.content": {
+      "type": "color",
+      "value": "#FFFFFFFF"
+    },
+    "dusk.glass.resolved.thick.elevation": {
+      "type": "dimension",
+      "value": {
+        "amount": 8,
+        "unit": "dp"
+      }
+    },
+    "dusk.glass.resolved.thick.fill": {
+      "type": "color",
+      "value": "#1C1C1EFF"
+    },
+    "dusk.glass.resolved.thick.rim": {
+      "type": "color",
+      "value": "#FFFFFF80"
+    },
+    "dusk.glass.resolved.thick.shade": {
+      "type": "color",
+      "value": "#00000033"
+    },
+    "dusk.glass.resolved.tinted.content": {
+      "type": "color",
+      "value": "#000000FF"
+    },
+    "dusk.glass.resolved.tinted.elevation": {
+      "type": "dimension",
+      "value": {
+        "amount": 2,
+        "unit": "dp"
+      }
+    },
+    "dusk.glass.resolved.tinted.fill": {
+      "type": "color",
+      "value": "#7CC0FFFF"
+    },
+    "dusk.glass.resolved.tinted.rim": {
+      "type": "color",
+      "value": "#00000080"
+    },
+    "dusk.glass.resolved.tinted.shade": {
+      "type": "color",
+      "value": "#00000033"
+    },
+    "dusk.motion.emphasized": {
+      "type": "cubicBezier",
+      "value": {
+        "x1": 0.2,
+        "x2": 0,
+        "y1": 0,
+        "y2": 1
+      }
+    },
+    "dusk.motion.grow": {
+      "type": "spring",
+      "value": {
+        "dampingRatio": 0.85,
+        "stiffness": 380
+      }
+    },
+    "dusk.motion.long": {
+      "type": "duration",
+      "value": {
+        "amount": 400,
+        "unit": "ms"
+      }
+    },
+    "dusk.motion.medium": {
+      "type": "duration",
+      "value": {
+        "amount": 250,
+        "unit": "ms"
+      }
+    },
+    "dusk.motion.press": {
+      "type": "spring",
+      "value": {
+        "dampingRatio": 0.68,
+        "stiffness": 650
+      }
+    },
+    "dusk.motion.settle": {
+      "type": "spring",
+      "value": {
+        "dampingRatio": 1,
+        "stiffness": 700
+      }
+    },
+    "dusk.motion.short": {
+      "type": "duration",
+      "value": {
+        "amount": 150,
+        "unit": "ms"
+      }
+    },
+    "dusk.motion.standard": {
+      "type": "cubicBezier",
+      "value": {
+        "x1": 0.4,
+        "x2": 0.2,
+        "y1": 0,
+        "y2": 1
+      }
+    },
+    "dusk.motion.travel": {
+      "type": "spring",
+      "value": {
+        "dampingRatio": 0.82,
+        "stiffness": 450
+      }
+    },
+    "dusk.policy.effectsEnabled": {
+      "type": "boolean",
+      "value": false
+    },
+    "dusk.policy.glassEnabled": {
+      "type": "boolean",
+      "value": false
+    },
+    "dusk.policy.highContrast": {
+      "type": "boolean",
+      "value": true
+    },
+    "dusk.policy.reducedMotion": {
+      "type": "boolean",
+      "value": false
+    },
+    "dusk.policy.scrolling": {
+      "type": "boolean",
+      "value": false
+    },
+    "dusk.shape.extraLarge": {
+      "type": "dimension",
+      "value": {
+        "amount": 32,
+        "unit": "dp"
+      }
+    },
+    "dusk.shape.extraSmall": {
+      "type": "dimension",
+      "value": {
+        "amount": 8,
+        "unit": "dp"
+      }
+    },
+    "dusk.shape.large": {
+      "type": "dimension",
+      "value": {
+        "amount": 24,
+        "unit": "dp"
+      }
+    },
+    "dusk.shape.medium": {
+      "type": "dimension",
+      "value": {
+        "amount": 20,
+        "unit": "dp"
+      }
+    },
+    "dusk.shape.small": {
+      "type": "dimension",
+      "value": {
+        "amount": 12,
+        "unit": "dp"
+      }
+    },
+    "dusk.spacing.lg": {
+      "type": "dimension",
+      "value": {
+        "amount": 16,
+        "unit": "dp"
+      }
+    },
+    "dusk.spacing.md": {
+      "type": "dimension",
+      "value": {
+        "amount": 12,
+        "unit": "dp"
+      }
+    },
+    "dusk.spacing.none": {
+      "type": "dimension",
+      "value": {
+        "amount": 0,
+        "unit": "dp"
+      }
+    },
+    "dusk.spacing.sm": {
+      "type": "dimension",
+      "value": {
+        "amount": 8,
+        "unit": "dp"
+      }
+    },
+    "dusk.spacing.xl": {
+      "type": "dimension",
+      "value": {
+        "amount": 24,
+        "unit": "dp"
+      }
+    },
+    "dusk.spacing.xs": {
+      "type": "dimension",
+      "value": {
+        "amount": 4,
+        "unit": "dp"
+      }
+    },
+    "dusk.spacing.xxl": {
+      "type": "dimension",
+      "value": {
+        "amount": 32,
+        "unit": "dp"
+      }
+    },
+    "dusk.spacing.xxxl": {
+      "type": "dimension",
+      "value": {
+        "amount": 48,
+        "unit": "dp"
+      }
+    },
+    "dusk.typography.bodyLarge": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "fontWeight",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "bodyLarge"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 16,
+          "unit": "sp"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "amount": 0.5,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 26,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.bodyLargeEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "fontWeight",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "bodyLargeEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 16,
+          "unit": "sp"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "amount": 0.5,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 26,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.bodyMedium": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "fontWeight",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "bodyMedium"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 14,
+          "unit": "sp"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "amount": 0.2,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 22,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.bodyMediumEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "fontWeight",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "bodyMediumEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 14,
+          "unit": "sp"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "amount": 0.2,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 22,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.bodySmall": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "fontWeight",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "bodySmall"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 12,
+          "unit": "sp"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "amount": 0.4,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 18,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.bodySmallEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "fontWeight",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "bodySmallEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 12,
+          "unit": "sp"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "amount": 0.4,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 18,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.displayLarge": {
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 57,
+          "unit": "sp"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "amount": -0.2,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 64,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.displayLargeEmphasized": {
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 57,
+          "unit": "sp"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "amount": -0.2,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 64,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.displayMedium": {
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 45,
+          "unit": "sp"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "amount": 0,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 52,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.displayMediumEmphasized": {
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 45,
+          "unit": "sp"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "amount": 0,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 52,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.displaySmall": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily"
+            ],
+            "kind": "inherited",
+            "role": "displaySmall"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 36,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": -0.6,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 44,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.displaySmallEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily"
+            ],
+            "kind": "inherited",
+            "role": "displaySmallEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 36,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": -0.6,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 44,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.headlineLarge": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily"
+            ],
+            "kind": "inherited",
+            "role": "headlineLarge"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 32,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": -0.4,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 40,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.headlineLargeEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily"
+            ],
+            "kind": "inherited",
+            "role": "headlineLargeEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 32,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": -0.4,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 40,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.headlineMedium": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "headlineMedium"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 28,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": 0,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 36,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.headlineMediumEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "headlineMediumEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 28,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": 0,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 36,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.headlineSmall": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "headlineSmall"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 24,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": 0,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 32,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.headlineSmallEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "headlineSmallEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 24,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": 0,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 32,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.labelLarge": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "labelLarge"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 14,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": 0.1,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 20,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.labelLargeEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "labelLargeEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 14,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": 0.1,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 20,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.labelMedium": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "labelMedium"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 12,
+          "unit": "sp"
+        },
+        "fontWeight": 500,
+        "letterSpacing": {
+          "amount": 0.5,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 18,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.labelMediumEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "labelMediumEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 12,
+          "unit": "sp"
+        },
+        "fontWeight": 500,
+        "letterSpacing": {
+          "amount": 0.5,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 18,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.labelSmall": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "labelSmall"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 11,
+          "unit": "sp"
+        },
+        "fontWeight": 500,
+        "letterSpacing": {
+          "amount": 0.5,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 16,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.labelSmallEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "labelSmallEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 11,
+          "unit": "sp"
+        },
+        "fontWeight": 500,
+        "letterSpacing": {
+          "amount": 0.5,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 16,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.titleLarge": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "titleLarge"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 22,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": 0,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 30,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.titleLargeEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "titleLargeEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 22,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": 0,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 30,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.titleMedium": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "titleMedium"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 17,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": 0.2,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 26,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.titleMediumEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "titleMediumEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 17,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": 0.2,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 26,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.titleSmall": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "titleSmall"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 15,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": 0.1,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 24,
+          "unit": "sp"
+        }
+      }
+    },
+    "dusk.typography.titleSmallEmphasized": {
+      "extensions": {
+        "dusk": {
+          "source": {
+            "fields": [
+              "fontFamily",
+              "letterSpacing"
+            ],
+            "kind": "inherited",
+            "role": "titleSmallEmphasized"
+          }
+        }
+      },
+      "type": "typography",
+      "value": {
+        "fontFamily": "system-default",
+        "fontSize": {
+          "amount": 15,
+          "unit": "sp"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "amount": 0.1,
+          "unit": "sp"
+        },
+        "lineHeight": {
+          "amount": 24,
+          "unit": "sp"
+        }
+      }
+    }
+  }
+}

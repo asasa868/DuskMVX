@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.action
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -33,12 +34,9 @@ import com.lzq.dusk.ui.component.button.DuskButtonVariant
 import com.lzq.dusk.ui.component.feedback.DuskFeedbackMotion
 import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.DuskSpacing
 import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
-import com.lzq.dusk.ui.token.duskGlassColors
+import com.lzq.dusk.ui.token.duskThemeGlassColors
 
 /** 从零开始计数，宿主决定能否跨步。 */
 @Composable
@@ -47,8 +45,8 @@ fun DuskStepper(steps: List<String>, current: Int, onSelect: (Int) -> Unit, modi
     val glassEnabled = LocalDuskGlassThemeEnabled.current
     FlowRow(
         modifier.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm),
-        verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm),
     ) {
         steps.forEachIndexed { index, title ->
             val active = current == index
@@ -56,7 +54,7 @@ fun DuskStepper(steps: List<String>, current: Int, onSelect: (Int) -> Unit, modi
             val material = if (active) DuskGlassMaterial.TINTED else DuskGlassMaterial.CLEAR
             val colorScheme = MaterialTheme.colorScheme
             val glass = if (glassEnabled) {
-                duskGlassColors(material, colorScheme, LocalDuskGlassPolicy.current.highContrast)
+                duskThemeGlassColors(material)
             } else {
                 null
             }
@@ -66,7 +64,7 @@ fun DuskStepper(steps: List<String>, current: Int, onSelect: (Int) -> Unit, modi
                 Modifier.duskPressFeedback(interactionSource, pressedScale = 0.97f, focusShape = CircleShape)
             }
             DuskSurface(
-                modifier = Modifier.heightIn(min = DuskDensity.touch)
+                modifier = Modifier.heightIn(min = duskThemeTokens().density.minimumTouch)
                     .then(interactive)
                     .selectable(
                         selected = active,
@@ -87,7 +85,7 @@ fun DuskStepper(steps: List<String>, current: Int, onSelect: (Int) -> Unit, modi
             ) {
                 DuskText(
                     text = "${index + 1} · $title",
-                    modifier = Modifier.padding(horizontal = DuskSpacing.lg, vertical = DuskSpacing.md),
+                    modifier = Modifier.padding(horizontal = duskThemeTokens().spacing.lg, vertical = duskThemeTokens().spacing.md),
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                 )
@@ -104,13 +102,13 @@ fun DuskRating(value: Int, onSelect: (Int) -> Unit, description: (Int) -> String
     val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(DuskSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.xs),
     ) {
         for (score in 1..maximum) {
             val interactionSource = remember { MutableInteractionSource() }
             val material = if (score == value) DuskGlassMaterial.TINTED else DuskGlassMaterial.CLEAR
             val glass = if (glassEnabled) {
-                duskGlassColors(material, colorScheme, LocalDuskGlassPolicy.current.highContrast)
+                duskThemeGlassColors(material)
             } else {
                 null
             }
@@ -121,7 +119,7 @@ fun DuskRating(value: Int, onSelect: (Int) -> Unit, description: (Int) -> String
             }
             val filled = score <= value
             DuskSurface(
-                modifier = Modifier.sizeIn(minWidth = DuskDensity.touch, minHeight = DuskDensity.touch)
+                modifier = Modifier.sizeIn(minWidth = duskThemeTokens().density.minimumTouch, minHeight = duskThemeTokens().density.minimumTouch)
                     .then(interactive)
                     .selectable(
                         selected = score == value,
@@ -142,7 +140,7 @@ fun DuskRating(value: Int, onSelect: (Int) -> Unit, description: (Int) -> String
             ) {
                 DuskText(
                     text = if (filled) "★" else "☆",
-                    modifier = Modifier.padding(DuskSpacing.sm).clearAndSetSemantics {},
+                    modifier = Modifier.padding(duskThemeTokens().spacing.sm).clearAndSetSemantics {},
                     style = MaterialTheme.typography.headlineSmall,
                     color = glass?.content ?: if (filled) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                 )
@@ -166,7 +164,7 @@ fun DuskDropdownMenu(label: String, actions: List<DuskAction>, modifier: Modifie
             DuskMenuPopup(
                 expanded = open && enabled,
                 onDismissRequest = { open = false },
-                anchorHeight = DuskDensity.touch,
+                anchorHeight = duskThemeTokens().density.minimumTouch,
             ) {
                 actions.forEach { action ->
                     DuskMenuItem(
@@ -185,7 +183,7 @@ fun DuskDropdownMenu(label: String, actions: List<DuskAction>, modifier: Modifie
 fun DuskBottomActionBar(actions: List<DuskAction>, modifier: Modifier = Modifier) {
     DuskSurface(
         modifier = modifier.fillMaxWidth(),
-        shape = DuskShapes.extraLarge,
+        shape = duskThemeTokens().shapes.material.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = androidx.compose.foundation.BorderStroke(
@@ -197,9 +195,9 @@ fun DuskBottomActionBar(actions: List<DuskAction>, modifier: Modifier = Modifier
         glassElevated = true,
     ) {
         FlowRow(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(DuskSpacing.md),
-            horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm, Alignment.End),
-            verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm),
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(duskThemeTokens().spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm),
         ) {
             actions.forEach { action -> DuskButton(text = action.label, onClick = action.onClick, enabled = action.enabled) }
         }

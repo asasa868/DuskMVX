@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,9 +29,7 @@ import com.lzq.dusk.ui.component.base.DuskSurface
 import com.lzq.dusk.ui.component.base.duskPressFeedback
 import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskShapes
 
 /** 卡片视觉层级。 */
 enum class DuskCardVariant {
@@ -61,7 +60,7 @@ fun DuskCard(
     enabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = DuskShapes.large
+    val shape = duskThemeTokens().shapes.material.large
     val scheme = MaterialTheme.colorScheme
     val glassEnabled = LocalDuskGlassThemeEnabled.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -100,7 +99,7 @@ fun DuskCard(
         DuskCardVariant.FILLED, DuskCardVariant.ELEVATED -> DuskGlassMaterial.THICK
     }
     DuskSurface(
-        modifier = modifier.heightIn(min = DuskDensity.touch)
+        modifier = modifier.heightIn(min = duskThemeTokens().density.minimumTouch)
             .alpha(if (onClick != null && !enabled) 0.48f else 1f)
             .then(interactive)
             .then(click),
@@ -112,6 +111,6 @@ fun DuskCard(
         glassMaterial = glassMaterial,
         glassElevated = variant == DuskCardVariant.ELEVATED,
     ) {
-        Column(modifier = Modifier.padding(DuskDensity.panel)) { content() }
+        Column(modifier = Modifier.padding(duskThemeTokens().density.panel)) { content() }
     }
 }

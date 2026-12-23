@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.lzq.dusk.ui.token.*
 
@@ -39,7 +38,13 @@ internal fun duskColorScheme(dark: Boolean): ColorScheme {
 }
 
 @Composable
-internal fun DuskThemeContent(scheme: ColorScheme, content: @Composable () -> Unit) {
+internal fun DuskRuntimeTheme(
+    skin: DuskSkin,
+    dark: Boolean,
+    consumeDynamic: Boolean = true,
+    schemeOverride: ColorScheme? = null,
+    content: @Composable () -> Unit,
+) {
     val reduced = duskReducedMotion()
     val resolver = LocalContext.current.contentResolver
     val systemHighContrast by produceState(false, resolver) {
@@ -53,22 +58,24 @@ internal fun DuskThemeContent(scheme: ColorScheme, content: @Composable () -> Un
         awaitDispose { resolver.unregisterContentObserver(observer) }
     }
     val policy = LocalDuskGlassPolicy.current
-    val high = policy.highContrast || LocalDuskThemeOptions.current.highContrast || systemHighContrast
-    val colors = if (high) scheme.copy(
-        onSurface = contrastInk(scheme.surface),
-        onBackground = contrastInk(scheme.background),
-        onSurfaceVariant = contrastInk(scheme.surfaceVariant),
-        onPrimary = contrastInk(scheme.primary),
-        onPrimaryContainer = contrastInk(scheme.primaryContainer),
-        onSecondaryContainer = contrastInk(scheme.secondaryContainer),
-    ) else scheme
-    CompositionLocalProvider(
-        LocalDuskGlassPolicy provides policy.copy(highContrast = high),
-        LocalDuskResolvedMotion provides reduced,
-    ) {
-        MaterialTheme(colorScheme = colors, typography = DuskTypography.material, shapes = DuskShapes.material, content = content)
-    }
+    val options = LocalDuskThemeOptions.current
+    val inherited = LocalDuskResolvedTheme.current
+    val dynamic = if (consumeDynamic && options.dynamicColor && Build.VERSION.SDK_INT >= 31) duskColorScheme(dark) else null
+    val resolved = resolveDuskTheme(skin, dark, options, policy,
+        systemHighContrast || inherited?.highContrast == true, reduced, false, dynamic, consumeDynamic, schemeOverride)
+    DuskThemeContent(resolved, content)
 }
 
-private fun contrastInk(fill: Color): Color =
-    if (duskContrast(fill, Color.Black) >= duskContrast(fill, Color.White)) Color.Black else Color.White
+@Composable
+internal fun DuskThemeContent(resolved: DuskResolvedTheme, content: @Composable () -> Unit) {
+    val policy = LocalDuskGlassPolicy.current
+    CompositionLocalProvider(
+        LocalDuskGlassPolicy provides policy.copy(highContrast = resolved.highContrast),
+        LocalDuskResolvedMotion provides resolved.reducedMotion,
+        LocalDuskResolvedTokens provides resolved.tokens,
+        LocalDuskResolvedTheme provides resolved,
+    ) {
+        MaterialTheme(colorScheme = resolved.colors, typography = resolved.tokens.typography.material,
+            shapes = resolved.tokens.shapes.material, content = content)
+    }
+}

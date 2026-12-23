@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -26,8 +27,6 @@ import com.lzq.dusk.ui.component.base.DuskIcon
 import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
-import com.lzq.dusk.ui.token.DuskDensity
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 空态。
@@ -51,9 +50,9 @@ fun DuskEmptyState(
     onActionClick: (() -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier.padding(DuskDensity.page),
+        modifier = modifier.padding(duskThemeTokens().density.page),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(DuskSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.md),
     ) {
         if (icon != null) {
             DuskIcon(
@@ -83,7 +82,7 @@ fun DuskEmptyState(
                 text = actionText,
                 variant = DuskButtonVariant.SECONDARY,
                 onClick = { runCatching(action).onFailure { DuskLog.w(LogTag, "空态操作执行失败", it) } },
-                modifier = Modifier.heightIn(min = DuskDensity.touch),
+                modifier = Modifier.heightIn(min = duskThemeTokens().density.minimumTouch),
             )
         }
     }

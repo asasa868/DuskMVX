@@ -55,7 +55,7 @@ fun DuskGlassBackdrop(
     background: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val capture = duskGlassUsesBackdrop(Build.VERSION.SDK_INT, LocalView.current.isHardwareAccelerated, true, duskReducedMotion(), LocalDuskGlassPolicy.current)
+    val capture = duskGlassUsesBackdrop(Build.VERSION.SDK_INT, LocalView.current.isHardwareAccelerated, true, duskReducedMotion(), duskThemeGlassPolicy())
     if (!capture) {
         Box(modifier) {
             Box(Modifier.matchParentSize(), content = background)
@@ -86,12 +86,13 @@ fun DuskGlassBackdrop(
 @Composable
 fun Modifier.duskGlass(
     material: DuskGlassMaterial = DuskGlassMaterial.FROSTED,
-    shape: Shape = DuskShapes.large,
+    shape: Shape = duskThemeTokens().shapes.material.large,
     elevated: Boolean = false,
 ): Modifier {
-    val policy = LocalDuskGlassPolicy.current
+    val policy = duskThemeGlassPolicy()
     val scheme = MaterialTheme.colorScheme
-    val colors = remember(material, scheme, policy.highContrast) { duskGlassColors(material, scheme, policy.highContrast) }
+    val glass = duskThemeTokens().glass
+    val colors = remember(material, scheme, policy.highContrast, glass) { resolveDuskGlassColors(material, scheme, policy.highContrast, glass) }
     val backdrop = LocalBackdrop.current
     val live = duskGlassUsesBackdrop(Build.VERSION.SDK_INT, LocalView.current.isHardwareAccelerated, backdrop != null, duskReducedMotion(), policy)
     val sampled = if (live) rememberGraphicsLayer() else null
@@ -102,8 +103,8 @@ fun Modifier.duskGlass(
     ).drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val edge = Brush.linearGradient(listOf(colors.rim, colors.shade, colors.rim.copy(alpha = colors.rim.alpha * 0.5f)), end = Offset(size.width, size.height))
-        val highlight = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent, Color.Black.copy(alpha = 0.025f)), end = Offset(size.width * 0.7f, size.height))
-        sampled?.renderEffect = BlurEffect(16.dp.toPx(), 16.dp.toPx(), TileMode.Clamp)
+        val highlight = Brush.linearGradient(listOf(Color.White.copy(alpha = glass.highlightWhiteAlpha), Color.Transparent, Color.Black.copy(alpha = glass.highlightBlackAlpha)), end = Offset(size.width * 0.7f, size.height))
+        sampled?.renderEffect = BlurEffect(glass.blurRadius.toPx(), glass.blurRadius.toPx(), TileMode.Clamp)
         onDrawWithContent {
             if (sampled != null && backdrop != null && backdrop.ready) {
                 sampled.record {
@@ -115,7 +116,7 @@ fun Modifier.duskGlass(
             drawOutline(outline, colors.fill)
             if (!policy.highContrast) drawOutline(outline, highlight)
             drawContent()
-            drawOutline(outline, edge, style = Stroke(1.dp.toPx()))
+            drawOutline(outline, edge, style = Stroke(glass.edgeWidth.toPx()))
         }
     }
 }
@@ -130,6 +131,6 @@ fun Modifier.duskGlass(
 fun Modifier.duskPressEffect(interactionSource: MutableInteractionSource, enabled: Boolean = true): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
     val reduced = duskReducedMotion()
-    val scale by animateFloatAsState(if (pressed && enabled && !reduced) 1.035f else 1f, DuskMotion.press(reduced), label = "DuskPress")
-    return graphicsLayer { scaleX = scale; scaleY = scale }
+    val scale by animateFloatAsState(if (pressed && enabled && !reduced) duskThemeTokens().glass.pressScale else 1f, duskThemeTokens().motion.press.spec(reduced), label = "DuskPress")
+    return graphicsLayer { scaleX = if (reduced) 1f else scale; scaleY = if (reduced) 1f else scale }
 }

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.scaffold
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -33,8 +34,6 @@ import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.button.DuskIconButton
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskDensity
-import com.lzq.dusk.ui.token.DuskShapes
 
 /**
  * 顶部应用栏。
@@ -59,7 +58,7 @@ fun DuskTopAppBar(
     val glassEnabled = LocalDuskGlassThemeEnabled.current
     DuskSurface(
         modifier = modifier.fillMaxWidth(),
-        shape = if (glassEnabled) DuskShapes.large else RectangleShape,
+        shape = if (glassEnabled) duskThemeTokens().shapes.material.large else RectangleShape,
         color = scheme.surface.copy(alpha = 0.96f),
         contentColor = scheme.onSurface,
         border = if (glassEnabled) null else BorderStroke(
@@ -71,7 +70,7 @@ fun DuskTopAppBar(
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth().statusBarsPadding()
-                    .heightIn(min = DuskDensity.touch).padding(horizontal = 8.dp),
+                    .heightIn(min = duskThemeTokens().density.minimumTouch).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (navigationIcon != null && onNavigationClick != null) {

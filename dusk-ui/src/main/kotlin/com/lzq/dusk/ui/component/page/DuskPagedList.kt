@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.page
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -17,8 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.lzq.dusk.compose.page.DuskPagedContent
 import com.lzq.dusk.core.state.PageListController
-import com.lzq.dusk.ui.token.DuskSpacing
-import com.lzq.dusk.ui.token.DuskDensity
 
 /**
  * 分页列表。
@@ -45,7 +44,7 @@ fun <T> DuskPagedList(
     errorText: String? = null,
     retryText: String? = null,
     endText: String? = null,
-    contentPadding: PaddingValues = PaddingValues(horizontal = DuskDensity.page),
+    contentPadding: PaddingValues = PaddingValues(horizontal = duskThemeTokens().density.page),
     itemKey: ((T) -> Any)? = null,
     itemContent: @Composable (T) -> Unit,
 ) {

@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -32,9 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.lzq.dusk.ui.token.DuskMotion
-import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /** 骨架占位的测试标签，供组内测试与截图基线稳定定位。 */
 internal const val DuskSkeletonTag: String = "DuskSkeleton"
@@ -62,7 +60,7 @@ fun DuskSkeleton(
             initialValue = 0.36f,
             targetValue = 0.48f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = DuskMotion.LONG * 2, easing = DuskMotion.standard),
+                animation = tween(durationMillis = duskThemeTokens().motion.longMillis * 2, easing = duskThemeTokens().motion.standard.easing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "DuskSkeletonAlpha",
@@ -74,7 +72,7 @@ fun DuskSkeleton(
     val blockColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha * 0.3f)
     Row(
         modifier = modifier.fillMaxWidth().testTag(DuskSkeletonTag),
-        horizontalArrangement = Arrangement.spacedBy(DuskSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.md),
     ) {
         if (showAvatar) {
             Box(
@@ -86,7 +84,7 @@ fun DuskSkeleton(
         }
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(DuskSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm),
         ) {
             repeat(lines.coerceAtLeast(0)) { index ->
                 val widthFraction = if (index == lines - 1) 0.6f else 1f
@@ -94,7 +92,7 @@ fun DuskSkeleton(
                     modifier = Modifier
                         .fillMaxWidth(widthFraction)
                         .height(14.dp)
-                        .clip(DuskShapes.small)
+                        .clip(duskThemeTokens().shapes.material.small)
                         .background(blockColor),
                 )
             }

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
@@ -35,10 +36,7 @@ import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.icon.DuskIcons
 import com.lzq.dusk.ui.icon.DuskVectorIcon
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 列表项。
@@ -87,7 +85,7 @@ fun DuskListItem(
             interactionSource = interactionSource,
             enabled = enabled,
             pressedScale = 0.985f,
-            focusShape = DuskShapes.medium,
+            focusShape = duskThemeTokens().shapes.material.medium,
         )
     }
     // 可点击行默认给出「可进入」的视觉提示；不可点击的信息行保持干净。
@@ -95,22 +93,22 @@ fun DuskListItem(
     DuskSurface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = DuskDensity.row)
+            .heightIn(min = duskThemeTokens().density.row)
             .alpha(if (enabled || onClick == null) 1f else 0.38f)
             .then(feedback)
             .then(clickModifier),
-        shape = DuskShapes.medium,
+        shape = duskThemeTokens().shapes.material.medium,
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
         glassMaterial = if (glassEnabled && onClick != null) DuskGlassMaterial.CLEAR else null,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = DuskDensity.panel, vertical = DuskSpacing.md),
+            modifier = Modifier.padding(horizontal = duskThemeTokens().density.panel, vertical = duskThemeTokens().spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leadingIcon != null) {
                 DuskVectorIcon(imageVector = leadingIcon, contentDescription = leadingContentDescription)
-                Spacer(Modifier.width(DuskSpacing.md))
+                Spacer(Modifier.width(duskThemeTokens().spacing.md))
             }
             Column(modifier = Modifier.weight(1f)) {
                 DuskText(
@@ -131,7 +129,7 @@ fun DuskListItem(
                 }
             }
             if (trailingText != null) {
-                Spacer(Modifier.width(DuskSpacing.sm))
+                Spacer(Modifier.width(duskThemeTokens().spacing.sm))
                 DuskText(
                     text = trailingText,
                     style = MaterialTheme.typography.bodyMedium,
@@ -139,7 +137,7 @@ fun DuskListItem(
                 )
             }
             if (effectiveTrailingIcon != null) {
-                Spacer(Modifier.width(DuskSpacing.sm))
+                Spacer(Modifier.width(duskThemeTokens().spacing.sm))
                 DuskVectorIcon(
                     imageVector = effectiveTrailingIcon,
                     contentDescription = trailingContentDescription,

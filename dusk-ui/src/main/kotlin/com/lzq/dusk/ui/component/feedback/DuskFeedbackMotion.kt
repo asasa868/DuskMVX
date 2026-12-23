@@ -14,23 +14,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import com.lzq.dusk.ui.token.DuskMotion
+import com.lzq.dusk.ui.token.DuskMotionTokens
+import com.lzq.dusk.ui.token.duskThemeTokens
 import com.lzq.dusk.ui.token.duskReducedMotion
 
 /** 浮层使用共享弹簧，减少动效时所有过渡立即落定。 */
 @Composable
 internal fun DuskFeedbackMotion(content: @Composable () -> Unit) {
     val reduced = duskReducedMotion()
-    val scheme = remember(reduced) { DuskFeedbackMotionScheme(reduced) }
+    val motion = duskThemeTokens().motion
+    val scheme = remember(reduced, motion) { DuskFeedbackMotionScheme(reduced, motion) }
     MaterialTheme(motionScheme = scheme, content = content)
 }
 
 /** 将材质组件的空间与透明度过渡映射到同一套动效。 */
-internal class DuskFeedbackMotionScheme(private val reduced: Boolean) : MotionScheme {
-    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = DuskMotion.grow(reduced)
-    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = DuskMotion.travel(reduced)
-    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = DuskMotion.grow(reduced)
-    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = DuskMotion.settle(reduced)
-    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = DuskMotion.settle(reduced)
-    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = DuskMotion.settle(reduced)
+internal class DuskFeedbackMotionScheme(private val reduced: Boolean, private val motion: DuskMotionTokens = DuskMotionTokens.Default) : MotionScheme {
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = motion.grow.spec(reduced)
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = motion.travel.spec(reduced)
+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = motion.grow.spec(reduced)
+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = motion.settle.spec(reduced)
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = motion.settle.spec(reduced)
+    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = motion.settle.spec(reduced)
 }

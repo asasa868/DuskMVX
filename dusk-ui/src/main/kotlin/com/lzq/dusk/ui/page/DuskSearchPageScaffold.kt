@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.page
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,8 +22,6 @@ import com.lzq.dusk.compose.page.DuskPageStateHost
 import com.lzq.dusk.ui.component.input.DuskSearchBar
 import com.lzq.dusk.ui.component.scaffold.DuskTopAppBar
 import com.lzq.dusk.ui.icon.DuskIcons
-import com.lzq.dusk.ui.token.DuskDensity
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 搜索页面模板。
@@ -84,7 +83,7 @@ fun DuskSearchPageScaffold(
             onSearch = onSearch,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = DuskDensity.page, vertical = DuskSpacing.sm),
+                .padding(horizontal = duskThemeTokens().density.page, vertical = duskThemeTokens().spacing.sm),
             placeholder = placeholder,
             clearContentDescription = clearContentDescription,
             onClear = onClear,

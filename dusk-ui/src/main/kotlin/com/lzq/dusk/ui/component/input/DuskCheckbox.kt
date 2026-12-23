@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
@@ -36,9 +37,7 @@ import com.lzq.dusk.ui.component.base.duskPressFeedback
 import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.icon.DuskIcons
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 复选行。
@@ -75,7 +74,7 @@ fun DuskCheckbox(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = DuskDensity.touch)
+            .heightIn(min = duskThemeTokens().density.minimumTouch)
             .toggleable(
                 value = checked,
                 enabled = active,
@@ -84,7 +83,7 @@ fun DuskCheckbox(
                 indication = null,
                 onValueChange = { onCheckedChange?.invoke(it) },
             )
-            .padding(vertical = DuskSpacing.xs),
+            .padding(vertical = duskThemeTokens().spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DuskSurface(
@@ -105,7 +104,7 @@ fun DuskCheckbox(
             }
         }
         if (label != null) {
-            Spacer(Modifier.width(DuskSpacing.sm))
+            Spacer(Modifier.width(duskThemeTokens().spacing.sm))
             DuskText(
                 text = label,
                 modifier = Modifier.weight(1f),

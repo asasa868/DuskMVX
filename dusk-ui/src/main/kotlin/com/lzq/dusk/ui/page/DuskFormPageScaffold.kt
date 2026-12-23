@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.page
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
@@ -22,8 +23,6 @@ import androidx.compose.ui.Modifier
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.scaffold.DuskTopAppBar
 import com.lzq.dusk.ui.icon.DuskIcons
-import com.lzq.dusk.ui.token.DuskDensity
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 表单页面模板。
@@ -65,7 +64,7 @@ fun DuskFormPageScaffold(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(DuskDensity.page),
+                .padding(duskThemeTokens().density.page),
             content = content,
         )
         DuskButton(
@@ -73,7 +72,7 @@ fun DuskFormPageScaffold(
             onClick = onSubmit,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = DuskDensity.page, vertical = DuskSpacing.md),
+                .padding(horizontal = duskThemeTokens().density.page, vertical = duskThemeTokens().spacing.md),
             enabled = submitEnabled,
             loading = submitting,
         )

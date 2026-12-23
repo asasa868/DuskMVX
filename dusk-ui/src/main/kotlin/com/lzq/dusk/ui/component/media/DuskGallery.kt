@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.media
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -42,9 +43,6 @@ import com.lzq.dusk.ui.component.feedback.DuskEmptyState
 import com.lzq.dusk.ui.component.feedback.DuskErrorState
 import com.lzq.dusk.ui.component.feedback.DuskLoading
 import com.lzq.dusk.ui.icon.DuskIcons
-import com.lzq.dusk.ui.token.DuskDensity
-import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.DuskSpacing
 import com.lzq.dusk.ui.token.duskReducedMotion
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -103,7 +101,7 @@ fun DuskGallery(
 
 @Composable
 private fun GalleryNavigation(index: Int, count: Int, move: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = DuskDensity.row).padding(horizontal = DuskSpacing.sm),
+    Row(Modifier.fillMaxWidth().heightIn(min = duskThemeTokens().density.row).padding(horizontal = duskThemeTokens().spacing.sm),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         DuskIconButton(DuskIcons.ArrowBack, stringResource(R.string.dusk_ui_gallery_prev), { move(index - 1) }, enabled = index > 0)
         DuskText(
@@ -140,7 +138,7 @@ private fun GalleryPage(image: DuskGalleryImage, loader: DuskImageSource) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.fillMaxWidth().weight(1f).onSizeChanged { viewport = it }
-                .clip(DuskShapes.large).background(MaterialTheme.colorScheme.surfaceContainerLow).clipToBounds(),
+                .clip(duskThemeTokens().shapes.material.large).background(MaterialTheme.colorScheme.surfaceContainerLow).clipToBounds(),
             contentAlignment = Alignment.Center,
         ) {
             when {
@@ -155,8 +153,8 @@ private fun GalleryPage(image: DuskGalleryImage, loader: DuskImageSource) {
             }
         }
         // 始终保留操作栏的测量高度，避免加载成功后可视尺寸变化触发重复请求。
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = DuskSpacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = duskThemeTokens().spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm)) {
             val zoom = if ((transform?.scale ?: 1f) > 1f) R.string.dusk_ui_gallery_reset else R.string.dusk_ui_gallery_zoom
             GalleryButton(stringResource(zoom), enabled = transform != null) { transform?.toggle() }
             if (ready != null) {
@@ -172,7 +170,7 @@ private fun GalleryPage(image: DuskGalleryImage, loader: DuskImageSource) {
 @Composable
 internal fun GalleryButton(label: String, enabled: Boolean, action: () -> Unit) {
     DuskButton(text = label, onClick = action, enabled = enabled, variant = DuskButtonVariant.SECONDARY,
-        modifier = Modifier.sizeIn(minWidth = DuskDensity.touch, minHeight = DuskDensity.touch))
+        modifier = Modifier.sizeIn(minWidth = duskThemeTokens().density.minimumTouch, minHeight = duskThemeTokens().density.minimumTouch))
 }
 
 @Composable

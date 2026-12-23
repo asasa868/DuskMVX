@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,10 +41,7 @@ import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.base.duskPressFeedback
 import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskMotion
-import com.lzq.dusk.ui.token.DuskSpacing
 import com.lzq.dusk.ui.token.duskReducedMotion
 
 /**
@@ -70,7 +68,7 @@ fun DuskSwitch(
     val active = enabled && onCheckedChange != null
     val thumbOffset by animateDpAsState(
         targetValue = if (checked) 24.dp else 4.dp,
-        animationSpec = DuskMotion.travel(reduced),
+        animationSpec = duskThemeTokens().motion.travel.spec(reduced),
         label = "DuskSwitchThumb",
     )
     val thumbFeedback = if (glassEnabled) {
@@ -81,7 +79,7 @@ fun DuskSwitch(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = DuskDensity.touch)
+            .heightIn(min = duskThemeTokens().density.minimumTouch)
             .toggleable(
                 value = checked,
                 enabled = active,
@@ -90,7 +88,7 @@ fun DuskSwitch(
                 indication = null,
                 onValueChange = { onCheckedChange?.invoke(it) },
             )
-            .padding(vertical = DuskSpacing.xs),
+            .padding(vertical = duskThemeTokens().spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (label != null) {
@@ -100,7 +98,7 @@ fun DuskSwitch(
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurface.copy(alpha = if (active) 1f else 0.38f),
             )
-            Spacer(Modifier.width(DuskSpacing.sm))
+            Spacer(Modifier.width(duskThemeTokens().spacing.sm))
         }
         Box(
             modifier = Modifier.size(width = 52.dp, height = 32.dp).alpha(if (enabled) 1f else 0.42f),

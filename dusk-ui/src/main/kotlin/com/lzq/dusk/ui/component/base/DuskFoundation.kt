@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.base
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -77,11 +78,6 @@ import com.lzq.dusk.ui.component.glass.duskGlass
 import com.lzq.dusk.ui.icon.DuskVectorIcon
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskMotion
-import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.DuskSpacing
-import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
-import com.lzq.dusk.ui.token.duskGlassColors
 import com.lzq.dusk.ui.token.duskReducedMotion
 
 /**
@@ -159,7 +155,7 @@ internal fun DuskIcon(
 @Composable
 internal fun DuskSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = DuskShapes.large,
+    shape: Shape = duskThemeTokens().shapes.material.large,
     color: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     border: BorderStroke? = null,
@@ -171,11 +167,7 @@ internal fun DuskSurface(
 ) {
     val material = glassMaterial
     val glass = if (material != null && LocalDuskGlassThemeEnabled.current) {
-        duskGlassColors(
-            material,
-            MaterialTheme.colorScheme,
-            LocalDuskGlassPolicy.current.highContrast,
-        )
+        com.lzq.dusk.ui.token.duskThemeGlassColors(material)
     } else {
         null
     }
@@ -215,19 +207,19 @@ internal fun Modifier.duskPressFeedback(
     interactionSource: MutableInteractionSource,
     enabled: Boolean = true,
     pressedScale: Float = 0.97f,
-    focusShape: Shape = DuskShapes.large,
+    focusShape: Shape = duskThemeTokens().shapes.material.large,
 ): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
     val focused by interactionSource.collectIsFocusedAsState()
     val reduced = duskReducedMotion()
     val scale by animateFloatAsState(
         targetValue = if (enabled && pressed && !reduced) pressedScale else 1f,
-        animationSpec = DuskMotion.press(reduced),
+        animationSpec = duskThemeTokens().motion.press.spec(reduced),
         label = "DuskPressFeedback",
     )
     val scaled = graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        scaleX = if (reduced) 1f else scale
+        scaleY = if (reduced) 1f else scale
     }
     return if (enabled && focused) {
         scaled.border(2.dp, MaterialTheme.colorScheme.primary, focusShape)
@@ -262,7 +254,7 @@ internal fun DuskCircularSpinner(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = DuskMotion.LONG * 3, easing = LinearEasing),
+                animation = tween(durationMillis = duskThemeTokens().motion.longMillis * 3, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "DuskSpinnerAngle",
@@ -385,7 +377,7 @@ internal fun DuskMenuPopup(
     ) {
         DuskSurface(
             modifier = modifier.widthIn(min = 200.dp, max = 340.dp),
-            shape = DuskShapes.large,
+            shape = duskThemeTokens().shapes.material.large,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
@@ -425,7 +417,7 @@ internal fun DuskMenuItem(
     }
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .duskPressFeedback(source, enabled, pressedScale = 0.98f, focusShape = DuskShapes.small)
+            .duskPressFeedback(source, enabled, pressedScale = 0.98f, focusShape = duskThemeTokens().shapes.material.small)
             .clickable(
                 interactionSource = source,
                 indication = null,
@@ -433,7 +425,7 @@ internal fun DuskMenuItem(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = DuskSpacing.md, vertical = DuskSpacing.sm),
+            .padding(horizontal = duskThemeTokens().spacing.md, vertical = duskThemeTokens().spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DuskText(text = text, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge, color = color)
@@ -463,7 +455,7 @@ internal fun DuskDialog(
     panelPadding: PaddingValues = PaddingValues(20.dp),
     dismissOnClickOutside: Boolean = true,
     dismissOnBackPress: Boolean = true,
-    shape: Shape = DuskShapes.extraLarge,
+    shape: Shape = duskThemeTokens().shapes.material.extraLarge,
     glassMaterial: DuskGlassMaterial? = DuskGlassMaterial.THICK,
     content: @Composable ColumnScope.() -> Unit,
 ) {

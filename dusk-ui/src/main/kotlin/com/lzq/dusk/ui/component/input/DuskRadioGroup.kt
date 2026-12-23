@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,9 +38,7 @@ import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.base.duskPressFeedback
 import com.lzq.dusk.ui.component.glass.duskPressEffect
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskSpacing
 
 /**
  * 单选选项。
@@ -86,7 +85,7 @@ fun <T> DuskRadioGroup(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = DuskDensity.touch)
+                    .heightIn(min = duskThemeTokens().density.minimumTouch)
                     .selectable(
                         selected = selectedOption,
                         enabled = active,
@@ -95,7 +94,7 @@ fun <T> DuskRadioGroup(
                         indication = null,
                         onClick = { onSelect(option.value) },
                     )
-                    .padding(vertical = DuskSpacing.xs),
+                    .padding(vertical = duskThemeTokens().spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DuskSurface(
@@ -117,7 +116,7 @@ fun <T> DuskRadioGroup(
                         )
                     }
                 }
-                Spacer(Modifier.width(DuskSpacing.sm))
+                Spacer(Modifier.width(duskThemeTokens().spacing.sm))
                 DuskText(
                     text = option.label,
                     modifier = Modifier.weight(1f),

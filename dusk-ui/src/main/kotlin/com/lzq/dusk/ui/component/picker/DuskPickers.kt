@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.picker
 
+import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,10 +38,7 @@ import com.lzq.dusk.ui.component.input.DuskDropdown
 import com.lzq.dusk.ui.component.input.DuskDropdownOption
 import com.lzq.dusk.ui.icon.DuskIcons
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
-import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.ui.token.DuskGlassMaterial
-import com.lzq.dusk.ui.token.DuskShapes
-import com.lzq.dusk.ui.token.DuskSpacing
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -51,7 +49,7 @@ import java.time.temporal.WeekFields
 @Composable
 fun DuskDatePicker(value: LocalDate, onSelect: (LocalDate) -> Unit, label: String, confirm: String, cancel: String, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    DuskButton(text = "$label $value", onClick = { open = true }, modifier = modifier.heightIn(min = DuskDensity.touch), variant = DuskButtonVariant.SECONDARY)
+    DuskButton(text = "$label $value", onClick = { open = true }, modifier = modifier.heightIn(min = duskThemeTokens().density.minimumTouch), variant = DuskButtonVariant.SECONDARY)
     if (open) {
         DuskDatePickerDialog(
             initial = value,
@@ -72,7 +70,7 @@ fun DuskDatePicker(value: LocalDate, onSelect: (LocalDate) -> Unit, label: Strin
 fun DuskTimePicker(value: LocalTime, onSelect: (LocalTime) -> Unit, label: String, confirm: String, cancel: String, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     DuskButton(text = "$label " + value.format(DateTimeFormatter.ofPattern("HH:mm")),
-        onClick = { open = true }, modifier = modifier.heightIn(min = DuskDensity.touch), variant = DuskButtonVariant.SECONDARY)
+        onClick = { open = true }, modifier = modifier.heightIn(min = duskThemeTokens().density.minimumTouch), variant = DuskButtonVariant.SECONDARY)
     if (open) {
         DuskTimePickerDialog(
             initial = value,
@@ -116,7 +114,7 @@ private fun DuskDatePickerDialog(
         modifier = Modifier.widthIn(min = 300.dp, max = 420.dp),
         contentPadding = PaddingValues(8.dp),
         panelPadding = PaddingValues(12.dp),
-        shape = DuskShapes.extraLarge,
+        shape = duskThemeTokens().shapes.material.extraLarge,
     ) {
         DuskText(
             text = label,
@@ -125,7 +123,7 @@ private fun DuskDatePickerDialog(
             color = scheme.onSurface,
         )
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = DuskSpacing.md),
+            modifier = Modifier.fillMaxWidth().padding(top = duskThemeTokens().spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             DuskIconButton(
@@ -147,7 +145,7 @@ private fun DuskDatePickerDialog(
                 onClick = { month = month.plusMonths(1) },
             )
         }
-        Row(Modifier.fillMaxWidth().padding(top = DuskSpacing.sm)) {
+        Row(Modifier.fillMaxWidth().padding(top = duskThemeTokens().spacing.sm)) {
             weekdayLabels.forEach { day ->
                 DuskText(
                     text = day,
@@ -207,8 +205,8 @@ private fun DuskDatePickerDialog(
             }
         }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = DuskSpacing.md),
-            horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm, Alignment.End),
+            modifier = Modifier.fillMaxWidth().padding(top = duskThemeTokens().spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             DuskButton(text = cancel, onClick = onDismiss, variant = DuskButtonVariant.TEXT)
@@ -234,7 +232,7 @@ private fun DuskTimePickerDialog(
         modifier = Modifier.widthIn(min = 280.dp, max = 380.dp),
         contentPadding = PaddingValues(16.dp),
         panelPadding = PaddingValues(16.dp),
-        shape = DuskShapes.extraLarge,
+        shape = duskThemeTokens().shapes.material.extraLarge,
     ) {
         DuskText(
             text = label,
@@ -243,7 +241,7 @@ private fun DuskTimePickerDialog(
             color = scheme.onSurface,
         )
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = DuskSpacing.lg),
+            modifier = Modifier.fillMaxWidth().padding(vertical = duskThemeTokens().spacing.lg),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -257,7 +255,7 @@ private fun DuskTimePickerDialog(
             )
             DuskText(
                 text = ":",
-                modifier = Modifier.padding(horizontal = DuskSpacing.md),
+                modifier = Modifier.padding(horizontal = duskThemeTokens().spacing.md),
                 style = MaterialTheme.typography.headlineMedium,
                 color = scheme.onSurface,
             )
@@ -272,7 +270,7 @@ private fun DuskTimePickerDialog(
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(DuskSpacing.sm, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             DuskButton(text = cancel, onClick = onDismiss, variant = DuskButtonVariant.TEXT)
@@ -303,7 +301,7 @@ private fun TimeUnitColumn(
         )
         DuskSurface(
             modifier = Modifier.widthIn(min = 72.dp).heightIn(min = 56.dp),
-            shape = DuskShapes.medium,
+            shape = duskThemeTokens().shapes.material.medium,
             color = scheme.surface,
             contentColor = scheme.onSurface,
             border = BorderStroke(1.dp, scheme.outlineVariant),
@@ -354,7 +352,7 @@ data class DuskChoice(val id: String, val label: String, val children: List<Dusk
 /** 逐级向下展示可选项，回调返回当前有效路径的键。 */
 @Composable
 fun DuskCascadePicker(options: List<DuskChoice>, path: List<String>, onSelect: (List<String>) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
-    Column(modifier.semantics { isTraversalGroup = true }, verticalArrangement = Arrangement.spacedBy(DuskSpacing.md)) {
+    Column(modifier.semantics { isTraversalGroup = true }, verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.md)) {
         var level = options
         var depth = 0
         while (level.isNotEmpty()) {
