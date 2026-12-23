@@ -12,6 +12,38 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_SUFFIXES = {".kt", ".java"}
+UI_CONSUMER_FIXTURES = ("consumer-ui-core", "consumer-ui-studio")
+UI_SOURCE_ROOTS = (
+    ("dusk-ui/src/main", True, True),
+    ("dusk-ui/src/test", False, True),
+) + tuple(
+    (f"scripts/fixtures/{fixture}/src/{source_set}", source_set == "main", source_set != "androidTest")
+    for fixture in UI_CONSUMER_FIXTURES
+    for source_set in ("main", "test", "androidTest")
+)
+FORBIDDEN_PRODUCTION_PACKAGES = (
+    "com.lzq.dusk.camera", "com.lzq.dusk.media", "com.lzq.dusk.push",
+    "com.lzq.dusk.session", "com.lzq.dusk.network", "com.lzq.dusk.storage",
+    "com.lzq.dusk.webview", "com.lzq.dusk.navigation", "com.lzq.dusk.work",
+    "com.lzq.dusk.auth", "com.lzq.dusk.debug", "com.lzq.dusk.telemetry",
+    "com.lzq.dusk.testing", "androidx.appcompat", "androidx.fragment",
+    "com.google.gson", "io.reactivex", "org.greenrobot.eventbus", "com.lzq.dawn",
+    "com.google.auto.service", "androidx.media3", "androidx.camera",
+    "androidx.compose.material.icons", "com.google.android.material",
+    "org.junit", "junit", "kotlin.test", "kotlinx.coroutines.test",
+    "org.robolectric", "okhttp3.mockwebserver", "mockwebserver3",
+    "androidx.compose.ui.test", "androidx.test", "io.github.takahirom.roborazzi",
+)
+ALLOWED_DIRECT_DUSK_DEPENDENCY = "io.github.asasa868:Dusk-ui"
+DEPENDENCY_DECLARATION_PATTERN = re.compile(
+    r"\b(implementation|api|compileOnly|runtimeOnly|annotationProcessor|"
+    r"[A-Za-z_]\w*(?:Implementation|Api|CompileOnly|RuntimeOnly|AnnotationProcessor)|add)\s*\("
+)
+FORBIDDEN_FIXTURE_REFERENCE = re.compile(r"(?:^|[/:.])(?:examples|ui-modules)(?:$|[/:.])|\bcom\.example\b")
+TEST_DEPENDENCY_PATTERN = re.compile(
+    r"(?:junit|robolectric|roborazzi|mockwebserver|mockk|mockito)|"
+    r"androidx\.test:|androidx\.compose\.ui:ui-test|kotlinx-coroutines-test|kotlin-test"
+)
 GRADLE_CONFIG_NAMES = {
     "settings.gradle.kts",
     "build.gradle.kts",
@@ -187,11 +219,12 @@ def read_config_files(root):
 
 
 def check_ui_sources(root, violations, seen):
-    """检查 dusk-ui 主源集与测试源集的业务、示例和 Material3 控件边界。"""
-    for source_set in ("dusk-ui/src/main", "dusk-ui/src/test"):
+    """检查组件库与两个消费夹具，生产源码额外限制控件、重型能力和测试设施。"""
+    for source_set, production, required in UI_SOURCE_ROOTS:
         source_root = root / source_set
         if not source_root.is_dir():
-            add_violation(violations, seen, f"缺少 UI 源码目录：{source_set}")
+            if required:
+                add_violation(violations, seen, f"缺少 UI 源码目录：{source_set}")
             continue
         for path in sorted(source_root.rglob("*")):
             if not path.is_file() or path.suffix not in SOURCE_SUFFIXES:
@@ -201,7 +234,7 @@ def check_ui_sources(root, violations, seen):
             without_comments = strip_comments_and_strings(original, strip_strings=False)
             code = strip_comments_and_strings(original, strip_strings=True)
 
-            for match in IMPORT_PATTERN.finditer(without_comments):
+            for match in IMPORT_PATTERN.finditer(code):
                 symbol = match.group(1)
                 if symbol == READING_PACKAGE or symbol.startswith(READING_PACKAGE + "."):
                     add_violation(
@@ -242,9 +275,26 @@ def check_ui_sources(root, violations, seen):
                         f"{relative}:{line_number(code, match.start())} 禁止引入阅读业务类型 {business_type}",
                     )
 
-            if source_set != "dusk-ui/src/main":
+            for match in re.finditer(r"\b(?:com\.example|examples)(?:\.[A-Za-z_]\w*)+", code):
+                add_violation(
+                    violations, seen,
+                    f"{relative}:{line_number(code, match.start())} 禁止引用示例或 com.example {match.group(0)}",
+                )
+
+            if not production:
                 continue
-            for match in MATERIAL3_IMPORT_PATTERN.finditer(without_comments):
+            if source_set.startswith("scripts/fixtures/"):
+                for match in re.finditer(r"\bcom\.lzq\.dusk\.(?!ui(?:\.|\b))[A-Za-z_][\w.]*", code):
+                    add_violation(violations, seen,
+                                  f"{relative}:{line_number(code, match.start())} 生产源码禁止直接主库引用 {match.group(0)}")
+            for package in FORBIDDEN_PRODUCTION_PACKAGES:
+                match = re.search(rf"(?<![\w.]){re.escape(package)}(?=\.|\b)", code)
+                if match:
+                    add_violation(
+                        violations, seen,
+                        f"{relative}:{line_number(code, match.start())} 生产源码禁止重型能力或测试设施 {package}",
+                    )
+            for match in MATERIAL3_IMPORT_PATTERN.finditer(code):
                 imported = match.group(1)
                 if imported not in ALLOWED_MATERIAL3_IMPORTS:
                     add_violation(
@@ -357,6 +407,91 @@ def check_publish_boundaries(root, violations, seen):
             )
 
 
+def dependency_declarations(text):
+    """提取常见依赖调用，借助脱敏文本匹配括号，避免扫描验证样例中的坐标。"""
+    code = strip_comments_and_strings(text, strip_strings=True)
+    for match in DEPENDENCY_DECLARATION_PATTERN.finditer(code):
+        start = match.end()
+        end = start
+        depth = 1
+        while end < len(code) and depth:
+            depth += (code[end] == "(") - (code[end] == ")")
+            end += 1
+        arguments = text[start:end - 1] if not depth else text[start:]
+        configuration = match.group(1)
+        if configuration == "add":
+            literal = re.match(r"\s*([\"'])([^\"']+)\1\s*,", arguments)
+            if not literal:
+                continue
+            configuration = literal.group(2)
+            arguments = arguments[literal.end():]
+        yield configuration, arguments, match.start()
+
+
+def check_ui_consumer_builds(root, violations, seen):
+    """限定消费夹具直接依赖和复合构建入口，禁止示例模块与新增发布配置。"""
+    for fixture in UI_CONSUMER_FIXTURES:
+        fixture_root = root / "scripts" / "fixtures" / fixture
+        direct_dusk = []
+        for name in ("settings.gradle.kts", "build.gradle.kts"):
+            path = fixture_root / name
+            if not path.is_file():
+                add_violation(violations, seen, f"缺少 UI 夹具配置：scripts/fixtures/{fixture}/{name}")
+        for path in read_config_files(fixture_root):
+            relative = path.relative_to(root).as_posix()
+            text = strip_comments_and_strings(path.read_text(encoding="utf-8"), strip_strings=False)
+            code = strip_comments_and_strings(text, strip_strings=True)
+            for match in re.finditer(r"\b(include|includeBuild)\s*\(([^)]*)\)", text):
+                if not re.match(r"(?:include|includeBuild)\s*\(", code[match.start():]):
+                    continue
+                for literal in STRING_PATTERN.finditer(match.group(2)):
+                    target = literal.group(1) or literal.group(2)
+                    if FORBIDDEN_FIXTURE_REFERENCE.search(target) or (
+                        match.group(1) == "includeBuild" and target != "../../.."
+                    ):
+                        add_violation(
+                            violations, seen,
+                            f"{relative}:{line_number(text, match.start())} UI 夹具禁止 include 示例、ui-modules 或其他复合构建 {target}",
+                        )
+            for configuration, arguments, offset in dependency_declarations(text):
+                literals = [item.group(1) or item.group(2) for item in STRING_PATTERN.finditer(arguments)]
+                label = f"{relative}:{line_number(text, offset)}"
+                if any(FORBIDDEN_FIXTURE_REFERENCE.search(value) for value in literals):
+                    add_violation(violations, seen, f"{label} UI 夹具禁止依赖示例或 ui-modules")
+                is_test = "test" in configuration.lower()
+                if is_test:
+                    if any(re.match(r"(?:io\.github\.asasa868|com\.github\.asasa868)(?=[:.]|$)", value)
+                           for value in literals):
+                        add_violation(violations, seen, f"{label} 测试依赖不得绕过唯一生产 Dusk 依赖")
+                    continue
+                argument_code = strip_comments_and_strings(arguments, strip_strings=True)
+                if re.search(r"\bproject\s*\(", argument_code):
+                    add_violation(violations, seen, f"{label} UI 夹具禁止直接生产 project 依赖")
+                dusk_literals = [value for value in literals if re.match(
+                    r"(?:io\.github\.asasa868|com\.github\.asasa868)(?=[:.]|$)", value
+                )]
+                if dusk_literals:
+                    direct_dusk.extend(dusk_literals)
+                    if (path != fixture_root / "build.gradle.kts" or
+                            literals != [ALLOWED_DIRECT_DUSK_DEPENDENCY] or
+                            arguments.strip() not in (f'"{ALLOWED_DIRECT_DUSK_DEPENDENCY}"', f"'{ALLOWED_DIRECT_DUSK_DEPENDENCY}'")):
+                        add_violation(
+                            violations, seen,
+                            f"{label} 唯一直接生产 Dusk 依赖必须为无版本 {ALLOWED_DIRECT_DUSK_DEPENDENCY}",
+                        )
+                for value in literals:
+                    if (configuration == "debugImplementation" and
+                            value == "androidx.compose.ui:ui-test-manifest"):
+                        continue
+                    if TEST_DEPENDENCY_PATTERN.search(value):
+                        add_violation(violations, seen, f"{label} 生产依赖禁止测试设施 {value}")
+        if direct_dusk != [ALLOWED_DIRECT_DUSK_DEPENDENCY]:
+            add_violation(
+                violations, seen,
+                f"scripts/fixtures/{fixture} 必须且只能声明一个无版本直接生产 Dusk 依赖 {ALLOWED_DIRECT_DUSK_DEPENDENCY}",
+            )
+
+
 def check(root=ROOT):
     """执行全部 UI 边界检查并返回违规描述列表。"""
     root = Path(root).resolve()
@@ -367,6 +502,7 @@ def check(root=ROOT):
     check_root_settings(root, violations, seen)
     check_example_ui_modules(root, violations, seen)
     check_publish_boundaries(root, violations, seen)
+    check_ui_consumer_builds(root, violations, seen)
     return violations
 
 

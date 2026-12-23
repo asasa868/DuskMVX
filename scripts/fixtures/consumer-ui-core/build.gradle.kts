@@ -67,64 +67,80 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+
+// 两个配置分别闭合，避免合并结果掩盖某条 classpath 缺边。
+data class FixtureGraph(val name: String, val requested: List<String>, val projects: Set<String>,
+    val uiIdentity: String?, val duskIdentity: String?, val edges: Set<String>, val published: Set<String>)
+fun verifyFixtureGraphs(graphs: List<FixtureGraph>) {
+    check(graphs.map { it.name }.toSet() == setOf("debugCompileClasspath", "debugRuntimeClasspath")) { "classpath 集合不完整" }
+    graphs.forEach { graph ->
+        check(graph.requested == listOf("io.github.asasa868:Dusk-ui")) { graph.name + " 只允许直接请求 UI：" + graph.requested }
+        val ui = requireNotNull(graph.uiIdentity) { graph.name + " 缺当前 UI" }
+        val dusk = requireNotNull(graph.duskIdentity) { graph.name + " 缺传递 dusk" }
+        check(ui.substringBefore('|') != ":" && ui.substringBefore('|') == dusk.substringBefore('|')) { "included-build 身份不匹配" }
+        check(graph.projects == setOf(":", ":dusk-ui", ":dusk")) { "额外或缺失项目：" + graph.projects }
+        check("$ui->$dusk" in graph.edges) { graph.name + " 缺 UI 到 dusk 解析边" }
+        check(graph.published.isEmpty()) { graph.name + " 回落已发布 Dusk：" + graph.published }
+    }
+}
+val verifyDependencyContract = tasks.register("verifyDependencyContract") {
+    group = "verification"
+    doLast {
+        val good = listOf("debugCompileClasspath", "debugRuntimeClasspath").map { name ->
+            FixtureGraph(name, listOf("io.github.asasa868:Dusk-ui"), setOf(":", ":dusk-ui", ":dusk"),
+                ":Dusk|:dusk-ui", ":Dusk|:dusk", setOf(":Dusk|:dusk-ui->:Dusk|:dusk"), emptySet())
+        }
+        verifyFixtureGraphs(good)
+        val corrupt = listOf(
+            "direct-dusk" to good.map { it.copy(requested = it.requested + "io.github.asasa868:Dusk") },
+            "published-ui" to good.map { it.copy(uiIdentity = null, published = setOf("io.github.asasa868:Dusk-ui:2.10.0")) },
+            "example-project" to good.map { it.copy(projects = it.projects + ":examples:app") },
+            "one-classpath-only" to listOf(good.first(), good.last().copy(uiIdentity = null)),
+            "missing-ui-edge" to good.map { it.copy(edges = emptySet()) },
+            "wrong-build" to good.map { it.copy(duskIdentity = ":other|:dusk") },
+        )
+        corrupt.forEach { (name, graphs) -> check(runCatching { verifyFixtureGraphs(graphs) }.isFailure) { "负例漏判：$name" } }
+        val report = layout.buildDirectory.file("reports/dependency-contract-negatives.txt").get().asFile
+        report.parentFile.mkdirs()
+        report.writeText("positive=passed\n" + corrupt.joinToString("\n") { it.first + "=rejected" } + "\n")
+    }
+}
 val verifyCurrentSourceDependency = tasks.register("verifyCurrentSourceDependency") {
     group = "verification"
-    description = "确认夹具只消费当前工作树 dusk-ui 与传递 :dusk，不混入已发布 Dusk 坐标或示例模块"
-    dependsOn("assembleDebug")
+    dependsOn("assembleDebug", verifyDependencyContract)
     doLast {
-        val projectPaths = mutableSetOf<String>()
-        val resolvedIds = mutableSetOf<String>()
-        val publishedDusk = mutableSetOf<String>()
-        for (configurationName in listOf("debugCompileClasspath", "debugRuntimeClasspath")) {
-            val components = configurations.getByName(configurationName).incoming.resolutionResult.allComponents
-            for (component in components) {
-                val identifier = component.id
-                if (identifier is ProjectComponentIdentifier) {
-                    projectPaths += identifier.projectPath
-                    resolvedIds += identifier.displayName
-                }
-                val module = component.moduleVersion
-                if (module != null) {
-                    val coordinate = "${module.group}:${module.name}:${module.version}"
-                    resolvedIds += coordinate
-                    if (module.group.startsWith("io.github.asasa868") ||
-                        module.group.startsWith("com.github.asasa868")
-                    ) {
-                        publishedDusk += coordinate
-                    }
-                }
-            }
-        }
-        val unexpectedProjects = projectPaths.filterNot { it == ":" || it == ":dusk" || it == ":dusk-ui" }
-        check(":dusk-ui" in projectPaths) {
-            "夹具必须消费当前工作树的 project :dusk-ui，实际解析项目为 $projectPaths"
-        }
-        check(":dusk" in projectPaths) {
-            "夹具必须经 dusk-ui 传递消费当前工作树的 project :dusk，实际解析项目为 $projectPaths"
-        }
-        check(publishedDusk.isEmpty()) {
-            "夹具混入了已发布 Dusk 归档：${publishedDusk.sorted()}"
-        }
-        check(unexpectedProjects.isEmpty()) {
-            "夹具混入了未授权项目依赖：${unexpectedProjects.sorted()}"
+        val lines = mutableListOf("mode=local-composite")
+        gradle.includedBuilds.forEach { lines += "includedBuild=" + it.name + ";directory=" + it.projectDir.canonicalPath }
+        val graphs = listOf("debugCompileClasspath", "debugRuntimeClasspath").map { name ->
+            val configuration = configurations.getByName(name)
+            val requested = configuration.allDependencies.filter {
+                it is org.gradle.api.artifacts.ProjectDependency || it.group.orEmpty().startsWith("io.github.asasa868") || it.group.orEmpty().startsWith("com.github.asasa868")
+            }.map { it.group + ":" + it.name }.sorted()
+            val result = configuration.incoming.resolutionResult
+            val components = result.allComponents
+            val projects = components.mapNotNull { it.id as? ProjectComponentIdentifier }
+            fun identity(id: ProjectComponentIdentifier) = id.build.buildPath + "|" + id.projectPath
+            val edges = result.allDependencies.filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>().mapNotNull {
+                val from = it.from.id as? ProjectComponentIdentifier
+                val to = it.selected.id as? ProjectComponentIdentifier
+                if (from != null && to != null) identity(from) + "->" + identity(to) else null
+            }.toSet()
+            val published = components.filter { it.id is org.gradle.api.artifacts.component.ModuleComponentIdentifier }.mapNotNull {
+                it.moduleVersion?.takeIf { module -> module.group.startsWith("io.github.asasa868") || module.group.startsWith("com.github.asasa868") }
+            }.map { it.group + ":" + it.name + ":" + it.version }.toSet()
+            val graph = FixtureGraph(name, requested, projects.map { it.projectPath }.toSet(),
+                projects.singleOrNull { it.projectPath == ":dusk-ui" }?.let(::identity),
+                projects.singleOrNull { it.projectPath == ":dusk" }?.let(::identity), edges, published)
+            lines += listOf("configuration=$name", "requestedDirectDusk=$requested", "uiIdentity=" + graph.uiIdentity,
+                "duskIdentity=" + graph.duskIdentity, "resolvedEdges=" + edges.sorted(), "publishedDusk=" + published.sorted(),
+                "projects=" + graph.projects.sorted(), "resolvedComponents=") + components.map { it.id.displayName }.sorted()
+            graph
         }
         val report = layout.buildDirectory.file("reports/consumer-ui-core-dependencies.txt").get().asFile
         report.parentFile.mkdirs()
-        report.writeText(
-            buildString {
-                appendLine("mode=local-composite")
-                appendLine("duskUi=project :dusk-ui")
-                appendLine("dusk=project :dusk")
-                appendLine("publishedDusk=none")
-                appendLine("unexpectedProjects=none")
-                appendLine("resolvedComponents=")
-                resolvedIds.sorted().forEach { appendLine(it) }
-            },
-        )
-        println("当前源码依赖报告：" + report.absolutePath)
+        report.writeText(lines.joinToString("\n") + "\n")
+        verifyFixtureGraphs(graphs)
+        println("当前源码逐配置依赖通过：" + report.absolutePath)
     }
 }
-
-tasks.named("check") {
-    dependsOn(verifyCurrentSourceDependency)
-}
+tasks.named("check") { dependsOn(verifyCurrentSourceDependency) }

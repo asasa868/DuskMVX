@@ -59,6 +59,15 @@ class UiBoundaryTest(unittest.TestCase):
             "examples/wanandroid/ui-modules/build.gradle.kts",
             'plugins {\n    id("com.android.library")\n}\n',
         )
+        for fixture in boundaries.UI_CONSUMER_FIXTURES:
+            base = f"scripts/fixtures/{fixture}"
+            self.write(base + "/settings.gradle.kts", 'includeBuild("../../..")\n')
+            self.write(base + "/build.gradle.kts",
+                       'dependencies { implementation("io.github.asasa868:Dusk-ui")\n'
+                       'testImplementation("org.robolectric:robolectric:4.18.1") }\n')
+            self.write(base + "/src/main/kotlin/Fixture.kt", "package fixture\n")
+            self.write(base + "/src/test/kotlin/FixtureTest.kt",
+                       "import org.robolectric.RobolectricTestRunner\nimport androidx.compose.ui.test.*\n")
 
     def write(self, relative, content):
         path = self.root / relative
@@ -168,6 +177,74 @@ class UiBoundaryTest(unittest.TestCase):
             'internal val note = "com.example 仅作为测试目标文字"\n',
         )
         self.assertEqual([], boundaries.check(self.root))
+
+    def test_both_fixtures_scan_all_source_sets(self):
+        for fixture in boundaries.UI_CONSUMER_FIXTURES:
+            for source_set in ("main", "test", "androidTest"):
+                for symbol in ("com.lzq.dusk.ui.modules.account.Accounts",
+                               "com.example.app.Example", "examples.app.Sample"):
+                    with self.subTest(fixture=fixture, source_set=source_set, symbol=symbol):
+                        path = self.write(f"scripts/fixtures/{fixture}/src/{source_set}/kotlin/Bad.kt",
+                                          f"import {symbol}\n")
+                        try:
+                            self.assert_violation(symbol)
+                        finally:
+                            path.write_text("package fixture\n")
+
+    def test_fixture_production_rejects_controls_and_test_facilities(self):
+        for fixture in boundaries.UI_CONSUMER_FIXTURES:
+            for symbol in ("androidx.compose.material3.Button", "androidx.compose.material3.*",
+                           "com.lzq.dusk.debug.DuskDebug", "org.robolectric.RobolectricTestRunner",
+                           "androidx.compose.ui.test.junit4.createComposeRule"):
+                with self.subTest(fixture=fixture, symbol=symbol):
+                    path = self.write(f"scripts/fixtures/{fixture}/src/main/kotlin/Bad.kt", f"import {symbol}\n")
+                    try:
+                        expected = next((package for package in boundaries.FORBIDDEN_PRODUCTION_PACKAGES
+                                         if symbol.startswith(package + ".")), symbol)
+                        self.assert_violation(expected)
+                        code, _, stderr = self.invoke()
+                        self.assertEqual(1, code)
+                        self.assertIn(f"scripts/fixtures/{fixture}/src/main/kotlin/Bad.kt:1", stderr)
+                    finally:
+                        path.write_text("package fixture\n")
+
+    def test_fixture_test_facilities_are_allowed_in_both_test_sets(self):
+        for fixture in boundaries.UI_CONSUMER_FIXTURES:
+            for source_set in ("test", "androidTest"):
+                self.write(f"scripts/fixtures/{fixture}/src/{source_set}/kotlin/Allowed.kt",
+                           "import org.robolectric.RobolectricTestRunner\nimport androidx.compose.ui.test.*\nimport org.junit.Test\n")
+        self.assertEqual([], boundaries.check(self.root))
+
+    def test_fixture_dependency_and_settings_negatives(self):
+        for fixture in boundaries.UI_CONSUMER_FIXTURES:
+            base = f"scripts/fixtures/{fixture}"
+            build = self.root / base / "build.gradle.kts"
+            good = build.read_text()
+            for dependency in ('implementation("io.github.asasa868:Dusk")',
+                               'implementation("io.github.asasa868:Dusk-ui:2.10.0")',
+                               'implementation("com.github.asasa868.DuskMVX:ui:2.10.0")',
+                               'implementation(project(":dusk"))',
+                               'add("implementation", "io.github.asasa868:Dusk:2.10.0")',
+                               'implementation("org.robolectric:robolectric:4.18.1")'):
+                with self.subTest(fixture=fixture, dependency=dependency):
+                    build.write_text(good + '\ndependencies { ' + dependency + ' }\n')
+                    try:
+                        self.assert_violation("生产")
+                    finally:
+                        build.write_text(good)
+            settings = self.root / base / "settings.gradle.kts"
+            for extra in ('include(":examples:app")', 'include(":ui-modules")',
+                          'includeBuild("../../../examples/wanandroid")'):
+                with self.subTest(fixture=fixture, extra=extra):
+                    settings.write_text('includeBuild("../../..")\n' + extra)
+                    try:
+                        self.assert_violation("UI 夹具禁止 include")
+                    finally:
+                        settings.write_text('includeBuild("../../..")\n')
+            settings.write_text('includeBuild("../../..")\n')
+            build.write_text(good + '\nplugins { id("maven-publish") }')
+            self.assert_violation("仅 dusk 与 dusk-ui")
+            build.write_text(good)
 
 
 if __name__ == "__main__":

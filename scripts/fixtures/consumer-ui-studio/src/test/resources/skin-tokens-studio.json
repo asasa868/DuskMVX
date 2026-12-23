@@ -1,0 +1,1030 @@
+{
+  "dusk": {
+    "color": {
+      "background": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#FFF9EDFF"
+      },
+      "error": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#B3261EFF"
+      },
+      "errorContainer": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#F9DEDCFF"
+      },
+      "inverseOnSurface": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#F5EDFFFF"
+      },
+      "inversePrimary": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#CAB6FFFF"
+      },
+      "inverseSurface": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#30263DFF"
+      },
+      "onBackground": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#241C32FF"
+      },
+      "onError": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#FFFFFFFF"
+      },
+      "onErrorContainer": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#410E0BFF"
+      },
+      "onPrimary": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#FFFFFFFF"
+      },
+      "onPrimaryContainer": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#241146FF"
+      },
+      "onPrimaryFixed": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#241146FF"
+      },
+      "onPrimaryFixedVariant": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#43208BFF"
+      },
+      "onSecondary": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#FFFFFFFF"
+      },
+      "onSecondaryContainer": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#291B39FF"
+      },
+      "onSecondaryFixed": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#291B39FF"
+      },
+      "onSecondaryFixedVariant": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#50405FFF"
+      },
+      "onSurface": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#241C32FF"
+      },
+      "onSurfaceVariant": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#51445FFF"
+      },
+      "onTertiary": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#FFFFFFFF"
+      },
+      "onTertiaryContainer": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#2A1700FF"
+      },
+      "onTertiaryFixed": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#2A1700FF"
+      },
+      "onTertiaryFixedVariant": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#61401EFF"
+      },
+      "outline": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#796A87FF"
+      },
+      "outlineVariant": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#CDBFD8FF"
+      },
+      "primary": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#5836A8FF"
+      },
+      "primaryContainer": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#EADDFFFF"
+      },
+      "primaryFixed": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#EADDFFFF"
+      },
+      "primaryFixedDim": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#CAB6FFFF"
+      },
+      "scrim": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#000000FF"
+      },
+      "secondary": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#635277FF"
+      },
+      "secondaryContainer": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#EDDEFAFF"
+      },
+      "secondaryFixed": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#EDDEFAFF"
+      },
+      "secondaryFixedDim": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#D1BDE3FF"
+      },
+      "surface": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#FFF9EDFF"
+      },
+      "surfaceBright": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#FFFCF5FF"
+      },
+      "surfaceContainer": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#F4ECDDFF"
+      },
+      "surfaceContainerHigh": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#EDE3D4FF"
+      },
+      "surfaceContainerHighest": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#E4D9CBFF"
+      },
+      "surfaceContainerLow": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#FBF4E8FF"
+      },
+      "surfaceContainerLowest": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#FFFFFFFF"
+      },
+      "surfaceDim": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#DDD1C0FF"
+      },
+      "surfaceTint": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#5836A8FF"
+      },
+      "surfaceVariant": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#EADFF1FF"
+      },
+      "tertiary": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#75502AFF"
+      },
+      "tertiaryContainer": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#FFE2BAFF"
+      },
+      "tertiaryFixed": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#FFE2BAFF"
+      },
+      "tertiaryFixedDim": {
+        "description": "Dusk studio-compact light; sRGB RGBA",
+        "type": "color",
+        "value": "#E8BF91FF"
+      }
+    },
+    "density": {
+      "compact": {
+        "description": "Dusk 24dp at designDensity=1; sourceUnit=dp",
+        "type": "sizing",
+        "value": "24px"
+      },
+      "page": {
+        "description": "Dusk 12dp at designDensity=1; sourceUnit=dp",
+        "type": "sizing",
+        "value": "12px"
+      },
+      "panel": {
+        "description": "Dusk 10dp at designDensity=1; sourceUnit=dp",
+        "type": "sizing",
+        "value": "10px"
+      },
+      "regular": {
+        "description": "Dusk 36dp at designDensity=1; sourceUnit=dp",
+        "type": "sizing",
+        "value": "36px"
+      },
+      "row": {
+        "description": "Dusk 56dp at designDensity=1; sourceUnit=dp",
+        "type": "sizing",
+        "value": "56px"
+      },
+      "touch": {
+        "description": "Dusk 40dp at designDensity=1; sourceUnit=dp",
+        "type": "sizing",
+        "value": "40px"
+      }
+    },
+    "extension": {
+      "font": {
+        "studio-sans": {
+          "description": "dusk-extension: font; semanticId=dusk.font.studio-sans; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "id=\"studio-sans\";designFamily=\"Roboto\""
+        }
+      },
+      "glass": {
+        "config": {
+          "highlightBlackAlpha": {
+            "description": "dusk-extension: number; semanticId=dusk.glass.config.highlightBlackAlpha; no runtime behavior or Figma variable mapping",
+            "type": "other",
+            "value": "0"
+          },
+          "highlightWhiteAlpha": {
+            "description": "dusk-extension: number; semanticId=dusk.glass.config.highlightWhiteAlpha; no runtime behavior or Figma variable mapping",
+            "type": "other",
+            "value": "0"
+          },
+          "pressScale": {
+            "description": "dusk-extension: number; semanticId=dusk.glass.config.pressScale; no runtime behavior or Figma variable mapping",
+            "type": "other",
+            "value": "1.08"
+          },
+          "rimDarkAlpha": {
+            "description": "dusk-extension: number; semanticId=dusk.glass.config.rimDarkAlpha; no runtime behavior or Figma variable mapping",
+            "type": "other",
+            "value": "0.25"
+          },
+          "rimHighContrastAlpha": {
+            "description": "dusk-extension: number; semanticId=dusk.glass.config.rimHighContrastAlpha; no runtime behavior or Figma variable mapping",
+            "type": "other",
+            "value": "0.75"
+          },
+          "rimLightAlpha": {
+            "description": "dusk-extension: number; semanticId=dusk.glass.config.rimLightAlpha; no runtime behavior or Figma variable mapping",
+            "type": "other",
+            "value": "0.5"
+          },
+          "shadeDarkAlpha": {
+            "description": "dusk-extension: number; semanticId=dusk.glass.config.shadeDarkAlpha; no runtime behavior or Figma variable mapping",
+            "type": "other",
+            "value": "0.5"
+          },
+          "shadeLightAlpha": {
+            "description": "dusk-extension: number; semanticId=dusk.glass.config.shadeLightAlpha; no runtime behavior or Figma variable mapping",
+            "type": "other",
+            "value": "0.125"
+          }
+        },
+        "material": {
+          "clear": {
+            "base": {
+              "description": "dusk-extension: string; semanticId=dusk.glass.material.clear.base; no runtime behavior or Figma variable mapping",
+              "type": "other",
+              "value": "surface"
+            },
+            "darkAlpha": {
+              "description": "dusk-extension: number; semanticId=dusk.glass.material.clear.darkAlpha; no runtime behavior or Figma variable mapping",
+              "type": "other",
+              "value": "1"
+            },
+            "lightAlpha": {
+              "description": "dusk-extension: number; semanticId=dusk.glass.material.clear.lightAlpha; no runtime behavior or Figma variable mapping",
+              "type": "other",
+              "value": "1"
+            }
+          },
+          "frosted": {
+            "base": {
+              "description": "dusk-extension: string; semanticId=dusk.glass.material.frosted.base; no runtime behavior or Figma variable mapping",
+              "type": "other",
+              "value": "surface"
+            },
+            "darkAlpha": {
+              "description": "dusk-extension: number; semanticId=dusk.glass.material.frosted.darkAlpha; no runtime behavior or Figma variable mapping",
+              "type": "other",
+              "value": "1"
+            },
+            "lightAlpha": {
+              "description": "dusk-extension: number; semanticId=dusk.glass.material.frosted.lightAlpha; no runtime behavior or Figma variable mapping",
+              "type": "other",
+              "value": "1"
+            }
+          },
+          "thick": {
+            "base": {
+              "description": "dusk-extension: string; semanticId=dusk.glass.material.thick.base; no runtime behavior or Figma variable mapping",
+              "type": "other",
+              "value": "surface"
+            },
+            "darkAlpha": {
+              "description": "dusk-extension: number; semanticId=dusk.glass.material.thick.darkAlpha; no runtime behavior or Figma variable mapping",
+              "type": "other",
+              "value": "1"
+            },
+            "lightAlpha": {
+              "description": "dusk-extension: number; semanticId=dusk.glass.material.thick.lightAlpha; no runtime behavior or Figma variable mapping",
+              "type": "other",
+              "value": "1"
+            }
+          },
+          "tinted": {
+            "base": {
+              "description": "dusk-extension: string; semanticId=dusk.glass.material.tinted.base; no runtime behavior or Figma variable mapping",
+              "type": "other",
+              "value": "primary"
+            },
+            "darkAlpha": {
+              "description": "dusk-extension: number; semanticId=dusk.glass.material.tinted.darkAlpha; no runtime behavior or Figma variable mapping",
+              "type": "other",
+              "value": "1"
+            },
+            "lightAlpha": {
+              "description": "dusk-extension: number; semanticId=dusk.glass.material.tinted.lightAlpha; no runtime behavior or Figma variable mapping",
+              "type": "other",
+              "value": "1"
+            }
+          }
+        }
+      },
+      "motion": {
+        "emphasized": {
+          "description": "dusk-extension: cubicBezier; semanticId=dusk.motion.emphasized; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "x1=0.1;y1=-0.2;x2=0.9;y2=1.2"
+        },
+        "grow": {
+          "description": "dusk-extension: spring; semanticId=dusk.motion.grow; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "dampingRatio=0.7;stiffness=200"
+        },
+        "long": {
+          "description": "dusk-extension: duration; semanticId=dusk.motion.long; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "600ms"
+        },
+        "medium": {
+          "description": "dusk-extension: duration; semanticId=dusk.motion.medium; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "300ms"
+        },
+        "press": {
+          "description": "dusk-extension: spring; semanticId=dusk.motion.press; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "dampingRatio=0.5;stiffness=120"
+        },
+        "settle": {
+          "description": "dusk-extension: spring; semanticId=dusk.motion.settle; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "dampingRatio=0.8;stiffness=240"
+        },
+        "short": {
+          "description": "dusk-extension: duration; semanticId=dusk.motion.short; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "0ms"
+        },
+        "standard": {
+          "description": "dusk-extension: cubicBezier; semanticId=dusk.motion.standard; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "x1=0.2;y1=0;x2=0.8;y2=1"
+        },
+        "travel": {
+          "description": "dusk-extension: spring; semanticId=dusk.motion.travel; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "dampingRatio=0.6;stiffness=160"
+        }
+      },
+      "policy": {
+        "effectsEnabled": {
+          "description": "dusk-extension: boolean; semanticId=dusk.policy.effectsEnabled; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "false"
+        },
+        "glassEnabled": {
+          "description": "dusk-extension: boolean; semanticId=dusk.policy.glassEnabled; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "false"
+        },
+        "highContrast": {
+          "description": "dusk-extension: boolean; semanticId=dusk.policy.highContrast; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "false"
+        },
+        "reducedMotion": {
+          "description": "dusk-extension: boolean; semanticId=dusk.policy.reducedMotion; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "false"
+        },
+        "scrolling": {
+          "description": "dusk-extension: boolean; semanticId=dusk.policy.scrolling; no runtime behavior or Figma variable mapping",
+          "type": "other",
+          "value": "false"
+        }
+      }
+    },
+    "glass": {
+      "config": {
+        "blurRadius": {
+          "description": "Dusk 12dp at designDensity=1; sourceUnit=dp",
+          "type": "dimension",
+          "value": "12px"
+        },
+        "edgeWidth": {
+          "description": "Dusk 2dp at designDensity=1; sourceUnit=dp",
+          "type": "dimension",
+          "value": "2px"
+        }
+      },
+      "material": {
+        "clear": {
+          "elevation": {
+            "description": "Dusk 0dp at designDensity=1; sourceUnit=dp",
+            "type": "dimension",
+            "value": "0px"
+          }
+        },
+        "frosted": {
+          "elevation": {
+            "description": "Dusk 4dp at designDensity=1; sourceUnit=dp",
+            "type": "dimension",
+            "value": "4px"
+          }
+        },
+        "thick": {
+          "elevation": {
+            "description": "Dusk 12dp at designDensity=1; sourceUnit=dp",
+            "type": "dimension",
+            "value": "12px"
+          }
+        },
+        "tinted": {
+          "elevation": {
+            "description": "Dusk 6dp at designDensity=1; sourceUnit=dp",
+            "type": "dimension",
+            "value": "6px"
+          }
+        }
+      },
+      "resolved": {
+        "clear": {
+          "content": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#241C32FF"
+          },
+          "elevation": {
+            "description": "Dusk 0dp at designDensity=1; sourceUnit=dp",
+            "type": "dimension",
+            "value": "0px"
+          },
+          "fill": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#FFF9EDFF"
+          },
+          "rim": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#FFFFFF80"
+          },
+          "shade": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#00000020"
+          }
+        },
+        "frosted": {
+          "content": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#241C32FF"
+          },
+          "elevation": {
+            "description": "Dusk 4dp at designDensity=1; sourceUnit=dp",
+            "type": "dimension",
+            "value": "4px"
+          },
+          "fill": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#FFF9EDFF"
+          },
+          "rim": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#FFFFFF80"
+          },
+          "shade": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#00000020"
+          }
+        },
+        "thick": {
+          "content": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#241C32FF"
+          },
+          "elevation": {
+            "description": "Dusk 12dp at designDensity=1; sourceUnit=dp",
+            "type": "dimension",
+            "value": "12px"
+          },
+          "fill": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#FFF9EDFF"
+          },
+          "rim": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#FFFFFF80"
+          },
+          "shade": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#00000020"
+          }
+        },
+        "tinted": {
+          "content": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#FFFFFFFF"
+          },
+          "elevation": {
+            "description": "Dusk 6dp at designDensity=1; sourceUnit=dp",
+            "type": "dimension",
+            "value": "6px"
+          },
+          "fill": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#5836A8FF"
+          },
+          "rim": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#FFFFFF80"
+          },
+          "shade": {
+            "description": "Dusk studio-compact light; sRGB RGBA",
+            "type": "color",
+            "value": "#00000020"
+          }
+        }
+      }
+    },
+    "shape": {
+      "extraLarge": {
+        "description": "Dusk 16dp at designDensity=1; sourceUnit=dp",
+        "type": "borderRadius",
+        "value": "16px"
+      },
+      "extraSmall": {
+        "description": "Dusk 2dp at designDensity=1; sourceUnit=dp",
+        "type": "borderRadius",
+        "value": "2px"
+      },
+      "large": {
+        "description": "Dusk 12dp at designDensity=1; sourceUnit=dp",
+        "type": "borderRadius",
+        "value": "12px"
+      },
+      "medium": {
+        "description": "Dusk 8dp at designDensity=1; sourceUnit=dp",
+        "type": "borderRadius",
+        "value": "8px"
+      },
+      "small": {
+        "description": "Dusk 4dp at designDensity=1; sourceUnit=dp",
+        "type": "borderRadius",
+        "value": "4px"
+      }
+    },
+    "spacing": {
+      "lg": {
+        "description": "Dusk 14dp at designDensity=1; sourceUnit=dp",
+        "type": "spacing",
+        "value": "14px"
+      },
+      "md": {
+        "description": "Dusk 10dp at designDensity=1; sourceUnit=dp",
+        "type": "spacing",
+        "value": "10px"
+      },
+      "none": {
+        "description": "Dusk 0dp at designDensity=1; sourceUnit=dp",
+        "type": "spacing",
+        "value": "0px"
+      },
+      "sm": {
+        "description": "Dusk 6dp at designDensity=1; sourceUnit=dp",
+        "type": "spacing",
+        "value": "6px"
+      },
+      "xl": {
+        "description": "Dusk 20dp at designDensity=1; sourceUnit=dp",
+        "type": "spacing",
+        "value": "20px"
+      },
+      "xs": {
+        "description": "Dusk 2dp at designDensity=1; sourceUnit=dp",
+        "type": "spacing",
+        "value": "2px"
+      },
+      "xxl": {
+        "description": "Dusk 28dp at designDensity=1; sourceUnit=dp",
+        "type": "spacing",
+        "value": "28px"
+      },
+      "xxxl": {
+        "description": "Dusk 40dp at designDensity=1; sourceUnit=dp",
+        "type": "spacing",
+        "value": "40px"
+      }
+    },
+    "typography": {
+      "bodyLarge": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "16px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "22px"
+        }
+      },
+      "bodyLargeEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "17px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "23px"
+        }
+      },
+      "bodyMedium": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "14px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "20px"
+        }
+      },
+      "bodyMediumEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "15px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "21px"
+        }
+      },
+      "bodySmall": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "12px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "18px"
+        }
+      },
+      "bodySmallEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "13px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "19px"
+        }
+      },
+      "displayLarge": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "40px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "46px"
+        }
+      },
+      "displayLargeEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "41px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "47px"
+        }
+      },
+      "displayMedium": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "36px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "42px"
+        }
+      },
+      "displayMediumEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "37px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "43px"
+        }
+      },
+      "displaySmall": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "32px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "38px"
+        }
+      },
+      "displaySmallEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "33px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "39px"
+        }
+      },
+      "headlineLarge": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "28px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "34px"
+        }
+      },
+      "headlineLargeEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "29px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "35px"
+        }
+      },
+      "headlineMedium": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "24px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "30px"
+        }
+      },
+      "headlineMediumEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "25px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "31px"
+        }
+      },
+      "headlineSmall": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "22px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "28px"
+        }
+      },
+      "headlineSmallEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "23px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "29px"
+        }
+      },
+      "labelLarge": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "14px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "20px"
+        }
+      },
+      "labelLargeEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "15px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "21px"
+        }
+      },
+      "labelMedium": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "12px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "18px"
+        }
+      },
+      "labelMediumEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "13px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "19px"
+        }
+      },
+      "labelSmall": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "11px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "17px"
+        }
+      },
+      "labelSmallEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "12px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "18px"
+        }
+      },
+      "titleLarge": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "21px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "27px"
+        }
+      },
+      "titleLargeEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "22px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "28px"
+        }
+      },
+      "titleMedium": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "18px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "24px"
+        }
+      },
+      "titleMediumEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "19px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "25px"
+        }
+      },
+      "titleSmall": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "16px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "22px"
+        }
+      },
+      "titleSmallEmphasized": {
+        "description": "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=studio-sans; Named designFamily; runtime font is not serialized",
+        "type": "typography",
+        "value": {
+          "fontFamily": "Roboto",
+          "fontSize": "17px",
+          "fontWeight": "500",
+          "letterSpacing": "-0.25px",
+          "lineHeight": "23px"
+        }
+      }
+    }
+  }
+}
