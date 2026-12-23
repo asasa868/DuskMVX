@@ -2,6 +2,19 @@
 
 `dusk-ui` 的公开组件按职责分布在 `com.lzq.dusk.ui.component`、`com.lzq.dusk.ui.form`、`com.lzq.dusk.ui.page`、`com.lzq.dusk.ui.icon`、`com.lzq.dusk.ui.widget`。所有组件由宿主提供状态、文案和回调，通过 `Modifier` 接入宿主布局，不内置阅读业务或业务数据模型。
 
+## 2.11 开发中的主题接线
+
+当前最新发布是 2.10.0；以下新增能力来自 2.11 工作树，未发布。旧组件函数、回调、状态和旧 data class 构造器保持；本次新增公开面集中在主题/令牌/导出/预览，没有新增业务组件或第三个制品。
+
+- DuskSkin(id, light, dark, tokens) 可同时替换颜色、排版、5 个均匀圆角、8 个间距、6 个语义尺寸、动效与玻璃材质。按钮、卡片、内容行、输入、反馈、导航、选择器、媒体和页面模板中已接线的主题用途读取当前 duskThemeTokens()；私有几何/装饰细节不因此成为可定制 API。
+- 新 DuskSkinTheme/DuskUiSkinTheme 负责皮肤作用域；DuskSkins.Neutral 与旧默认一致，DuskSkins.brand 复用品牌配色生成器。旧 DuskTheme/DuskUiTheme 继承最近显式皮肤令牌并按自身模式选亮暗；DuskBrandTheme 覆盖颜色且继承令牌，保留不消费动态色的行为。退出内层恢复外层，兄弟作用域隔离。
+- 宿主自绘读取 com.lzq.dusk.ui.token.duskThemeTokens 和 duskThemeGlassColors；后者使用当前最终配色/玻璃参数/高对比策略。旧公开 DuskSpacing、DuskShapes、DuskDensity、DuskMotion 仍表示默认常量，不能用它们推断自定义皮肤值。
+- 标准组件玻璃仍由 DuskGlassTheme 显式 opt-in；仅应用皮肤或普通主题不会自动打开玻璃。内层 enabled=false 只关闭本子树；实时模糊仍受平台、硬件、背景、滚动、高对比和减少动效约束。皮肤不能取消降级规则。
+- 交互区域始终取不低于 48dp 的下限；默认输入 56dp、默认内容行 64dp 是默认令牌效果，自定义尺寸须按实际布局验收。高对比/减少动效只加强，减少动效让按压及反馈动画立即落定。普通主题高对比调整六项内容色，不承诺全部配对 7:1；玻璃可读性约束另见[玻璃主题](glass.md)。
+- DuskThemePreview 提供固定环境画布，默认内部八页画廊含组件/表单/设置；画廊及 DuskThemePreviewer 不是公开 API。DuskThemeExport 生成同解析输入的双格式设计快照，均不内置业务数据或磁盘写入。
+
+具体字段与优先级见[主题](theme.md)、[令牌](tokens.md)和[预览](preview.md)。实际消费示范见 [UiStudioTheme.kt](../../scripts/fixtures/consumer-ui-studio/src/main/kotlin/io/github/asasa868/duskmvx/fixture/uistudio/UiStudioTheme.kt) 与 [UiStudioFixture.kt](../../scripts/fixtures/consumer-ui-studio/src/main/kotlin/io/github/asasa868/duskmvx/fixture/uistudio/UiStudioFixture.kt)，门禁与验证限制见[验证文档](verification.md)。
+
 ## 组件索引
 
 | 分类 | 公开入口 | 主要职责 |
@@ -53,7 +66,7 @@ fun ContinueButton() {
 ## 展示与内容行
 
 - `DuskCard` 的 `variant` 为 `FILLED`、`OUTLINED`、`ELEVATED`；传入 `onClick` 时才可点击。卡片内容槽是 `ColumnScope`。
-- `DuskListItem` 支持 `headline`、`supportingText`、`leadingIcon`、`trailingText`、`trailingIcon` 与 `onClick`。可点击行暴露 `Role.Button` 和读屏前/后图标描述，最小行高 64dp。
+- `DuskListItem` 支持 `headline`、`supportingText`、`leadingIcon`、`trailingText`、`trailingIcon` 与 `onClick`。可点击行暴露 `Role.Button` 和读屏前/后图标描述，默认最小行高 64dp，自定义皮肤按当前 density.row 与触控下限解析。
 - `DuskSectionHeader` 支持说明文字和右侧文字操作；标题节点带 `heading()` 语义。
 - `DuskAvatar` 支持 32/40/56dp 与整块读屏描述；`DuskBadge` 支持小圆点或计数上限；`DuskTag` 支持中性、主色、强调和危险四种层级。
 
@@ -69,7 +82,7 @@ fun ContinueButton() {
 
 所有输入组件都由宿主持有值；组件只调用回调，不内置业务校验或持久化。
 
-- `DuskTextField` 基于 Foundation `BasicTextField`，支持标签、占位、辅助/错误文案、前/后图标、键盘类型与 IME 动作。默认最小触控高度 56dp，错误状态通过语义暴露。
+- `DuskTextField` 基于 Foundation `BasicTextField`，支持标签、占位、辅助/错误文案、前/后图标、键盘类型与 IME 动作。默认最小触控高度 56dp，皮肤下仍不低于 48dp，错误状态通过语义暴露。
 - `DuskPasswordField` 额外要求提供可见/隐藏图标描述，并可通过 `onVisibilityChange` 通知宿主。
 - `DuskSearchBar` 将搜索提交、清空按钮和 `ImeAction.Search` 组合在一起；清空描述为空时不渲染清空按钮。
 - `DuskCheckbox`、`DuskSwitch` 是整行可切换控件，分别暴露 `Role.Checkbox`/`Role.Switch`；`DuskRadioGroup` 暴露 `Role.RadioButton` 和单选组语义。

@@ -4,6 +4,14 @@
 
 DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。**[当前公开版本 2.10.0](https://github.com/asasa868/DuskMVX/releases/tag/2.10.0)** 于 2026-12-22 发布。框架以多 Activity 和 Compose 组织页面，启动时自动装配内置插件，宿主只需覆写需要调整的配置。
 
+## 2.11.0（Unreleased / 开发中）
+
+2.11 尚未发布，最新公开版及默认依赖坐标仍是 2.10.0；新增 API 仅在当前源码工作树可用。沿用主库与可选 UI 两个制品，不新增发布模块、不升大版本；SDUI 顺延至 2.12，不在本次实现。
+
+- **A 线主库**：[运行观测面板](docs/dusk-2.11-runtime-observation.zh-CN.md)提供性能/告警、缓存、本地数据、后台/进程四区，只读刷新、会话遮罩；保留旧面板，Release 保留 ABI 且零激活，不依赖 dusk-ui。
+- **B 线界面库**：[整套皮肤](docs/ui/theme.md)、[玻璃策略](docs/ui/glass.md)、[结构化令牌与双格式导出](docs/ui/tokens.md)、[固定环境预览](docs/ui/preview.md)。默认中性、不自动开玻璃；旧入口与构造器保持。
+- [2.10 → 2.11 升级](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)、[操作与排障](docs/dusk-2.11-operations.zh-CN.md)、[验证与证据门禁](docs/ui/verification.md)：core 16/studio 36 项、studio 16 图与 release_gate schema 2 双平台证据。前序分包结果不能代替合流后集成或远端工作流验收；Tokens Studio 实际插件导入、真机 GPU 模糊等未验项在对应文档列出。
+
 ## 版本说明
 
 **2.10.0**（2026-12-22 发布，公开坐标 `com.github.asasa868:DuskMVX:2.10.0`）：`dusk-ui` 标准组件改为 Compose Foundation 自绘的 Apple/HIG 风格，默认主题为中性系统色且无玻璃、无暮光品牌；新增 `DuskGlassTheme` 显式玻璃组件主题。阅读业务与 96 张暮光视觉基线迁到示例内部模块 `examples/wanandroid/ui-modules`，`dusk-ui` 不再发布 `com.lzq.dusk.ui.modules.*`。升级见[2.9 → 2.10 迁移指南](docs/dusk-2.10-upgrade-from-2.9.zh-CN.md)，接口与组件见[界面库文档](docs/ui/README.md)和[暮光阅读示范](docs/showcase/wanandroid/README.md)。

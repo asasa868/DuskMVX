@@ -1,6 +1,6 @@
 # 主题与令牌
 
-`dusk-ui` 的主题入口位于 `com.lzq.dusk.ui.theme`，令牌位于 `com.lzq.dusk.ui.token`。2.10.0 默认采用中性系统色板和 Compose Foundation 自绘表面；默认没有玻璃、没有暮光品牌色。
+`dusk-ui` 的主题入口位于 `com.lzq.dusk.ui.theme`，令牌位于 `com.lzq.dusk.ui.token`。2.10.0 默认采用中性系统色板和 Compose Foundation 自绘表面；默认没有玻璃、没有暮光品牌色。**2.11.0（开发中，未发布）**在此基础上增加结构化整套皮肤；本文新入口需要当前源码，已发布的默认依赖仍为 2.10.0。
 
 ## 默认主题
 
@@ -71,9 +71,9 @@ fun App(highContrast: Boolean) {
 }
 ```
 
-- `dynamicColor` 默认关闭；开启后仅在 Android 12（API 31）及以上使用系统动态亮色/暗色方案，低版本回退到中性默认方案。
+- `dynamicColor` 默认关闭；开启后仅在 Android 12（API 31）及以上使用系统动态亮色/暗色方案，低版本回退到当前皮肤亮暗色；没有显式皮肤时仍是中性默认方案。旧 `DuskBrandTheme` 不消费该选项。
 - `highContrast` 默认关闭。主题还会监听系统 `high_text_contrast_enabled` 设置；显式选项、系统设置与 `LocalDuskGlassPolicy.current.highContrast` 取更严格的一侧。
-- 高对比模式会把主要表面、背景、主色容器和次要容器上的内容色提升到黑白高对比，并让玻璃颜色使用不透明填充。
+- 普通主题高对比只调整 `onSurface`、`onBackground`、`onSurfaceVariant`、`onPrimary`、`onPrimaryContainer`、`onSecondaryContainer` 六个内容色，从黑白中选对比度更高者；不承诺任意色板全部达到 7:1。玻璃高对比另有不透明填充和 7:1 约束，见[玻璃文档](glass.md)。
 
 ## 自定义品牌种子主题
 
@@ -148,3 +148,36 @@ fun BrandPage() {
 ## 默认无玻璃
 
 `DuskTheme`、`DuskUiTheme` 和 `DuskBrandTheme` 只提供颜色与令牌，不会自动开启玻璃。标准组件只有在外层显式包裹 `DuskGlassTheme` 时才追加玻璃填充、高光、阴影和按压膨胀；需要玻璃主题时见[玻璃组件主题](glass.md)。
+
+## 2.11 整套皮肤（开发中）
+
+`DuskSkin(id, light, dark, tokens = DuskTokenSet.Default)` 保存稳定标识、完整亮暗 `ColorScheme` 与令牌。`id` 匹配 `[a-z][a-z0-9]*(?:-[a-z0-9]+)*`，不能用中文展示名或路径替代。构造时校验 48 个颜色角色及全部玻璃材质的普通/高对比可读性。`DuskSkins.Neutral` 与旧中性方案和默认令牌同源；`DuskSkins.brand(id, seed)` 复用 `DuskBrandPalette` 生成颜色，保留 Neutral 令牌。
+
+| 入口或字段 | 用法与边界 |
+| --- | --- |
+| `DuskSkinTheme(skin, darkTheme = isSystemInDarkTheme(), content)` | 无主库外观中心依赖的皮肤主题；生产环境仍观察系统高对比/减少动效 |
+| `DuskUiSkinTheme(skin, themeMode, systemDark, content)` | 集成 `DuskAppTheme`；省略模式参数时读取 `DuskContainer.current().appearanceController`，语言和方向仍由主库处理 |
+| `DuskTokenSet.shapes` | `DuskShapeTokens`，五个固定均匀圆角；不接受任意 `Shape` |
+| `spacing` / `density` | 八个间距、六个语义尺寸；交互目标使用 `max(48.dp, touch)`，缩小视觉尺寸不能降低触控底线 |
+| `typography` | `DuskTypographyTokens` 完整 30 角色，基础十五项及对应强调十五项；具体值和继承来源见[字段目录](tokens.md) |
+| 字体 | `DuskFontToken.SystemDefault` 或 `Named(id, designFamily, runtime)`；同一字体标识必须复用同一声明对象 |
+| `motion` | 三档毫秒时长、四组 `DuskSpringToken`、两条 `DuskBezierToken` |
+| `glass` | 四种 `DuskGlassMaterialTokens` 和十项配置；解析后得到每材质的五项颜色/高度输出，生成器和 renderer 共用参数 |
+
+`DuskTheme`、`DuskUiTheme`、`DuskBrandTheme`、`DuskGlassTheme`、`DuskThemeOptions`、`DuskGlassPolicy`、`LocalDuskReducedMotion` 均保留旧入口、默认值与 JVM 描述符。2.x 冻结已有 data class 构造器、`copy`、`componentN` 和默认参数桥；扩展用新增类型/入口，不往旧构造器追加字段。旧 `DuskShapes` / `DuskSpacing` / `DuskDensity` / `DuskTypography` / `DuskMotion` 继续表示默认常量。
+
+在皮肤作用域内，自绘内容用 `duskThemeTokens()` 获取当前结构，用 `duskThemeGlassColors(material = DuskGlassMaterial.FROSTED)` 获取与 renderer 一致的颜色。两个 helper 均位于 `com.lzq.dusk.ui.token`，后者没有额外的 `highContrast` 参数，策略来自当前作用域。旧 `duskGlassColors(material, scheme, highContrast)` 仍是使用默认玻璃参数的纯函数；旧默认对象也不会随皮肤就地变化。
+
+### 组合解析顺序
+
+1. 最近显式 `DuskSkinTheme` / `DuskUiSkinTheme` 选择皮肤。嵌套旧 `DuskTheme` / `DuskUiTheme` 继承它的 tokens，并用自身亮暗模式选颜色；无显式皮肤时用 Neutral。
+2. 旧 `DuskBrandTheme(seed, dark)` 显式覆盖颜色，继承最近皮肤 tokens，不消费 `dynamicColor`。新皮肤主题和旧普通主题在请求动态色且 API 31+ 时用系统动态方案覆盖颜色，仍保留皮肤令牌；低 API 使用皮肤颜色，实际应用状态为 `applied=false`。快照中的公开名称是 `dynamicColorApplied`。
+3. 高对比为显式选项、系统设置、玻璃策略及继承解析态的逻辑或；减少动效为显式 local、系统动画关闭及继承态的逻辑或。子皮肤不能把已经加强的策略调低，减少动效压过弹簧/曲线并关闭按压膨胀。
+4. 最内层 `DuskGlassTheme(enabled)` 独立决定标准组件玻璃 opt-in；新皮肤主题也不会自动打开玻璃。实时背景采样继续受 API、硬件、backdrop、滚动、高对比和减少动效约束，失败使用静态材质。
+5. 离开嵌套主题后恢复外层；兄弟子树不继承前一兄弟的皮肤、字体缩放或玻璃开关。生产主题的系统观察者随组合释放；[固定预览](preview.md)显式隔离这些系统输入。
+
+### 源码用例与接入
+
+宿主只换配色时可直接使用 `DuskSkins.brand("brand-a", seed)`；换整套参数则构造 `DuskSkin`。完整可执行消费者是 [StudioSkinFixture](../../scripts/fixtures/consumer-ui-studio/src/main/kotlin/io/github/asasa868/duskmvx/fixture/uistudio/StudioSkinFixture.kt)：`Compact` / `Spacious` 同时声明亮暗色、全排版角色、尺寸、动效和玻璃，不依赖阅读示例。`Compact.tokens.density.touch` 故意设为 40dp，组件仍保持 48dp 触控目标。
+
+应用主题时导入 `com.lzq.dusk.ui.theme.DuskSkinTheme`，在现有可组合函数内调用 `DuskSkinTheme(skin = skin, darkTheme = false, content = content)`；整套主题的真实预览封装与 imports 见[预览源码示例](preview.md#源码示例)。导出同一皮肤使用[令牌快照](tokens.md)，升级与兼容边界见[2.10 → 2.11](../dusk-2.11-upgrade-from-2.10.zh-CN.md)。

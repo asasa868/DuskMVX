@@ -2,7 +2,15 @@
 
 `dusk-ui` 是 DuskMVX 的可选 Android Compose 界面库，提供默认主题与令牌、Compose Foundation 自绘的 Apple/HIG 风格通用组件、七个页面模板、通用数据输入与反馈组件、媒体展示组件，以及显式的玻璃组件主题。主库 `:dusk` 不依赖本制品；应用按需单独引入 `dusk-ui` 时会同时获得同版主库。
 
-> **版本状态**：2.10.0 已于 2026-12-22 发布到 JitPack（[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.10.0)），Maven Central 渠道尚未核验；下文中的 `<version>` 使用 `2.10.0`。升级见[2.9 → 2.10 迁移指南](../dusk-2.10-upgrade-from-2.9.zh-CN.md)，仓库内源码联调仍可使用复合构建。
+> **版本状态**：2.11.0 正在开发、尚未发布；本目录同时说明当前工作树新增的整套皮肤、双格式令牌导出与固定环境预览。新增 API 需消费当前源码，不能从 2.10.0 坐标获得。当前最新发布仍为 2.10.0。
+
+> **2.10 发布记录**：2.10.0 已于 2026-12-22 发布到 JitPack（[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.10.0)），Maven Central 渠道尚未核验；下文中的 `<version>` 使用 `2.10.0`。升级见[2.9 → 2.10 迁移指南](../dusk-2.10-upgrade-from-2.9.zh-CN.md)，仓库内源码联调仍可使用复合构建。
+
+## 2.11 开发中入口
+
+- B 线界面库：整套 DuskSkin 与结构化 DuskTokenSet、DuskSkinTheme/DuskUiSkinTheme、主题 helper、DuskThemeExport 和 DuskThemePreview；沿用现有 :dusk-ui，无新发布制品。
+- A 线主库：[运行观测面板](../dusk-2.11-runtime-observation.zh-CN.md)在 :dusk 内独立提供，不要求引入界面库；旧 DuskDebugPanel 保留。
+- [2.10 → 2.11 升级](../dusk-2.11-upgrade-from-2.10.zh-CN.md)、[2.11 操作与排障](../dusk-2.11-operations.zh-CN.md)说明兼容边界、Windows 命令与未验项。SDUI 顺延至 2.12，不属于本次实现。
 
 ## 定位与边界
 
@@ -73,7 +81,9 @@ fun GlassActions() {
 
 | 文档 | 内容 |
 | --- | --- |
-| [主题与令牌](theme.md) | 默认中性主题、`DuskTheme`/`DuskUiTheme`/`DuskBrandTheme`、动态色、高对比、减少动效与设计令牌 |
+| [主题与皮肤](theme.md) | 默认中性主题、`DuskTheme`/`DuskUiTheme`/`DuskBrandTheme`、动态色、高对比、减少动效与设计令牌 |
+| [设计令牌与导出](tokens.md) | 完整字段、单位、自有 schema v1、Tokens Studio legacy、有损投影、确定性与 golden |
+| [固定环境预览](preview.md) | 公开预览 API、内部画廊、studio 第二夹具、36 项测试和 16 张静态图 |
 | [玻璃组件主题](glass.md) | `DuskGlassTheme`、四种材质、策略与降级、背景取样和手动玻璃修饰符 |
 | [组件与模板](components.md) | 按钮、展示、反馈、输入、骨架、选择器、媒体、页面模板、表单和桌面小组件的索引与槽位约定 |
 | [验证与截图](verification.md) | 非阅读消费夹具、边界门禁、截图命令、CI 接入和本地检查 |
@@ -101,3 +111,5 @@ bash gradlew -p scripts/fixtures/consumer-ui-core \
 ```
 
 消费夹具只通过复合构建消费当前工作树的 `:dusk-ui` 与传递 `:dusk`，不依赖 `examples/*`、`ui-modules` 或已发布 2.9 坐标。详细命令与证据口径见[验证与截图](verification.md)。
+
+2.11 另有 scripts/fixtures/consumer-ui-studio：只直接依赖 UI 制品、经 api 传递主库，不 include 示例；独立皮肤两格式 golden 与 Windows 16 图的命令、双平台证据门禁及未验项见[验证与截图](verification.md)。core 全套 16 项、studio 全套 36 项是前序 Windows 验证口径，合流后仍需重验。

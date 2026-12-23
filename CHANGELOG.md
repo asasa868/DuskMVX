@@ -2,6 +2,16 @@
 
 当前公开版本为 [2.10.0](https://github.com/asasa868/DuskMVX/releases/tag/2.10.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
 
+## Unreleased — 2.11.0（开发中）
+
+未发布，版本声明与默认坐标仍为 2.10.0。仅兼容新增，沿用 :dusk/:dusk-ui，不新增发布制品、不升大版本；SDUI 顺延 2.12。升级见[2.10 → 2.11](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)。
+
+- 主库：新增 DuskRuntimePanel(modifier) 与 DuskDebug.registerRoomPreviewOrder(database, table, column)。四分区只读观测，复用既有采集与已创建实例；状态区分未提供/未初始化/错误/部分可用，默认全值遮罩且显隐仅会话内存。Release 保留公开 ABI、DEBUG_TOOLS=false 零激活，旧 DuskDebugPanel 保留。见[运行观测](docs/dusk-2.11-runtime-observation.zh-CN.md)。
+- 界面库：新增 DuskSkin/DuskSkins、DuskTokenSet 及结构令牌、DuskSkinTheme/DuskUiSkinTheme、duskThemeTokens/duskThemeGlassColors；接线现有组件/模板的主题用途，旧公开常量仍代表默认值，旧主题与构造器保留。高对比/减少动效/48dp 下限及玻璃 opt-in/降级保持。见[主题](docs/ui/theme.md)。
+- 设计与预览：DuskThemeExport.snapshot/toJson/toTokensStudioJson、只读 DuskThemeSnapshot、DuskThemePreviewConfig/DuskThemePreview；自有 schema v1 与 Tokens Studio legacy、确定性导出/check/golden。预览无容器/系统观察者、强制静态玻璃，内部画廊不公开。见[令牌](docs/ui/tokens.md)与[预览](docs/ui/preview.md)。
+- 消费与门禁：第二个非阅读 consumer-ui-studio，完整皮肤/独立两格式 golden、36 项测试/16 张 Windows 图；core 扩展至 16 项并保留原 8 图。依赖正反例、ui_fixture_evidence、release_gate schema 2、CI/release Linux+Windows 证据及独立主库 Debug/Release 宿主接入，原归档消费/R8 门禁保留。见[验证](docs/ui/verification.md)与[操作](docs/dusk-2.11-operations.zh-CN.md)。
+- 验证边界：前序分包验证不等于合流后全量通过；远端 CI/release 未实际运行，Tokens Studio 实际插件导入、真机 GPU 实时模糊、长时功耗/开销未验，API26–29 复制 fd 无 CLOEXEC，部分目录竞态/取消/异常专项未穷尽。详细限制随对应文档保留，不构成发布通过声明。
+
 ## 2.10.0 — 2026-12-22
 
 [正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.10.0) 于 2026-12-22T09:53:23Z（北京时间 2026-12-22 17:53）完成，非草稿、非预发布。标签 `2.10.0` 指向 `c016cbdd8744a58141946dda69514f4c527aaf83`。[受控发布工作流 51020337921](https://github.com/asasa868/DuskMVX/actions/runs/51020337921) 的 candidate 与 release 作业均成功，包含 971 项测试（dusk 710、dusk-ui 111、buildSrc 14、候选消费者 16、Android 17 示例设备回归 120）与 2 项启动基准（预算 3400 / 3200ms，实测中位 1349.19 / 1356.74ms）；release 环境经人工审批后完成标签、JitPack 校验与发布，归档 8 个附件。
