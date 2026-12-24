@@ -383,20 +383,20 @@ abstract class DuskAbiExtract : DefaultTask() {
     }
 }
 
-val duskAbiExtract by tasks.registering(DuskAbiExtract::class) {
+val duskAbiExtract = tasks.register<DuskAbiExtract>("duskAbiExtract") {
     dependsOn("assembleRelease")
     aar.set(layout.buildDirectory.file("outputs/aar/dusk-release.aar"))
     outputJar.set(layout.buildDirectory.file("abi/dusk-classes.jar"))
     outputs.upToDateWhen { false }
 }
 
-val duskApiDump by tasks.registering(kotlinx.validation.KotlinApiBuildTask::class) {
+val duskApiDump = tasks.register<kotlinx.validation.KotlinApiBuildTask>("duskApiDump") {
     dependsOn(duskAbiExtract)
     inputJar.set(duskAbiExtract.flatMap { it.outputJar })
     outputApiFile.set(layout.buildDirectory.file("abi/generated/dusk.api"))
 }
 
-val duskApiValidate by tasks.registering {
+val duskApiValidate = tasks.register("duskApiValidate") {
     dependsOn(duskApiDump)
     val generated = layout.buildDirectory.file("abi/generated/dusk.api").get().asFile
     val golden = layout.projectDirectory.file("api/dusk.api").asFile
@@ -406,14 +406,14 @@ val duskApiValidate by tasks.registering {
     }
 }
 
-val duskApiUpdate by tasks.registering(Copy::class) {
+val duskApiUpdate = tasks.register<Copy>("duskApiUpdate") {
     dependsOn(duskApiDump)
     from(duskApiDump.flatMap { it.outputApiFile })
     into(layout.projectDirectory.dir("api"))
     rename { "dusk.api" }
 }
 
-val duskApiCheck by tasks.registering(kotlinx.validation.KotlinApiCompareTask::class) {
+val duskApiCheck = tasks.register<kotlinx.validation.KotlinApiCompareTask>("duskApiCheck") {
     dependsOn(duskApiValidate)
     projectApiFile.set(layout.projectDirectory.file("api/dusk.api"))
     generatedApiFile.set(duskApiDump.flatMap { it.outputApiFile })
