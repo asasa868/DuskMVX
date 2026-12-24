@@ -2,6 +2,17 @@
 
 当前公开版本为 [2.11.1](https://github.com/asasa868/DuskMVX/releases/tag/2.11.1)，可从 JitPack 获取。Maven Central 渠道仍未核验。
 
+## 2.11.2 — 2026-12-24
+
+2.11.2 为 2.11.1 的编译告警清理版本，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.1 兼容；当前公开版本仍为 2.11.1，发布 2.11.2 后切换。
+
+### 构建与清理
+
+- Kotlin 编译告警：基线 211 个唯一告警点/128 文件，188 条通过迁移现行 API 修复；26 个唯一点/5 文件（必须覆写的弃用成员、CrashPlugin 的 Thread.id、TRIM_MEMORY 常量、Robolectric 旧 NetworkInfo 夹具）按「不强制压制」口径保留告警；未新增 `@Suppress`/`@SuppressLint`/`tools:ignore`，仅 6 处编译器要求的 `@OptIn(ExperimentalCoroutinesApi::class)`。
+- Compose 测试规则迁移到 `junit4.v2`（dusk、dusk-ui、示例 app/core 与三个夹具）；键盘焦点用例显式配置 Keyboard 输入模式。
+- 弃用 API 迁移：Adaptive 用 `currentWindowAdaptiveInfoV2()`、Exif 用 `getLatLong()`、Tink 用 RegistryConfiguration 与预定义 AES256_GCM 参数、Room 显式 `dropAllTables=true`、Slider 用 `rememberSliderState`、`DuskInputField`/`DuskPasswordField` 改状态式文本输入（公开 API/ABI 不变）、图标用 AutoMirrored 版本等。
+- Gradle 构建脚本：dusk/dusk-ui 共 10 处 `val x by tasks.registering(...)` 改为显式 `tasks.register<T>(name)`，`--warning-mode all` 下本仓库来源弃用告警为零；AndroidManifest 合并告警 1 条保留（WorkManager 按需初始化的 `remove` 指令不可删）。
+
 ## 2.11.1 — 2026-12-24
 
 [正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.1) 于 2026-12-24T12:53:24Z（北京时间 2026-12-24 20:53）完成，非草稿、非预发布。标签 `2.11.1` 指向 `795ece40e9ccb20e968eb70d1b3f5796409adac4`。[受控发布工作流 51569179521](https://github.com/asasa868/DuskMVX/actions/runs/51569179521) 的 candidate-linux、ui-consumers-windows、starter、candidate 与 release 作业均成功，包含 2335 项测试（主库 1892、dusk-ui 154、buildSrc 19、候选消费者 16、Android 17 示例设备回归 120、UI 夹具 52、运行观测宿主 82）与 2 项启动基准（预算 3400 / 3200ms，实测中位 1739.99 / 1495.84ms）；release 环境经人工审批后完成标签、JitPack 校验与发布，归档 8 个附件。发布后以同标签和完整提交运行 `release_gate.py jitpack`，7 个公开制品 URL、聚合依赖与构建状态门禁通过（退出码 0）。
