@@ -16,6 +16,7 @@ import androidx.work.Data
 import androidx.work.WorkerParameters
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
 import com.lzq.dusk.work.runtime.NOT_INSTALLED_MESSAGE
+import com.lzq.dusk.work.runtime.NOT_INITIALIZED_RETRY_LIMIT
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -30,7 +31,15 @@ class DuskOperationWorker(
 
     override suspend fun doWork(): Result {
         val options = DuskWorkRuntime.options()
-            ?: return Result.failure(failureData(NOT_INSTALLED_MESSAGE))
+        if (options == null) {
+            // 配置显式关闭是永久状态；进程重建后宿主尚未完成初始化时先重试，避免消费已持久化队列，
+            // 重试到上限仍不可用说明插件确实不会安装，转为失败避免无限重试。
+            return if (DuskWorkRuntime.isDisabled || runAttemptCount >= NOT_INITIALIZED_RETRY_LIMIT) {
+                Result.failure(failureData(NOT_INSTALLED_MESSAGE))
+            } else {
+                Result.retry()
+            }
+        }
         val handlerId = inputData.getString(INPUT_HANDLER)
             ?: return Result.failure(failureData("缺少处理器标识"))
         val handler = DuskWorkRuntime.handler(handlerId)

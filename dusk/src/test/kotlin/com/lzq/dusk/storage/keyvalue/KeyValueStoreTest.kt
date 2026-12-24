@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -90,6 +91,9 @@ class KeyValueStoreTest {
             runBlocking { store.read(counter) }
         }
         assertTrue(error.message!!.contains("counter"))
+        // 原始值可能是令牌等敏感内容，只能留在属性里供程序内排查，不得进入异常消息。
+        assertFalse("异常消息不得包含原始值", error.message!!.contains("不是数字"))
+        assertEquals("不是数字", error.raw)
     }
 
     @Test

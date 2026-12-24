@@ -12,21 +12,28 @@
 package com.lzq.dusk.work.download
 
 import android.content.Context
+import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 import com.lzq.dusk.work.runtime.DuskWorkException
+import com.lzq.dusk.work.runtime.TAG_LOG
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -65,27 +72,34 @@ internal class DuskDownloadEngine(
         onProgress: suspend (downloaded: Long, total: Long?) -> Unit,
     ): File {
         // 同一个 .part 文件必须串行写入：两路并发各写各的偏移会互相截断，
-        // 续传长度也会读到对方写到一半的内容。锁按文件路径登记，进程内全局共享。
-        val lock = partLocks.computeIfAbsent(partFile.absolutePath) { Mutex() }
-        return lock.withLock {
-            withContext(Dispatchers.IO) {
-                partFile.parentFile?.mkdirs()
-                val existing = if (resume && partFile.isFile) partFile.length() else 0L
-                try {
-                    fetch(url, partFile, headers, existing, onProgress, allowRestart = true)
-                    verifyChecksum(partFile, expectedSha256)
-                } catch (cancelled: CancellationException) {
-                    // 取消说明这次任务不会再有下一次尝试，半截文件没有复用价值。
-                    partFile.delete()
-                    throw cancelled
-                } catch (error: Throwable) {
-                    // 连接被取消触发的中断优先按取消处理，避免被包装成下载失败。
-                    currentCoroutineContext().ensureActive()
-                    if (error is DuskWorkException) throw error
-                    throw DuskWorkException("下载失败：${error.message ?: error.javaClass.simpleName}", error)
+        // 续传长度也会读到对方写到一半的内容。锁按文件路径登记，最后一个使用者释放后移除条目。
+        val lockPath = partFile.absolutePath
+        val entry = acquirePartLock(lockPath)
+        try {
+            return entry.mutex.withLock {
+                withContext(Dispatchers.IO) {
+                    partFile.parentFile?.mkdirs()
+                    val existing = if (resume && partFile.isFile) partFile.length() else 0L
+                    try {
+                        fetch(url, partFile, headers, existing, onProgress, allowRestart = true)
+                        verifyChecksum(partFile, expectedSha256)
+                    } catch (error: Throwable) {
+                        val context = currentCoroutineContext()
+                        if (error is CancellationException || !context.isActive) {
+                            // call.cancel() 会先让阻塞读取抛出 IO 异常，只要协程已取消就按取消语义处理：
+                            // 删除半截文件并以取消结束，不包装成下载失败。
+                            deletePartFile(partFile, "续传下载取消")
+                            context.ensureActive()
+                            throw error
+                        }
+                        if (error is DuskWorkException) throw error
+                        throw DuskWorkException("下载失败：${error.message ?: error.javaClass.simpleName}", error)
+                    }
+                    partFile
                 }
-                partFile
             }
+        } finally {
+            releasePartLock(lockPath, entry)
         }
     }
 
@@ -102,30 +116,61 @@ internal class DuskDownloadEngine(
         var canRestart = allowRestart
         while (true) {
             val request = buildRequest(url, headers, attemptExisting)
-            val call = client().newCall(request)
-            // 取消时主动断开连接，唤醒阻塞在 read 上的线程。
-            val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
-                if (cause != null) call.cancel()
-            }
+            val call = callFactory().newCall(request)
+            // 协程一开始取消就断开连接，唤醒阻塞在 execute 或 read 上的线程。
+            val cancelWatch = cancelOnCancellation(call)
             val restart = try {
                 call.execute().use { response ->
                     when (val code = response.code) {
                         HTTP_RANGE_NOT_SATISFIABLE -> {
                             if (!canRestart) throw DuskWorkException("服务端拒绝续传区间（HTTP $code）")
                             // 已下载长度超过服务端文件时区间不可满足，丢掉半成品从头再来。
-                            partFile.delete()
+                            deletePartFile(partFile, "服务端拒绝续传区间")
                             true
                         }
 
                         HTTP_PARTIAL_CONTENT -> {
-                            writeBody(response.body.byteStream(), response.body.contentLength(), partFile, attemptExisting, onProgress)
+                            // 206 必须声明合法的 Content-Range 且起始偏移与本地已有长度一致，
+                            // 否则会把服务端从头返回的内容拼到旧半成品后面得到损坏文件。
+                            val range = parseContentRange(response.header(HEADER_CONTENT_RANGE))
+                                ?: throw DuskWorkException("206 响应缺少合法的 Content-Range")
+                            if (range.start != attemptExisting) {
+                                throw DuskWorkException(
+                                    "206 响应起始偏移不匹配：期望 $attemptExisting，实际 ${range.start}",
+                                )
+                            }
+                            val expectedLength = range.end - range.start + 1L
+                            val contentLength = response.body.contentLength()
+                            if (contentLength >= 0L && contentLength != expectedLength) {
+                                throw DuskWorkException(
+                                    "206 响应长度与 Content-Range 不一致：声明 $expectedLength，实际 $contentLength",
+                                )
+                            }
+                            writeBody(
+                                input = response.body.byteStream(),
+                                contentLength = contentLength,
+                                expectedLength = expectedLength,
+                                partFile = partFile,
+                                start = attemptExisting,
+                                declaredTotal = range.total,
+                                onProgress = onProgress,
+                            )
                             false
                         }
 
                         in HTTP_OK..HTTP_LAST_SUCCESS -> {
                             // 服务端忽略 Range 时按完整响应重写，避免旧内容拼接出错误文件。
-                            partFile.delete()
-                            writeBody(response.body.byteStream(), response.body.contentLength(), partFile, 0L, onProgress)
+                            deletePartFile(partFile, "完整响应重写")
+                            val contentLength = response.body.contentLength()
+                            writeBody(
+                                input = response.body.byteStream(),
+                                contentLength = contentLength,
+                                expectedLength = contentLength.takeIf { it >= 0L },
+                                partFile = partFile,
+                                start = 0L,
+                                declaredTotal = null,
+                                onProgress = onProgress,
+                            )
                             false
                         }
 
@@ -133,7 +178,7 @@ internal class DuskDownloadEngine(
                     }
                 }
             } finally {
-                cancelHandle?.dispose()
+                cancelWatch.close()
             }
             if (!restart) return
             attemptExisting = 0L
@@ -152,25 +197,35 @@ internal class DuskDownloadEngine(
     }
 
     /**
-     * 按下载专用超时派生客户端。
+     * 按下载专用超时派生客户端，并接入网络插件的容灾与调试 Base URL 覆盖。
      *
-     * `newBuilder()` 复用原客户端的连接池、调度器与拦截器，超时只影响本次下载。
+     * `newBuilder()` 复用原客户端的连接池、调度器与拦截器，超时只影响本次下载；
+     * 统一调用工厂让下载失败同样按策略切换到备用地址、调试切换地址时同步改写。
      */
-    private fun client(): OkHttpClient =
-        (clientProvider ?: { DuskNetworkRuntime.network().client })().newBuilder()
+    private fun callFactory(): Call.Factory {
+        val base = (clientProvider ?: { DuskNetworkRuntime.network().client })().newBuilder()
             .connectTimeout(connectTimeoutMillis.toLong(), TimeUnit.MILLISECONDS)
             .readTimeout(readTimeoutMillis.toLong(), TimeUnit.MILLISECONDS)
             .build()
+        return DuskNetworkRuntime.network().instrumentCallFactory(base)
+    }
 
-    /** 把响应体写入 `.part` 文件，进度从已有长度开始单调递增。 */
+    /**
+     * 把响应体写入 `.part` 文件，进度从已有长度开始单调递增。
+     *
+     * @param expectedLength 本次响应体应包含的字节数，已知时严格校验。
+     * @param declaredTotal 服务端在 Content-Range 中声明的完整总长度，为空时按起始偏移加响应长度推算。
+     */
     private suspend fun writeBody(
         input: InputStream,
         contentLength: Long,
+        expectedLength: Long?,
         partFile: File,
         start: Long,
+        declaredTotal: Long?,
         onProgress: suspend (downloaded: Long, total: Long?) -> Unit,
     ) {
-        val total = if (contentLength >= 0L) start + contentLength else null
+        val total = declaredTotal ?: contentLength.takeIf { it >= 0L }?.let { start + it }
         var downloaded = start
         onProgress(downloaded, total)
         FileOutputStream(partFile, start > 0L).use { output ->
@@ -186,6 +241,11 @@ internal class DuskDownloadEngine(
                 }
             }
         }
+        if (expectedLength != null && downloaded - start != expectedLength) {
+            throw DuskWorkException(
+                "下载不完整：期望 $expectedLength 字节，实际 ${downloaded - start} 字节",
+            )
+        }
         // 连接被中途截断时读取会提前结束，必须按声明长度校验，避免把残缺文件当成完整下载。
         if (total != null && downloaded != total) {
             throw DuskWorkException("下载不完整：期望 $total 字节，实际 $downloaded 字节")
@@ -197,9 +257,35 @@ internal class DuskDownloadEngine(
         if (expectedSha256 == null) return
         val actual = sha256Hex(file)
         if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
-            file.delete()
+            deletePartFile(file, "SHA-256 校验失败")
             throw DuskWorkException("SHA-256 校验失败：期望 $expectedSha256，实际 $actual")
         }
+    }
+
+    /** 解析 `Content-Range: bytes start-end/total`；单位、区间或总量非法时返回空。 */
+    private fun parseContentRange(header: String?): ContentRange? {
+        val match = CONTENT_RANGE_PATTERN.matchEntire(header?.trim().orEmpty()) ?: return null
+        val (unit, startText, endText, totalText) = match.destructured
+        if (!unit.equals(CONTENT_RANGE_UNIT, ignoreCase = true)) return null
+        val start = startText.toLongOrNull() ?: return null
+        val end = endText.toLongOrNull() ?: return null
+        val total = if (totalText == CONTENT_RANGE_UNKNOWN_TOTAL) {
+            null
+        } else {
+            totalText.toLongOrNull() ?: return null
+        }
+        if (start < 0L || end < start) return null
+        if (total != null && total <= end) return null
+        return ContentRange(start, end, total)
+    }
+
+    /** 已解析的 Content-Range。 */
+    private data class ContentRange(val start: Long, val end: Long, val total: Long?)
+
+    /** 同一 `.part` 文件的写锁与使用者计数，计数归零后从登记表移除。 */
+    private class PartLockEntry {
+        val mutex: Mutex = Mutex()
+        var users: Int = 0
     }
 
     companion object {
@@ -247,9 +333,58 @@ internal class DuskDownloadEngine(
                 .forEach { (name, value) -> append(name).append(':').append(value).append('\n') }
         }
 
-        /** 同一 .part 文件的写锁，进程内共享；条目只与下载路径数量同阶，不主动回收。 */
-        private val partLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+        /** 同一 .part 文件的写锁登记表；最后一个使用者释放时移除条目，避免长期运行无界增长。 */
+        private val partLocks = ConcurrentHashMap<String, PartLockEntry>()
+
+        /** 取得指定路径的锁条目并登记一个使用者。 */
+        private fun acquirePartLock(path: String): PartLockEntry =
+            partLocks.compute(path) { _, existing ->
+                (existing ?: PartLockEntry()).also { it.users += 1 }
+            }!!
+
+        /** 释放一个使用者；计数归零时原子移除条目。 */
+        private fun releasePartLock(path: String, entry: PartLockEntry) {
+            partLocks.computeIfPresent(path) { _, current ->
+                if (current !== entry) return@computeIfPresent current
+                current.users -= 1
+                if (current.users <= 0) null else current
+            }
+        }
+
+        /** 当前登记的锁条目数量；供测试确认使用结束后已回收。 */
+        internal fun activePartLockCount(): Int = partLocks.size
     }
+}
+
+/** 下载取消回调的登记凭据：关闭即解除回调并结束子任务。 */
+private class CancelWatch(private val watch: Job, private val handle: DisposableHandle) {
+    /** 先解除取消回调再结束子任务，之后协程取消不再影响已结束的请求。 */
+    fun close() {
+        handle.dispose()
+        watch.cancel()
+    }
+}
+
+/**
+ * 当前协程被取消时立即取消 [call]。
+ *
+ * 不能直接在当前协程的任务上 `invokeOnCompletion`：该回调只在任务终态触发，
+ * 而任务要等阻塞中的 `execute` 或 `read` 返回才会进入终态，回调几乎永远不会在需要时执行。
+ * 这里改为挂一个子任务：父任务一开始取消，子任务立刻完成并触发回调，断开连接唤醒阻塞线程。
+ */
+private suspend fun cancelOnCancellation(call: Call): CancelWatch {
+    val watch = Job(currentCoroutineContext().job)
+    return CancelWatch(watch, watch.invokeOnCompletion { call.cancel() })
+}
+
+/** 删除 `.part` 临时文件，存在但删除失败时记录日志便于定位残留问题。 */
+internal fun deletePartFile(file: File, reason: String): Boolean {
+    if (!file.exists()) return true
+    val deleted = file.delete()
+    if (!deleted) {
+        DuskLog.w(TAG_LOG, "删除下载临时文件失败（$reason）：${file.name}")
+    }
+    return deleted
 }
 
 /** 计算文件内容的 SHA-256 十六进制摘要。 */
@@ -293,6 +428,18 @@ private const val KEY_VERSION = "v2"
 
 /** 续传请求头名称。 */
 private const val HEADER_RANGE = "Range"
+
+/** 部分响应内容范围头。 */
+private const val HEADER_CONTENT_RANGE = "Content-Range"
+
+/** Content-Range 单位。 */
+private const val CONTENT_RANGE_UNIT = "bytes"
+
+/** Content-Range 总长未知的占位符。 */
+private const val CONTENT_RANGE_UNKNOWN_TOTAL = "*"
+
+/** Content-Range 格式：单位 + 起始 + 结束 + 总量或星号。 */
+private val CONTENT_RANGE_PATTERN = Regex("""([A-Za-z]+)\s+(\d+)-(\d+)/(\d+|\*)""")
 
 /** 续传请求头单位。 */
 private const val RANGE_UNIT = "bytes="

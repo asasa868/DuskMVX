@@ -49,6 +49,16 @@
         </provider>
 
         <!--
+            进程重建后系统 JobScheduler 会在业务代码之前拉起 SystemJobService；
+            该 Provider 只在磁盘已有 WorkManager 数据库时完成按需初始化，
+            保证系统任务路径不会因未初始化而崩溃，同时冷启动未使用时零实例。
+        -->
+        <provider
+            android:name="com.lzq.dusk.work.runtime.DuskWorkInitProvider"
+            android:authorities="${applicationId}.dusk.work-init"
+            android:exported="false" />
+
+        <!--
             WorkManager 自带的前台服务在 API 34 起必须在清单声明服务类型，
             这里用 merge 合并而不新增组件；运行期 ForegroundInfo 使用同一类型。
         -->

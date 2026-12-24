@@ -20,12 +20,20 @@ import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.work.download.DuskDownloadRequest
 import com.lzq.dusk.work.operation.DuskOperationRequest
+import com.lzq.dusk.work.operation.DuskPendingOperation
 import com.lzq.dusk.work.operation.DuskWorkState
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
 import com.lzq.dusk.work.runtime.TAG_OPERATION
+import com.lzq.dusk.work.runtime.observePendingOperations
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -127,6 +135,29 @@ class DuskOperationQueueTest {
             "未取消的任务必须保持入队",
             awaitState(second, WorkInfo.State.ENQUEUED).state == WorkInfo.State.ENQUEUED,
         )
+    }
+
+    @Test
+    fun pendingObserverRetriesAfterFailureAndKeepsReceivingUpdates() = runBlocking {
+        val state = MutableStateFlow<List<DuskPendingOperation>>(emptyList())
+        val expected = listOf(DuskPendingOperation(UUID.randomUUID(), "retry-key", DuskWorkState.ENQUEUED, 0))
+        var attempts = 0
+        val job = launch(Dispatchers.Default) {
+            observePendingOperations(state, retryDelayMillis = 10L) {
+                attempts += 1
+                if (attempts == 1) {
+                    flow { throw IllegalStateException("数据库暂时不可用") }
+                } else {
+                    flowOf(expected)
+                }
+            }
+        }
+        try {
+            withTimeout(5_000) { state.first { it == expected } }
+            assertTrue("首次异常后必须自动重订阅而不是永久终止", attempts >= 2)
+        } finally {
+            job.cancelAndJoin()
+        }
     }
 
     /** 轮询等待指定状态，避免依赖测试调度器的同步语义。 */

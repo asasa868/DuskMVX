@@ -21,6 +21,7 @@ import com.lzq.dusk.core.system.PermissionStatus
 import com.lzq.dusk.push.adapter.DuskPushChannelAdapter
 import com.lzq.dusk.push.event.DuskPushMessage
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -30,11 +31,85 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** 日志标签；放在文件级避免内部常量进入公开 ABI。 */
 private const val TAG: String = "DuskPush"
+
+/** 有订阅者时的缓冲容量，写满后挂起上游收集而不是丢弃事件。 */
+private const val EVENT_BUFFER_CAPACITY: Int = 64
+
+/** 无订阅者期间待发队列容量，超出后丢弃最旧事件。 */
+private const val PENDING_EVENT_CAPACITY: Int = 64
+
+/**
+ * 推送事件汇聚中心。
+ *
+ * 有订阅者时直接分发，慢消费导致缓冲写满时挂起上游而不是丢事件；
+ * 没有订阅者时进入待发队列，首个订阅者出现后按序补发并清空。
+ * 冷启动由通知点击拉起时事件常早于宿主订阅到达，这样既不会丢，也不会像 `replay`
+ * 那样把同一事件重复发给之后每一次新订阅。
+ */
+private class EventHub<T>(private val scope: CoroutineScope) {
+    private val lock = Any()
+    private val pending = ArrayDeque<T>()
+    private var draining = false
+    private var watching = false
+    private val mutable = MutableSharedFlow<T>(
+        extraBufferCapacity = EVENT_BUFFER_CAPACITY,
+        onBufferOverflow = BufferOverflow.SUSPEND,
+    )
+
+    /** 对外只读的事件流。 */
+    val flow: SharedFlow<T> = mutable.asSharedFlow()
+
+    /** 分发一条事件；补发期间或无订阅者时先进入待发队列。 */
+    suspend fun emit(value: T) {
+        val direct = synchronized(lock) {
+            if (!draining && mutable.subscriptionCount.value > 0) {
+                true
+            } else {
+                if (pending.size >= PENDING_EVENT_CAPACITY) pending.removeFirst()
+                pending.addLast(value)
+                false
+            }
+        }
+        if (direct) mutable.emit(value)
+    }
+
+    /** 开始监听订阅者出现，幂等。 */
+    fun startWatching() {
+        val start = synchronized(lock) {
+            if (watching) {
+                false
+            } else {
+                watching = true
+                true
+            }
+        }
+        if (!start) return
+        scope.launch {
+            mutable.subscriptionCount
+                .filter { it > 0 }
+                .collect { drainPending() }
+        }
+    }
+
+    /** 把等待期间积压的事件按序补发给当前订阅者，补发期间新到的事件留到下一轮。 */
+    private suspend fun drainPending() {
+        while (true) {
+            val batch: List<T>
+            synchronized(lock) {
+                batch = if (pending.isEmpty()) emptyList() else pending.toList().also { pending.clear() }
+                draining = batch.isNotEmpty()
+            }
+            if (batch.isEmpty()) return
+            batch.forEach { mutable.emit(it) }
+        }
+    }
+}
 
 /**
  * 多通道推送客户端。
@@ -66,21 +141,15 @@ class DuskPushClient internal constructor(
     /** 各通道当前 Token，键为通道标识；未就绪或已注销的通道不出现在映射中。 */
     val tokens: StateFlow<Map<String, String>> = mutableTokens.asStateFlow()
 
-    private val mutableMessages = MutableSharedFlow<DuskPushMessage>(
-        extraBufferCapacity = 64,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
+    private val messageHub = EventHub<DuskPushMessage>(scope)
 
     /** 所有通道合并后的透传消息流。 */
-    val messages: SharedFlow<DuskPushMessage> = mutableMessages.asSharedFlow()
+    val messages: SharedFlow<DuskPushMessage> = messageHub.flow
 
-    private val mutableClicks = MutableSharedFlow<DuskPushMessage>(
-        extraBufferCapacity = 64,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
+    private val clickHub = EventHub<DuskPushMessage>(scope)
 
     /** 所有通道合并后的点击事件流；事件先发出，再按配置尝试路由。 */
-    val clicks: SharedFlow<DuskPushMessage> = mutableClicks.asSharedFlow()
+    val clicks: SharedFlow<DuskPushMessage> = clickHub.flow
 
     /**
      * 注册一个通道。
@@ -154,6 +223,9 @@ class DuskPushClient internal constructor(
                 bind(binding)
             }
         }
+        // 宿主稍后才订阅时，把这段时间内到达的事件补发一次。
+        messageHub.startWatching()
+        clickHub.startWatching()
     }
 
     /** 绑定一个通道：先启动汇聚，再执行注册，注册失败时整体解绑。 */
@@ -163,11 +235,11 @@ class DuskPushClient internal constructor(
             adapter.token.collect { token -> updateToken(adapter.id, token) }
         }
         binding.jobs += scope.launch {
-            adapter.messages.collect { message -> mutableMessages.emit(message) }
+            adapter.messages.collect { message -> messageHub.emit(message) }
         }
         binding.jobs += scope.launch {
             adapter.clicks.collect { message ->
-                mutableClicks.emit(message)
+                clickHub.emit(message)
                 if (autoRouteClicks) {
                     message.clickUri?.let { uri -> runCatching { router(uri) } }
                 }
@@ -175,7 +247,12 @@ class DuskPushClient internal constructor(
         }
         // 注册放在最后：失败时前面的收集任务已登记，可在 detach 中一并取消。
         binding.jobs += scope.launch {
-            runCatching { adapter.register() }.onFailure { error ->
+            try {
+                adapter.register()
+            } catch (cancelled: CancellationException) {
+                // 协程取消必须继续传播，不能被当作注册失败触发解绑与日志。
+                throw cancelled
+            } catch (error: Throwable) {
                 Log.w(TAG, "推送通道注册失败：${adapter.id}", error)
                 detach(adapter.id, callUnregister = false)
             }
@@ -189,7 +266,11 @@ class DuskPushClient internal constructor(
         updateToken(adapterId, null)
         if (callUnregister) {
             scope.launch {
-                runCatching { binding.adapter.unregister() }.onFailure { error ->
+                try {
+                    binding.adapter.unregister()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Throwable) {
                     Log.w(TAG, "推送通道注销失败：$adapterId", error)
                 }
             }

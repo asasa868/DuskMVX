@@ -18,14 +18,14 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.work.notification.DuskWorkNotifications
-import com.lzq.dusk.work.runtime.DuskWorkException
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
 import com.lzq.dusk.work.runtime.NOT_INSTALLED_MESSAGE
+import com.lzq.dusk.work.runtime.NOT_INITIALIZED_RETRY_LIMIT
 import com.lzq.dusk.work.runtime.TAG_LOG
-import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * 断点续传下载 Worker。
@@ -39,7 +39,15 @@ class DuskDownloadWorker(
 
     override suspend fun doWork(): Result {
         val options = DuskWorkRuntime.options()
-            ?: return Result.failure(failureData(NOT_INSTALLED_MESSAGE))
+        if (options == null) {
+            // 配置显式关闭是永久状态；进程重建后宿主尚未完成初始化则先重试，避免消费已持久化队列，
+            // 重试到上限仍不可用说明插件确实不会安装，转为失败避免无限重试。
+            return if (DuskWorkRuntime.isDisabled || runAttemptCount >= NOT_INITIALIZED_RETRY_LIMIT) {
+                Result.failure(failureData(NOT_INSTALLED_MESSAGE))
+            } else {
+                Result.retry()
+            }
+        }
         val url = inputData.getString(INPUT_URL)
             ?: return Result.failure(failureData("缺少下载地址"))
         val target = inputData.getString(INPUT_TARGET)?.let(Uri::parse)
@@ -57,74 +65,93 @@ class DuskDownloadWorker(
         )
         val title = DOWNLOAD_TITLE
         val summary = Uri.parse(url).host ?: url
+        val safeUrl = redactDownloadUrl(url)
+        val notificationId = DuskWorkNotifications.acquireNotificationId()
+        val throttle = DuskDownloadProgressThrottle()
         var shownPercent = UNKNOWN_PERCENT
+        var foregroundAllowed = options.progressNotificationEnabled
+        var notificationShown = false
         return try {
-            if (options.progressNotificationEnabled) {
-                showForeground(
-                    DuskWorkNotifications.foregroundInfo(applicationContext, options, title, summary),
+            if (foregroundAllowed) {
+                val info = DuskWorkNotifications.foregroundInfo(
+                    context = applicationContext,
+                    options = options,
+                    title = title,
+                    text = summary,
+                    notificationId = notificationId,
                 )
+                if (showForeground(info)) {
+                    notificationShown = true
+                } else {
+                    foregroundAllowed = false
+                }
             }
             val file = DuskDownloadEngine(clientProvider = options.clientProvider)
                 .download(url, partFile, headers, resume, expectedSha256) { done, total ->
-                setProgress(progressData(done, total))
-                if (options.progressNotificationEnabled) {
-                    val percent = percentOf(done, total)
-                    if (percent != shownPercent) {
-                        shownPercent = percent
-                        showForeground(
-                            DuskWorkNotifications.foregroundInfo(
+                    // 进度回调节流：避免每 8 KiB 就写一次 WorkManager 数据库并刷新通知。
+                    if (!throttle.shouldReport(done, total)) return@download
+                    setProgress(progressData(done, total))
+                    if (foregroundAllowed) {
+                        val percent = percentOf(done, total)
+                        if (percent != shownPercent) {
+                            shownPercent = percent
+                            val info = DuskWorkNotifications.foregroundInfo(
                                 context = applicationContext,
                                 options = options,
                                 title = title,
                                 text = progressText(summary, percent),
                                 progress = percent,
                                 max = PERCENT_MAX,
-                            ),
-                        )
+                                notificationId = notificationId,
+                            )
+                            if (showForeground(info)) {
+                                notificationShown = true
+                            } else {
+                                foregroundAllowed = false
+                            }
+                        }
                     }
                 }
+            withContext(Dispatchers.IO) {
+                DuskTargetCopier.copy(file, target, applicationContext.contentResolver)
             }
-            withContext(Dispatchers.IO) { copyToTarget(file, target) }
-            file.delete()
+            deletePartFile(file, "下载完成后")
             Result.success(progressData(1L, 1L))
         } catch (cancelled: CancellationException) {
             // 任务被取消时不会再有下一次尝试，半截文件没有复用价值。
-            partFile.delete()
+            deletePartFile(partFile, "任务取消")
             throw cancelled
         } catch (error: Throwable) {
-            DuskLog.w(TAG_LOG, "下载任务失败：$url", error)
+            val rawMessage = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
+            // 错误文本可能带完整地址，替换为脱敏地址后再记录与写入失败数据。
+            val safeMessage = rawMessage.replace(url, safeUrl)
+            // 异常消息本身包含完整地址时不附着原始异常，避免签名参数进入日志。
+            val loggable = error.takeUnless { it.containsRawUrl(url) }
+            DuskLog.w(TAG_LOG, "下载任务失败：$safeUrl（$safeMessage）", loggable)
             val canRetry = runAttemptCount < options.maxDownloadRetries
             if (canRetry) {
                 Result.retry()
             } else {
                 // 达到重试上限后清理临时文件，避免缓存目录长期残留半成品。
-                partFile.delete()
-                Result.failure(failureData(error.message ?: error.javaClass.simpleName))
+                deletePartFile(partFile, "重试耗尽")
+                Result.failure(failureData(safeMessage))
             }
         } finally {
-            DuskWorkNotifications.cancel(applicationContext)
+            // 只取消本次任务自己的通知，不能影响仍在运行的其它并发下载。
+            if (notificationShown) DuskWorkNotifications.cancel(applicationContext, notificationId)
         }
     }
 
-    /** 展示前台服务通知；系统拒绝后台启动前台服务时降级为纯后台执行。 */
-    private suspend fun showForeground(info: ForegroundInfo) {
-        try {
-            setForeground(info)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (refused: RuntimeException) {
-            // Android 12 起后台启动前台服务可能被系统拒绝，此时任务仍可继续在后台执行。
-            DuskLog.w(TAG_LOG, "前台通知展示失败，任务继续在后台执行", refused)
-        }
-    }
-
-    /** 把已完成的 `.part` 文件复制到目标 Uri，目标只会在下载完整后收到内容。 */
-    private fun copyToTarget(source: File, target: Uri) {
-        val output = applicationContext.contentResolver.openOutputStream(target, WRITE_MODE)
-            ?: throw DuskWorkException("无法打开目标地址：$target")
-        output.use { sink ->
-            source.inputStream().use { input -> input.copyTo(sink) }
-        }
+    /** 展示前台服务通知；系统拒绝后台启动前台服务时降级为纯后台执行，后续不再重复尝试。 */
+    private suspend fun showForeground(info: ForegroundInfo): Boolean = try {
+        setForeground(info)
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (refused: RuntimeException) {
+        // Android 12 起后台启动前台服务可能被系统拒绝，此时任务仍可继续在后台执行。
+        DuskLog.w(TAG_LOG, "前台通知展示失败，任务继续在后台执行", refused)
+        false
     }
 
     /** 构造进度数据，总长度未知时不写入总量键。内部可见以便单测直接核对数据映射。 */
@@ -158,6 +185,17 @@ class DuskDownloadWorker(
             if (separator <= 0) return@mapNotNull null
             line.substring(0, separator) to line.substring(separator + HEADER_SEPARATOR.length)
         }.toMap()
+    }
+
+    /** 判断异常或其原因链的消息是否包含原始完整地址。 */
+    private fun Throwable.containsRawUrl(url: String): Boolean {
+        val visited = HashSet<Throwable>()
+        var current: Throwable? = this
+        while (current != null && visited.add(current)) {
+            if (current.message?.contains(url) == true) return true
+            current = current.cause
+        }
+        return false
     }
 
     companion object {
@@ -197,10 +235,61 @@ class DuskDownloadWorker(
         /** 未知进度标记。 */
         private const val UNKNOWN_PERCENT: Int = -1
 
-        /** 目标 Uri 写入模式。 */
-        private const val WRITE_MODE: String = "w"
-
         /** 失败信息最大长度。 */
         private const val MAX_ERROR_LENGTH: Int = 512
+    }
+}
+
+/**
+ * 去掉 URL 中的用户信息、查询串与片段，仅保留 scheme/host/port/path 用于日志。
+ *
+ * 预签名地址、临时 token 等敏感参数一律不进入日志与失败数据。
+ * 地址非法、OkHttp 无法解析时按文本处理，同样去掉这三部分。
+ */
+internal fun redactDownloadUrl(url: String): String {
+    val parsed = url.toHttpUrlOrNull()
+        ?: return USER_INFO_PATTERN.replace(url.substringBefore('?').substringBefore('#'), "$1")
+    return parsed.newBuilder()
+        .username("")
+        .password("")
+        .query(null)
+        .fragment(null)
+        .build()
+        .toString()
+}
+
+/** 非法地址里的用户信息：协议之后、第一个 `@` 之前。 */
+private val USER_INFO_PATTERN = Regex("""^([A-Za-z][A-Za-z0-9+.\-]*://)[^/@]*@""")
+
+/**
+ * 下载进度回调节流器。
+ *
+ * 首次回调与最终完成必定放行；其余按时间间隔合并，减少 WorkManager 数据库写入与通知刷新。
+ *
+ * @param intervalMillis 两次上报之间的最小间隔毫秒数。
+ * @param nowMillis 单调时钟，测试可注入。
+ */
+internal class DuskDownloadProgressThrottle(
+    private val intervalMillis: Long = PROGRESS_INTERVAL_MILLIS,
+    private val nowMillis: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
+) {
+    private var lastReportedAt: Long? = null
+
+    /** 判断本次进度是否需要上报。 */
+    fun shouldReport(downloaded: Long, total: Long?): Boolean {
+        val now = nowMillis()
+        val first = lastReportedAt == null
+        val completed = total != null && total > 0L && downloaded >= total
+        if (!first && !completed && now - lastReportedAt!! < intervalMillis) return false
+        lastReportedAt = now
+        return true
+    }
+
+    private companion object {
+        /** 最小上报间隔：200 毫秒。 */
+        const val PROGRESS_INTERVAL_MILLIS: Long = 200L
+
+        /** 纳秒到毫秒的换算。 */
+        const val NANOS_PER_MILLI: Long = 1_000_000L
     }
 }

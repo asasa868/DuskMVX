@@ -14,13 +14,17 @@ import android.app.Application
 import android.app.Notification
 import android.content.pm.ServiceInfo
 import androidx.test.core.app.ApplicationProvider
+import android.app.NotificationManager
 import com.lzq.dusk.work.notification.DuskWorkNotifications
 import com.lzq.dusk.work.runtime.WorkConfig
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -59,5 +63,41 @@ class DuskWorkNotificationsTest {
             true,
             info.notification.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE),
         )
+    }
+
+    @Test
+    fun acquiresDistinctNotificationIdsForConcurrentDownloads() {
+        val ids = List(64) { DuskWorkNotifications.acquireNotificationId() }
+
+        assertEquals("并发下载必须各自持有独立通知标识", 64, ids.toSet().size)
+        assertTrue(
+            "领取的标识不得复用缺省基准标识",
+            ids.none { it == DuskWorkNotifications.FOREGROUND_NOTIFICATION_ID },
+        )
+    }
+
+    @Test
+    fun cancelOnlyRemovesItsOwnNotification() {
+        val application: Application = ApplicationProvider.getApplicationContext()
+        val options = WorkConfig().snapshot()
+        val firstId = DuskWorkNotifications.acquireNotificationId()
+        val secondId = DuskWorkNotifications.acquireNotificationId()
+        val first = DuskWorkNotifications.foregroundInfo(
+            application, options, "下载", "A", 10, 100, notificationId = firstId,
+        )
+        val second = DuskWorkNotifications.foregroundInfo(
+            application, options, "下载", "B", 20, 100, notificationId = secondId,
+        )
+        assertEquals(firstId, first.notificationId)
+        assertEquals(secondId, second.notificationId)
+
+        val manager = application.getSystemService(NotificationManager::class.java)
+        manager.notify(firstId, first.notification)
+        manager.notify(secondId, second.notification)
+        DuskWorkNotifications.cancel(application, firstId)
+
+        val shadow = shadowOf(manager)
+        assertNull("结束的任务只能取消自己的通知", shadow.getNotification(firstId))
+        assertNotNull("其它仍在运行的下载通知不得被取消", shadow.getNotification(secondId))
     }
 }

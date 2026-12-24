@@ -20,11 +20,27 @@ import androidx.core.app.NotificationCompat
 import androidx.work.ForegroundInfo
 import com.lzq.dusk.work.runtime.DuskForegroundServiceType
 import com.lzq.dusk.work.runtime.DuskWorkOptions
+import java.util.concurrent.atomic.AtomicInteger
 
 /** 后台任务的通知构造器。 */
 internal object DuskWorkNotifications {
-    /** 前台服务通知的固定标识，同一时刻只保留一条进度通知。 */
+    /** 前台服务通知的基准标识；不传标识的任务使用它，框架下载 Worker 另行领取独立标识。 */
     const val FOREGROUND_NOTIFICATION_ID: Int = 0x0D05
+
+    /** 下一个下载通知标识：从基准值之后单调递增，进程内不会把同一个标识发给两次下载。 */
+    private val nextNotificationId = AtomicInteger(FOREGROUND_NOTIFICATION_ID)
+
+    /**
+     * 为一次下载任务领取独立的前台通知标识。
+     *
+     * 标识只增不减：并发下载各持各的标识，通知互不覆盖，也不会被别的任务结束时误删。
+     */
+    fun acquireNotificationId(): Int {
+        while (true) {
+            val candidate = nextNotificationId.incrementAndGet()
+            if (candidate > FOREGROUND_NOTIFICATION_ID) return candidate
+        }
+    }
 
     /**
      * 确保通知渠道存在。
@@ -52,6 +68,7 @@ internal object DuskWorkNotifications {
      * @param text 通知正文。
      * @param progress 已完成进度，负值表示未知。
      * @param max 进度总量，非正值表示不确定进度。
+     * @param notificationId 本次任务独占的通知标识，默认使用基准标识。
      */
     fun foregroundInfo(
         context: Context,
@@ -60,6 +77,7 @@ internal object DuskWorkNotifications {
         text: String,
         progress: Int = -1,
         max: Int = 0,
+        notificationId: Int = FOREGROUND_NOTIFICATION_ID,
     ): ForegroundInfo {
         ensureChannel(context, options)
         val notification = buildNotification(context, options, title, text, progress, max)
@@ -67,15 +85,15 @@ internal object DuskWorkNotifications {
             val serviceType = when (options.foregroundServiceType) {
                 DuskForegroundServiceType.DATA_SYNC -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             }
-            ForegroundInfo(FOREGROUND_NOTIFICATION_ID, notification, serviceType)
+            ForegroundInfo(notificationId, notification, serviceType)
         } else {
-            ForegroundInfo(FOREGROUND_NOTIFICATION_ID, notification)
+            ForegroundInfo(notificationId, notification)
         }
     }
 
-    /** 取消进度通知，任务结束时调用。 */
-    fun cancel(context: Context) {
-        context.getSystemService(NotificationManager::class.java)?.cancel(FOREGROUND_NOTIFICATION_ID)
+    /** 取消指定任务的进度通知，只影响该任务自己的通知标识。 */
+    fun cancel(context: Context, notificationId: Int = FOREGROUND_NOTIFICATION_ID) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(notificationId)
     }
 
     /** 构造进度通知本体。 */

@@ -46,6 +46,22 @@ class DuskWorkManifestTest {
     }
 
     @Test
+    fun systemProcessInitProviderIsDeclared() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+
+        val provider = context.packageManager.resolveContentProvider(
+            "${context.packageName}.dusk.work-init",
+            0,
+        )
+
+        assertNotNull("必须声明系统任务进程的 WorkManager 初始化 Provider", provider)
+        assertEquals(
+            "com.lzq.dusk.work.runtime.DuskWorkInitProvider",
+            provider?.name,
+        )
+    }
+
+    @Test
     fun foregroundServicePermissionsAreDeclared() {
         val context: Context = ApplicationProvider.getApplicationContext()
 

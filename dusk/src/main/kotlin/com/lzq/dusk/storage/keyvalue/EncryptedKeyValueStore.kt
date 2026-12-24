@@ -22,9 +22,15 @@ import com.lzq.dusk.storage.crypto.DuskTink
 /**
  * 加密键值存储装饰器。
  *
+ * 关联数据与键名按「[associatedData] 字节 + 键名 UTF-8 字节」直接拼接，中间没有长度分隔或分隔符，
+ * 因此调用方必须保证关联数据与键名的边界不重叠：不要让某个键名恰好等于「另一段关联数据的尾部 + 另一个键名」，
+ * 否则两条记录会得到相同的关联数据，密文可以在键之间互换而仍能解密。
+ * 同一实例内关联数据固定、键名由调用方唯一分配时不会触发该问题；本类不改变拼接方式，
+ * 因为改动会让已落盘的密文全部无法解密。
+ *
  * @param delegate 实际负责持久化的底层存储。
  * @param keysetHandle 密钥集，测试可直接注入内存密钥集。
- * @param associatedData 额外关联数据，默认空；键名会自动追加到关联数据中。
+ * @param associatedData 额外关联数据，默认空；键名会直接追加到关联数据之后作为 AEAD 关联数据。
  */
 class EncryptedKeyValueStore(
     private val delegate: KeyValueStore,

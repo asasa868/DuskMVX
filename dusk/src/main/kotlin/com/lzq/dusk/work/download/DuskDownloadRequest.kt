@@ -39,6 +39,10 @@ data class DuskDownloadRequest(
         }
         require(url.length <= MAX_URL_LENGTH) { "下载地址过长：${url.length}" }
         require(target.scheme != null) { "目标地址必须带 scheme：$target" }
+        // 目标地址会进入 WorkManager 的 Data 载荷（上限 10 KiB），构造期限制长度避免入队时才失败。
+        require(target.toString().length <= MAX_TARGET_LENGTH) {
+            "目标地址过长：${target.toString().length}"
+        }
         require(expectedSha256 == null || SHA256_PATTERN.matches(expectedSha256)) {
             "SHA-256 必须是 64 位十六进制字符串"
         }
@@ -57,6 +61,9 @@ data class DuskDownloadRequest(
 
 /** 允许的最大地址长度。 */
 private const val MAX_URL_LENGTH = 2_048
+
+/** 允许的最大目标地址长度，与地址上限保持一致并保证入队数据不超过 WorkManager 载荷限制。 */
+private const val MAX_TARGET_LENGTH = 2_048
 
 /** 允许的最大请求头数量。 */
 private const val MAX_HEADER_COUNT = 32

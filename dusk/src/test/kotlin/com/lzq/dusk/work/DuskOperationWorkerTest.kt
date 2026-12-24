@@ -108,6 +108,36 @@ class DuskOperationWorkerTest {
         assertTrue(result.outputData.getString(DuskOperationWorker.ERROR_KEY).orEmpty().contains("崩溃"))
     }
 
+    @Test
+    fun retriesWhenRuntimeNotYetInitialized() = runBlocking {
+        DuskWorkRuntime.reset()
+
+        val result = worker("favorite", "{}").doWork()
+
+        assertTrue("尚未初始化时应重试而不是永久失败", result is ListenableWorker.Result.Retry)
+    }
+
+    @Test
+    fun failsAfterRetryLimitWhenRuntimeNeverInitialized() = runBlocking {
+        DuskWorkRuntime.reset()
+
+        val result = worker("favorite", "{}", attempt = 10).doWork()
+
+        assertTrue("重试到上限后插件仍未安装应转为失败", result is ListenableWorker.Result.Failure)
+    }
+
+    @Test
+    fun failsWhenPluginExplicitlyDisabled() = runBlocking {
+        DuskWorkRuntime.markDisabled()
+
+        val result = worker("favorite", "{}").doWork()
+
+        assertTrue("显式关闭后残留任务应直接失败", result is ListenableWorker.Result.Failure)
+        assertTrue(
+            result.outputData.getString(DuskOperationWorker.ERROR_KEY).orEmpty().contains("Work 插件未安装"),
+        )
+    }
+
     /** 用测试构造器直接驱动 Worker，避免依赖真实调度。 */
     private fun worker(handlerId: String, payload: String, attempt: Int = 0): DuskOperationWorker =
         TestListenableWorkerBuilder<DuskOperationWorker>(application)

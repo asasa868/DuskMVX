@@ -15,16 +15,22 @@ import com.lzq.dusk.core.system.PermissionStatus
 import com.lzq.dusk.push.adapter.DuskPushChannelAdapter
 import com.lzq.dusk.push.client.DuskPushClient
 import com.lzq.dusk.push.event.DuskPushMessage
+import java.util.Collections
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -204,6 +210,89 @@ class PushClientTest {
     }
 
     @Test
+    fun clickAndMessageBeforeSubscriberAreDeliveredExactlyOnce() {
+        val client = client(autoRouteClicks = false)
+        client.install()
+        val adapter = FakeAdapter("a")
+        client.register(adapter)
+
+        // 冷启动由通知点击拉起：适配器先发出事件，宿主随后才订阅。
+        adapter.emitClick(DuskPushMessage("a", clickUri = "dusk://article/cold"))
+        adapter.emitMessage(DuskPushMessage("a", body = "cold-message"))
+
+        val clicks = mutableListOf<DuskPushMessage>()
+        val messages = mutableListOf<DuskPushMessage>()
+        val firstClick = scope.launch { client.clicks.collect { clicks += it } }
+        val firstMessage = scope.launch { client.messages.collect { messages += it } }
+
+        assertEquals("订阅前到达的点击不得丢失", listOf("dusk://article/cold"), clicks.map { it.clickUri })
+        assertEquals("订阅前到达的消息不得丢失", listOf("cold-message"), messages.map { it.body })
+
+        // 已消费的事件不得再投递给后续订阅者，避免页面重建后重复导航。
+        firstClick.cancel()
+        firstMessage.cancel()
+        val again = mutableListOf<DuskPushMessage>()
+        client.clicks.collectInto(again)
+        client.messages.collectInto(again)
+        assertTrue("已消费的事件不得重复补发：$again", again.isEmpty())
+    }
+
+    @Test
+    fun pendingEventsAreDrainedInOrderWhenSubscriberAppears() {
+        val client = client(autoRouteClicks = false)
+        client.install()
+        val adapter = FakeAdapter("a", messageBufferCapacity = 256)
+        client.register(adapter)
+
+        repeat(5) { index -> adapter.emitMessage(DuskPushMessage("a", body = "queued-$index")) }
+        val received = mutableListOf<DuskPushMessage>()
+        client.messages.collectInto(received)
+
+        assertEquals(
+            "等待订阅期间积压的事件必须按到达顺序补发",
+            (0 until 5).map { "queued-$it" },
+            received.map { it.body },
+        )
+    }
+
+    @Test
+    fun messagesAreBackpressuredInsteadOfDroppedForSlowConsumer() = runBlocking {
+        val client = client(autoRouteClicks = false)
+        val received = Collections.synchronizedList(mutableListOf<String>())
+        val gate = CompletableDeferred<Unit>()
+        scope.launch {
+            client.messages.collect { message ->
+                if (message.body == "0") gate.await()
+                received += message.body.orEmpty()
+            }
+        }
+        client.install()
+        val adapter = FakeAdapter("a", messageBufferCapacity = 256)
+        client.register(adapter)
+
+        repeat(100) { index -> adapter.emitMessage(DuskPushMessage("a", body = index.toString())) }
+        gate.complete(Unit)
+        withTimeout(5_000) {
+            while (received.size < 100) delay(10)
+        }
+
+        assertEquals("慢消费者下不得丢弃任何消息", 100, received.size)
+        assertEquals((0 until 100).map(Int::toString), received.toList())
+    }
+
+    @Test
+    fun registerCancellationDoesNotDetachBinding() {
+        val client = client()
+        client.install()
+        val adapter = FakeAdapter("a", registerCancellation = true)
+
+        client.register(adapter)
+        adapter.emitToken("still-bound")
+
+        assertEquals("取消异常不得被当作注册失败而解绑", "still-bound", client.tokens.value["a"])
+    }
+
+    @Test
     fun notificationPermissionBelow33IsGrantedImmediately() {
         val client = client(sdkInt = 26)
         val requester = RecordingRequester()
@@ -247,10 +336,12 @@ class PushClientTest {
     private class FakeAdapter(
         override val id: String,
         private val failRegister: Boolean = false,
+        private val registerCancellation: Boolean = false,
+        private val messageBufferCapacity: Int = 8,
     ) : DuskPushChannelAdapter {
         private val mutableToken = MutableStateFlow<String?>(null)
         override val token: StateFlow<String?> = mutableToken
-        private val mutableMessages = MutableSharedFlow<DuskPushMessage>(extraBufferCapacity = 8)
+        private val mutableMessages = MutableSharedFlow<DuskPushMessage>(extraBufferCapacity = messageBufferCapacity)
         override val messages: SharedFlow<DuskPushMessage> = mutableMessages
         private val mutableClicks = MutableSharedFlow<DuskPushMessage>(extraBufferCapacity = 8)
         override val clicks: SharedFlow<DuskPushMessage> = mutableClicks
@@ -260,6 +351,7 @@ class PushClientTest {
 
         override suspend fun register() {
             registerCalls += 1
+            if (registerCancellation) throw CancellationException("协程取消")
             if (failRegister) throw IllegalStateException("通道不可用")
         }
 

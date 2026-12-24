@@ -97,11 +97,16 @@ private fun <T> decodeOrThrow(key: KeyValueKey<T>, raw: String): T = try {
     throw KeyValueDecodeException(key.name, raw, error)
 }
 
-/** 解码失败，保留键名与原始文本便于定位。 */
+/**
+ * 解码失败。
+ *
+ * 异常消息只包含键名：原始文本可能就是令牌或会话等敏感值，不能随异常消息进入日志与崩溃上报；
+ * 需要排查原始内容时通过 [raw] 属性按需读取。
+ */
 class KeyValueDecodeException(
     /** 出错的键名。 */
     val key: String,
-    /** 无法解码的原始文本。 */
+    /** 无法解码的原始文本，仅供程序内排查，不要整体写入日志。 */
     val raw: String,
     cause: Throwable,
-) : IllegalStateException("键 $key 的值无法解码：$raw", cause)
+) : IllegalStateException("键 $key 的值无法解码", cause)
