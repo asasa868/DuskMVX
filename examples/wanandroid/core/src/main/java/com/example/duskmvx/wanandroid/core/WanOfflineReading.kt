@@ -50,7 +50,7 @@ class HttpArticleContentSource(private val clientProvider: () -> OkHttpClient) :
         val request = Request.Builder().url(url).get().build()
         clientProvider().newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw WanFailure.Http(response.code)
-            response.body?.string().orEmpty().ifBlank { throw WanFailure.Parse }
+            response.body.string().orEmpty().ifBlank { throw WanFailure.Parse }
         }
     }
 }
