@@ -1,6 +1,10 @@
 import java.util.jar.JarEntry
 import java.util.jar.JarFile
 import org.gradle.api.publish.tasks.GenerateModuleMetadata
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import java.io.ByteArrayInputStream
+
 buildscript {
     repositories {
         mavenCentral()
@@ -10,10 +14,6 @@ buildscript {
         classpath("org.jetbrains.kotlinx:binary-compatibility-validator:0.18.2")
     }
 }
-
-import java.util.zip.ZipFile
-import java.util.zip.ZipInputStream
-import java.io.ByteArrayInputStream
 
 plugins {
     id("com.android.library")
