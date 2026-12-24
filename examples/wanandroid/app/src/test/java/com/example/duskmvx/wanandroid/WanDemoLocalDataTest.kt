@@ -2,11 +2,11 @@
  * @projectName com.example.duskmvx.wanandroid
  * @author Lzq
  * @date : Created by Lzq on 2026/12/13
- * @version 2.4.0
+ * @version 2.11.0
  * @description: Room 演示库与调试面板可见性测试
  *
  * 用 Robolectric 在 JVM 内走真实的 `WanDemoLocalData.open` 路径，验证登记后
- * 「本地数据」能枚举表、读取前 100 行，并覆盖示例数据幂等与追加行为。
+ * 「本地数据」能枚举表、读取前 100 行及其最近行排序列，并覆盖示例数据幂等与追加行为。
  */
 package com.example.duskmvx.wanandroid
 
@@ -68,6 +68,10 @@ class WanDemoLocalDataTest {
         val rows = DuskDebug.roomRows(WanDemoLocalData.DATABASE_NAME, "reading_notes")
         assertEquals("示例数据必须幂等，重复启动不重复写入", 3, rows.size)
         assertEquals("Compose 重组与稳定性", rows.first()["title"])
+        assertTrue(
+            "运行观测最近行排序必须指向真实列名",
+            rows.first().containsKey(WanDemoLocalData.READING_NOTES_ORDER_COLUMN),
+        )
     }
 
     @Test

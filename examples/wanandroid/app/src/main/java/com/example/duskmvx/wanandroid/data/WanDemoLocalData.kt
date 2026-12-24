@@ -13,6 +13,7 @@ package com.example.duskmvx.wanandroid.data
 import android.content.Context
 import androidx.room.Room
 import com.example.duskmvx.wanandroid.BuildConfig
+import com.lzq.dusk.debug.DuskDebug
 import com.lzq.dusk.storage.plugin.DuskStorageRuntime
 
 /** 示例本地数据库入口。 */
@@ -22,6 +23,12 @@ object WanDemoLocalData {
 
     /** 数据库文件名。 */
     const val DATABASE_FILE: String = "wanandroid-demo.db"
+
+    /** 阅读笔记表名，与 [WanDemoDatabase] 中的实体声明一致。 */
+    const val READING_NOTES_TABLE: String = "reading_notes"
+
+    /** 阅读笔记最近行排序列，对应 Room 实体 `savedAt` 字段的默认列名。 */
+    const val READING_NOTES_ORDER_COLUMN: String = "savedAt"
 
     private val initialNotes = listOf(
         ReadingNote(title = "Compose 重组与稳定性", url = "https://wanandroid.com/blog/show/1", savedAt = 1_766_000_000_000L),
@@ -44,9 +51,11 @@ object WanDemoLocalData {
         return builder.build()
     }
 
-    /** 把已打开的数据库登记到存储运行时，调试面板据此展示表与行。 */
+    /** 把已打开的数据库登记到存储运行时，调试面板与运行观测据此展示表与行。 */
     fun register(database: WanDemoDatabase) {
         DuskStorageRuntime.registerDatabase(DATABASE_NAME, database)
+        // 运行观测的本地数据区按保存时间倒序展示最近行；列不存在或调试关闭时框架自行忽略。
+        DuskDebug.registerRoomPreviewOrder(DATABASE_NAME, READING_NOTES_TABLE, READING_NOTES_ORDER_COLUMN)
     }
 
     /** 仅在空库时写入示例行，重复调用不会产生重复数据。 */

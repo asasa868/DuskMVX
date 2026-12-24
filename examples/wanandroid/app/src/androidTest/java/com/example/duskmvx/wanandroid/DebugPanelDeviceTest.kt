@@ -2,11 +2,11 @@
  * @projectName com.example.duskmvx.wanandroid
  * @author Lzq
  * @date : Created by Lzq on 2026/12/13
- * @version 2.4.0
- * @description: 调试面板入口与抓包展示的设备回归
+ * @version 2.11.0
+ * @description: 调试面板入口、运行观测切换与抓包展示的设备回归
  *
- * Debug 构建下设置页必须显示调试入口；打开面板后，启动期已发生的网络请求
- * 应出现在抓包列表中。
+ * Debug 构建下设置页必须显示调试入口；打开后默认只挂载运行观测面板，
+ * 切到旧调试页签后运行观测卸载，启动期已发生的网络请求仍出现在抓包列表中。
  */
 package com.example.duskmvx.wanandroid
 
@@ -60,7 +60,7 @@ class DebugPanelDeviceTest {
     }
 
     @Test
-    fun settingsEntryOpensPanelWithCapturedRequests() {
+    fun settingsEntryOpensRuntimePanelByDefaultAndLegacyPanelRemainsReachable() {
         assertTrue("Debug 构建必须启用调试能力", DuskDebug.enabled)
 
         compose.onNodeWithTag("settings-list")
@@ -69,7 +69,18 @@ class DebugPanelDeviceTest {
 
         compose.onNodeWithTag(WanTestTags.SETTINGS + "debug-panel").performClick()
         compose.waitUntilEvidence(10_000) {
+            compose.onAllNodesWithTag("dusk-runtime-panel").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitUntilEvidence(10_000) {
+            compose.onAllNodesWithTag("dusk-debug-panel").fetchSemanticsNodes().isEmpty()
+        }
+
+        compose.onNode(hasText("调试面板") and hasClickAction()).performClick()
+        compose.waitUntilEvidence(10_000) {
             compose.onAllNodesWithTag("dusk-debug-panel").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitUntilEvidence(10_000) {
+            compose.onAllNodesWithTag("dusk-runtime-panel").fetchSemanticsNodes().isEmpty()
         }
         compose.waitUntilEvidence(10_000) { DuskDebug.records().value.isNotEmpty() }
         compose.waitUntilEvidence(10_000) {

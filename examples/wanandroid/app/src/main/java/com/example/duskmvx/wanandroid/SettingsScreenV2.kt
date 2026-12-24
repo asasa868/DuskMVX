@@ -33,7 +33,6 @@ import com.lzq.dusk.auth.model.DuskCredentialKind
 import com.lzq.dusk.auth.model.DuskSignInRequest
 import com.lzq.dusk.compose.media.DuskPhotoPicker
 import com.lzq.dusk.core.share.DuskShare
-import com.lzq.dusk.debug.DuskDebug
 import com.lzq.dusk.media.image.DuskImageCompressOptions
 import com.lzq.dusk.media.image.DuskImages
 import com.lzq.dusk.telemetry.compose.duskExposure
@@ -239,7 +238,7 @@ fun SettingsScreenV2(
                     Text("已选 " + picked, Modifier.testTag("pick-result"), style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            if (DuskDebug.enabled) item { DuskListItem("调试面板", supportingText = "抓包、插件、依赖与开关覆盖", onClick = onOpenDebugPanel, modifier = Modifier.testTag(WanTestTags.SETTINGS + "debug-panel")) }
+            if (debugPanelEntryVisible()) item { DuskListItem("调试面板", supportingText = "运行观测、抓包、插件与开关覆盖", onClick = onOpenDebugPanel, modifier = Modifier.testTag(WanTestTags.SETTINGS + "debug-panel")) }
             if (WanLinks.helpUrl != null) item { DuskListItem("帮助与反馈", supportingText = "H5 容器页，可回跳原生文章", onClick = onOpenHelp, modifier = Modifier.testTag("open-help")) }
             if (BuildConfig.DEBUG) item { DuskListItem("打开站外页面", supportingText = "验证 H5 白名单拒绝域外地址", onClick = onOpenExternal, modifier = Modifier.testTag("open-external")) }
             item { Text("暮光阅读 · DuskMVX 2.4.0\n接口：玩安卓开放接口\nCompose、AndroidX、Coil 等组件遵循各自开源许可。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
