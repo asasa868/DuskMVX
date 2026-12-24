@@ -127,6 +127,26 @@ class RuntimeNetworkSnapshotTest {
     }
 
     @Test
+    fun bufferEvictsOldestRecordsWhenPayloadBudgetExceeded() {
+        install(config = DebugConfig().apply { captureLimit = 200; captureBodyPreviewBytes = 65536 })
+        val observer = requireNotNull(DuskNetworkDebugHooks.observer)
+        val chunk = "x".repeat(1_000_000)
+        repeat(20) { index ->
+            observer.onEvent(event(body = "$index-$chunk").copy(url = "https://example.test/budget/$index"))
+        }
+
+        val status = DebugRuntime.bufferStatus()
+        val records = DebugRuntime.records().value
+
+        assertTrue(status.payloadBudgetBytes > 0L)
+        assertTrue("总载荷不得超出预算：${status.estimatedPayloadBytes}", status.estimatedPayloadBytes <= status.payloadBudgetBytes)
+        assertTrue("字节预算必须驱逐最旧记录", status.count < 20)
+        assertEquals(status.count, records.size)
+        assertTrue(records.last().bodyPreview.orEmpty().startsWith("19-"))
+        assertTrue(records.none { it.bodyPreview.orEmpty().startsWith("0-") })
+    }
+
+    @Test
     fun recordsFreezeExternalHeaderMaps() {
         install()
         val headers = linkedMapOf("X-Test" to "初值")

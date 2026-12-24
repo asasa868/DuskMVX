@@ -5,8 +5,8 @@
  * @version 2.4.0
  * @description: 埋点运行时状态
  *
- * 所有公开入口都先经过「已安装 + 已启用 + 已同意」三重门控；
- * 同意前的事件直接丢弃，不做缓存也不补发。
+ * 事件投递、Jank 采集与崩溃转交都先经过「已安装 + 已启用 + 已同意」三重门控；
+ * 同意前的事件与崩溃直接丢弃，不做缓存也不补发。TTFD 只调用系统本地标记，仅要求已安装且已启用。
  */
 package com.lzq.dusk.telemetry.plugin
 
@@ -246,9 +246,9 @@ internal class TelemetryState(
         }
     }
 
-    /** 把崩溃交给宿主上报器；上报器异常被吞掉，绝不影响崩溃现场。 */
+    /** 把崩溃交给宿主上报器；未同意时静默丢弃，上报器异常被吞掉，绝不影响崩溃现场。 */
     fun reportCrash(throwable: Throwable, context: Map<String, String>) {
-        if (!installed || !enabled) return
+        if (!installed || !enabled || !mutableConsent.value) return
         val reporter = crashReporter ?: return
         runCatching { reporter.report(throwable, context.toMap()) }
     }

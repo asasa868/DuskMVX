@@ -16,6 +16,7 @@ import android.app.Application
 import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,16 +72,12 @@ class DuskAppearanceController(
         this.application = application
         systemDarkFlow.value = (application.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val systemTag = application.resources.configuration.locales.takeIf { it.size() > 0 }?.get(0)
-            ?.toLanguageTag() ?: Locale.getDefault().toLanguageTag()
+        // 设备系统默认语言优先从系统资源配置读取，避免 API 33+ 把应用覆盖语言误当成系统默认语言。
+        val systemTag = readDeviceSystemLocaleTag(application)
         systemLocaleFlow.value = systemTag
         systemDefaultTag = systemTag
-        val restored = readPersistedTags(application)
-            .ifEmpty { readSystemLocales(application) }
-            .ifEmpty { appLocalesFlow.value }
-        if (restored.isNotEmpty()) {
-            applyLocales(restored, application, persist = false)
-        }
+        // 没有任何语言偏好时保持宿主进程现有的默认语言，只在需要恢复或清理偏好时才改写。
+        restoredLocales(application)?.let { applyLocales(it, application, persist = false) }
     }
 
     /** 解绑宿主应用，回滚时调用。 */
@@ -126,9 +123,16 @@ class DuskAppearanceController(
     fun onConfigurationChanged(configuration: Configuration) {
         systemDarkFlow.value = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val current = configuration.locales.takeIf { it.size() > 0 }?.get(0)
-        if (current != null) {
-            val tag = current.toLanguageTag()
+        val current = configuration.locales.takeIf { it.size() > 0 }?.get(0) ?: return
+        val tag = normalizeTags(listOf(current.toLanguageTag())).firstOrNull() ?: return
+        val override = appLocalesFlow.value.firstOrNull()
+        if (override == null) {
+            // 跟随系统时同步进程默认语言，避免系统语言变化后 Locale.setDefault 停留在旧值。
+            systemLocaleFlow.value = tag
+            systemDefaultTag = tag
+            Locale.setDefault(Locale.forLanguageTag(tag))
+        } else if (tag != override) {
+            // 应用语言覆盖期间收到的配置通常仍是覆盖值，只有不同于覆盖值时才视为系统默认语言变化。
             systemLocaleFlow.value = tag
             systemDefaultTag = tag
         }
@@ -166,6 +170,35 @@ class DuskAppearanceController(
     private fun systemDefaultLocale(): Locale =
         (systemDefaultTag ?: systemLocaleFlow.value).takeIf { it.isNotBlank() }?.let(Locale::forLanguageTag)
             ?: Locale.getDefault()
+
+    /**
+     * 计算绑定时要恢复的语言偏好。
+     *
+     * @return 空值表示没有任何偏好需要恢复或清理；非空列表（可为空列表）表示需要显式应用到进程与系统。
+     */
+    private fun restoredLocales(host: Application): List<String>? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val systemLocales = readSystemLocales(host)
+            if (systemLocales.isNotEmpty()) return systemLocales
+            if (readPersistedTags(host).isNotEmpty()) {
+                // 系统侧逐应用语言已被清空（用户在系统设置恢复跟随系统），以系统为准并清理过期本地偏好。
+                persistTags(host, emptyList())
+                return emptyList()
+            }
+            return appLocalesFlow.value.ifEmpty { null }
+        }
+        return readPersistedTags(host).ifEmpty { appLocalesFlow.value }.ifEmpty { null }
+    }
+
+    /** 读取设备系统默认语言；API 33+ 应用资源配置可能已被逐应用语言覆盖，不能直接采信。 */
+    private fun readDeviceSystemLocaleTag(host: Application): String {
+        val systemLocales = runCatching { Resources.getSystem().configuration.locales }.getOrNull()
+        val systemTag = systemLocales?.takeIf { it.size() > 0 }?.get(0)?.toLanguageTag()
+        if (!systemTag.isNullOrBlank()) return systemTag
+        val hostTag = host.resources.configuration.locales.takeIf { it.size() > 0 }?.get(0)?.toLanguageTag()
+        if (!hostTag.isNullOrBlank()) return hostTag
+        return Locale.getDefault().toLanguageTag()
+    }
 
     private fun readPersistedTags(host: Application): List<String> =
         preferences(host).getString(KEY_APP_LOCALES, null)?.split(SEPARATOR)?.let(::normalizeTags).orEmpty()

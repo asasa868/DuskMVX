@@ -41,7 +41,12 @@ class DuskConfiguration private constructor(
 
     /** 构建器：收集宿主 DSL 调用，在 [build] 中一次性完成校验与合并。 */
     class Builder {
-        /** 是否默认安装全部内置插件，设为 `false` 时进入完全手动模式。 */
+        /**
+         * 是否默认安装全部内置插件，设为 `false` 时进入完全手动模式。
+         *
+         * 手动模式下默认插件槽不入列，但 [replace] 仍按目标标识安装替代实现；
+         * [disable] 没有可禁用的默认条目，不会写入禁用快照。
+         */
         var autoInstallDefaults: Boolean = true
 
         private val operations = mutableListOf<Operation>()
@@ -108,7 +113,11 @@ class DuskConfiguration private constructor(
         ): DuskConfiguration = validate(operations).let { plan ->
             val merged = merge(autoInstallDefaults, plan)
             val ordered = topologicalOrder(merged)
-            DuskConfiguration(autoInstallDefaults, ordered, plan.disabledIds.toList())
+            DuskConfiguration(
+                autoInstallDefaults = autoInstallDefaults,
+                entries = ordered,
+                disabledIds = if (autoInstallDefaults) plan.disabledIds.toList() else emptyList(),
+            )
         }
 
         /** 宿主 DSL 自身冲突校验结果。 */
@@ -169,6 +178,7 @@ class DuskConfiguration private constructor(
         fun merge(autoInstallDefaults: Boolean, plan: HostPlan): List<DuskPluginEntry> {
             val merged = mutableListOf<DuskPluginEntry>()
             val consumedInstalls = mutableSetOf<String>()
+            val consumedReplaces = mutableSetOf<String>()
             val defaults = if (autoInstallDefaults) DuskDefaultPlugins.plugins else emptyList()
             defaults.forEach { plugin ->
                 val id = plugin.id
@@ -176,6 +186,7 @@ class DuskConfiguration private constructor(
                     plan.disabledIds.contains(id) -> Unit
                     plan.replaces.containsKey(id) -> {
                         val operation = plan.replaces.getValue(id)
+                        consumedReplaces += id
                         merged += toEntry(operation.plugin, operation.configure, PluginSource.HOST_OVERRIDE)
                     }
 
@@ -186,6 +197,12 @@ class DuskConfiguration private constructor(
                     }
 
                     else -> merged += toEntry(plugin, null, PluginSource.DEFAULT)
+                }
+            }
+            // 手动模式没有默认槽可消费 replace，替代实现仍需按目标标识独立安装，避免静默丢失。
+            plan.replaces.forEach { (id, operation) ->
+                if (!consumedReplaces.contains(id)) {
+                    merged += toEntry(operation.plugin, operation.configure, PluginSource.HOST_OVERRIDE)
                 }
             }
             plan.installs.forEach { (id, operation) ->

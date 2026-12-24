@@ -52,6 +52,9 @@ object DuskNetworkRuntime {
         ).also { network = it }
     }
 
+    /** 读取已冻结的主基础地址，供调试覆盖校验主域名是否可用；不创建网络客户端。 */
+    internal fun primaryBaseUrl(): String? = synchronized(lock) { options?.baseUrl }
+
     /** 仅访问已经登记的包装对象，不为观测创建网络客户端。 */
     internal fun debugSnapshotIfCreated(): NetworkDebugSnapshot = synchronized(lock) {
         network?.debugSnapshotIfCreated() ?: NetworkDebugSnapshot(created = false)

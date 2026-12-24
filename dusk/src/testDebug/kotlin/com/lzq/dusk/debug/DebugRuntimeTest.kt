@@ -19,7 +19,9 @@ import com.lzq.dusk.debug.plugin.DebugConfig
 import com.lzq.dusk.debug.plugin.DebugPlugin
 import com.lzq.dusk.debug.plugin.DebugRuntime
 import com.lzq.dusk.network.http.DuskHttpResult
+import com.lzq.dusk.network.http.DuskNetworkDebugEvent
 import com.lzq.dusk.network.http.DuskNetworkDebugHooks
+import com.lzq.dusk.network.http.DuskNetworkDebugPhase
 import com.lzq.dusk.network.http.DuskNetworkOptions
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 import kotlinx.coroutines.runBlocking
@@ -204,6 +206,82 @@ class DebugRuntimeTest {
     }
 
     @Test
+    fun exportMasksUrlUserInfoPathFragmentAndSignatureQuery() {
+        DuskNetworkRuntime.install(DuskNetworkOptions(baseUrl = server.url("/").toString()), null)
+        installDebug(isDebug = true)
+        emitEvent(
+            url = "https://alice-user:hunter2@api.example.com/reset/secret-token/users/123456/v1/items" +
+                "?api_key=key-secret&signature=sig-secret&X-Amz-Signature=amz-secret&key=key-param-secret" +
+                "&sign=sign-secret&redirect=https://app.example.com/cb?token=nested-secret" +
+                "&next=/reset/path-secret&page=2#frag-secret",
+            responseHeaders = mapOf(
+                "X-Api-Key" to "header-key-secret",
+                "X-Trace" to "trace-ok",
+                "Location" to "https://app.example.com/cb?code=location-secret",
+            ),
+        )
+
+        val text = DuskDebug.exportDiagnostics()
+
+        assertFalse(text.contains("alice-user"))
+        assertFalse(text.contains("hunter2"))
+        assertFalse(text.contains("secret-token"))
+        assertFalse(text.contains("key-secret"))
+        assertFalse(text.contains("sig-secret"))
+        assertFalse(text.contains("amz-secret"))
+        assertFalse(text.contains("frag-secret"))
+        assertFalse(text.contains("header-key-secret"))
+        assertFalse(text.contains("key-param-secret"))
+        assertFalse(text.contains("sign-secret"))
+        assertFalse("内嵌在回调地址里的令牌必须遮罩", text.contains("nested-secret"))
+        assertFalse("相对路径参数里的令牌必须遮罩", text.contains("path-secret"))
+        assertFalse("跳转头里的授权码必须遮罩", text.contains("location-secret"))
+        assertFalse("纯数字路径段按标识符遮罩", text.contains("123456"))
+        assertTrue(text.contains("api.example.com"))
+        assertTrue("普通路径段保留", text.contains("/v1/items"))
+        assertTrue(text.contains("page=2"))
+        assertTrue(text.contains("trace-ok"))
+    }
+
+    @Test
+    fun exportMasksResponseBodiesAcrossFormats() {
+        DuskNetworkRuntime.install(DuskNetworkOptions(baseUrl = server.url("/").toString()), null)
+        installDebug(isDebug = true)
+        val cases = listOf(
+            "/form" to "access_token=token-form-secret&refresh_token=refresh-form-secret&user=alice",
+            "/plain" to "password=hunter2-plain user=alice",
+            "/xml" to "<token>xml-token-secret</token><user>alice</user>",
+            "/json" to """{"token":123456,"secret":true,"password":987654321,"name":"alice"}""",
+            "/escaped" to """{"token":"ab\"cd-escaped-secret"}""",
+            "/single" to "{'password': 'single-secret'}",
+            "/header" to "Authorization: Bearer bearer-secret\nCookie: SID=cookie-line-secret",
+            "/truncated" to """{"token":"truncated-secret""",
+        )
+        cases.forEach { (path, body) ->
+            emitEvent(url = "https://api.example.com$path", body = body)
+        }
+
+        val text = DuskDebug.exportDiagnostics()
+
+        listOf(
+            "token-form-secret",
+            "refresh-form-secret",
+            "hunter2-plain",
+            "xml-token-secret",
+            "123456",
+            "987654321",
+            "ab\\\"cd-escaped-secret",
+            "single-secret",
+            "bearer-secret",
+            "cookie-line-secret",
+            "truncated-secret",
+        ).forEach { secret ->
+            assertFalse("导出不得包含敏感值 $secret", text.contains(secret))
+        }
+        assertFalse("非字符串敏感值也必须遮罩", text.contains("\"secret\":true"))
+    }
+
+    @Test
     fun diBindingsExposeTypeKindWithoutValues() {
         DuskContainer.current().di.put(DebugSecret::class, DebugSecret("hunter2"))
         DuskContainer.current().di.factory(DebugOther::class) { DebugOther() }
@@ -276,7 +354,63 @@ class DebugRuntimeTest {
 
         assertFalse(DuskDebug.setBaseUrl("ftp://example.com"))
         assertFalse(DuskDebug.setBaseUrl("not-a-url"))
+        assertFalse("非法端口必须在设置期拒绝", DuskDebug.setBaseUrl("http://localhost:99999/"))
+        assertFalse("不接受 userinfo", DuskDebug.setBaseUrl("https://user:pass@example.com/"))
+        assertFalse("不接受查询串", DuskDebug.setBaseUrl("https://example.com/path?x=1"))
+        assertFalse(DuskDebug.setBaseUrl("https://example.com/path#fragment"))
         assertNull(DuskNetworkDebugHooks.baseUrlOverride)
+    }
+
+    @Test
+    fun setBaseUrlRequiresValidPrimaryBaseUrl() {
+        DuskNetworkRuntime.install(DuskNetworkOptions(baseUrl = ""), null)
+        installDebug(isDebug = true)
+
+        assertFalse("无主 baseUrl 时覆盖不会生效，必须返回 false", DuskDebug.setBaseUrl(server.url("/").toString()))
+        assertNull(DuskNetworkDebugHooks.baseUrlOverride)
+
+        DuskNetworkRuntime.install(DuskNetworkOptions(baseUrl = "http://"), null)
+        installDebug(isDebug = true)
+        assertFalse("主 baseUrl 非法时覆盖不会生效", DuskDebug.setBaseUrl(server.url("/").toString()))
+        assertNull(DuskNetworkDebugHooks.baseUrlOverride)
+    }
+
+    @Test
+    fun setBaseUrlNormalizesValidUrlWithoutTrailingSlash() {
+        DuskNetworkRuntime.install(DuskNetworkOptions(baseUrl = server.url("/").toString()), null)
+        installDebug(isDebug = true)
+        val overrideServer = MockWebServer().apply { start() }
+        try {
+            assertTrue(DuskDebug.setBaseUrl("http://localhost:${overrideServer.port}/prefix"))
+            assertEquals(
+                "http://localhost:${overrideServer.port}/prefix/",
+                DuskNetworkDebugHooks.baseUrlOverride,
+            )
+        } finally {
+            overrideServer.shutdown()
+        }
+    }
+
+    private fun emitEvent(
+        url: String,
+        body: String? = null,
+        requestHeaders: Map<String, String> = emptyMap(),
+        responseHeaders: Map<String, String> = emptyMap(),
+    ) {
+        val observer = requireNotNull(DuskNetworkDebugHooks.observer)
+        observer.onEvent(
+            DuskNetworkDebugEvent(
+                phase = DuskNetworkDebugPhase.FINISHED,
+                method = "POST",
+                url = url,
+                statusCode = 200,
+                durationMillis = 3L,
+                atMillis = 1_000L,
+                requestHeaders = requestHeaders,
+                responseHeaders = responseHeaders,
+                bodyPreview = body,
+            ),
+        )
     }
 
     private fun installDebug(isDebug: Boolean, config: DebugConfig = DebugConfig()) {

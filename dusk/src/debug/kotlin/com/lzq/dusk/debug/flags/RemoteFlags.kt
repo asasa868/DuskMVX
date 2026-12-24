@@ -35,7 +35,12 @@ enum class FlagOrigin { DEFAULTS, CACHE, REMOTE, REMOTE_UNSAVED }
 @Serializable
 private data class Rule(val value: String, val percent: Int = 100)
 
-/** 每个环境使用独立缓存，标识仅在本地分桶。只允许加密连接和本机测试服务。 */
+/**
+ * 每个环境使用独立缓存，标识仅在本地分桶。只允许加密连接和本机测试服务。
+ *
+ * 远端失败时 [fetch] 会回退到缓存或默认值并正常返回，因此 [FeatureFlags.refresh] 视为刷新成功、
+ * 也会推进 `lastRefreshAtMillis`；实际来源请看 [origin]。
+ */
 class RemoteFlags(
     private val endpoint: HttpUrl,
     private val subject: String,

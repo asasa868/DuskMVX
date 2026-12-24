@@ -136,9 +136,13 @@ class DuskUpdater internal constructor(
      */
     suspend fun check(currentVersionCode: Long): DuskUpdateInfo? {
         val info = source.check(currentVersionCode)
-        lastCheck = clock.nowMillis()
-        if (info == null) return null
+        if (info == null) {
+            lastCheck = clock.nowMillis()
+            return null
+        }
+        // 校验失败时 check 抛出异常，不得推进「最近一次成功查询」时间。
         validateInfo(info)
+        lastCheck = clock.nowMillis()
         return info.takeIf { it.versionCode > currentVersionCode }
     }
 

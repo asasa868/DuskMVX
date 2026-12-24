@@ -11,7 +11,6 @@
 package com.lzq.dusk.storage.plugin
 
 import android.content.Context
-import android.database.Cursor
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -20,6 +19,14 @@ import androidx.room.RoomDatabase
 import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import com.lzq.dusk.storage.keyvalue.DataStoreKeyValueStore
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import com.lzq.dusk.storage.room.DuskJournalMode
@@ -54,10 +61,16 @@ object DuskStorageRuntime {
     /** 默认 DataStore 名称。 */
     const val DEFAULT_DATA_STORE_NAME: String = "dusk_preferences"
 
+    /** 旧调试读取单个文本单元格的最大字符数。 */
+    internal const val DEBUG_CELL_MAX_CHARS: Int = 1024
+
+    private const val DATA_STORE_CLOSE_TIMEOUT_MILLIS: Long = 2_000L
+
     private val lock = Any()
     private var options: DuskStorageOptions? = null
     private var cachedStore: KeyValueStore? = null
     private val dataStores = HashMap<DataStoreKey, DataStore<Preferences>>()
+    private val defaultStoreScopes = HashMap<DataStoreKey, CoroutineScope>()
     private val databases = LinkedHashMap<String, RoomDatabase>()
     private val creations = AtomicInteger(0)
 
@@ -75,7 +88,9 @@ object DuskStorageRuntime {
     /** 冻结插件配置，不创建任何存储实例。 */
     internal fun install(value: DuskStorageOptions) {
         synchronized(lock) {
-            // 策略可能更换工厂，旧缓存必须丢弃，否则新配置读到的仍是旧实例。
+            // 策略可能更换工厂，旧缓存必须丢弃，否则新配置读到的仍是旧实例；
+            // 框架创建的默认 DataStore 要先取消内部作用域，释放同名文件占用。
+            closeDefaultDataStoresLocked()
             options = value
             cachedStore = null
             dataStores.clear()
@@ -99,7 +114,7 @@ object DuskStorageRuntime {
             val factory = options?.dataStoreFactory
             val key = DataStoreKey(context = host, name = name, factoryId = factory?.let(System::identityHashCode))
             dataStores.getOrPut(key) {
-                factory?.invoke(host, name) ?: createDefaultDataStore(host, name)
+                factory?.invoke(host, name) ?: createDefaultDataStore(host, name, key)
             }
         }
     }
@@ -134,29 +149,50 @@ object DuskStorageRuntime {
      */
     internal fun debugTables(name: String): List<String> {
         val database = databaseSnapshot()[name] ?: return emptyList()
+        // 已关闭的数据库不重开，避免只读观测触发建库或迁移。
+        if (!database.isOpen) return emptyList()
         return queryBusinessTables(database)
     }
 
-    /** 调试用：读取指定表的前 [limit] 行，BLOB 只返回字节数，NULL 返回 `null` 文本。 */
+    /**
+     * 调试用：读取指定表的前 [limit] 行，BLOB 只返回字节数，NULL 返回 `null` 文本。
+     *
+     * 只读读取已打开实例；超长文本在 SQL 侧截断到 [DEBUG_CELL_MAX_CHARS] 个字符，
+     * 避免把大字段整块装入内存。
+     */
     internal fun debugRows(name: String, table: String, limit: Int): List<Map<String, String?>> {
         val database = databaseSnapshot()[name] ?: return emptyList()
+        if (!database.isOpen) return emptyList()
         val bounded = limit.coerceIn(1, 500)
         if (table !in queryBusinessTables(database)) return emptyList()
-        val identifier = "\"" + table.replace("\"", "\"\"") + "\""
-        return database.openHelper.writableDatabase
-            .query("SELECT * FROM $identifier LIMIT $bounded")
+        val identifier = quoteIdentifier(table)
+        val columns = queryColumns(database, identifier)
+        if (columns.isEmpty()) return emptyList()
+        // 在数据库侧计算 BLOB 长度并截断文本，游标窗口只承载有界字符串。
+        val projection = columns.joinToString(", ") { column ->
+            val quoted = quoteIdentifier(column)
+            "CASE WHEN typeof($quoted) = 'blob' THEN '<BLOB ' || length($quoted) || ' bytes>'" +
+                " ELSE substr(CAST($quoted AS TEXT), 1, ${DEBUG_CELL_MAX_CHARS + 1}) END AS $quoted"
+        }
+        return database.openHelper.readableDatabase
+            .query("SELECT $projection FROM $identifier LIMIT $bounded")
             .use { cursor ->
-                val columns = cursor.columnNames
+                val names = cursor.columnNames
                 buildList {
                     while (cursor.moveToNext()) {
-                        add(columns.associateWith { column -> cursorCell(cursor, cursor.getColumnIndexOrThrow(column)) })
+                        add(
+                            names.associateWith { column ->
+                                val index = cursor.getColumnIndexOrThrow(column)
+                                if (cursor.isNull(index)) "null" else clipCell(cursor.getString(index))
+                            },
+                        )
                     }
                 }
             }
     }
 
     private fun queryBusinessTables(database: RoomDatabase): List<String> =
-        database.openHelper.writableDatabase
+        database.openHelper.readableDatabase
             .query(
                 "SELECT name FROM sqlite_master WHERE type='table'" +
                     " AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'room_%' ORDER BY name",
@@ -167,11 +203,17 @@ object DuskStorageRuntime {
                 }
             }
 
-    private fun cursorCell(cursor: Cursor, index: Int): String = when (cursor.getType(index)) {
-        Cursor.FIELD_TYPE_NULL -> "null"
-        Cursor.FIELD_TYPE_BLOB -> "<BLOB ${cursor.getBlob(index).size} bytes>"
-        else -> cursor.getString(index) ?: "null"
+    private fun queryColumns(database: RoomDatabase, identifier: String): List<String> =
+        database.openHelper.readableDatabase
+            .query("SELECT * FROM $identifier LIMIT 0")
+            .use { it.columnNames.toList() }
+
+    private fun clipCell(value: String?): String {
+        val text = value ?: return "null"
+        return if (text.length > DEBUG_CELL_MAX_CHARS) text.take(DEBUG_CELL_MAX_CHARS) else text
     }
+
+    private fun quoteIdentifier(name: String): String = "\"" + name.replace("\"", "\"\"") + "\""
 
     /** 创建宿主数据库的 Room 构建器，未配置工厂时给出明确错误。 */
     fun roomBuilder(context: Context, databaseClass: Class<out RoomDatabase>, name: String): RoomDatabase.Builder<*> {
@@ -212,14 +254,39 @@ object DuskStorageRuntime {
         return configured
     }
 
-    /** 清空登记表与缓存，供插件回滚与测试隔离使用。 */
+    /**
+     * 清空登记表与缓存，供插件回滚与测试隔离使用。
+     *
+     * 框架创建的默认 DataStore 会连同内部作用域一起取消，旧实例不可再读写；
+     * 宿主自定义工厂返回的实例由宿主自行管理生命周期。
+     */
     fun reset() {
         synchronized(lock) {
+            closeDefaultDataStoresLocked()
             options = null
             cachedStore = null
             dataStores.clear()
             databases.clear()
             creations.set(0)
+        }
+    }
+
+    /** 取消框架创建的默认 DataStore 作用域，并等待其释放同名文件占用。 */
+    private fun closeDefaultDataStoresLocked() {
+        if (defaultStoreScopes.isEmpty()) return
+        val scopes = defaultStoreScopes.values.toList()
+        defaultStoreScopes.clear()
+        scopes.forEach { it.cancel() }
+        try {
+            runBlocking {
+                withTimeoutOrNull(DATA_STORE_CLOSE_TIMEOUT_MILLIS) {
+                    scopes.forEach { scope -> scope.coroutineContext[Job]?.cancelAndJoin() }
+                }
+            }
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } catch (_: Throwable) {
+            // 旧作用域已取消，等待失败时不再阻塞重置流程。
         }
     }
 
@@ -230,10 +297,17 @@ object DuskStorageRuntime {
     }
 
     /** 创建框架默认的 Preferences DataStore，文件固定在 `filesDir/dusk/<name>.preferences_pb`。 */
-    private fun createDefaultDataStore(context: Context, name: String): DataStore<Preferences> {
+    private fun createDefaultDataStore(
+        context: Context,
+        name: String,
+        key: DataStoreKey,
+    ): DataStore<Preferences> {
         val file = File(File(context.filesDir, "dusk"), "$name.preferences_pb")
         file.parentFile?.mkdirs()
-        return PreferenceDataStoreFactory.create { file }
+        // 使用可控作用域，重装/重置时取消旧实例，避免同名文件被判为多个活跃 DataStore。
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        defaultStoreScopes[key] = scope
+        return PreferenceDataStoreFactory.create(scope = scope) { file }
     }
 
     /** DataStore 缓存键：名称相同但宿主或工厂不同时必须各自独立。 */

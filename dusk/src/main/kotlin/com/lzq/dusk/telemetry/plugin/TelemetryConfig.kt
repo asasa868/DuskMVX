@@ -21,7 +21,7 @@ class TelemetryConfig {
     /** 事件下游列表，安装时复制，之后修改该列表不影响运行时。 */
     var sinks: MutableList<DuskAnalyticsSink> = mutableListOf()
 
-    /** 崩溃上报实现，为空时 [com.lzq.dusk.telemetry.DuskTelemetry.reportCrash] 不动作。 */
+    /** 崩溃上报实现，为空或未同意时 [com.lzq.dusk.telemetry.DuskTelemetry.reportCrash] 不动作。 */
     var crashReporter: DuskCrashReporter? = null
 
     /** 是否启用 JankStats 掉帧采集，默认开启。 */

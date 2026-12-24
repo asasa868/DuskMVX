@@ -117,7 +117,13 @@ class DuskContainer(
         di.clearAll()
         dispatchers = DefaultDuskDispatchers()
         clock = SystemDuskClock()
-        activityTracker.reset()
+        // 已挂到宿主 Application 的追踪器必须卸载，避免重置后旧回调继续堆积。
+        val host = application
+        if (host != null) {
+            activityTracker.detach(host)
+        } else {
+            activityTracker.reset()
+        }
         overlayController.reset()
         appearanceController.reset()
         networkMonitor.stop()

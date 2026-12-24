@@ -12,10 +12,13 @@ package com.lzq.dusk.core.system
 import android.app.Application
 import android.app.LocaleManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
+import android.os.LocaleList
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -36,11 +39,13 @@ class DuskAppearanceControllerTest {
         originalLocale = Locale.getDefault()
         application = ApplicationProvider.getApplicationContext()
         preferences().edit().clear().commit()
+        clearApplicationLocales()
     }
 
     @After
     fun tearDown() {
         preferences().edit().clear().commit()
+        clearApplicationLocales()
         Locale.setDefault(originalLocale)
     }
 
@@ -172,6 +177,112 @@ class DuskAppearanceControllerTest {
 
         assertEquals("fr-FR", controller.systemLocaleTag.value)
         assertEquals(Locale.forLanguageTag("fr-FR"), Locale.getDefault())
+    }
+
+    @Test
+    fun systemConfigurationChangeUpdatesDefaultLocaleWhenFollowingSystem() {
+        val controller = DuskAppearanceController()
+        controller.attach(application)
+        val configuration = Configuration().apply {
+            setLocale(Locale.forLanguageTag("de-DE"))
+        }
+
+        controller.onConfigurationChanged(configuration)
+
+        assertEquals("de-DE", controller.systemLocaleTag.value)
+        assertEquals(Locale.forLanguageTag("de-DE"), Locale.getDefault())
+    }
+
+    @Test
+    fun preSetLocaleManagerWinsOverStalePreferenceOnApi33AndAbove() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val manager = requireNotNull(application.getSystemService(LocaleManager::class.java))
+        manager.applicationLocales = LocaleList.forLanguageTags("fr-FR")
+        preferences().edit().putString("app_locales", "zh-CN").commit()
+
+        // 真机上应用资源配置会体现逐应用语言，用它模拟覆盖已生效的冷启动。
+        withAppResourceLocale("fr-FR") {
+            val controller = DuskAppearanceController()
+            controller.attach(application)
+
+            assertEquals("系统逐应用语言应优先于过期本地偏好", listOf("fr-FR"), controller.appLocales.value)
+            assertEquals("fr-FR", controller.localeTag.value)
+            assertEquals(Locale.forLanguageTag("fr-FR"), Locale.getDefault())
+            assertNotEquals("应用覆盖语言不得被当成设备系统语言", "fr-FR", controller.systemLocaleTag.value)
+        }
+    }
+
+    @Test
+    fun clearingPreferenceRestoresDeviceLanguageWhenSystemOverrideWasPreSet() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val manager = requireNotNull(application.getSystemService(LocaleManager::class.java))
+        manager.applicationLocales = LocaleList.forLanguageTags("fr-FR")
+        // 真机上应用资源配置会体现逐应用语言，用它模拟覆盖已生效的冷启动。
+        withAppResourceLocale("fr-FR") {
+            val controller = DuskAppearanceController()
+            controller.attach(application)
+
+            controller.setAppLocales(emptyList())
+
+            assertTrue(manager.applicationLocales.isEmpty)
+            assertEquals(Locale.forLanguageTag(controller.systemLocaleTag.value), Locale.getDefault())
+            assertNotEquals("清空后不得停留在被误当成系统默认的应用覆盖语言", Locale.forLanguageTag("fr-FR"), Locale.getDefault())
+        }
+    }
+
+    @Test
+    fun clearedSystemLocaleWinsOverStalePreferenceOnApi33AndAbove() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val first = DuskAppearanceController()
+        first.attach(application)
+        first.setAppLocales(listOf("zh-CN"))
+        val manager = requireNotNull(application.getSystemService(LocaleManager::class.java))
+        manager.applicationLocales = LocaleList.getEmptyLocaleList()
+
+        val restored = DuskAppearanceController()
+        restored.attach(application)
+
+        assertTrue("系统侧清空覆盖后应以跟随系统为准", restored.appLocales.value.isEmpty())
+        assertNull(restored.localeTag.value)
+        assertEquals("过期本地偏好应同步清理", "", preferences().getString("app_locales", "").orEmpty())
+        assertNotEquals(Locale.forLanguageTag("zh-CN"), Locale.getDefault())
+    }
+
+    @Test
+    fun configurationMatchingOverrideDoesNotClobberSystemDefault() {
+        val controller = DuskAppearanceController()
+        controller.attach(application)
+        val deviceTag = controller.systemLocaleTag.value
+        controller.setAppLocales(listOf("zh-CN"))
+        val configuration = Configuration().apply {
+            setLocale(Locale.forLanguageTag("zh-CN"))
+        }
+
+        controller.onConfigurationChanged(configuration)
+
+        assertEquals(deviceTag, controller.systemLocaleTag.value)
+        assertEquals(Locale.forLanguageTag("zh-CN"), Locale.getDefault())
+    }
+
+    /** 临时把应用资源配置切到指定语言，模拟 API 33+ 逐应用语言覆盖在应用资源上的表现。 */
+    private inline fun withAppResourceLocale(tag: String, block: () -> Unit) {
+        val original = Configuration(application.resources.configuration)
+        val overridden = Configuration(original).apply { setLocale(Locale.forLanguageTag(tag)) }
+        @Suppress("DEPRECATION")
+        application.resources.updateConfiguration(overridden, application.resources.displayMetrics)
+        try {
+            block()
+        } finally {
+            @Suppress("DEPRECATION")
+            application.resources.updateConfiguration(original, application.resources.displayMetrics)
+        }
+    }
+
+    private fun clearApplicationLocales() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            application.getSystemService(LocaleManager::class.java)?.applicationLocales =
+                LocaleList.getEmptyLocaleList()
+        }
     }
 
     private fun preferences() = application.getSharedPreferences("dusk.appearance", Context.MODE_PRIVATE)

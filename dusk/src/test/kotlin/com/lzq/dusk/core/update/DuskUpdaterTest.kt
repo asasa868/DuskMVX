@@ -180,6 +180,7 @@ class DuskUpdaterTest {
 
         assertTrue("应抛出更新异常", error is DuskUpdateException)
         assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+        assertNull("校验失败的查询不得推进最近成功查询时间", updater.lastCheckAtMillis())
     }
 
     @Test
@@ -194,6 +195,7 @@ class DuskUpdaterTest {
 
         assertTrue("应抛出更新异常", error is DuskUpdateException)
         assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+        assertNull("校验失败的查询不得推进最近成功查询时间", updater.lastCheckAtMillis())
     }
 
     @Test

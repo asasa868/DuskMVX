@@ -83,6 +83,25 @@ class ActivityResultPermissionRequesterTest {
     }
 
     @Test
+    fun callbackExceptionStillLaunchesQueuedRequest() {
+        val harness = Harness()
+        val second = mutableListOf<Map<String, PermissionStatus>>()
+        harness.requester.request(listOf(camera)) { throw IllegalStateException("宿主回调失败") }
+        harness.requester.request(listOf(audio)) { second += it }
+
+        try {
+            harness.registry.complete(0, mapOf(camera to true))
+        } catch (_: Throwable) {
+            // 宿主回调异常可能穿透注册表，这里只关心队列是否继续推进。
+        }
+
+        assertEquals("回调异常不得阻止下一个排队请求启动", 2, harness.registry.launches.size)
+        assertEquals(listOf(audio), harness.registry.launches[1].permissions)
+        harness.registry.complete(1, mapOf(audio to true))
+        assertEquals(listOf(mapOf(audio to PermissionStatus.GRANTED)), second)
+    }
+
+    @Test
     fun lateResultWithoutInFlightRequestIsIgnored() {
         val harness = Harness()
         val first = mutableListOf<Map<String, PermissionStatus>>()

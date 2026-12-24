@@ -24,6 +24,8 @@ import com.lzq.dusk.debug.plugin.DebugConfig
 import com.lzq.dusk.debug.plugin.DebugPlugin
 import com.lzq.dusk.debug.plugin.DebugRuntime
 import com.lzq.dusk.storage.plugin.DuskStorageRuntime
+import com.lzq.dusk.storage.plugin.StoragePlugin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -112,6 +114,71 @@ class DebugLocalDataTest {
     }
 
     @Test
+    fun closedDatabaseIsNotReopenedOrRecreated() = runBlocking {
+        val dbName = "debug-closed-${System.nanoTime()}.db"
+        val database = Room.databaseBuilder(application, DebugRoomDatabase::class.java, dbName)
+            .allowMainThreadQueries()
+            .build()
+        val dbFile = application.getDatabasePath(dbName)
+        try {
+            database.rows().insert(DebugRowEntity(1, "alice", byteArrayOf(1)))
+            DuskStorageRuntime.registerDatabase("closed-db", database)
+            installDebug(isDebug = true)
+            database.close()
+            dbFile.delete()
+            assertFalse(dbFile.exists())
+
+            assertTrue(DuskDebug.roomTables("closed-db").isEmpty())
+            assertTrue(DuskDebug.roomRows("closed-db", "debug_rows").isEmpty())
+            assertFalse("已关闭数据库不得被调试读取重新打开", database.isOpen)
+            assertFalse("已关闭数据库不得被调试读取重新建库", dbFile.exists())
+        } finally {
+            try {
+                database.close()
+            } catch (_: Throwable) {
+                // 已关闭时忽略，保证后续清理继续执行。
+            }
+            dbFile.delete()
+        }
+    }
+
+    @Test
+    fun oversizedTextAndBlobCellsAreBounded() = runBlocking {
+        val database = openRoom()
+        try {
+            val longText = "x".repeat(DuskStorageRuntime.DEBUG_CELL_MAX_CHARS * 5)
+            database.rows().insert(DebugRowEntity(1, longText, ByteArray(200_000)))
+            DuskStorageRuntime.registerDatabase("debug-db", database)
+            installDebug(isDebug = true)
+
+            val row = DuskDebug.roomRows("debug-db", "debug_rows").single()
+
+            assertEquals("<BLOB 200000 bytes>", row["payload"])
+            assertEquals(DuskStorageRuntime.DEBUG_CELL_MAX_CHARS, row["name"]?.length)
+            assertTrue(row["name"].orEmpty().startsWith("xxxx"))
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun resetAndReinstallReleaseOldDefaultDataStore() = runBlocking {
+        installStorage()
+        val first = DuskStorageRuntime.dataStore(application, "reinstall-shared")
+        first.edit { prefs -> prefs[stringPreferencesKey("token")] = "persisted-value" }
+
+        installStorage()
+        val reinstalled = DuskStorageRuntime.dataStore(application, "reinstall-shared")
+        assertEquals("persisted-value", reinstalled.data.first()[stringPreferencesKey("token")])
+
+        DuskStorageRuntime.reset()
+        assertTrue("重置后登记表必须清空", DuskStorageRuntime.dataStoreSnapshot().isEmpty())
+        installStorage()
+        val third = DuskStorageRuntime.dataStore(application, "reinstall-shared")
+        assertEquals("persisted-value", third.data.first()[stringPreferencesKey("token")])
+    }
+
+    @Test
     fun resetClearsRegisteredDatabases() {
         val database = openRoom()
         try {
@@ -183,6 +250,19 @@ class DebugLocalDataTest {
         Room.inMemoryDatabaseBuilder(application, DebugRoomDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+
+    private fun installStorage() {
+        StoragePlugin.install(
+            object : DuskPluginContext {
+                override val application: Application = this@DebugLocalDataTest.application
+                override val container = DuskContainer.current()
+                override val source = com.lzq.dusk.core.plugin.PluginSource.DEFAULT
+                override val isMainProcess: Boolean = true
+                override fun onRollback(action: () -> Unit) = Unit
+            },
+            StoragePlugin.createConfig(),
+        )
+    }
 
     private fun installDebug(isDebug: Boolean) {
         DuskContainer.current().isDebug = isDebug

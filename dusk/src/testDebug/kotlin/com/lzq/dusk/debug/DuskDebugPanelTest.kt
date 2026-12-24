@@ -10,6 +10,7 @@
 package com.lzq.dusk.debug
 
 import android.app.Application
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
@@ -20,11 +21,17 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.lifecycle.Lifecycle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.plugin.DuskPluginContext
+import com.lzq.dusk.core.plugin.PluginSource
 import com.lzq.dusk.debug.panel.DuskDebugPanel
 import com.lzq.dusk.debug.panel.HIDDEN_VALUE
 import com.lzq.dusk.debug.plugin.DebugConfig
@@ -32,8 +39,14 @@ import com.lzq.dusk.debug.plugin.DebugPlugin
 import com.lzq.dusk.debug.plugin.DebugRuntime
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 import com.lzq.dusk.storage.plugin.DuskStorageRuntime
+import com.lzq.dusk.storage.plugin.StoragePlugin
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -110,6 +123,72 @@ class DuskDebugPanelTest {
     }
 
     @Test
+    fun localDataReadFailureShowsErrorInsteadOfCrashing() {
+        val failingStore = object : DataStore<Preferences> {
+            override val data: Flow<Preferences> = flow { throw IOException("坏文件") }
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                throw IOException("坏文件")
+        }
+        installEnabledDebug()
+        installStorage { _, _ -> failingStore }
+        DuskStorageRuntime.dataStore(application(), "broken-store")
+
+        compose.setContent { MaterialTheme { DuskDebugPanel() } }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("broken-store", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("读取失败", substring = true).assertExists()
+    }
+
+    @Test
+    fun localDataListsAreBounded() {
+        val empty = emptyPreferences()
+        installEnabledDebug()
+        installStorage { _, _ ->
+            object : DataStore<Preferences> {
+                override val data: Flow<Preferences> = flowOf(empty)
+                override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences = empty
+            }
+        }
+        repeat(17) { DuskStorageRuntime.dataStore(application(), "bounded-$it") }
+
+        compose.setContent { MaterialTheme { DuskDebugPanel() } }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("数据量超过面板上限", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("最多展示 16 个 DataStore", 16, compose.onAllNodesWithText("DataStore：bounded-", substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun revealSensitiveResetsAfterBackground() {
+        val store = DuskStorageRuntime.dataStore(application(), "debug-panel-lifecycle")
+        runBlocking { store.edit { prefs -> prefs[stringPreferencesKey("apiToken")] = "panel-secret" } }
+        installEnabledDebug()
+
+        compose.setContent { MaterialTheme { DuskDebugPanel() } }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(HIDDEN_VALUE, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("dusk-debug-panel")
+            .performScrollToNode(hasTestTag("debug-reveal-sensitive"))
+        compose.onNodeWithTag("debug-reveal-sensitive").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("panel-secret", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("panel-secret", substring = true).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithText(HIDDEN_VALUE, substring = true).assertExists()
+    }
+
+    @Test
     fun localDataShowsRoomTablesAndRows() {
         val database = Room.inMemoryDatabaseBuilder(application(), DebugRoomDatabase::class.java)
             .allowMainThreadQueries()
@@ -132,6 +211,19 @@ class DuskDebugPanelTest {
     }
 
     private fun application(): Application = ApplicationProvider.getApplicationContext()
+
+    private fun installStorage(factory: (Context, String) -> DataStore<Preferences>) {
+        StoragePlugin.install(
+            object : DuskPluginContext {
+                override val application: Application = application()
+                override val container: DuskContainer = DuskContainer.current()
+                override val source: PluginSource = PluginSource.DEFAULT
+                override val isMainProcess: Boolean = true
+                override fun onRollback(action: () -> Unit) = Unit
+            },
+            StoragePlugin.createConfig().apply { dataStoreFactory = factory },
+        )
+    }
 
     private fun installEnabledDebug() {
         DuskContainer.current().isDebug = true

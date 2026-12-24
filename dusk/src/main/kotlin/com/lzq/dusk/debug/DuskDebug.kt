@@ -58,10 +58,18 @@ object DuskDebug {
     /** 已登记的 Room 数据库名称；未启用时为空列表。 */
     fun roomDatabaseNames(): List<String> = DebugRuntime.roomDatabaseNames()
 
-    /** 指定数据库的业务表；未启用或数据库未登记时为空列表。 */
+    /**
+     * 指定数据库的业务表；未启用、数据库未登记或已关闭时为空列表。
+     *
+     * 同步读取已有数据库实例，不重开已关闭数据库；耗时读取建议在后台线程调用。
+     */
     fun roomTables(name: String): List<String> = DebugRuntime.roomTables(name)
 
-    /** 读取指定表的前 [limit] 行；上限 500，非正数按 100 处理。 */
+    /**
+     * 读取指定表的前 [limit] 行；上限 500，非正数按 100 处理。
+     *
+     * 同步读取已有数据库实例，BLOB 只返回字节数，超长文本截断；耗时读取建议在后台线程调用。
+     */
     fun roomRows(name: String, table: String, limit: Int = 100): List<Map<String, String?>> =
         DebugRuntime.roomRows(name, table, limit)
 

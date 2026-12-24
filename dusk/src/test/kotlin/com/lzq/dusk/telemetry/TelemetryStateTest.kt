@@ -225,6 +225,30 @@ class TelemetryStateTest {
     }
 
     @Test
+    fun crashIsBlockedUntilConsentAndAfterRevocation() {
+        val reporter = RecordingReporter()
+        val (_, telemetry) = install(
+            TelemetryConfig().apply {
+                consent = false
+                jankStatsEnabled = false
+                crashReporter = reporter
+            },
+        )
+
+        telemetry.reportCrash(IllegalStateException("before-consent"), mapOf("screen" to "home"))
+        assertEquals("未同意时不得转交崩溃", 0, reporter.calls)
+
+        telemetry.setConsent(true)
+        telemetry.reportCrash(IllegalStateException("after-consent"), mapOf("screen" to "detail"))
+        assertEquals(1, reporter.calls)
+        assertEquals(mapOf("screen" to "detail"), reporter.context)
+
+        telemetry.setConsent(false)
+        telemetry.reportCrash(IllegalStateException("after-revoke"))
+        assertEquals("撤销同意后不得继续转交崩溃", 1, reporter.calls)
+    }
+
+    @Test
     fun crashWithoutReporterIsNoOp() {
         val (_, telemetry) = install(TelemetryConfig().apply { consent = true; jankStatsEnabled = false })
 

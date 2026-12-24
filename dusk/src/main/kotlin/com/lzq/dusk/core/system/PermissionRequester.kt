@@ -80,8 +80,20 @@ class ActivityResultPermissionRequester(
     fun onPermissionResult(grants: Map<String, Boolean>) {
         val current = inFlight ?: return
         inFlight = null
-        current.onResult(PermissionStatusMapper.classify(grants, current.permissions, showRationale))
-        launchNext()
+        var failure: Throwable? = null
+        try {
+            current.onResult(PermissionStatusMapper.classify(grants, current.permissions, showRationale))
+        } catch (error: Throwable) {
+            failure = error
+        }
+        // 宿主回调抛异常也必须推进队列，避免后续排队请求永久停滞。
+        try {
+            launchNext()
+        } catch (error: Throwable) {
+            if (failure == null) throw error
+            failure.addSuppressed(error)
+        }
+        failure?.let { throw it }
     }
 
     /** 空闲时发起队首请求；已有请求在途时保持等待，避免系统丢弹窗。 */

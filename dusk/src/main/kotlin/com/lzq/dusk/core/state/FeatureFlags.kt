@@ -36,7 +36,9 @@ fun interface FeatureFlagSource {
  * 功能开关中心。
  *
  * 生效值按「调试覆盖 > 远端 > 本地缓存 > 默认值」合并，通过 [values] 暴露；
- * 远端刷新失败只返回失败结果，不会回退或清空已生效的值。
+ * 远端来源抛异常时刷新返回失败结果，不会回退或清空已生效的值。
+ * 来源正常返回即视为一次成功刷新；来源实现内部自行回退（如调试远端灰度）
+ * 时，[lastRefreshAtMillis] 记录的是刷新完成时间，来源状态请观察来源自身暴露的信息。
  *
  * @param defaults 内置默认值，优先级最低。
  * @param store 本地缓存边界，为空时不做持久化。
@@ -92,8 +94,8 @@ class FeatureFlags(
         require(key.isNotBlank()) { "开关键名不得为空" }
         synchronized(gate) {
             if (value == null) overrides.remove(key) else overrides[key] = value
+            publishLocked()
         }
-        publish()
     }
 
     /**
@@ -105,8 +107,10 @@ class FeatureFlags(
     suspend fun load() {
         val cachedValues = store?.read()
         if (cachedValues != null) {
-            synchronized(gate) { cached = cachedValues }
-            publish()
+            synchronized(gate) {
+                cached = cachedValues
+                publishLocked()
+            }
         }
         refresh()
     }
@@ -114,10 +118,11 @@ class FeatureFlags(
     /**
      * 拉取远端配置并覆盖当前生效值。
      *
-     * 成功时立即生效并尝试写入本地缓存；远端失败时保留当前值与缓存并返回失败结果。
+     * 来源正常返回时立即生效并尝试写入本地缓存；来源抛异常时保留当前值与缓存并返回失败结果。
+     * 来源返回值即最终生效的远端层，本类不区分其内部是否发生过回退。
      *
-     * @return 拉取与持久化均成功时为成功；远端失败或缓存写入失败时为失败；
-     * 未配置远端来源时视为成功。
+     * @return 拉取与持久化均成功时为成功；来源抛异常或缓存写入失败时为失败；
+     * 未配置远端来源时视为成功且不更新 [lastRefreshAtMillis]。
      */
     suspend fun refresh(): Result<Unit> {
         val remoteSource = source ?: return Result.success(Unit)
@@ -128,9 +133,11 @@ class FeatureFlags(
         } catch (error: Throwable) {
             return Result.failure(error)
         }
-        synchronized(gate) { remote = fetched }
-        lastRefreshAt = clock.nowMillis()
-        publish()
+        synchronized(gate) {
+            remote = fetched
+            lastRefreshAt = clock.nowMillis()
+            publishLocked()
+        }
 
         val persistence = store ?: return Result.success(Unit)
         return try {
@@ -143,19 +150,20 @@ class FeatureFlags(
         }
     }
 
-    /** 返回最近一次成功拉取远端配置的毫秒时间，从未成功拉取时为空。 */
+    /**
+     * 返回最近一次成功完成刷新（来源正常返回）的毫秒时间，从未成功刷新或未配置来源时为空。
+     *
+     * 该时间不保证远端命中：来源内部回退到缓存或默认值时仍会向前推进。
+     */
     fun lastRefreshAtMillis(): Long? = lastRefreshAt
 
-    /** 按优先级合并四层来源并发布。 */
-    private fun publish() {
-        val merged = synchronized(gate) {
-            buildMap {
-                putAll(defaults)
-                putAll(cached)
-                putAll(remote)
-                putAll(overrides)
-            }
+    /** 在持有 [gate] 时按优先级合并四层来源并发布，保证并发更新不会用旧快照覆盖新快照。 */
+    private fun publishLocked() {
+        stateFlow.value = buildMap {
+            putAll(defaults)
+            putAll(cached)
+            putAll(remote)
+            putAll(overrides)
         }
-        stateFlow.value = merged
     }
 }

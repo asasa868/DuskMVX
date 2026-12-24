@@ -21,6 +21,7 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,11 +58,13 @@ class RemoteFlagsTest {
             other.flags.load()
             assertFalse(other.flags.boolean("home"))
             assertEquals(FlagOrigin.CACHE, other.origin.value)
+            assertNotNull("回退也视为一次完成刷新并记录时间，来源看 origin", other.flags.lastRefreshAtMillis())
             server.enqueue(MockResponse().setBody("""{"home":{"value":"true","percent":101}}"""))
             store.saved = mapOf("rules" to "{")
             first.flags.override("home", "true")
             first.flags.refresh().getOrThrow()
             assertEquals(FlagOrigin.DEFAULTS, first.origin.value)
+            assertNotNull("非法规则回退仍完成刷新", first.flags.lastRefreshAtMillis())
             assertTrue(first.flags.boolean("home"))
             first.flags.override("home", null)
             assertFalse(first.flags.boolean("home"))

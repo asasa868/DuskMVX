@@ -14,9 +14,13 @@ import com.lzq.dusk.core.state.FeatureFlagStore
 import com.lzq.dusk.core.state.FeatureFlags
 import com.lzq.dusk.testing.fakes.FakeDuskClock
 import java.io.IOException
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -198,6 +202,59 @@ class FeatureFlagsTest {
     fun blankOverrideKeyIsRejected() {
         val flags = FeatureFlags(clock = FakeDuskClock(0L))
         assertThrows(IllegalArgumentException::class.java) { flags.override("  ", "v") }
+    }
+
+    @Test
+    fun failedRefreshKeepsPreviousLastRefreshAtMillis() = runTest {
+        val clock = FakeDuskClock(10L)
+        var failing = false
+        val flags = FeatureFlags(
+            source = FeatureFlagSource {
+                if (failing) throw IOException("断网") else mapOf("k" to "v")
+            },
+            clock = clock,
+        )
+
+        assertTrue(flags.refresh().isSuccess)
+        assertEquals(10L, flags.lastRefreshAtMillis())
+
+        clock.advanceBy(50L)
+        failing = true
+        assertTrue(flags.refresh().isFailure)
+        assertEquals("失败的刷新不得推进最近成功刷新时间", 10L, flags.lastRefreshAtMillis())
+    }
+
+    @Test
+    fun concurrentOverrideAndRefreshKeepLatestValues() {
+        val flags = FeatureFlags(
+            defaults = mapOf("base" to "default"),
+            source = FeatureFlagSource { mapOf("remote" to "value") },
+        )
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            repeat(300) { round ->
+                val barrier = CyclicBarrier(2)
+                val overrideTask = executor.submit(Runnable {
+                    barrier.await(5, TimeUnit.SECONDS)
+                    flags.override("hot", "v$round")
+                })
+                val refreshTask = executor.submit(Runnable {
+                    barrier.await(5, TimeUnit.SECONDS)
+                    runBlocking { flags.refresh() }
+                })
+                overrideTask.get(10, TimeUnit.SECONDS)
+                refreshTask.get(10, TimeUnit.SECONDS)
+
+                assertEquals(
+                    "并发覆盖与刷新后不得丢失任一侧更新",
+                    mapOf("base" to "default", "remote" to "value", "hot" to "v$round"),
+                    flags.values.value,
+                )
+            }
+        } finally {
+            executor.shutdownNow()
+            assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS))
+        }
     }
 
     @Test

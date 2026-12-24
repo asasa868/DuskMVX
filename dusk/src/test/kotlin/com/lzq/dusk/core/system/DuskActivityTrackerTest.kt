@@ -10,8 +10,10 @@
 package com.lzq.dusk.core.system
 
 import android.app.Activity
+import android.app.Application
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.system.DuskActivityContract
 import com.lzq.dusk.core.system.DuskActivityTracker
 import org.junit.After
@@ -122,6 +124,26 @@ class DuskActivityTrackerTest {
         val started = org.robolectric.Shadows.shadowOf(application).peekNextStartedActivity()
         assertTrue(started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
         assertTrue(started.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0)
+    }
+
+    @Test
+    fun containerResetDetachesTrackerFromApplication() {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        val container = DuskContainer()
+        container.application = application
+        container.activityTracker.attach(application)
+        DuskContainer.replaceForTesting(container)
+
+        newActivity()
+        assertEquals(1, container.activityTracker.activeCount)
+
+        DuskContainer.reset()
+
+        assertFalse(container.activityTracker.isAppForeground.value)
+        assertEquals(0, container.activityTracker.activeCount)
+        newActivity()
+        assertEquals("重置后不得继续接收旧应用的生命周期回调", 0, container.activityTracker.activeCount)
+        assertNull(container.activityTracker.topActivity)
     }
 
     private fun newActivity(): Activity {

@@ -104,9 +104,10 @@ class DuskInitializationRuntime private constructor(
         return snapshot()
     }
 
-    /** 返回当前脱敏快照。 */
-    internal fun snapshot(): DuskInitializationSnapshot =
+    /** 返回当前脱敏快照；与初始化和延迟激活共用同一把锁，避免并发修改导致快照不一致。 */
+    internal fun snapshot(): DuskInitializationSnapshot = lock.withLock {
         DuskInitializationSnapshot(startupDone, deferredDone, snapshots.toMap())
+    }
 
     private fun runStage(entries: List<DuskPluginEntry>) {
         val rollbacks = mutableListOf<() -> Unit>()

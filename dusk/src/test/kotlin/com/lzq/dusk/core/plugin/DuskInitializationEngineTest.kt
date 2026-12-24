@@ -28,9 +28,11 @@ import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
 import com.lzq.dusk.navigation.config.DuskNavigationRuntime
 import com.lzq.dusk.support.RecordingPlugin
 import com.lzq.dusk.support.TestConfig
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -122,6 +124,31 @@ class DuskInitializationEngineTest {
 
         assertEquals(PluginSource.HOST_OVERRIDE, snapshot.plugins.getValue(BuiltInPluginIds.CORE).source)
         assertEquals(listOf("install:${BuiltInPluginIds.CORE}"), log)
+    }
+
+    @Test
+    fun manualModeReplaceStillInstallsReplacement() {
+        val log = mutableListOf<String>()
+        val replacement = RecordingPlugin(BuiltInPluginIds.CORE, log = log)
+
+        val snapshot = DuskMVX.initialize(application) {
+            autoInstallDefaults = false
+            replace(CorePlugin, replacement)
+        }
+
+        assertEquals(PluginSource.HOST_OVERRIDE, snapshot.plugins.getValue(BuiltInPluginIds.CORE).source)
+        assertEquals(PluginInstallState.INSTALLED, snapshot.plugins.getValue(BuiltInPluginIds.CORE).state)
+        assertEquals(listOf("install:${BuiltInPluginIds.CORE}"), log)
+    }
+
+    @Test
+    fun manualModeDisableDoesNotRecordPhantomDisabledPlugin() {
+        val snapshot = DuskMVX.initialize(application) {
+            autoInstallDefaults = false
+            disable(CrashPlugin)
+        }
+
+        assertTrue("手动模式未安装默认插件，不得出现禁用快照", snapshot.plugins.isEmpty())
     }
 
     @Test
@@ -464,6 +491,47 @@ class DuskInitializationEngineTest {
             executor.shutdownNow()
             assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS))
         }
+    }
+
+    @Test
+    fun concurrentSnapshotAndDeferredActivationStayConsistent() {
+        val plugins = (0 until 6).map { index ->
+            object : DuskPlugin<TestConfig> {
+                override val id: String = "late-$index"
+                override val stage: InitStage = InitStage.DEFERRED
+                override fun createConfig(): TestConfig = TestConfig()
+                override fun install(context: DuskPluginContext, config: TestConfig) {
+                    Thread.sleep(5)
+                }
+            }
+        }
+        DuskMVX.initialize(application) {
+            autoInstallDefaults = false
+            plugins.forEach { install(it) }
+        }
+        val failures = CopyOnWriteArrayList<Throwable>()
+        val running = AtomicBoolean(true)
+        val reader = Thread {
+            while (running.get()) {
+                try {
+                    if (!DuskMVX.snapshot().isInitialized) {
+                        failures += IllegalStateException("快照未初始化")
+                    }
+                } catch (error: Throwable) {
+                    failures += error
+                }
+            }
+        }
+        reader.start()
+        try {
+            val activated = DuskMVX.activateDeferred()
+            assertTrue(activated.isDeferredActivated)
+            assertEquals(6, activated.plugins.values.count { it.state == PluginInstallState.INSTALLED })
+        } finally {
+            running.set(false)
+            reader.join(10_000)
+        }
+        assertTrue("并发读取快照不得抛异常或看到不一致状态：${failures.firstOrNull()}", failures.isEmpty())
     }
 
     @Test

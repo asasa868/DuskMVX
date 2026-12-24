@@ -19,6 +19,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,19 +29,46 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lzq.dusk.debug.DuskDebug
 import com.lzq.dusk.debug.data.DuskDataStoreEntry
 import com.lzq.dusk.debug.plugin.DebugRuntime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** 「本地数据」分区：DataStore 键值与 Room 表/行，支持刷新与敏感值开关。 */
 @Composable
 internal fun DuskDebugLocalDataSection() {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val enabled by DebugRuntime.enabledState.collectAsStateWithLifecycle()
     var revealSensitive by remember { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
     var localData by remember { mutableStateOf(DebugLocalData()) }
 
+    // 后台、销毁与停用调试时恢复遮罩，避免敏感值跨页面保留。
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_DESTROY) {
+                revealSensitive = false
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(enabled) {
+        if (!enabled) revealSensitive = false
+    }
     LaunchedEffect(revision) {
-        if (DuskDebug.enabled) localData = loadLocalData()
+        if (DuskDebug.enabled) {
+            localData = loadLocalData()
+        } else {
+            revealSensitive = false
+        }
     }
 
     HorizontalDivider()
@@ -59,8 +87,16 @@ internal fun DuskDebugLocalDataSection() {
             modifier = Modifier.testTag("debug-reveal-sensitive"),
         )
     }
-    if (localData.dataStores.isEmpty() && localData.roomTables.isEmpty()) {
+    val hasAnyData = localData.dataStores.isNotEmpty() || localData.roomTables.isNotEmpty() ||
+        localData.dataStoreErrors.isNotEmpty() || localData.roomErrors.isNotEmpty() || localData.tableErrors.isNotEmpty()
+    if (!hasAnyData) {
         Text("未发现已创建的 DataStore 或已登记的 Room 数据库", style = MaterialTheme.typography.bodySmall)
+    }
+    localData.dataStoreErrors.forEach { name ->
+        Text("DataStore：$name（读取失败）", style = MaterialTheme.typography.bodySmall)
+    }
+    localData.roomErrors.forEach { name ->
+        Text("Room：$name（读取失败）", style = MaterialTheme.typography.bodySmall)
     }
     localData.dataStores.forEach { (name, entries) ->
         Text("DataStore：$name（${entries.size} 条）", style = MaterialTheme.typography.bodyMedium)
@@ -76,7 +112,9 @@ internal fun DuskDebugLocalDataSection() {
         tables.forEach { table ->
             Text("表 $table", style = MaterialTheme.typography.bodySmall)
             val rows = localData.roomRows["$name.$table"].orEmpty()
-            if (rows.isEmpty()) {
+            if ("$name.$table" in localData.tableErrors) {
+                Text("（读取失败）", style = MaterialTheme.typography.bodySmall)
+            } else if (rows.isEmpty()) {
                 Text("（无数据）", style = MaterialTheme.typography.bodySmall)
             } else {
                 Text(
@@ -95,6 +133,9 @@ internal fun DuskDebugLocalDataSection() {
             }
         }
     }
+    if (localData.truncated) {
+        Text("数据量超过面板上限，仅展示前一部分", style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 /** 敏感值遮罩后的展示文本。 */
@@ -107,17 +148,82 @@ internal fun debugCellText(key: String, value: String?, revealSensitive: Boolean
 /** 面板一次刷新加载的本地数据快照。 */
 internal data class DebugLocalData(
     val dataStores: Map<String, List<DuskDataStoreEntry>> = emptyMap(),
+    val dataStoreErrors: Set<String> = emptySet(),
     val roomTables: Map<String, List<String>> = emptyMap(),
+    val roomErrors: Set<String> = emptySet(),
     val roomRows: Map<String, List<Map<String, String?>>> = emptyMap(),
+    val tableErrors: Set<String> = emptySet(),
+    val truncated: Boolean = false,
 )
 
-private suspend fun loadLocalData(): DebugLocalData {
-    val stores = DuskDebug.dataStoreNames().associateWith { name -> DuskDebug.dataStoreEntries(name) }
-    val tables = DuskDebug.roomDatabaseNames().associateWith { name -> DuskDebug.roomTables(name) }
-    val rows = buildMap {
-        tables.forEach { (database, names) ->
-            names.forEach { table -> put("$database.$table", DuskDebug.roomRows(database, table, 100)) }
+private const val PANEL_READ_TIMEOUT_MILLIS = 2_000L
+private const val MAX_PANEL_STORES = 16
+private const val MAX_PANEL_DATABASES = 16
+private const val MAX_PANEL_TABLES_PER_DATABASE = 32
+private const val PANEL_ROWS_PER_TABLE = 100
+
+/**
+ * 在 IO 线程按分区隔离加载本地数据。
+ *
+ * 单个 DataStore / 数据库 / 表读取失败只记录错误标记，不让异常逃逸到 Compose 协程；
+ * 读取数量与超时受面板上限约束，避免超大宿主数据拖垮调试界面。
+ */
+private suspend fun loadLocalData(): DebugLocalData = withContext(Dispatchers.IO) {
+    val allStoreNames = DuskDebug.dataStoreNames()
+    val storeNames = allStoreNames.take(MAX_PANEL_STORES)
+    val stores = LinkedHashMap<String, List<DuskDataStoreEntry>>()
+    val storeErrors = LinkedHashSet<String>()
+    for (name in storeNames) {
+        try {
+            val entries = withTimeoutOrNull(PANEL_READ_TIMEOUT_MILLIS) { DuskDebug.dataStoreEntries(name) }
+            if (entries == null) storeErrors += name else stores[name] = entries
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            storeErrors += name
         }
     }
-    return DebugLocalData(dataStores = stores, roomTables = tables, roomRows = rows)
+
+    val allDatabaseNames = DuskDebug.roomDatabaseNames()
+    val databaseNames = allDatabaseNames.take(MAX_PANEL_DATABASES)
+    val tables = LinkedHashMap<String, List<String>>()
+    val roomErrors = LinkedHashSet<String>()
+    var truncated = storeNames.size < allStoreNames.size || databaseNames.size < allDatabaseNames.size
+    for (database in databaseNames) {
+        try {
+            val names = DuskDebug.roomTables(database)
+            val selected = names.take(MAX_PANEL_TABLES_PER_DATABASE)
+            if (selected.size < names.size) truncated = true
+            tables[database] = selected
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            roomErrors += database
+        }
+    }
+
+    val rows = LinkedHashMap<String, List<Map<String, String?>>>()
+    val tableErrors = LinkedHashSet<String>()
+    tables.forEach { (database, names) ->
+        names.forEach { table ->
+            val key = "$database.$table"
+            try {
+                rows[key] = DuskDebug.roomRows(database, table, PANEL_ROWS_PER_TABLE)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                tableErrors += key
+            }
+        }
+    }
+
+    DebugLocalData(
+        dataStores = stores,
+        dataStoreErrors = storeErrors,
+        roomTables = tables,
+        roomErrors = roomErrors,
+        roomRows = rows,
+        tableErrors = tableErrors,
+        truncated = truncated,
+    )
 }
