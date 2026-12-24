@@ -50,8 +50,11 @@ internal class FakeDuskPlayerEngine : DuskPlayerEngine {
 
     override var bufferedMs: Long = 0L
 
+    /** 视图层测试可注入的原生播放器替身。 */
+    var nativePlayer: Player? = null
+
     override val player: Player?
-        get() = null
+        get() = nativePlayer
 
     override fun setItem(item: DuskMediaItem) {
         lastItem = item

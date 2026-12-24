@@ -30,6 +30,9 @@ internal interface DuskCameraEngine {
     /** 绑定取景控件，用于预览画面与对焦坐标换算。 */
     fun attachPreview(previewView: PreviewView)
 
+    /** 解绑取景控件；传入控件与当前绑定不一致时忽略。 */
+    fun detachPreview(previewView: PreviewView?)
+
     /** 绑定指定镜头到生命周期；重复调用会重新绑定。 */
     suspend fun start(lifecycleOwner: LifecycleOwner, lens: DuskLens)
 

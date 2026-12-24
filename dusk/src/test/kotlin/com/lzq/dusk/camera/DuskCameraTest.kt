@@ -7,6 +7,7 @@
  *
  * 用假内核覆盖启动/停止、镜头切换、闪光、缩放夹取、拍照与录像、
  * 权限拒绝映射、帧分析器启停以及释放后行为；不依赖设备或真实相机。
+ * 分析器异常的两个用例把帧分析交给真实 CameraX 内核处理，其余指令仍走替身。
  */
 package com.lzq.dusk.camera
 
@@ -14,13 +15,24 @@ import android.Manifest
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.camera.analyzer.DuskFrameAnalyzer
+import com.lzq.dusk.camera.capture.CameraXDuskCameraEngine
+import com.lzq.dusk.camera.capture.DuskCameraEngine
 import com.lzq.dusk.camera.capture.DuskCameraError
 import com.lzq.dusk.camera.capture.DuskCameraException
 import com.lzq.dusk.camera.capture.DuskCameraPermissionChecker
 import com.lzq.dusk.camera.capture.DuskCameraState
+import com.lzq.dusk.camera.capture.FakeImageProxy
+import com.lzq.dusk.camera.capture.boundImageAnalysis
+import com.lzq.dusk.camera.capture.installedAnalyzer
+import com.lzq.dusk.camera.config.DuskCameraOptions
 import com.lzq.dusk.camera.config.DuskFlashMode
 import com.lzq.dusk.camera.config.DuskLens
+import com.lzq.dusk.camera.config.DuskVideoQuality
+import com.lzq.dusk.core.system.PermissionRequester
+import com.lzq.dusk.core.system.PermissionStatus
+import java.util.concurrent.Executor
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -226,6 +238,35 @@ class DuskCameraTest {
     }
 
     @Test
+    fun analyzerFailureKeepsReadyStateAndPhotoUsable() = runTest {
+        val (camera, fake, realEngine) = newCameraWithRealAnalyzerEngine()
+        camera.start(owner)
+
+        // 宿主分析器在某一帧上抛出异常。
+        camera.setFrameAnalyzer(DuskFrameAnalyzer { throw IllegalStateException("分析失败") })
+        requireNotNull(realEngine.boundImageAnalysis?.installedAnalyzer).analyze(FakeImageProxy())
+
+        assertEquals(DuskCameraState.Ready(DuskLens.BACK, 1f, DuskFlashMode.OFF), camera.state.value)
+
+        assertSame(fake.photo, camera.takePhoto())
+    }
+
+    @Test
+    fun analyzerFailureDuringRecordingKeepsRecordingAndStopWorks() = runTest {
+        val (camera, fake, realEngine) = newCameraWithRealAnalyzerEngine()
+        camera.start(owner)
+        camera.startRecording()
+        camera.setFrameAnalyzer(DuskFrameAnalyzer { throw IllegalStateException("分析失败") })
+
+        requireNotNull(realEngine.boundImageAnalysis?.installedAnalyzer).analyze(FakeImageProxy())
+
+        assertEquals(DuskCameraState.Recording(0L), camera.state.value)
+
+        assertSame(fake.video, camera.stopRecording())
+        assertTrue(camera.state.value is DuskCameraState.Ready)
+    }
+
+    @Test
     fun releasedCameraRejectsEveryCall() = runTest {
         val (camera, engine) = newCamera()
         camera.start(owner)
@@ -260,6 +301,141 @@ class DuskCameraTest {
         camera.release()
     }
 
+    @Test
+    fun startWithPermissionKeepsPreviouslySelectedLensByDefault() = runTest {
+        val (camera, engine) = newCamera()
+        camera.setLens(DuskLens.FRONT)
+
+        camera.startWithPermission(GrantingRequester, owner)
+
+        assertEquals("默认镜头应与 start() 一致沿用 setLens 选择", listOf(DuskLens.FRONT), engine.startedLenses)
+        assertEquals(DuskLens.FRONT, (camera.state.value as DuskCameraState.Ready).lens)
+    }
+
+    @Test
+    fun startWithPermissionDefaultsToBackWhenNoLensSelected() = runTest {
+        val (camera, engine) = newCamera()
+
+        camera.startWithPermission(GrantingRequester, owner)
+
+        assertEquals(listOf(DuskLens.BACK), engine.startedLenses)
+    }
+
+    @Test
+    fun setZoomBeforeStartIsAppliedAfterDeviceRangeIsKnown() = runTest {
+        val (camera, engine) = newCamera()
+
+        camera.setZoom(2f)
+
+        assertNull("未启动时不应把期望倍率下发给内核", engine.lastZoom)
+
+        camera.start(owner)
+
+        assertEquals(2f, engine.lastZoom ?: 0f, 0.0001f)
+        assertEquals(2f, camera.state.value.readyZoom(), 0.0001f)
+    }
+
+    @Test
+    fun initialZoomCallbackDuringStartDoesNotOverrideDesiredZoom() = runTest {
+        val (camera, engine) = newCamera()
+        engine.zoomCallbackOnStart = 1f
+        camera.setZoom(2f)
+
+        camera.start(owner)
+
+        assertEquals("绑定期间的初始倍率回调不得覆盖用户期望", 2f, camera.state.value.readyZoom(), 0.0001f)
+        assertEquals(2f, engine.lastZoom ?: 0f, 0.0001f)
+    }
+
+    @Test
+    fun setZoomBeforeStartIsClampedToDeviceRangeAtStart() = runTest {
+        val (camera, engine) = newCamera()
+        camera.setZoom(20f)
+
+        camera.start(owner)
+
+        assertEquals(8f, engine.lastZoom ?: 0f, 0.0001f)
+        assertEquals(8f, camera.state.value.readyZoom(), 0.0001f)
+    }
+
+    @Test
+    fun nonFiniteZoomBeforeStartFallsBackToOne() = runTest {
+        val (camera, engine) = newCamera()
+        camera.setZoom(Float.NaN)
+
+        camera.start(owner)
+
+        assertEquals(1f, engine.lastZoom ?: 0f, 0.0001f)
+        assertEquals(1f, camera.state.value.readyZoom(), 0.0001f)
+    }
+
+    @Test
+    fun setZoomAfterStopKeepsDesiredRatioForNextStart() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+        camera.setZoom(2f)
+        camera.stop()
+
+        camera.setZoom(3f)
+        assertEquals("停止状态下不得被默认 1..1 范围夹回 1.0", 2f, engine.lastZoom ?: 0f, 0.0001f)
+
+        camera.start(owner)
+
+        assertEquals(3f, engine.lastZoom ?: 0f, 0.0001f)
+        assertEquals(3f, camera.state.value.readyZoom(), 0.0001f)
+    }
+
+    @Test
+    fun setLensDuringRecordingIsAppliedAfterRecordingStops() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+        camera.startRecording()
+
+        camera.setLens(DuskLens.FRONT)
+
+        assertTrue("录像中不得立即重绑镜头", engine.lensChanges.isEmpty())
+        assertEquals(DuskCameraState.Recording(0L), camera.state.value)
+
+        camera.stopRecording()
+
+        assertEquals("录像结束后补切镜头", listOf(DuskLens.FRONT), engine.lensChanges)
+        assertEquals(DuskLens.FRONT, (camera.state.value as DuskCameraState.Ready).lens)
+    }
+
+    @Test
+    fun frameAnalyzerDuringRecordingIsForwardedWithoutLeavingRecording() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+        camera.startRecording()
+        val analyzer = DuskFrameAnalyzer { }
+
+        camera.setFrameAnalyzer(analyzer)
+
+        assertSame(analyzer, engine.analyzer)
+        assertEquals(DuskCameraState.Recording(0L), camera.state.value)
+
+        camera.setFrameAnalyzer(null)
+
+        assertNull(engine.analyzer)
+        assertEquals(DuskCameraState.Recording(0L), camera.state.value)
+    }
+
+    @Test
+    fun failedRecordingDoesNotApplyDeferredLens() = runTest {
+        val (camera, engine) = newCamera()
+        camera.start(owner)
+        camera.startRecording()
+        camera.setLens(DuskLens.FRONT)
+        engine.videoError = IllegalStateException("录像失败")
+
+        val error = runCatching { camera.stopRecording() }.exceptionOrNull()
+
+        assertTrue(error is DuskCameraException)
+        assertEquals(DuskCameraError.RECORDING_FAILED, (error as DuskCameraException).error)
+        assertTrue(camera.state.value is DuskCameraState.Error)
+        assertTrue("录像失败后不得在错误态里重绑镜头", engine.lensChanges.isEmpty())
+    }
+
     private fun newCamera(
         permissions: Set<String> = setOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO),
         engine: FakeDuskCameraEngine = FakeDuskCameraEngine(),
@@ -268,7 +444,43 @@ class DuskCameraTest {
         return DuskCamera(engine, checker) to engine
     }
 
+    /**
+     * 启停、拍照、录像仍走替身，帧分析与事件监听交给真实 CameraX 内核：
+     * 用来验证分析器异常经真实内核处理后不会改动状态机。
+     */
+    private fun newCameraWithRealAnalyzerEngine(): Triple<DuskCamera, FakeDuskCameraEngine, CameraXDuskCameraEngine> {
+        val realEngine = CameraXDuskCameraEngine(
+            context = ApplicationProvider.getApplicationContext(),
+            options = DuskCameraOptions(
+                photoQuality = 95,
+                videoQuality = DuskVideoQuality.HD,
+                analyzerExecutor = Executor { it.run() },
+            ),
+        )
+        val fake = FakeDuskCameraEngine()
+        val engine = object : DuskCameraEngine by fake {
+            override fun setFrameAnalyzer(analyzer: DuskFrameAnalyzer?) = realEngine.setFrameAnalyzer(analyzer)
+
+            override fun setListener(listener: DuskCameraEngine.Listener?) {
+                fake.setListener(listener)
+                realEngine.setListener(listener)
+            }
+
+            override fun release() {
+                fake.release()
+                realEngine.release()
+            }
+        }
+        return Triple(DuskCamera(engine, DuskCameraPermissionChecker { true }), fake, realEngine)
+    }
+
     private fun DuskCameraState.readyZoom(): Float = (this as DuskCameraState.Ready).zoomRatio
+
+    private object GrantingRequester : PermissionRequester {
+        override fun request(permissions: List<String>, onResult: (Map<String, PermissionStatus>) -> Unit) {
+            onResult(permissions.associateWith { PermissionStatus.GRANTED })
+        }
+    }
 
     private class TestLifecycleOwner : LifecycleOwner {
         val registry: LifecycleRegistry = LifecycleRegistry(this)

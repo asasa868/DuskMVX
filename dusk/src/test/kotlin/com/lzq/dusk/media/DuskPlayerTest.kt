@@ -210,6 +210,102 @@ class DuskPlayerTest {
         assertEquals("没有播放过就不应凭空恢复", 0, engine.playCalls)
     }
 
+    @Test
+    fun bufferingStateAlsoPausesInBackgroundAndResumesInForeground() {
+        val engine = fakeEngine()
+        val owner = TestLifecycleOwner()
+        val player = DuskPlayer(engine, null, null, owner.lifecycle)
+        owner.registry.currentState = Lifecycle.State.STARTED
+
+        player.prepare(item)
+        player.play()
+        engine.emitState(DuskEngineState.BUFFERING)
+        assertFalse("缓冲期间尚未出声", player.snapshot.value.isPlaying)
+
+        owner.registry.currentState = Lifecycle.State.CREATED
+        assertEquals("缓冲态退后台也必须暂停，避免缓冲完成后后台出声", 1, engine.pauseCalls)
+
+        owner.registry.currentState = Lifecycle.State.STARTED
+        assertEquals("回到前台必须恢复缓冲中的播放", 2, engine.playCalls)
+    }
+
+    @Test
+    fun explicitPauseInBackgroundPreventsAutoResume() {
+        val engine = fakeEngine()
+        val owner = TestLifecycleOwner()
+        val player = DuskPlayer(engine, null, null, owner.lifecycle)
+        owner.registry.currentState = Lifecycle.State.STARTED
+
+        player.prepare(item)
+        player.play()
+        engine.emitPlaying(true)
+        owner.registry.currentState = Lifecycle.State.CREATED
+        assertEquals("退后台自动暂停", 1, engine.pauseCalls)
+
+        player.pause()
+        owner.registry.currentState = Lifecycle.State.STARTED
+
+        assertEquals("后台期间显式暂停不得被自动恢复", 1, engine.playCalls)
+    }
+
+    @Test
+    fun explicitStopInBackgroundPreventsAutoResume() {
+        val engine = fakeEngine()
+        val owner = TestLifecycleOwner()
+        val player = DuskPlayer(engine, null, null, owner.lifecycle)
+        owner.registry.currentState = Lifecycle.State.STARTED
+
+        player.prepare(item)
+        player.play()
+        engine.emitPlaying(true)
+        owner.registry.currentState = Lifecycle.State.CREATED
+        assertEquals("退后台自动暂停", 1, engine.pauseCalls)
+
+        player.stop()
+        owner.registry.currentState = Lifecycle.State.STARTED
+
+        assertEquals("后台期间显式停止后回到前台不得重新播放", 1, engine.playCalls)
+        assertEquals(1, engine.stopCalls)
+    }
+
+    @Test
+    fun explicitPlayInBackgroundIsNotRepeatedOnForeground() {
+        val engine = fakeEngine()
+        val owner = TestLifecycleOwner()
+        val player = DuskPlayer(engine, null, null, owner.lifecycle)
+        owner.registry.currentState = Lifecycle.State.STARTED
+
+        player.prepare(item)
+        player.play()
+        engine.emitPlaying(true)
+        owner.registry.currentState = Lifecycle.State.CREATED
+
+        player.play()
+        owner.registry.currentState = Lifecycle.State.STARTED
+
+        assertEquals("后台显式播放已清除自动暂停标记，回前台不应重复播放", 2, engine.playCalls)
+    }
+
+    @Test
+    fun endedPlaybackIsNeitherPausedNorResumedOnBackgroundCycle() {
+        val engine = fakeEngine()
+        val owner = TestLifecycleOwner()
+        val player = DuskPlayer(engine, null, null, owner.lifecycle)
+        owner.registry.currentState = Lifecycle.State.STARTED
+
+        player.prepare(item)
+        player.play()
+        engine.emitPlaying(true)
+        engine.emitPlaying(false)
+        engine.emitState(DuskEngineState.ENDED)
+
+        owner.registry.currentState = Lifecycle.State.CREATED
+        owner.registry.currentState = Lifecycle.State.STARTED
+
+        assertEquals("播放自然结束后退后台不应再暂停", 0, engine.pauseCalls)
+        assertEquals("播放自然结束后回前台不应从头重播", 1, engine.playCalls)
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun progressTickerPublishesEnginePositionWhilePlaying() {

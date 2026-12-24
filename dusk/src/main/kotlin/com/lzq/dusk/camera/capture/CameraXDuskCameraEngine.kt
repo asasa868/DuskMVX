@@ -17,12 +17,16 @@ import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.view.Display
 import android.view.Surface
+import android.view.View
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
@@ -30,6 +34,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.MeteringPoint
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.camera.core.ZoomState
@@ -57,9 +62,13 @@ import com.lzq.dusk.camera.config.DuskCameraOptions
 import com.lzq.dusk.camera.config.DuskFlashMode
 import com.lzq.dusk.camera.config.DuskLens
 import com.lzq.dusk.camera.config.DuskVideoQuality
+import com.lzq.dusk.core.plugin.builtin.DuskLog
 import java.io.File
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CompletableDeferred
@@ -82,17 +91,36 @@ internal class CameraXDuskCameraEngine(
     private var provider: ProcessCameraProvider? = null
     private var lifecycleOwner: LifecycleOwner? = null
     private var previewView: PreviewView? = null
+    // 当前 Preview 用例上已设置的取景控件。已绑定的 Preview 重复设置 SurfaceProvider 会让 CameraX
+    // 解绑并重建整个会话（录像中还会打断录像），所以只在取景控件或 Preview 用例变化后才重新设置。
+    private var surfacedPreviewView: PreviewView? = null
     private var preview: Preview? = null
     private var imageCapture: ImageCapture? = null
     private var videoCapture: VideoCapture<Recorder>? = null
     private var imageAnalysis: ImageAnalysis? = null
     private var analyzer: DuskFrameAnalyzer? = null
+    // 已记录过失败日志的分析器，按实例身份去重：宿主反复注册同一个实现时不会重复刷日志。
+    private val failedAnalyzers: MutableSet<DuskFrameAnalyzer> =
+        Collections.newSetFromMap(IdentityHashMap())
     private var camera: Camera? = null
     private var lens: DuskLens = DuskLens.BACK
+    private var boundLens: DuskLens? = null
     private var flash: DuskFlashMode = DuskFlashMode.OFF
     private var zoom: Float = DEFAULT_ZOOM_RATIO
     private var activeRecording: Recording? = null
+    @Volatile
+    private var recordingActive: Boolean = false
     private var pendingVideo: CompletableDeferred<DuskCapturedVideo>? = null
+    // 当前这段录像的等待句柄，用作终结事件的归属标记：只被下一段录像、stop 或 release 改写，
+    // 不随 stopRecording 返回或取消而清空，迟到的旧终结事件因此不会误改新录像的状态。
+    private var trackedRecording: CompletableDeferred<DuskCapturedVideo>? = null
+    private var pendingLensRebind: Boolean = false
+    private var pendingAnalyzerRebind: Boolean = false
+    private var targetRotation: Int = Surface.ROTATION_0
+    private var attachListener: View.OnAttachStateChangeListener? = null
+    private var layoutListener: View.OnLayoutChangeListener? = null
+    private var displayListener: DisplayManager.DisplayListener? = null
+    private val displayManager: DisplayManager? = context.getSystemService(DisplayManager::class.java)
     // 只解绑本引擎绑定的用例：unbindAll 会连进程内另一个 DuskCamera 的绑定一起摘掉。
     private val bindings = DuskUseCaseBinding<UseCase> { useCases ->
         provider?.unbind(*useCases.toTypedArray())
@@ -112,8 +140,29 @@ internal class CameraXDuskCameraEngine(
         get() = camera?.cameraInfo?.zoomState?.value?.zoomRatio ?: DEFAULT_ZOOM_RATIO
 
     override fun attachPreview(previewView: PreviewView) {
-        this.previewView = previewView
-        preview?.setSurfaceProvider(previewView.surfaceProvider)
+        runOnMain {
+            if (this.previewView !== previewView) {
+                detachPreviewListeners()
+                this.previewView = previewView
+                attachPreviewListeners(previewView)
+            }
+            val previewUseCase = preview
+            if (previewUseCase != null && surfacedPreviewView !== previewView) {
+                previewUseCase.setSurfaceProvider(previewView.surfaceProvider)
+                surfacedPreviewView = previewView
+            }
+            syncTargetRotation()
+        }
+    }
+
+    override fun detachPreview(previewView: PreviewView?) {
+        runOnMain {
+            if (previewView != null && this.previewView !== previewView) return@runOnMain
+            detachPreviewListeners()
+            this.previewView = null
+            preview?.setSurfaceProvider(null)
+            surfacedPreviewView = null
+        }
     }
 
     override suspend fun start(lifecycleOwner: LifecycleOwner, lens: DuskLens) {
@@ -122,29 +171,44 @@ internal class CameraXDuskCameraEngine(
             provider = cameraProvider
             this@CameraXDuskCameraEngine.lifecycleOwner = lifecycleOwner
             this@CameraXDuskCameraEngine.lens = lens
+            pendingLensRebind = false
+            pendingAnalyzerRebind = false
             bindUseCases()
         }
     }
 
     override suspend fun stop() {
         withContext(Dispatchers.Main.immediate) {
+            recordingActive = false
+            pendingLensRebind = false
+            pendingAnalyzerRebind = false
             runCatching { activeRecording?.close() }
+            trackedRecording = null
             activeRecording = null
             pendingVideo?.cancel()
             pendingVideo = null
             camera?.cameraInfo?.zoomState?.removeObserver(zoomObserver)
             bindings.release()
             preview = null
+            surfacedPreviewView = null
             imageCapture = null
             videoCapture = null
             camera = null
+            boundLens = null
         }
     }
 
     override fun setLens(lens: DuskLens) {
-        if (this.lens == lens) return
+        if (this.lens == lens && boundLens == lens) return
         this.lens = lens
-        runOnMain { rebindSafely() }
+        if (recordingActive) {
+            // 录像期间重绑会解绑正在录制的 VideoCapture，延后到录像结束再应用。
+            pendingLensRebind = true
+            return
+        }
+        runOnMain {
+            if (boundLens != lens) rebindSafely()
+        }
     }
 
     override fun setFlash(mode: DuskFlashMode) {
@@ -163,10 +227,18 @@ internal class CameraXDuskCameraEngine(
         val view = previewView ?: return
         runOnMain {
             runCatching {
-                val point = view.meteringPointFactory.createPoint(x, y)
+                val point = focusPointFor(view, x, y) ?: return@runOnMain
                 camera?.cameraControl?.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
             }
         }
+    }
+
+    /**
+     * 把归一化对焦坐标换算为 [PreviewView] 像素坐标；控件尚未完成布局时返回空值。
+     */
+    internal fun focusPointFor(view: PreviewView, x: Float, y: Float): MeteringPoint? {
+        val point = DuskFocusCoordinates.toViewPoint(x, y, view.width, view.height) ?: return null
+        return view.meteringPointFactory.createPoint(point.x, point.y)
     }
 
     override suspend fun takePhoto(): DuskCapturedPhoto {
@@ -207,30 +279,103 @@ internal class CameraXDuskCameraEngine(
         val capture = videoCapture
             ?: throw DuskCameraException(DuskCameraError.RECORDING_FAILED, "相机尚未就绪，无法录像")
         val deferred = CompletableDeferred<DuskCapturedVideo>()
-        pendingVideo = deferred
         val output = videoOutput()
-        val pending = when (output) {
-            is VideoOutput.MediaStoreOutput -> capture.output.prepareRecording(context, output.options)
-            is VideoOutput.LegacyFileOutput -> capture.output.prepareRecording(context, output.options)
-        }
         val legacyFile = (output as? VideoOutput.LegacyFileOutput)?.file
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            pending.withAudioEnabled()
-        }
-        activeRecording = pending.start(mainExecutor) { event ->
-            when (event) {
-                is VideoRecordEvent.Status -> listener?.onRecordingProgress(event.recordingStats.recordedDurationNanos / NANOS_PER_MILLI)
-                is VideoRecordEvent.Finalize -> {
-                    activeRecording = null
-                    // 低版本回退文件转 content:// 可能因路径配置失败，此时退回系统给的输出地址。
-                    val legacyUri = legacyFile?.let {
-                        runCatching { FileProvider.getUriForFile(context, fileProviderAuthority, it) }.getOrNull()
-                    }
-                    val uri = if (event.hasError()) null else legacyUri ?: event.outputResults.outputUri
-                    handleVideoFinalize(deferred, uri, if (event.hasError()) event.error else null)
+        activeRecording = beginRecording(deferred) {
+            val pending = when (output) {
+                is VideoOutput.MediaStoreOutput -> capture.output.prepareRecording(context, output.options)
+                is VideoOutput.LegacyFileOutput -> capture.output.prepareRecording(context, output.options)
+            }
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                pending.withAudioEnabled()
+            }
+            pending.start(mainExecutor) { event ->
+                when (event) {
+                    is VideoRecordEvent.Status -> listener?.onRecordingProgress(event.recordingStats.recordedDurationNanos / NANOS_PER_MILLI)
+                    is VideoRecordEvent.Finalize -> handleFinalized(
+                        deferred = deferred,
+                        failed = event.hasError(),
+                        error = event.error,
+                        outputUri = event.outputResults.outputUri,
+                        legacyFile = legacyFile,
+                    )
                 }
             }
         }
+    }
+
+    /**
+     * 执行录像启动流程，并在 `prepareRecording`、音频启用或 `start` 抛异常时清理未完成的等待状态。
+     *
+     * 清理后 [stopRecording] 不会拿到陈旧的 deferred 永久挂起，调用方可以直接重试。
+     */
+    internal fun beginRecording(
+        deferred: CompletableDeferred<DuskCapturedVideo>,
+        start: () -> Recording,
+    ): Recording {
+        pendingVideo = deferred
+        recordingActive = true
+        trackedRecording = deferred
+        return try {
+            start()
+        } catch (error: Throwable) {
+            recordingActive = false
+            pendingLensRebind = false
+            pendingAnalyzerRebind = false
+            if (pendingVideo === deferred) pendingVideo = null
+            deferred.cancel()
+            throw error
+        }
+    }
+
+    /**
+     * 处理录像终结事件，并收尾录像期间被延后的镜头/分析用例重绑。
+     *
+     * 只处理当前登记在办的录像：相机停止后或下一段录像开始后才送达的旧事件直接忽略，
+     * 避免把新录像误标为已结束。完成等待会让 [stopRecording] 的调用方同步恢复，
+     * 期间若已经开始下一段录像，同样不再收尾，挂起的重绑留到新录像结束后再生效。
+     *
+     * @param deferred 录像开始时创建的等待句柄。
+     * @param failed CameraX 是否以错误终结本次录像。
+     * @param error CameraX 给出的错误码，未失败时无意义。
+     * @param outputUri CameraX 给出的输出地址。
+     * @param legacyFile 低版本回退文件，转成 content:// 地址后优先使用。
+     */
+    internal fun handleFinalized(
+        deferred: CompletableDeferred<DuskCapturedVideo>,
+        failed: Boolean,
+        error: Int,
+        outputUri: Uri,
+        legacyFile: File?,
+    ) {
+        if (trackedRecording !== deferred) return
+        activeRecording = null
+        // 低版本回退文件转 content:// 可能因路径配置失败，此时退回系统给的输出地址。
+        val legacyUri = legacyFile?.let {
+            runCatching { FileProvider.getUriForFile(context, fileProviderAuthority, it) }.getOrNull()
+        }
+        val uri = if (failed) null else legacyUri ?: outputUri
+        handleVideoFinalize(deferred, uri, if (failed) error else null)
+        if (trackedRecording === deferred) handleRecordingFinished(success = !failed && uri != null)
+    }
+
+    /**
+     * 录像终结后应用录像期间被延后的镜头/分析用例重绑。
+     *
+     * 只有录像正常结束才重绑；录像失败时保留当前绑定，避免错误态被二次重绑失败覆盖。
+     */
+    internal fun handleRecordingFinished(success: Boolean) {
+        recordingActive = false
+        if (!success) {
+            pendingLensRebind = false
+            pendingAnalyzerRebind = false
+            return
+        }
+        val needLensRebind = pendingLensRebind && boundLens != lens
+        val needAnalyzerRebind = pendingAnalyzerRebind
+        pendingLensRebind = false
+        pendingAnalyzerRebind = false
+        if ((needLensRebind || needAnalyzerRebind) && camera != null) rebindSafely()
     }
 
     /**
@@ -238,7 +383,8 @@ internal class CameraXDuskCameraEngine(
      *
      * 成功时把产物交付给等待方；失败时除了让 [stopRecording] 抛出异常，还必须
      * 通过 [DuskCameraEngine.Listener.onError] 通知状态机，否则界面会一直停在录像中。
-     * 同一次终结只处理一次：重复事件不会再完成或通知。
+     * 同一次终结只处理一次：重复事件不会再完成或通知。失败回报只作用于当前这段录像：
+     * 交付结果会让调用方同步恢复，期间若已经开始下一段录像或停止相机，就不再回报。
      */
     internal fun handleVideoFinalize(
         deferred: CompletableDeferred<DuskCapturedVideo>,
@@ -251,8 +397,12 @@ internal class CameraXDuskCameraEngine(
                 if (errorCode != null) "录像失败，错误码 $errorCode" else "录像结果缺少保存地址",
             )
             if (deferred.completeExceptionally(failure)) {
-                if (pendingVideo === deferred) pendingVideo = null
-                listener?.onError(DuskCameraError.RECORDING_FAILED, failure)
+                // 完成等待会让调用方同步恢复，期间可能已经开始下一段录像或停止相机：
+                // 只有这段录像仍是当前录像时才回报失败，避免覆盖之后新开录像的状态。
+                if (trackedRecording === deferred) {
+                    pendingVideo = null
+                    listener?.onError(DuskCameraError.RECORDING_FAILED, failure)
+                }
             }
             return
         }
@@ -272,6 +422,22 @@ internal class CameraXDuskCameraEngine(
 
     override fun setFrameAnalyzer(analyzer: DuskFrameAnalyzer?) {
         this.analyzer = analyzer
+        if (recordingActive) {
+            // 录像期间不解绑/重绑用例，只原地切换或清空已绑定的分析器。
+            val boundAnalysis = imageAnalysis
+            when {
+                analyzer == null -> {
+                    boundAnalysis?.clearAnalyzer()
+                    imageAnalysis = null
+                    pendingAnalyzerRebind = boundAnalysis != null
+                }
+                boundAnalysis != null -> {
+                    runOnMain { boundAnalysis.setAnalyzer(analysisExecutor, analyzerAdapter(analyzer)) }
+                }
+                else -> pendingAnalyzerRebind = true
+            }
+            return
+        }
         imageAnalysis?.clearAnalyzer()
         imageAnalysis = analyzer?.let { createImageAnalysis(it) }
         if (camera != null) runOnMain { rebindSafely() }
@@ -282,19 +448,29 @@ internal class CameraXDuskCameraEngine(
     }
 
     override fun release() {
+        recordingActive = false
+        pendingLensRebind = false
+        pendingAnalyzerRebind = false
         runCatching { activeRecording?.close() }
+        trackedRecording = null
         activeRecording = null
         pendingVideo?.cancel()
         pendingVideo = null
         imageAnalysis?.clearAnalyzer()
         imageAnalysis = null
         analyzer = null
+        failedAnalyzers.clear()
         camera?.cameraInfo?.zoomState?.removeObserver(zoomObserver)
         bindings.release()
+        detachPreviewListeners()
+        previewView = null
+        preview?.setSurfaceProvider(null)
+        surfacedPreviewView = null
         camera = null
         preview = null
         imageCapture = null
         videoCapture = null
+        boundLens = null
         if (ownsAnalysisExecutor) (analysisExecutor as? java.util.concurrent.ExecutorService)?.shutdown()
     }
 
@@ -306,29 +482,44 @@ internal class CameraXDuskCameraEngine(
         bindings.release()
         val previewUseCase = Preview.Builder().build()
         previewView?.let { previewUseCase.setSurfaceProvider(it.surfaceProvider) }
+        val rotation = resolveTargetRotation()
         val captureUseCase = ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
             .setJpegQuality(options.photoQuality)
             .build()
-        previewView?.display?.let { captureUseCase.targetRotation = it.rotation }
         val quality = options.videoQuality.toQuality()
         val recorder = Recorder.Builder()
             .setQualitySelector(QualitySelector.from(quality, FallbackStrategy.lowerQualityOrHigherThan(quality)))
             .build()
         val videoUseCase = VideoCapture.withOutput(recorder)
+        if (rotation != null) {
+            targetRotation = rotation
+            captureUseCase.targetRotation = rotation
+            videoUseCase.targetRotation = rotation
+        }
+        // 录像期间被延后的分析用例变更在这里补齐。
+        val analysisUseCase = imageAnalysis ?: analyzer?.let { analyze ->
+            createImageAnalysis(analyze).also { created -> imageAnalysis = created }
+        }
+        if (rotation != null) analysisUseCase?.targetRotation = rotation
         val useCases = buildList {
             add(previewUseCase)
             add(captureUseCase)
             add(videoUseCase)
-            imageAnalysis?.let { add(it) }
+            analysisUseCase?.let { add(it) }
         }
         val selector = if (lens == DuskLens.FRONT) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         val bound = cameraProvider.bindToLifecycle(owner, selector, *useCases.toTypedArray())
         bindings.record(useCases)
         preview = previewUseCase
+        // 每次重绑都会新建 Preview 用例并设置一次取景控件，这里同步登记。
+        surfacedPreviewView = previewView
         imageCapture = captureUseCase
         videoCapture = videoUseCase
         camera = bound
+        boundLens = lens
+        pendingLensRebind = false
+        pendingAnalyzerRebind = false
         captureUseCase.flashMode = flash.toCameraX()
         bound.cameraInfo.zoomState.observe(owner, zoomObserver)
         runCatching { bound.cameraControl.setZoomRatio(zoom.coerceIn(minZoomRatio, maxZoomRatio)) }
@@ -347,14 +538,109 @@ internal class CameraXDuskCameraEngine(
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
             .build()
             .apply {
-                setAnalyzer(analysisExecutor) { proxy ->
-                    try {
-                        analyzer.analyze(proxy.toDuskFrame())
-                    } finally {
-                        proxy.close()
-                    }
+                setAnalyzer(analysisExecutor, analyzerAdapter(analyzer))
+            }
+
+    /**
+     * 把宿主分析器包装为 CameraX 回调，保证帧缓冲只关闭一次、分析器异常不外抛。
+     *
+     * CameraX 1.7 会在分析器抛异常后自行再关闭一次图像，这里捕获异常并保证只关闭一次。
+     * 分析器一旦抛异常就不再向它投递：分析线程上先用原子标记挡住后续帧，再交由主线程善后。
+     */
+    internal fun analyzerAdapter(analyzer: DuskFrameAnalyzer): ImageAnalysis.Analyzer =
+        object : ImageAnalysis.Analyzer {
+            private val failed = AtomicBoolean(false)
+
+            override fun analyze(proxy: ImageProxy) {
+                try {
+                    if (!failed.get()) analyzer.analyze(proxy.toDuskFrame())
+                } catch (error: Exception) {
+                    failed.set(true)
+                    handleAnalyzerFailure(analyzer, error)
+                } finally {
+                    proxy.close()
                 }
             }
+        }
+
+    /**
+     * 分析器抛异常后的非致命处理：记录一次警告并停止向该分析器投递。
+     *
+     * 相机状态保持不变，预览、拍照、录像不受影响，也不通过 [DuskCameraEngine.Listener.onError] 回报；
+     * Error 只有停止再启动才能恢复，宿主的一帧分析偶发异常不值得付出这个代价。这里只清空已绑定的
+     * 分析器而不解绑用例：解绑会重建相机会话，录像中还会打断录像。
+     */
+    private fun handleAnalyzerFailure(analyzer: DuskFrameAnalyzer, error: Exception) {
+        runOnMain {
+            // 日志只带异常不带帧数据；同一分析器实例只记录一次。
+            if (failedAnalyzers.add(analyzer)) {
+                DuskLog.w(LOG_TAG, "帧分析器抛出异常，已停止向它投递帧：${analyzer.javaClass.name}", error)
+            }
+            // 分析器已被替换或清空时，旧用例已由 setFrameAnalyzer 处理，这里不再触碰。
+            if (this.analyzer !== analyzer) return@runOnMain
+            this.analyzer = null
+            imageAnalysis?.clearAnalyzer()
+            imageAnalysis = null
+        }
+    }
+
+    /** 注册取景控件相关监听：挂载、布局与显示旋转变化都会同步目标旋转。 */
+    private fun attachPreviewListeners(view: PreviewView) {
+        val attach = object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = syncTargetRotation()
+
+            override fun onViewDetachedFromWindow(v: View) = Unit
+        }
+        val layout = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncTargetRotation() }
+        view.addOnAttachStateChangeListener(attach)
+        view.addOnLayoutChangeListener(layout)
+        attachListener = attach
+        layoutListener = layout
+        if (displayListener == null) {
+            val manager = displayManager ?: return
+            val displayCallback = object : DisplayManager.DisplayListener {
+                override fun onDisplayAdded(displayId: Int) = Unit
+
+                override fun onDisplayRemoved(displayId: Int) = Unit
+
+                override fun onDisplayChanged(displayId: Int) {
+                    val current = previewView?.display?.displayId ?: Display.DEFAULT_DISPLAY
+                    if (displayId == current) syncTargetRotation()
+                }
+            }
+            manager.registerDisplayListener(displayCallback, Handler(Looper.getMainLooper()))
+            displayListener = displayCallback
+        }
+    }
+
+    /** 移除取景控件监听，避免预览离场或相机释放后继续持有旧 View。 */
+    private fun detachPreviewListeners() {
+        val view = previewView
+        attachListener?.let { view?.removeOnAttachStateChangeListener(it) }
+        layoutListener?.let { view?.removeOnLayoutChangeListener(it) }
+        attachListener = null
+        layoutListener = null
+        displayListener?.let { displayManager?.unregisterDisplayListener(it) }
+        displayListener = null
+    }
+
+    /** 读取当前显示方向：预览已挂载时以控件所在显示为准，否则回退到默认显示。 */
+    private fun resolveTargetRotation(): Int? =
+        previewView?.display?.rotation ?: displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation
+
+    /**
+     * 同步拍照、录像与帧分析用例的目标旋转。
+     *
+     * CameraX 支持绑定后动态更新 targetRotation，因此旋转变化只需重新配置用例，
+     * 不必整包重绑（重绑会打断进行中的录像）。
+     */
+    private fun syncTargetRotation() {
+        val rotation = resolveTargetRotation() ?: return
+        targetRotation = rotation
+        imageCapture?.let { if (it.targetRotation != rotation) it.targetRotation = rotation }
+        videoCapture?.let { if (it.targetRotation != rotation) it.targetRotation = rotation }
+        imageAnalysis?.let { if (it.targetRotation != rotation) it.targetRotation = rotation }
+    }
 
     /** 把相机帧整理成连续内存的 YUV 数据。 */
     private fun ImageProxy.toDuskFrame(): DuskFrame {
@@ -436,7 +722,7 @@ internal class CameraXDuskCameraEngine(
     /** 计算照片应有的 EXIF 方向。 */
     private fun expectedOrientationDegrees(): Int {
         val sensor = camera?.cameraInfo?.sensorRotationDegrees ?: 0
-        val target = imageCapture?.targetRotation ?: Surface.ROTATION_0
+        val target = imageCapture?.targetRotation ?: targetRotation
         return DuskExifOrientation.rotationDegrees(sensor, target, lens == DuskLens.FRONT)
     }
 
@@ -492,6 +778,9 @@ internal class CameraXDuskCameraEngine(
 
         /** 一毫秒对应的纳秒数。 */
         const val NANOS_PER_MILLI: Long = 1_000_000L
+
+        /** 日志标签。 */
+        const val LOG_TAG: String = "DuskCamera"
     }
 }
 

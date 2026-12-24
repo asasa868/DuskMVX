@@ -65,6 +65,8 @@ class DuskPlayer internal constructor(
     private var tickerJob: Job? = null
     private var observedLifecycle: Lifecycle? = backgroundLifecycle
     private var backgroundPaused = false
+    // 播放意图：包含缓冲中尚未出声的状态，与瞬时 isPlaying 区分。
+    private var wantsPlay = false
 
     @Volatile
     private var released = false
@@ -72,23 +74,23 @@ class DuskPlayer internal constructor(
     private val backgroundObserver = object : DefaultLifecycleObserver {
         override fun onStop(owner: LifecycleOwner) {
             if (released) return
-            if (snapshotFlow.value.isPlaying) {
+            if (wantsPlay || snapshotFlow.value.isPlaying) {
                 backgroundPaused = true
-                pauseIfActive()
+                pauseForBackground()
             }
         }
 
         override fun onStart(owner: LifecycleOwner) {
             if (released) return
-            if (backgroundPaused) {
-                backgroundPaused = false
-                play()
-            }
+            val resume = backgroundPaused
+            backgroundPaused = false
+            if (resume && wantsPlay && !startEngine()) wantsPlay = false
         }
     }
 
     private val engineListener = object : DuskPlayerEngine.Listener {
         override fun onStateChanged(state: DuskEngineState) {
+            if (state == DuskEngineState.ENDED) wantsPlay = false
             snapshotFlow.update { current ->
                 // 内核在报错后仍会回调 IDLE/BUFFERING，错误状态必须保持到下一次 prepare/stop。
                 if (current.state is DuskPlaybackState.Error) current else current.copy(state = state.toPlaybackState())
@@ -96,6 +98,7 @@ class DuskPlayer internal constructor(
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) wantsPlay = true
             snapshotFlow.update { it.copy(isPlaying = isPlaying) }
             if (isPlaying) startTicker() else stopTicker()
         }
@@ -113,6 +116,8 @@ class DuskPlayer internal constructor(
         }
 
         override fun onError(error: DuskMediaError, cause: Throwable?) {
+            wantsPlay = false
+            backgroundPaused = false
             stopTicker()
             snapshotFlow.update {
                 it.copy(state = DuskPlaybackState.Error(error, cause), isPlaying = false)
@@ -150,23 +155,28 @@ class DuskPlayer internal constructor(
      * 开始播放。
      *
      * 开启音频焦点时先申请焦点，未获焦点则保持当前状态，不强行播放。
+     * 显式播放会清除后台自动暂停标记，回前台不会再重复恢复。
      *
      * @throws IllegalStateException 播放器已释放时抛出。
      */
     fun play() {
         requireUsable()
-        val controller = audioFocusController
-        if (controller != null && !controller.requestFocus()) return
-        engine.play()
+        if (!startEngine()) return
+        backgroundPaused = false
+        wantsPlay = true
     }
 
     /**
      * 暂停播放并放弃音频焦点。
      *
+     * 显式暂停会清除后台自动暂停标记，回到前台后不会被自动恢复。
+     *
      * @throws IllegalStateException 播放器已释放时抛出。
      */
     fun pause() {
         requireUsable()
+        backgroundPaused = false
+        wantsPlay = false
         engine.pause()
         audioFocusController?.abandonFocus()
         stopTicker()
@@ -206,10 +216,14 @@ class DuskPlayer internal constructor(
     /**
      * 停止播放并回到初始状态。
      *
+     * 显式停止会清除后台自动暂停标记，回前台不会从头重新播放。
+     *
      * @throws IllegalStateException 播放器已释放时抛出。
      */
     fun stop() {
         requireUsable()
+        backgroundPaused = false
+        wantsPlay = false
         engine.stop()
         audioFocusController?.abandonFocus()
         stopTicker()
@@ -246,9 +260,24 @@ class DuskPlayer internal constructor(
     internal val nativePlayer: Player?
         get() = engine.player
 
-    /** 系统中断（音频焦点丢失、拔耳机、退到后台）触发的暂停，已释放时静默忽略。 */
+    /** 系统中断（音频焦点丢失、拔耳机）触发的暂停，已释放时静默忽略；显式暂停不会被后台恢复覆盖。 */
     internal fun pauseIfActive() {
         if (!released) pause()
+    }
+
+    /** 退后台自动暂停：只暂停内核与焦点，保留播放意图供回前台恢复。 */
+    private fun pauseForBackground() {
+        engine.pause()
+        audioFocusController?.abandonFocus()
+        stopTicker()
+    }
+
+    /** 申请音频焦点并通知内核播放；未获焦点时保持当前状态并返回 false。 */
+    private fun startEngine(): Boolean {
+        val controller = audioFocusController
+        if (controller != null && !controller.requestFocus()) return false
+        engine.play()
+        return true
     }
 
     private fun requireUsable() {

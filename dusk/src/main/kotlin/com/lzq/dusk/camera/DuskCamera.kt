@@ -54,7 +54,10 @@ class DuskCamera internal constructor(
     private var lens: DuskLens = DuskLens.BACK
     private var flash: DuskFlashMode = DuskFlashMode.OFF
     private var zoomRatio: Float = 1f
+    private var desiredZoomRatio: Float = DEFAULT_ZOOM_RATIO
     private var started: Boolean = false
+    private var starting: Boolean = false
+    private var pendingLens: DuskLens? = null
 
     @Volatile
     private var released: Boolean = false
@@ -65,7 +68,10 @@ class DuskCamera internal constructor(
         }
 
         override fun onZoomChanged(ratio: Float) {
+            // 绑定期间内核会立刻回报当前倍率（通常为 1.0），此时尚未下发用户期望倍率，必须忽略。
+            if (!started || starting) return
             zoomRatio = ratio
+            desiredZoomRatio = ratio
             val current = stateFlow.value
             if (current is DuskCameraState.Ready) stateFlow.value = current.copy(zoomRatio = ratio)
         }
@@ -93,6 +99,15 @@ class DuskCamera internal constructor(
     }
 
     /**
+     * 解绑取景控件，供 [DuskCameraPreview] 离开组合时调用。
+     *
+     * @param previewView 离开组合的取景控件；仅当与当前绑定一致时才会解绑。
+     */
+    internal fun detachPreview(previewView: PreviewView?) {
+        engine.detachPreview(previewView)
+    }
+
+    /**
      * 启动相机。
      *
      * 缺少相机权限时进入 [DuskCameraState.Error] 并直接返回，不抛异常、不弹窗。
@@ -107,19 +122,24 @@ class DuskCamera internal constructor(
             return
         }
         this.lens = lens
+        pendingLens = null
         stateFlow.value = DuskCameraState.Starting
+        starting = true
         try {
             engine.start(lifecycleOwner, lens)
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
             stateFlow.value = DuskCameraState.Error(mapStartError(error), error)
             return
+        } finally {
+            starting = false
         }
         started = true
-        val desiredZoom = clampZoom(zoomRatio)
+        val desiredZoom = clampZoom(desiredZoomRatio)
         engine.setFlash(flash)
         runCatching { engine.setZoom(desiredZoom) }
         zoomRatio = desiredZoom
+        desiredZoomRatio = desiredZoom
         stateFlow.value = DuskCameraState.Ready(this.lens, zoomRatio, flash)
     }
 
@@ -131,12 +151,12 @@ class DuskCamera internal constructor(
      *
      * @param requester 宿主实现的权限请求器。
      * @param lifecycleOwner 生命周期宿主。
-     * @param lens 期望的镜头方向。
+     * @param lens 期望的镜头方向，默认沿用最近一次 [setLens] 的选择，与 [start] 一致。
      */
     suspend fun startWithPermission(
         requester: PermissionRequester,
         lifecycleOwner: LifecycleOwner,
-        lens: DuskLens = DuskLens.BACK,
+        lens: DuskLens = this.lens,
     ) {
         requireUsable()
         val result = requester.requestAwait(listOf(Manifest.permission.CAMERA))
@@ -156,18 +176,25 @@ class DuskCamera internal constructor(
         }
         engine.stop()
         started = false
+        pendingLens = null
         stateFlow.value = DuskCameraState.Idle
     }
 
     /**
      * 切换镜头方向。
      *
-     * 相机未启动时只记录选择，下次启动生效。
+     * 相机未启动时只记录选择，下次启动生效；录像进行中切换会延后到录像结束后再生效，
+     * 避免重绑用例打断正在进行的录像。
      */
     fun setLens(lens: DuskLens) {
         requireUsable()
-        if (this.lens == lens) return
+        if (this.lens == lens && pendingLens == null) return
         this.lens = lens
+        if (stateFlow.value is DuskCameraState.Recording) {
+            pendingLens = lens
+            return
+        }
+        pendingLens = null
         if (started) engine.setLens(lens)
         updateReady()
     }
@@ -191,9 +218,16 @@ class DuskCamera internal constructor(
      */
     fun setZoom(ratio: Float) {
         requireUsable()
-        val target = clampZoom(ratio)
+        val raw = if (ratio.isFinite()) ratio else DEFAULT_ZOOM_RATIO
+        if (!started) {
+            // 未启动时内核还没有真实倍率范围，先保留用户期望值，启动后再按设备范围夹取。
+            desiredZoomRatio = raw
+            return
+        }
+        val target = clampZoom(raw)
+        desiredZoomRatio = target
         zoomRatio = target
-        if (started) engine.setZoom(target)
+        engine.setZoom(target)
         updateReady()
     }
 
@@ -274,14 +308,23 @@ class DuskCamera internal constructor(
             stateFlow.value = DuskCameraState.Error(DuskCameraError.RECORDING_FAILED, error)
             throw DuskCameraException(DuskCameraError.RECORDING_FAILED, "结束录像失败", error)
         }
-        publishReady()
+        pendingLens?.let { target ->
+            pendingLens = null
+            engine.setLens(target)
+        }
+        // 录像结束后补切镜头可能重绑失败并上报错误，此时必须保留错误态而不是覆盖成就绪。
+        if (stateFlow.value is DuskCameraState.Recording) publishReady()
         return video
     }
 
     /**
      * 注册帧分析器。
      *
-     * @param analyzer 分析实现，传空值即停止分析并释放分析用例。
+     * 分析器抛出异常不会让相机进入错误态：框架记录一条警告后停止向该分析器投递帧，
+     * 预览、拍照、录像不受影响，排查后重新注册即可恢复。
+     *
+     * @param analyzer 分析实现，传空值即立即停止分析并释放分析用例；
+     * 录像进行中只原地切换或清空分析器，需要重绑的用例变更延后到录像结束后生效。
      */
     fun setFrameAnalyzer(analyzer: DuskFrameAnalyzer?) {
         requireUsable()
@@ -300,6 +343,7 @@ class DuskCamera internal constructor(
         engine.setListener(null)
         engine.release()
         started = false
+        pendingLens = null
         stateFlow.value = DuskCameraState.Idle
     }
 

@@ -60,6 +60,10 @@ internal class ScanCameraEngine(
         preview.setSurfaceProvider(previewView.surfaceProvider)
     }
 
+    override fun detachPreview(previewView: PreviewView?) {
+        preview.setSurfaceProvider(null)
+    }
+
     override suspend fun start(lifecycleOwner: LifecycleOwner, lens: DuskLens) {
         val source = suspendCancellableCoroutine<ProcessCameraProvider> { continuation ->
             val future = ProcessCameraProvider.getInstance(context)

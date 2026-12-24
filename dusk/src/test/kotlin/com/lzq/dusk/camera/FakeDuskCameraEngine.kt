@@ -25,8 +25,18 @@ import com.lzq.dusk.camera.config.DuskLens
 internal class FakeDuskCameraEngine : DuskCameraEngine {
     private var listener: DuskCameraEngine.Listener? = null
 
-    override var minZoomRatio: Float = 1f
-    override var maxZoomRatio: Float = 8f
+    /** 启动后生效的设备缩放范围；未启动时与真实内核一致退回 1..1。 */
+    var deviceMinZoomRatio: Float = 1f
+    var deviceMaxZoomRatio: Float = 8f
+
+    private var started: Boolean = false
+
+    override val minZoomRatio: Float
+        get() = if (started) deviceMinZoomRatio else 1f
+
+    override val maxZoomRatio: Float
+        get() = if (started) deviceMaxZoomRatio else 1f
+
     override var currentZoomRatio: Float = 1f
 
     var startCalls: Int = 0
@@ -42,6 +52,15 @@ internal class FakeDuskCameraEngine : DuskCameraEngine {
         private set
 
     var lensChanges: MutableList<DuskLens> = mutableListOf()
+        private set
+
+    var startedLenses: MutableList<DuskLens> = mutableListOf()
+        private set
+
+    var attachedPreviews: MutableList<PreviewView> = mutableListOf()
+        private set
+
+    var detachedPreviews: MutableList<PreviewView?> = mutableListOf()
         private set
 
     var lastFlash: DuskFlashMode? = null
@@ -64,6 +83,9 @@ internal class FakeDuskCameraEngine : DuskCameraEngine {
 
     var startError: Throwable? = null
 
+    /** 启动绑定期间模拟内核立即回报的当前缩放倍率。 */
+    var zoomCallbackOnStart: Float? = null
+
     var photo: DuskCapturedPhoto = DuskCapturedPhoto(Uri.parse("content://dusk/photo.jpg"))
 
     var photoError: Throwable? = null
@@ -74,17 +96,27 @@ internal class FakeDuskCameraEngine : DuskCameraEngine {
 
     private var lens: DuskLens = DuskLens.BACK
 
-    override fun attachPreview(previewView: PreviewView) = Unit
+    override fun attachPreview(previewView: PreviewView) {
+        attachedPreviews += previewView
+    }
+
+    override fun detachPreview(previewView: PreviewView?) {
+        detachedPreviews += previewView
+    }
 
     override suspend fun start(lifecycleOwner: LifecycleOwner, lens: DuskLens) {
         startCalls++
         startError?.let { throw it }
         this.lifecycleOwner = lifecycleOwner
         this.lens = lens
+        started = true
+        startedLenses += lens
+        zoomCallbackOnStart?.let { listener?.onZoomChanged(it) }
     }
 
     override suspend fun stop() {
         stopCalls++
+        started = false
     }
 
     override fun setLens(lens: DuskLens) {
@@ -130,6 +162,7 @@ internal class FakeDuskCameraEngine : DuskCameraEngine {
 
     override fun release() {
         released = true
+        started = false
     }
 
     /** 模拟录像进度回报。 */
