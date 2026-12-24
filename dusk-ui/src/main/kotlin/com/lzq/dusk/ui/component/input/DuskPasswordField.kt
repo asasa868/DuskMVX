@@ -11,15 +11,16 @@
 package com.lzq.dusk.ui.component.input
 
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.password
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import com.lzq.dusk.ui.component.button.DuskIconButton
 import com.lzq.dusk.ui.icon.DuskIcons
 
@@ -56,13 +57,13 @@ fun DuskPasswordField(
     DuskInputField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        modifier = modifier.semantics { password(isPasswordObfuscated = !visible) },
         label = label,
         placeholder = placeholder,
         errorText = errorText,
         enabled = enabled,
         singleLine = true,
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        outputTransformation = if (visible) null else DuskPasswordMask,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingContent = {
             DuskIconButton(
@@ -77,4 +78,9 @@ fun DuskPasswordField(
             )
         },
     )
+}
+
+/** 密码掩码：把展示文本替换为等长圆点，内部真实文本与光标映射保持不变。 */
+private val DuskPasswordMask = OutputTransformation {
+    if (length > 0) replace(0, length, "\u2022".repeat(length))
 }
