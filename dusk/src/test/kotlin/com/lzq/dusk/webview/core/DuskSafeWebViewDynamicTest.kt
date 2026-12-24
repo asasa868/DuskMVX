@@ -18,7 +18,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.lzq.dusk.webview.bridge.DuskJsBridge
 import com.lzq.dusk.webview.bridge.DuskJsMessage
 import java.io.ByteArrayInputStream

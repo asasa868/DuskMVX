@@ -10,7 +10,7 @@
 package com.lzq.dusk.debug
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.debug.panel.DuskRuntimePanel

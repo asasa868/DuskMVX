@@ -33,7 +33,7 @@ class DuskActivityTrackerTest {
 
     @After
     fun tearDown() {
-        controllers.forEach { runCatching { it.destroy() } }
+        controllers.forEach { val _ = runCatching { it.destroy() } }
         controllers.clear()
     }
 

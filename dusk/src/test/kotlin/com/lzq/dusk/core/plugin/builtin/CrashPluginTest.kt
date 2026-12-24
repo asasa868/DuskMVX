@@ -63,7 +63,7 @@ class CrashPluginTest {
             listener = { _, _ -> order += "listener" }
         })
 
-        val handler = Thread.getDefaultUncaughtExceptionHandler()
+        val handler = requireNotNull(Thread.getDefaultUncaughtExceptionHandler())
         val error = IllegalStateException("测试崩溃")
         handler.uncaughtException(Thread.currentThread(), error)
 
@@ -110,7 +110,8 @@ class CrashPluginTest {
             listener = { _, _ -> order += "listener" }
         })
 
-        Thread.getDefaultUncaughtExceptionHandler().uncaughtException(Thread.currentThread(), IllegalStateException("崩溃"))
+        requireNotNull(Thread.getDefaultUncaughtExceptionHandler())
+            .uncaughtException(Thread.currentThread(), IllegalStateException("崩溃"))
 
         assertEquals(listOf("listener"), order)
     }

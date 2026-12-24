@@ -32,7 +32,7 @@ class DuskPlayerControlsTest {
             DuskPlaybackControls(DuskPlaybackSnapshot(state, durationMs = 2000L), 1f, {}, { seek = it }, {}, onRetry = { retries++ })
         }
         compose.onNodeWithText("正在缓冲").assertIsDisplayed()
-        compose.onNodeWithContentDescription("播放进度").performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+        compose.onNodeWithContentDescription("播放进度").performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(0.5f) }
         compose.runOnIdle { assertEquals(1000L, seek); state = DuskPlaybackState.Error(DuskMediaError.NETWORK) }
         compose.onNodeWithText("播放失败").assertIsDisplayed()
         compose.onNodeWithText("重试").assertHasClickAction().performClick()

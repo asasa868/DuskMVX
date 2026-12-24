@@ -25,7 +25,9 @@ class RuntimeContractGapTest {
     }
 
     @Test fun statesDistinguishMissingFromZero() {
-        val states = Class.forName("com.lzq.dusk.debug.observe.LoadState").enumConstants.map { it.toString() }.toSet()
+        val states = requireNotNull(Class.forName("com.lzq.dusk.debug.observe.LoadState").enumConstants)
+            .map { it.toString() }
+            .toSet()
         assertTrue(states.containsAll(setOf("AVAILABLE", "DISABLED", "NOT_INSTALLED",
             "NOT_INITIALIZED", "NOT_PROVIDED", "UNSUPPORTED", "LOADING", "ERROR", "PARTIAL")))
     }

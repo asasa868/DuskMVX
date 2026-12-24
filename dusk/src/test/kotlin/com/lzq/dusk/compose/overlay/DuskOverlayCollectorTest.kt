@@ -16,6 +16,7 @@ import com.lzq.dusk.core.ui.DuskOverlayController
 import com.lzq.dusk.core.ui.DuskSnackbarRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -26,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DuskOverlayCollectorTest {
     @Test
     fun deliversSnackbarDialogAndLoadingEvents() = runBlocking {

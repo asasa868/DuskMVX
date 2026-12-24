@@ -718,7 +718,7 @@ class RuntimeLocalDataTest {
                 val query = arguments?.firstOrNull() as? SupportSQLiteQuery
                 if (active && method.name == "query" && query != null) {
                     calls.add(query.sql)
-                    val cursor = handler.get()?.invoke(query.sql, arguments?.getOrNull(1) as? CancellationSignal)
+                    val cursor = handler.get()?.invoke(query.sql, arguments.getOrNull(1) as? CancellationSignal)
                     if (cursor != null) return@newProxyInstance cursor
                 }
                 try {

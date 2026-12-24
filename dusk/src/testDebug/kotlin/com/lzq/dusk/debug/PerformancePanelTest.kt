@@ -11,7 +11,7 @@ package com.lzq.dusk.debug
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.debug.panel.DuskPerformancePanel

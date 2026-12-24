@@ -25,7 +25,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -95,7 +95,7 @@ class RuntimePanelLayoutRenderingTest {
     /** 指定文本的首字符必须排在末字符左侧，确认段落没有把数字与单位调换。 */
     private fun assertReadsLeftToRight(text: String) {
         val results = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(results) }
         val layout = requireNotNull(results.singleOrNull()) { "「$text」应有文本布局结果" }
         assertTrue(
             "「$text」应从左到右阅读，实际首字符在 ${layout.getBoundingBox(0).left}，末字符在 ${layout.getBoundingBox(text.length - 1).left}",

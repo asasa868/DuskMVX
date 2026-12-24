@@ -25,7 +25,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -141,7 +141,7 @@ class RuntimePanelFeedbackRenderingTest {
             ?.index
             ?: return null
         val results = mutableListOf<TextLayoutResult>()
-        nodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        nodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(results) }
         return results.singleOrNull()?.layoutInput?.style?.color?.toArgb()
     }
 
@@ -259,7 +259,7 @@ class RuntimePanelFeedbackRenderingTest {
         scrollToContent("58.5")
         assertTextAppears("58.5")
         compose.onNodeWithTag("runtime-refresh").assertIsNotEnabled()
-        runCatching { compose.onNodeWithTag("runtime-refresh").performClick() }
+        val _ = runCatching { compose.onNodeWithTag("runtime-refresh").performClick() }
         compose.waitForIdle()
         assertEquals("暂停态点刷新不得重读性能窗口", frozen, samples)
 

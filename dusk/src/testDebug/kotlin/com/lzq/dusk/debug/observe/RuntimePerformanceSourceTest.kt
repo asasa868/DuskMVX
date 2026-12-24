@@ -191,7 +191,7 @@ class RuntimePerformanceSourceTest {
         now = 500
         val bucket = source.snapshot().buckets.single()
         assertEquals(Double.MAX_VALUE, bucket.averageFrameMillis!!, 0.0)
-        assertTrue(bucket.averageFrameMillis!!.isFinite())
+        assertTrue(bucket.averageFrameMillis.isFinite())
     }
 
     @Test
@@ -437,17 +437,17 @@ class RuntimePerformanceSourceTest {
             listener!!.invoke(16_000_000, false)
             now = 500
             assertEquals(1L, source.snapshot().frames)
-            val previousListener = listener!!
+            val previousListener = requireNotNull(listener)
             state.setConsent(false)
             assertFalse(state.debugStatus().monitorActive)
             state.setConsent(true)
             assertTrue(state.debugStatus().monitorActive)
             previousListener.invoke(16_000_000, false)
             assertEquals(0L, DebugPerformance.state.value.frames)
-            listener!!.invoke(16_000_000, false)
+            listener.invoke(16_000_000, false)
             assertEquals(1L, DebugPerformance.state.value.frames)
             state.reset()
-            listener!!.invoke(16_000_000, false)
+            listener.invoke(16_000_000, false)
             assertEquals(2, stops)
             assertFalse(state.debugStatus().monitorActive)
             assertFalse(state.debugStatus().installed)

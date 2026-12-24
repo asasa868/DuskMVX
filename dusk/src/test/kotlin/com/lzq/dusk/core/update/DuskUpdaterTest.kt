@@ -19,6 +19,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.testing.fakes.FakeDuskClock
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -147,6 +148,7 @@ class DuskUpdaterTest {
         )
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun downloadCancellationCleansPartialFile() = runTest {
         val downloader = DuskUpdateDownloader { _, target, onProgress ->

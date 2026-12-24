@@ -181,7 +181,7 @@ class DuskFailoverCallFactoryTest {
     fun tlsFailureDoesNotSwitch() {
         // 用只接受后立即关闭的裸 socket 构造确定性的 TLS 失败，避免 MockWebServer 对 TLS 握手静默挂起直到读超时。
         val socket = ServerSocket(0)
-        val closer = Thread { runCatching { socket.accept().close() } }.apply {
+        val closer = Thread { val _ = runCatching { socket.accept().close() } }.apply {
             isDaemon = true
             start()
         }

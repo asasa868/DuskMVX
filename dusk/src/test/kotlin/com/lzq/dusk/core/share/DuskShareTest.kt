@@ -14,6 +14,7 @@ import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.R
 import com.lzq.dusk.core.provider.DuskShareFileProvider
@@ -123,7 +124,7 @@ class DuskShareTest {
         val file = cacheFile("article.txt")
 
         val chooser = DuskShare.intent(application, listOf(file), "text/plain", "分享文章")
-        val target = requireNotNull(chooser.getParcelableExtra(Intent.EXTRA_INTENT)) as Intent
+        val target = requireNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
 
         assertEquals(Intent.ACTION_SEND, target.action)
         assertEquals("text/plain", target.type)
@@ -131,7 +132,7 @@ class DuskShareTest {
             "分享目标必须携带读取授权",
             target.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0,
         )
-        assertEquals(DuskShare.uri(application, file), target.getParcelableExtra(Intent.EXTRA_STREAM))
+        assertEquals(DuskShare.uri(application, file), IntentCompat.getParcelableExtra(target, Intent.EXTRA_STREAM, Uri::class.java))
         assertEquals(1, target.clipData?.itemCount)
         assertEquals(DuskShare.uri(application, file), target.clipData?.getItemAt(0)?.uri)
         assertEquals("分享文章", chooser.getStringExtra(Intent.EXTRA_TITLE))
@@ -149,7 +150,7 @@ class DuskShareTest {
         val second = filesFile("second.txt")
 
         val chooser = DuskShare.intent(application, listOf(first, second), "text/plain")
-        val target = requireNotNull(chooser.getParcelableExtra(Intent.EXTRA_INTENT)) as Intent
+        val target = requireNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
 
         assertEquals(Intent.ACTION_SEND_MULTIPLE, target.action)
         assertTrue(
@@ -172,7 +173,7 @@ class DuskShareTest {
     fun blankMimeTypeFallsBackToWildcard() {
         assumePosix()
         val chooser = DuskShare.intent(application, listOf(cacheFile("image.bin")), "   ")
-        val target = requireNotNull(chooser.getParcelableExtra(Intent.EXTRA_INTENT)) as Intent
+        val target = requireNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
 
         assertEquals("*/*", target.type)
         assertEquals("*/*", target.clipData?.description?.getMimeType(0))

@@ -33,6 +33,7 @@ import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
 import com.lzq.dusk.support.TestPluginContext
 import java.util.concurrent.Executor
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -46,6 +47,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class CameraXDuskCameraEngineTest {
     private val errors = mutableListOf<DuskCameraError>()
