@@ -55,7 +55,7 @@ class UiStudioVisualTest {
     @Test fun customGlassHighContrast() = capture("preview-custom-glass-high-contrast", StudioSkinFixture.Compact, DuskThemePreviewConfig(highContrast = true, glassEnabled = true), reason = "high-contrast")
     private fun capture(name: String, skin: DuskSkin, config: DuskThemePreviewConfig, nestedOff: Boolean = false,
         motion: Boolean = false, reason: String = "static-preview", backdrop: Boolean = true, scrolling: Boolean = false) {
-        check(System.getProperty("os.name").startsWith("Windows")) { "严格视觉基准仅接受 Windows" }
+        check(System.getProperty("os.name")?.startsWith("Windows") == true) { "严格视觉基准仅接受 Windows" }
         val record = java.lang.Boolean.getBoolean("roborazzi.test.record")
         val target = File(if (record) "build/outputs/ui-studio-screenshots/$name.png" else "src/test/screenshots/$name.png")
         if (!record) check(target.isFile) { "缺少截图基线：$target" }

@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.lzq.dusk.ui.preview.DuskThemePreviewConfig
 import com.lzq.dusk.ui.theme.*
 import com.lzq.dusk.ui.theme.export.DuskThemeExport
