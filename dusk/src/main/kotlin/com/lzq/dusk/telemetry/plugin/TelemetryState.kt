@@ -250,7 +250,7 @@ internal class TelemetryState(
     fun reportCrash(throwable: Throwable, context: Map<String, String>) {
         if (!installed || !enabled || !mutableConsent.value) return
         val reporter = crashReporter ?: return
-        runCatching { reporter.report(throwable, context.toMap()) }
+        val _ = runCatching { reporter.report(throwable, context.toMap()) }
     }
 
     /** 发送曝光事件，属性中固定包含 key。 */
@@ -267,7 +267,7 @@ internal class TelemetryState(
             atMillis = clock(),
         )
         if (DEBUG_TOOLS) debugSample(event)
-        sinks.forEach { sink -> runCatching { sink.track(event) } }
+        sinks.forEach { sink -> val _ = runCatching { sink.track(event) } }
     }
 
     private fun isJankAllowed(): Boolean = installed && enabled && jankStatsEnabled && mutableConsent.value

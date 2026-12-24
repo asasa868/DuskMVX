@@ -64,7 +64,7 @@ object DuskNetworkRuntime {
     internal fun report(result: DuskHttpResult<*>) {
         val handler = errorHandler ?: return
         if (result is DuskHttpResult.Success) return
-        runCatching { handler(result) }
+        val _ = runCatching { handler(result) }
     }
 
     /** 清空登记表与计数，供插件回滚与测试隔离使用。 */

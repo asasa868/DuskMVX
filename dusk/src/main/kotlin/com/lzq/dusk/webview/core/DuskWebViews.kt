@@ -234,7 +234,7 @@ object DuskWebViews {
             blockNetworkImage = settings.blockNetworkImage
             if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
                 // 个别系统/WebView 组合声明支持但实现抛异常，暗色降级不能影响页面可用性。
-                runCatching { WebSettingsCompat.setAlgorithmicDarkeningAllowed(this, policy.shouldAlgorithmicDarken(systemDark)) }
+                val _ = runCatching { WebSettingsCompat.setAlgorithmicDarkeningAllowed(this, policy.shouldAlgorithmicDarken(systemDark)) }
             }
         }
     }

@@ -80,7 +80,7 @@ object DuskRoomFactory {
         builder.setJournalMode(config.journalMode.toRoomJournalMode())
         // 守卫通过后必须把宿主声明的行为真正落到 Builder，否则校验只是纸面约束。
         if (config.allowMainThreadQueries) builder.allowMainThreadQueries()
-        if (config.fallbackToDestructiveMigration) builder.fallbackToDestructiveMigration()
+        if (config.fallbackToDestructiveMigration) builder.fallbackToDestructiveMigration(dropAllTables = true)
         if (sqliteDriverInstaller != null) {
             @Suppress("UNCHECKED_CAST")
             sqliteDriverInstaller(builder as RoomDatabase.Builder<*>)

@@ -74,7 +74,7 @@ internal class DuskAudioFocusController(
     fun release() {
         abandonFocus()
         if (receiverRegistered) {
-            runCatching { context.unregisterReceiver(noisyReceiver) }
+            val _ = runCatching { context.unregisterReceiver(noisyReceiver) }
             receiverRegistered = false
         }
     }

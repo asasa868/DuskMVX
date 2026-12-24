@@ -28,7 +28,7 @@ internal class DuskNetworkDebugInterceptor : Interceptor {
         return try {
             val response = chain.proceed(request)
             val durationMillis = elapsedMillis(startedNanos)
-            val preview = response.body?.let { body ->
+            val preview = response.body.let { body ->
                 val mediaType = body.contentType()?.toString()?.lowercase().orEmpty()
                 val textual = mediaType.startsWith("text/") ||
                     "json" in mediaType ||
@@ -83,7 +83,7 @@ internal class DuskNetworkDebugInterceptor : Interceptor {
         responseHeaders: Map<String, String>,
         bodyPreview: String?,
     ) {
-        runCatching {
+        val _ = runCatching {
             observer.onEvent(
                 DuskNetworkDebugEvent(
                     phase = phase,
@@ -112,7 +112,7 @@ internal class DuskNetworkDebugInterceptor : Interceptor {
         val values = LinkedHashMap<String, MutableList<String>>()
         for (index in 0 until size) {
             val key = name(index).lowercase()
-            displayNames.getOrPut(key) { name(index) }
+            val _ = displayNames.getOrPut(key) { name(index) }
             values.getOrPut(key) { mutableListOf() }.add(value(index))
         }
         return values.mapKeys { displayNames.getValue(it.key) }

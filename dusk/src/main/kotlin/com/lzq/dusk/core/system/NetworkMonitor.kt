@@ -148,7 +148,7 @@ class AndroidNetworkMonitor(private val application: Application) : NetworkMonit
             current
         }
         if (manager != null && active != null) {
-            runCatching { manager.unregisterNetworkCallback(active) }
+            val _ = runCatching { manager.unregisterNetworkCallback(active) }
         }
         val lifecycle = synchronized(lock) {
             val current = lifecycleCallbacks
@@ -156,7 +156,7 @@ class AndroidNetworkMonitor(private val application: Application) : NetworkMonit
             current
         }
         if (lifecycle != null) {
-            runCatching { application.unregisterActivityLifecycleCallbacks(lifecycle) }
+            val _ = runCatching { application.unregisterActivityLifecycleCallbacks(lifecycle) }
         }
     }
 

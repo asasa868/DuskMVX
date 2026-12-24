@@ -71,8 +71,8 @@ class DuskWebSocketClient(private val network: DuskNetwork) {
                 channel.close()
             }
 
-            override fun onFailure(webSocket: WebSocket, throwable: Throwable, response: Response?) {
-                deliver(DuskWebSocketEvent.Failure(throwable))
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                deliver(DuskWebSocketEvent.Failure(t))
                 channel.close()
             }
 

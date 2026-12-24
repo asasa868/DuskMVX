@@ -171,7 +171,7 @@ internal object DebugRuntime {
     /** 写入或清除一个功能开关调试覆盖。 */
     fun overrideFlag(key: String, value: String?) {
         if (!effective || key.isBlank()) return
-        runCatching { featureFlags()?.override(key, value) }
+        val _ = runCatching { featureFlags()?.override(key, value) }
     }
 
     /** 当前功能开关调试覆盖。 */

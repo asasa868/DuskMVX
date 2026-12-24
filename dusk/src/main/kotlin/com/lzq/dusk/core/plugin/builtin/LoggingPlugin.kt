@@ -111,7 +111,7 @@ internal class DuskLogState(config: LoggingConfig, val enabled: Boolean) {
             Log.println(level.toPriority(), effectiveTag, body)
             throwable?.let { Log.println(Log.ERROR, effectiveTag, Log.getStackTraceString(it)) }
         }
-        sinks.forEach { sink -> runCatching { sink.log(level, effectiveTag, body, throwable) } }
+        sinks.forEach { sink -> val _ = runCatching { sink.log(level, effectiveTag, body, throwable) } }
     }
 
     private fun LogLevel.toPriority(): Int = when (this) {
@@ -133,12 +133,12 @@ internal class FileDuskLogSink(
     private val lock = Any()
 
     init {
-        runCatching { purgeExpired() }
+        val _ = runCatching { purgeExpired() }
     }
 
     override fun log(level: LogLevel, tag: String, message: String, throwable: Throwable?) {
         if (level.ordinal < config.minLevel.ordinal) return
-        runCatching {
+        val _ = runCatching {
             synchronized(lock) {
                 directory.mkdirs()
                 val file = File(directory, "${config.prefix}-${dayFormat.format(Date())}.log")

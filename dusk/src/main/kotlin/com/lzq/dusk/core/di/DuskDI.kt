@@ -156,9 +156,9 @@ class DuskDI {
 
     private fun observeDestroy(owner: LifecycleOwner, scopeKey: String) {
         owner.lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onDestroy(source: LifecycleOwner) {
+            override fun onDestroy(owner: LifecycleOwner) {
                 clearScope(scopeKey)
-                source.lifecycle.removeObserver(this)
+                owner.lifecycle.removeObserver(this)
             }
         })
     }

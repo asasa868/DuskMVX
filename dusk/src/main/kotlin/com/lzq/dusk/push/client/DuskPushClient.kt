@@ -241,7 +241,7 @@ class DuskPushClient internal constructor(
             adapter.clicks.collect { message ->
                 clickHub.emit(message)
                 if (autoRouteClicks) {
-                    message.clickUri?.let { uri -> runCatching { router(uri) } }
+                    message.clickUri?.let { uri -> val _ = runCatching { router(uri) } }
                 }
             }
         }

@@ -57,15 +57,14 @@ object DuskImages {
         )
         val dateTime = exif?.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)?.takeIf { it.isNotBlank() }
             ?: exif?.getAttribute(ExifInterface.TAG_DATETIME)?.takeIf { it.isNotBlank() }
-        val latLong = FloatArray(2)
-        val hasLocation = exif?.getLatLong(latLong) == true
+        val latLong = exif?.getLatLong()
         return DuskExif(
             orientation = orientation,
             width = bounds.first,
             height = bounds.second,
             dateTime = dateTime,
-            latitude = if (hasLocation) latLong[0].toDouble() else null,
-            longitude = if (hasLocation) latLong[1].toDouble() else null,
+            latitude = latLong?.getOrNull(0),
+            longitude = latLong?.getOrNull(1),
         )
     }
 

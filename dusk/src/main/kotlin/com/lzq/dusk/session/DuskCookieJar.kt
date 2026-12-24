@@ -245,7 +245,7 @@ class DuskCookieJar(
      */
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         if (cookies.isEmpty()) return
-        runCatching {
+        val _ = runCatching {
             ensureHydrated()
             val timestamp = now()
             var rejected = 0
@@ -312,7 +312,9 @@ class DuskCookieJar(
     private fun ensureHydrated() {
         if (hydrated.get()) return
         synchronized(hydrateLock) {
-            if (!hydrated.get()) runCatching { runBlocking { hydrate() } }
+            if (!hydrated.get()) {
+                val _ = runCatching { runBlocking { hydrate() } }
+            }
         }
     }
 

@@ -68,7 +68,9 @@ fun DuskPlaybackControls(
             Text(if (failed) "播放失败" else "正在缓冲", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         Text(clock((progress * duration).toLong()) + " / " + if (duration > 0) clock(duration) else "--:--")
-        Slider(progress, { drag = it }, Modifier.semantics { contentDescription = "播放进度" },
+        val progressState = rememberSliderState(value = progress)
+        progressState.value = progress
+        Slider(progressState, onValueChange = { drag = it }, modifier = Modifier.semantics { contentDescription = "播放进度" },
             enabled = duration > 0 && !failed, onValueChangeFinished = {
                 drag?.let { onSeek((it.toDouble() * duration).toLong()) }
                 drag = null
@@ -83,7 +85,9 @@ fun DuskPlaybackControls(
             if (onFullscreen != null) TextButton({ onFullscreen(!fullscreen) }) { Text(if (fullscreen) "退出全屏" else "全屏") }
             extras()
         }
-        Slider(volume, onVolume, Modifier.semantics { contentDescription = "播放音量" })
+        val volumeState = rememberSliderState(value = volume)
+        volumeState.value = volume
+        Slider(volumeState, onValueChange = onVolume, modifier = Modifier.semantics { contentDescription = "播放音量" })
     }
 }
 

@@ -177,7 +177,7 @@ internal fun <T> PageListState<T>.toDuskPageState(
     errorText: String? = null,
     retry: (() -> Unit)? = null,
 ): DuskPageState = when {
-    error != null && items.isEmpty() -> DuskPageState.Error(errorText ?: error?.message, retry)
+    error != null && items.isEmpty() -> DuskPageState.Error(errorText ?: error.message, retry)
     items.isEmpty() && (isRefreshing || page == 0) -> DuskPageState.Loading
     items.isEmpty() -> DuskPageState.Empty
     else -> DuskPageState.Content

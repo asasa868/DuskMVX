@@ -106,7 +106,7 @@ internal object DuskMediaRuntime {
             creations.set(0)
             current
         }
-        runCatching { previous?.release() }
+        val _ = runCatching { previous?.release() }
     }
 
     /** 进程级单例缓存；目录与容量在安装期固定，重入安全。 */

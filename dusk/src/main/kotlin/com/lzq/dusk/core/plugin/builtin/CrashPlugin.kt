@@ -83,9 +83,9 @@ internal class DuskUncaughtExceptionHandler(
     private val timeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT)
 
     override fun uncaughtException(thread: Thread, throwable: Throwable) {
-        runCatching { config.listener?.invoke(thread, throwable) }
-        runCatching { recovery?.record(throwable) }
-        runCatching { writeCrashFile(thread, throwable) }
+        val _ = runCatching { config.listener?.invoke(thread, throwable) }
+        val _ = runCatching { recovery?.record(throwable) }
+        val _ = runCatching { writeCrashFile(thread, throwable) }
         if (config.chainPreviousHandler) {
             previous?.uncaughtException(thread, throwable)
         }

@@ -257,13 +257,13 @@ private class DuskFailoverCall(
                 responseCallback.onResponse(this@DuskFailoverCall, response)
             }
 
-            override fun onFailure(call: Call, error: IOException) {
-                state.onFailure(candidate, error)
-                val next = plan.nextIndex(index, candidate, error, policy)
+            override fun onFailure(call: Call, e: IOException) {
+                state.onFailure(candidate, e)
+                val next = plan.nextIndex(index, candidate, e, policy)
                 if (next != null) {
                     startAttempt(plan, next, responseCallback)
                 } else {
-                    responseCallback.onFailure(this@DuskFailoverCall, error)
+                    responseCallback.onFailure(this@DuskFailoverCall, e)
                 }
             }
         })
@@ -295,7 +295,8 @@ private class DuskFailoverCall(
 
     override fun <T : Any> tag(type: Class<T>, computeIfAbsent: () -> T): T {
         val existing = tags[type] ?: original.tag(type)
-        if (existing != null) return type.cast(existing)
+        // Java 的 Class.cast 返回可空平台类型，非空入参必然有值，这里显式收窄为 T。
+        if (existing != null) return type.cast(existing)!!
         val computed = computeIfAbsent()
         val previous = tags.putIfAbsent(type, computed as Any)
         @Suppress("UNCHECKED_CAST")

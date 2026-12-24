@@ -14,7 +14,9 @@ import android.content.Context
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeyTemplates
 import com.google.crypto.tink.KeysetHandle
+import com.google.crypto.tink.RegistryConfiguration
 import com.google.crypto.tink.aead.AeadConfig
+import com.google.crypto.tink.aead.PredefinedAeadParameters
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -56,7 +58,7 @@ object DuskTink {
     fun createAead(keysetHandle: KeysetHandle): Aead {
         ensureRegistered()
         return try {
-            keysetHandle.getPrimitive(Aead::class.java)
+            keysetHandle.getPrimitive(RegistryConfiguration.get(), Aead::class.java)
         } catch (error: GeneralSecurityException) {
             throw DuskCryptoException.KeysetUnavailable(error)
         }
@@ -65,7 +67,7 @@ object DuskTink {
     /** 生成仅用于测试的内存密钥集。 */
     fun generateTestKeysetHandle(): KeysetHandle {
         ensureRegistered()
-        return KeysetHandle.generateNew(KeyTemplates.get("AES256_GCM"))
+        return KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, RegistryConfiguration.get())
     }
 
     /**

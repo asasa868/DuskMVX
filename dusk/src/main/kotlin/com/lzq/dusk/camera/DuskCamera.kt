@@ -137,7 +137,7 @@ class DuskCamera internal constructor(
         started = true
         val desiredZoom = clampZoom(desiredZoomRatio)
         engine.setFlash(flash)
-        runCatching { engine.setZoom(desiredZoom) }
+        val _ = runCatching { engine.setZoom(desiredZoom) }
         zoomRatio = desiredZoom
         desiredZoomRatio = desiredZoom
         stateFlow.value = DuskCameraState.Ready(this.lens, zoomRatio, flash)

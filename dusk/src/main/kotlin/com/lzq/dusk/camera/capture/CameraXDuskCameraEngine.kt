@@ -182,7 +182,7 @@ internal class CameraXDuskCameraEngine(
             recordingActive = false
             pendingLensRebind = false
             pendingAnalyzerRebind = false
-            runCatching { activeRecording?.close() }
+            val _ = runCatching { activeRecording?.close() }
             trackedRecording = null
             activeRecording = null
             pendingVideo?.cancel()
@@ -219,14 +219,14 @@ internal class CameraXDuskCameraEngine(
     override fun setZoom(ratio: Float) {
         zoom = ratio
         runOnMain {
-            runCatching { camera?.cameraControl?.setZoomRatio(ratio) }
+            val _ = runCatching { camera?.cameraControl?.setZoomRatio(ratio) }
         }
     }
 
     override fun focus(x: Float, y: Float) {
         val view = previewView ?: return
         runOnMain {
-            runCatching {
+            val _ = runCatching {
                 val point = focusPointFor(view, x, y) ?: return@runOnMain
                 camera?.cameraControl?.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
             }
@@ -451,7 +451,7 @@ internal class CameraXDuskCameraEngine(
         recordingActive = false
         pendingLensRebind = false
         pendingAnalyzerRebind = false
-        runCatching { activeRecording?.close() }
+        val _ = runCatching { activeRecording?.close() }
         trackedRecording = null
         activeRecording = null
         pendingVideo?.cancel()
@@ -522,7 +522,7 @@ internal class CameraXDuskCameraEngine(
         pendingAnalyzerRebind = false
         captureUseCase.flashMode = flash.toCameraX()
         bound.cameraInfo.zoomState.observe(owner, zoomObserver)
-        runCatching { bound.cameraControl.setZoomRatio(zoom.coerceIn(minZoomRatio, maxZoomRatio)) }
+        val _ = runCatching { bound.cameraControl.setZoomRatio(zoom.coerceIn(minZoomRatio, maxZoomRatio)) }
     }
 
     /** 重新绑定并回报失败，避免镜头切换等非关键路径抛到调用方。 */

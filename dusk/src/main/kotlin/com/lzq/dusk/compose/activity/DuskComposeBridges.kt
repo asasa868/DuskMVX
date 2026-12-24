@@ -13,7 +13,7 @@ package com.lzq.dusk.compose.activity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -57,7 +57,7 @@ fun <T> PageListController<T>.collectPageState(): State<PageListState<T>> =
 /** 读取当前窗口宽度分类，数据来自官方 Material 3 Adaptive。 */
 @Composable
 fun rememberDuskWindowWidthClass(): DuskWindowWidthClass {
-    val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
+    val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     return when {
         windowSizeClass.isWidthAtLeastBreakpoint(EXPANDED_BREAKPOINT_DP) -> DuskWindowWidthClass.EXPANDED
         windowSizeClass.isWidthAtLeastBreakpoint(MEDIUM_BREAKPOINT_DP) -> DuskWindowWidthClass.MEDIUM

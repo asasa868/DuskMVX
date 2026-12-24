@@ -153,7 +153,7 @@ class DuskAppearanceController(
         appLocalesFlow.value = tags
         localeFlow.value = tags.firstOrNull()
         if (host != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            runCatching {
+            val _ = runCatching {
                 val manager = host.getSystemService(LocaleManager::class.java)
                 val target = tags.joinToString(SEPARATOR)
                 // 与系统现值相同时跳过写入，避免冷启动恢复触发多余的语言变更重建。
@@ -218,7 +218,7 @@ class DuskAppearanceController(
     }
 
     private fun persistTags(host: Application, tags: List<String>) {
-        runCatching {
+        val _ = runCatching {
             preferences(host).edit().putString(KEY_APP_LOCALES, tags.joinToString(SEPARATOR)).apply()
         }
     }

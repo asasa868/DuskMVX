@@ -12,7 +12,7 @@ package com.lzq.dusk.compose.adaptive
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +41,7 @@ data class DuskWindow(
 /** 从当前应用窗口读取断点，桌面窗口缩放和分屏会触发重新计算。 */
 @Composable
 fun currentDuskWindow(): DuskWindow {
-    val info = currentWindowAdaptiveInfo()
+    val info = currentWindowAdaptiveInfoV2()
     val size = info.windowSizeClass
     val posture = info.windowPosture
     return DuskWindow(

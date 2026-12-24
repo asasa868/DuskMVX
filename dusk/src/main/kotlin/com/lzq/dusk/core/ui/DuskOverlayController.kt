@@ -112,6 +112,7 @@ class DuskOverlayController {
     }
 
     /** 清空全部事件与加载态，供容器重置时保证测试隔离。 */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     internal fun reset() {
         loadingFlow.value = DuskLoadingState()
         snackbarFlow.resetReplayCache()
