@@ -1,10 +1,12 @@
 # Changelog
 
-当前公开版本为 [2.11.0](https://github.com/asasa868/DuskMVX/releases/tag/2.11.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+当前公开版本为 [2.11.1](https://github.com/asasa868/DuskMVX/releases/tag/2.11.1)，可从 JitPack 获取。Maven Central 渠道仍未核验。
 
 ## 2.11.1 — 2026-12-24
 
-2.11.1 为 2.11.0 的缺陷修复与行为收紧版本，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.0 兼容；当前公开版本仍为 2.11.0，发布 2.11.1 后切换。
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.1) 于 2026-12-24T12:53:24Z（北京时间 2026-12-24 20:53）完成，非草稿、非预发布。标签 `2.11.1` 指向 `795ece40e9ccb20e968eb70d1b3f5796409adac4`。[受控发布工作流 51569179521](https://github.com/asasa868/DuskMVX/actions/runs/51569179521) 的 candidate-linux、ui-consumers-windows、starter、candidate 与 release 作业均成功，包含 2335 项测试（主库 1892、dusk-ui 154、buildSrc 19、候选消费者 16、Android 17 示例设备回归 120、UI 夹具 52、运行观测宿主 82）与 2 项启动基准（预算 3400 / 3200ms，实测中位 1739.99 / 1495.84ms）；release 环境经人工审批后完成标签、JitPack 校验与发布，归档 8 个附件。发布后以同标签和完整提交运行 `release_gate.py jitpack`，7 个公开制品 URL、聚合依赖与构建状态门禁通过（退出码 0）。
+
+2.11.1 为 2.11.0 的缺陷修复与行为收紧版本，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.0 兼容。
 
 ### 修复
 

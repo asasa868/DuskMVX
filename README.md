@@ -2,9 +2,11 @@
 
 [![](https://jitpack.io/v/asasa868/DuskMVX.svg)](https://jitpack.io/#asasa868/DuskMVX)
 
-DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。**[当前公开版本 2.11.0](https://github.com/asasa868/DuskMVX/releases/tag/2.11.0)** 于 2026-12-24 发布。框架以多 Activity 和 Compose 组织页面，启动时自动装配内置插件，宿主只需覆写需要调整的配置。
+DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。**[当前公开版本 2.11.1](https://github.com/asasa868/DuskMVX/releases/tag/2.11.1)** 于 2026-12-24 发布。框架以多 Activity 和 Compose 组织页面，启动时自动装配内置插件，宿主只需覆写需要调整的配置。
 
 ## 版本说明
+
+**2.11.1**（2026-12-24 发布，公开坐标 `com.github.asasa868:DuskMVX:2.11.1`）：2.11.0 的缺陷修复与行为收紧版本，公开 API 与 `dusk/api/dusk.api` 未变；涵盖核心与调试、网络与流式、存储/后台/下载/推送与会话、相机与媒体、导航与 WebView、运行观测面板、暮光阅读示例及构建门禁修复，详见 [CHANGELOG](CHANGELOG.md)。
 
 **2.11.0**（2026-12-24 发布，公开坐标 `com.github.asasa868:DuskMVX:2.11.0`）：A 线主库新增[运行观测面板](docs/dusk-2.11-runtime-observation.zh-CN.md)，提供性能/告警、缓存、本地数据、后台/进程四区，只读刷新、会话遮罩；保留旧面板，Release 保留 ABI 且零激活，不依赖 dusk-ui。B 线界面库新增[整套皮肤](docs/ui/theme.md)、[玻璃策略](docs/ui/glass.md)、[结构化令牌与双格式导出](docs/ui/tokens.md)与[固定环境预览](docs/ui/preview.md)；默认中性、不自动开玻璃，旧入口与构造器保持。升级见[2.10 → 2.11 升级](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)，操作与验证见[操作与排障](docs/dusk-2.11-operations.zh-CN.md)与[验证与证据门禁](docs/ui/verification.md)。
 
@@ -53,7 +55,7 @@ DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。
 | webview | `DuskSafeWebView`（Compose `AndroidView` 承载）；`DuskWebViewPolicy` 默认拒绝混合内容、SSL 错误一律取消、关闭本地文件访问；`DuskJsBridge`；渲染进程崩溃恢复与 `DuskCustomTabs` 兜底 |
 | testing | 纯 Kotlin 测试基座 `DuskTestHarness`，按用例隔离容器、依赖、网络、存储、WebView 与浮层事件源；`FakeKeyValueStore`、`FakeNetworkMonitor`、`FakePermissionRequester`、`FakeDuskClock`、`DuskEventRecorder` |
 
-使用 2.11.0 源码调试时，按 [dusk-ui 文档](docs/ui/README.md)、[暮光阅读示范](docs/showcase/wanandroid/README.md)、[验证与截图](docs/ui/verification.md)、[2.10 → 2.11 升级](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)与[2.11 操作与排障](docs/dusk-2.11-operations.zh-CN.md)核对示例入口与宿主边界。每次升级都应核对对应版本的运行依赖和权限清单；当前版本清单见 [2.11 清单](docs/dusk-2.11-compliance.json)。
+使用 2.11.1 源码调试时，按 [dusk-ui 文档](docs/ui/README.md)、[暮光阅读示范](docs/showcase/wanandroid/README.md)、[验证与截图](docs/ui/verification.md)、[2.10 → 2.11 升级](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)与[2.11 操作与排障](docs/dusk-2.11-operations.zh-CN.md)核对示例入口与宿主边界。每次升级都应核对对应版本的运行依赖和权限清单；当前版本清单见 [2.11 清单](docs/dusk-2.11-compliance.json)。
 
 ## 接入
 
@@ -89,11 +91,11 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.github.asasa868:DuskMVX:2.11.0")
+    implementation("com.github.asasa868:DuskMVX:2.11.1")
 }
 ```
 
-仅需主库时改用 `com.github.asasa868.DuskMVX:dusk:2.11.0`。选择 `com.github.asasa868.DuskMVX:ui:2.11.0` 会自动引入同版主库。聚合入口提供 POM 和空 JAR，下载独立 AAR 时请使用模块坐标。
+仅需主库时改用 `com.github.asasa868.DuskMVX:dusk:2.11.1`。选择 `com.github.asasa868.DuskMVX:ui:2.11.1` 会自动引入同版主库。聚合入口提供 POM 和空 JAR，下载独立 AAR 时请使用模块坐标。
 
 ### Application
 
@@ -207,7 +209,7 @@ override fun content() {
 
 它同时是 2.0 配方的可执行来源：单层 `DuskApplication`、`DuskComposeActivity` 与自适应 Compose 布局、`DuskNetwork` 执行接口、Coil 3 复用宿主 `OkHttpClient`、`DuskSafeWebView` 阅读页与 JUnit 4/5 测试基座。
 
-示例默认从 JitPack 解析 `com.github.asasa868:DuskMVX:2.11.0`。联调仓库源码时，在下面的命令末尾加 `-PduskPublicCoordinate=`。
+示例默认从 JitPack 解析 `com.github.asasa868:DuskMVX:2.11.1`。联调仓库源码时，在下面的命令末尾加 `-PduskPublicCoordinate=`。
 
 ```bash
 bash gradlew -p examples/wanandroid \

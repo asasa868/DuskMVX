@@ -1,6 +1,6 @@
 # 验证与截图
 
-本页保留 2.10 基础流程并补充 2.11 的新增门禁。2.11.0 已发布（2026-12-24）。所有 Gradle/Kotlin/Lint/截图操作都必须经仓库根 `gradlew` 或 `scripts/wbuild.py` 转发 Windows 构建机，不在 Mac 本机启动高消耗 Gradle 构建；Windows 直接命令写入 `~/.wbuild/session.log`，转发快照和报告保存在 `build/wbuild/`。
+本页保留 2.10 基础流程并补充 2.11 的新增门禁。2.11.0 已发布（2026-12-24），当前公开版本为 2.11.1。所有 Gradle/Kotlin/Lint/截图操作都必须经仓库根 `gradlew` 或 `scripts/wbuild.py` 转发 Windows 构建机，不在 Mac 本机启动高消耗 Gradle 构建；Windows 直接命令写入 `~/.wbuild/session.log`，转发快照和报告保存在 `build/wbuild/`。
 
 ## 库侧门禁
 
@@ -115,7 +115,7 @@ bash gradlew :dusk-ui:exportDesignTokens :dusk-ui:checkDesignTokens \
   :dusk:verifyPackageBoundaries :dusk:duskApiCheck --no-daemon --stacktrace
 ```
 
-2.11.0 发布候选 [51383614172](https://github.com/asasa868/DuskMVX/actions/runs/51383614172) 中 dusk-ui 单测 154 项零失败/错误/跳过，主库 Debug 789、Release 684 项零失败/错误（7 项跳过为 Windows 上 POSIX FileProvider 路径用例），export/check、Lint、双模块 ABI 与包边界均通过；清单总数 1910 项，不与夹具数重复相加。
+2.11.0 发布候选 [51383614172](https://github.com/asasa868/DuskMVX/actions/runs/51383614172) 中 dusk-ui 单测 154 项零失败/错误/跳过，主库 Debug 789、Release 684 项零失败/错误（7 项跳过为 Windows 上 POSIX FileProvider 路径用例），export/check、Lint、双模块 ABI 与包边界均通过；清单总数 1910 项，不与夹具数重复相加。2.11.1 发布候选 [51569179521](https://github.com/asasa868/DuskMVX/actions/runs/51569179521) 中 dusk-ui 单测 154 项零失败/错误/跳过，主库 Debug 1027、Release 865 项零失败/错误，双平台 UI 夹具 core 16/studio 36 项、设备回归 120 项与运行观测宿主 82 项均通过；清单总数 2335 项。
 
 export 调编译后的 DuskThemeExport；四个 Neutral profile × 两格式为 8 JSON 加 manifest 共 9 文件。check 只读核验集合/schema/coverage/规范字节/运行重建/golden，不覆写 golden；单独 check 不先生成来修复损坏输出。两次独立导出须逐字节一致，见[令牌](tokens.md)。
 
@@ -206,6 +206,6 @@ reports/runtime-observe/ 包含 Debug/Release APK、两变体依赖及测试，�
 
 ## 当前未验项
 
-2.11.0 已随发布候选 51383614172 与受控发布工作流完成合流后的库测试、Lint、ABI、包边界、双平台 UI 证据、示例设备回归与启动基准验证。
+2.11.0 已随发布候选 51383614172 与受控发布工作流完成合流后的库测试、Lint、ABI、包边界、双平台 UI 证据、示例设备回归与启动基准验证。2.11.1 已随发布候选 51569179521 与受控发布工作流完成同范围验证并发布，公开 API 未变。
 
 Tokens Studio 插件实际导入/版本、真机 GPU 实时模糊、长时功耗/帧开销未验。观测目录竞态、API26–29 复制 fd 无 CLOEXEC、取消交错/异常专项见[运行观测](../dusk-2.11-runtime-observation.zh-CN.md)。不放宽断言、名单、像素阈值或摘要校验。
