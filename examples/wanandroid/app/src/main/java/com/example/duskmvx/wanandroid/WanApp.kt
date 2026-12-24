@@ -290,7 +290,7 @@ fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanN
                             ).forEach { (title, route) -> DropdownMenuItem({ Text(title) }, { menu = false; navigator.route(route) },colors=MenuDefaults.itemColors(textColor=menuColors.content)) }
                         }
                     }
-                }, modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp).duskGlass(),colors=TopAppBarDefaults.largeTopAppBarColors(containerColor=Color.Transparent,scrolledContainerColor=Color.Transparent,titleContentColor=glassColors.content,navigationIconContentColor=glassColors.content,actionIconContentColor=glassColors.content),expandedHeight = 112.dp * LocalDensity.current.fontScale.coerceAtLeast(1f), scrollBehavior = scroll, windowInsets = WindowInsets(0))
+                }, modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp).duskGlass(),colors=TopAppBarDefaults.topAppBarColors(containerColor=Color.Transparent,scrolledContainerColor=Color.Transparent,titleContentColor=glassColors.content,navigationIconContentColor=glassColors.content,actionIconContentColor=glassColors.content),expandedHeight = 112.dp * LocalDensity.current.fontScale.coerceAtLeast(1f), scrollBehavior = scroll, windowInsets = WindowInsets(0))
             AdaptiveSplit(expanded && selected in 1..3, modifier = Modifier.weight(1f), list = {
                 Box(Modifier.fillMaxSize()) {
                     AnimatedContent(selected, transitionSpec = { if(reduced) EnterTransition.None togetherWith ExitTransition.None else fadeIn() togetherWith fadeOut() }, label = "一级页切换") { page ->

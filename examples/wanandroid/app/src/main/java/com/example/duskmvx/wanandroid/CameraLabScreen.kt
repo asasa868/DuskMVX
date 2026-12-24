@@ -113,7 +113,7 @@ fun CameraLabScreen(modifier: Modifier = Modifier) {
             DuskButton("录 2 秒", {
                 val target = camera ?: return@DuskButton
                 scope.launch {
-                    runCatching {
+                    val _ = runCatching {
                         target.startRecording()
                         kotlinx.coroutines.delay(2000L)
                         video = target.stopRecording().uri.toString()

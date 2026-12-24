@@ -98,7 +98,7 @@ fun ReaderScreen(model: WanViewModel, destination: ReaderDestination, back: () -
             }
         }
     }
-    if (zoom) AlertDialog(onDismissRequest = { model.storage.persistSettings(); zoom = false }, title = { Text("阅读字号") }, text = { Column { Text(settings.textZoom.toString() + "%"); Slider(settings.textZoom.toFloat(), { value -> model.storage.previewTextZoom(value.toInt()) }, onValueChangeFinished = { model.storage.persistSettings() }, valueRange = 100f..145f, steps = 8, modifier = Modifier.testTag("reader-zoom-slider")) } }, confirmButton = { TextButton({ model.storage.persistSettings(); zoom = false }) { Text("完成") } })
+    if (zoom) AlertDialog(onDismissRequest = { model.storage.persistSettings(); zoom = false }, title = { Text("阅读字号") }, text = { val sliderState = rememberSliderState(value = settings.textZoom.toFloat(), steps = 8, trackRange = 100f..145f); sliderState.value = settings.textZoom.toFloat(); Column { Text(settings.textZoom.toString() + "%"); Slider(state = sliderState, onValueChange = { value -> model.storage.previewTextZoom(value.toInt()) }, modifier = Modifier.testTag("reader-zoom-slider"), enabled = true, onValueChangeFinished = { model.storage.persistSettings() }) } }, confirmButton = { TextButton({ model.storage.persistSettings(); zoom = false }) { Text("完成") } })
 }
 
 /**

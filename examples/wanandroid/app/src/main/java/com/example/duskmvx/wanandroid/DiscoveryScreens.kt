@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.pager.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.material3.carousel.*
@@ -198,7 +199,7 @@ fun CatalogRow(model: WanViewModel, key: PageKey, row: JsonObject, navigator: Wa
             val cover=row.text("cover")
             Column(modifier) {if(cover.isNotBlank()) {val settings by model.storage.settings.collectAsStateWithLifecycle();if(!settings.noImages) RouteCover(cover,Modifier.fillMaxWidth().height(144.dp))};MenuRow(name,description,{open(row.int("subChapterId").takeIf{it>0}?:row.int("id"),if(key.feed==Feed.TUTORIALS)1 else 0,cover)})}
         }
-        Feed.FRIENDS,Feed.TOOLS->{val detail=remember(row){plainText(row.text("desc").ifBlank{row.text("category")})};Column(modifier) {MenuRow(name,detail,{openBrowser(context,row.text("link"),model)},leading={if(!settings.noImages && row.text("icon").isNotBlank()) AsyncImage(row.text("icon"),null,Modifier.size(32.dp)) else Icon(Icons.Rounded.OpenInNew,null)});TextButton({copyText(context,row.text("link"));model.notice("链接已复制")}){Text("复制链接")}}}
+        Feed.FRIENDS,Feed.TOOLS->{val detail=remember(row){plainText(row.text("desc").ifBlank{row.text("category")})};Column(modifier) {MenuRow(name,detail,{openBrowser(context,row.text("link"),model)},leading={if(!settings.noImages && row.text("icon").isNotBlank()) AsyncImage(row.text("icon"),null,Modifier.size(32.dp)) else Icon(Icons.AutoMirrored.Rounded.OpenInNew,null)});TextButton({copyText(context,row.text("link"));model.notice("链接已复制")}){Text("复制链接")}}}
         Feed.MAVEN->MenuRow(name,"查看构件与版本",{navigator.feed(FeedDestination(PageKey(Feed.MAVEN_SEARCH,query=name),name))},modifier)
         Feed.WX_CHAPTERS->MenuRow(name,"查看公众号文章",{navigator.feed(FeedDestination(PageKey(Feed.WX,id=row.int("id")),name))},modifier)
         Feed.MAVEN_SEARCH->{val coordinate=listOf(row.text("group"),row.text("artifact"),row.text("version")).joinToString(":");MenuRow(coordinate,"点击复制依赖坐标",{copyText(context,coordinate);model.notice("依赖坐标已复制")},modifier)}

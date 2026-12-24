@@ -54,6 +54,6 @@ fun resolveWanArticleRoute(
         return WanArticleRouteState.Failed(failure.message?.takeIf(String::isNotBlank) ?: "首页加载失败，请重试")
     }
     if (home?.started != true || home.loading) return WanArticleRouteState.Loading
-    val message = if (home?.items.isNullOrEmpty()) "首页暂无文章，请重新加载" else "未找到编号为 $id 的文章"
+    val message = if (home.items.isNullOrEmpty()) "首页暂无文章，请重新加载" else "未找到编号为 $id 的文章"
     return WanArticleRouteState.Missing(message)
 }

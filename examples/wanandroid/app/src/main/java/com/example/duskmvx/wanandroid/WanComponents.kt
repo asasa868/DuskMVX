@@ -10,6 +10,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -182,7 +183,7 @@ fun ArticleCard(article: Article, onOpen: () -> Unit, onFavorite: () -> Unit, mo
                     Text(article.author.ifBlank { article.shareUser }.ifBlank { "社区读者" },Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelMedium)
                 }
                 if(onComment!=null) DuskIconButton(Icons.Rounded.ChatBubbleOutline,"评论",onComment)
-                if(onProject!=null) DuskIconButton(Icons.Rounded.OpenInNew,"项目主页",onProject)
+                if(onProject!=null) DuskIconButton(Icons.AutoMirrored.Rounded.OpenInNew,"项目主页",onProject)
                 WanFavoriteToggle(selected,{ haptic.performHapticFeedback(HapticFeedbackType.ToggleOn); onFavorite() },if(selected) "取消收藏" else "收藏文章",Modifier.testTag(WanTestTags.FAVORITE+article.id))
             }
         }
@@ -191,7 +192,7 @@ fun ArticleCard(article: Article, onOpen: () -> Unit, onFavorite: () -> Unit, mo
         Text(title,style=MaterialTheme.typography.titleLarge)
         TextButton({quick=false;onFavorite()}){Text(if(selected)"取消收藏" else "收藏文章")}
         TextButton({quick=false;copyText(context,article.link)}){Text("复制链接")}
-        TextButton({quick=false;runCatching{context.startActivity(shareTextIntent(title+"\n"+article.link))}}){Text("分享文章")}
+        TextButton({quick=false;val _=runCatching{context.startActivity(shareTextIntent(title+"\n"+article.link))}}){Text("分享文章")}
     }}
 }
 

@@ -123,7 +123,7 @@ object PushDemo {
 
     /** 清空事件并注销通道，供设备用例隔离。 */
     fun reset() {
-        runCatching { Dusk.push().client().unregister(adapter.id) }
+        val _ = runCatching { Dusk.push().client().unregister(adapter.id) }
         mutableMessages.value = emptyList()
         mutableClicks.value = emptyList()
     }

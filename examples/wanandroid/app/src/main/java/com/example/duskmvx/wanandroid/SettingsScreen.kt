@@ -76,7 +76,7 @@ fun SettingsScreen(
         // 离线阅读开关同时写入设置与功能开关覆盖：关闭后阅读页回到纯网络模式，并停止读写正文缓存。
         item {SettingSwitch("离线阅读","断网时显示上次缓存的正文",model.offlineReadingEnabled(),"offline-reading"){enabled->model.storage.updateSettings{it.copy(offlineReading=enabled)};model.setOfflineReading(enabled)}}
         item {SettingSwitch("首页显示置顶","收起的置顶分组仍可随时展开",value.showTop,"top"){enabled->model.storage.updateSettings{it.copy(showTop=enabled)}}}
-        item {Text("正文字号 "+value.textZoom+"%");Slider(value.textZoom.toFloat(),{zoom->model.storage.previewTextZoom(zoom.toInt())},onValueChangeFinished={model.storage.persistSettings()},valueRange=100f..145f,steps=8,modifier=Modifier.testTag(WanTestTags.SETTINGS+"zoom"))}
+        item {Text("正文字号 "+value.textZoom+"%");val sliderState=rememberSliderState(value=value.textZoom.toFloat(),steps=8,trackRange=100f..145f);sliderState.value=value.textZoom.toFloat();Slider(state=sliderState,onValueChange={zoom->model.storage.previewTextZoom(zoom.toInt())},modifier=Modifier.testTag(WanTestTags.SETTINGS+"zoom"),enabled=true,onValueChangeFinished={model.storage.persistSettings()})}
         item {MenuRow("清除缓存","当前占用 "+(cache/1024)+" KB",{model.action{withContext(Dispatchers.IO){check(cleanInternalCache(context)){ "缓存清理失败，请重试" }};revision++;model.notice("缓存已清除")}},Modifier.testTag(WanTestTags.SETTINGS+"cache"))}
         item {HorizontalDivider();Text("平台能力示例",style=MaterialTheme.typography.titleMedium);Text("导航、认证、选图、图片与逐应用语言均来自 DuskMVX 2.4.0。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         // 埋点默认 DEFERRED 且同意关闭：开关打开后事件与曝光才真正进入 Sink。

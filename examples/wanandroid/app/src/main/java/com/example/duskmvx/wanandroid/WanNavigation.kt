@@ -151,7 +151,7 @@ class WanRouteConfigSource(private val context: Context) : DuskRouteConfigSource
             ?: return@withContext null
         runCatching {
             client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                response.body?.string()
+                response.body.string()
             }
         }.getOrNull()
     }
