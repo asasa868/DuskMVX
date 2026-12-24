@@ -5,7 +5,7 @@
  * @version 2.7.0
  * @description: 启动模板工程
  *
- * 仓库内默认联调源码，独立使用时按属性解析公开坐标。
+ * 模板自带业务模块副本；仓库内默认联调源码，独立使用时按属性解析公开坐标。
  */
 pluginManagement {
     repositories { google(); mavenCentral(); gradlePluginPortal() }
@@ -26,9 +26,8 @@ dependencyResolutionManagement {
 }
 rootProject.name = "DuskStarter"
 include(":app")
-// 2.10 起阅读业务不再进入 dusk-ui；仓库内模板直接复用暮光示例中的内部模块。
+// 模板自带阅读业务模块副本，复制模板目录即可独立构建，不依赖示例目录。
 include(":ui-modules")
-project(":ui-modules").projectDir = file("../wanandroid/ui-modules")
 if (providers.gradleProperty("duskVersion").orNull.isNullOrBlank()) {
     includeBuild("../..") {
         dependencySubstitution {
