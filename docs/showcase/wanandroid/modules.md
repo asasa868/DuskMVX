@@ -10,7 +10,7 @@
 - 构建特性：Android Library、Compose、Robolectric/Roborazzi 测试依赖；无 `maven-publish`
 - 视觉宿主：`com.example.duskmvx.wanandroid.ui.visual`
 
-宿主如果只是使用通用 `dusk-ui` 组件，不需要这个模块；如果是仓库内示例或 Starter，可通过项目依赖 `implementation(project(":ui-modules"))` 复用。
+宿主如果只是使用通用 `dusk-ui` 组件，不需要这个模块；仓库内示例通过项目依赖 `implementation(project(":ui-modules"))` 复用，Starter 模板则复制了一份同源模块到 `examples/starter/ui-modules` 以支持独立构建。
 
 ## 页面与类型
 

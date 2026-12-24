@@ -73,7 +73,7 @@ dependencies {
 | 依赖容器 | `Dusk.put` / `lazyPut` / `factory` / `find` / `findOrNull`、`DuskDI`、`DuskContainer` | 零反射、可整体替换，门面不持有视图或客户端 |
 | 页面模型 | `DuskViewModel<S, E>`、`PageController`、`PageListController` | 不可变状态 + `StateFlow`、一次性效果零重放、`SavedStateHandle` 进程恢复（超过 64 KB 返回 `false`） |
 | 多 Activity | `DuskActivityContract<I, O>`、`Dusk.to` / `offAll` / `back`、`DuskActivityTracker` | 强类型输入输出契约，结果回传不丢类型 |
-| 全局 UI | `DuskComposeActivity`、`DuskOverlayHost`、`Dusk.snackbar` / `dialog` / `showLoading` / `dismissLoading` | 统一投递给当前页面浮层宿主，不持有 `View` 句柄 |
+| 全局 UI | `DuskComposeActivity`、`DuskOverlayHost`、`Dusk.snackbar` / `dialog` / `showLoading` / `dismissLoading` | 统一投递给当前页面浮层宿主，不持有 `View` 句柄；默认加载遮罩拦截全部触摸并提供无障碍描述，宿主整体替换 `loading` 槽时需自行阻断交互 |
 | 外观 | `Dusk.themeMode` / `setThemeMode`、`Dusk.localeTag` / `setLocale`、`DuskAppTheme` | 主题模式与逐应用语言接官方 API；Compose 布局方向随语言自动切换，平台级 RTL 需宿主声明 `android:supportsRtl` |
 | 网络 | `DuskNetwork` / `DuskNetwork.Builder`、`DuskNetworkRuntime`、`DuskEnvelopeFields`、`DuskHttpResult` | 组合优于继承；信封字段与成功码由宿主声明；失败分为 `ApiFailure` / `NetworkFailure` / `SerializationFailure` |
 | 流式与传输 | `DuskSseClient`、`DuskWebSocketClient`、`DuskFileTransfer`、`DuskTokenAuthenticator` | `Flow` 冷流，取消即取消在途连接；401 并发单飞刷新 |

@@ -34,11 +34,16 @@ bash gradlew -p examples/wanandroid \
 python3 scripts/check_ui_boundaries.py
 python3 -m unittest discover -s scripts/tests -p 'test_*.py'
 python3 scripts/doc_snippets.py --check
+python3 scripts/check_translations.py
+python3 scripts/check_visual_baselines.py
 ```
 
-- 仓库管理员须为 `release` 环境设置必要审核人，并配置覆盖全部标签、无排除项且处于启用状态的标签规则集。门禁接受两种形态：
-  - **组织仓库**：规则集拦截 `creation`，至多允许单一 `Integration`（GitHub Actions 应用）以 `always` 模式绕过；管理员角色、组织管理员或团队等人工绕过均被拒绝。
-  - **个人仓库**：GitHub 拒绝为个人仓库配置 GitHub Actions 应用旁路，实测 `PUT /repos/asasa868/DuskMVX/rulesets/28561889` 返回 422（`Actor GitHub Actions integration must be part of the ruleset source or owner organization`）。因此规则集不拦截 `creation`，但必须同时保护 `deletion` 与 `update`（标签不可删除、不可移动），旁路至多一个 `Integration` 或 `RepositoryRole` 且必须为 `always`。标签创建改由发布门禁控制：候选证据、`release` 环境人工审核与 `authorize-tag` 的版本/提交校验。自 2.1.0 起本仓库采用这一形态；2.0 及以前「停用规则集→创建标签→恢复规则集」的恢复流程仅作历史记录。
+受控工作流的候选作业还会在合规输入生成后运行 `python3 scripts/check_page_alignment.py`，并单独执行 `examples/starter` 的 `starterCheck` 与 Release 组装；候选门禁与 `ci.yml` 的必跑检查保持同一入口，不得只依赖提交前的 CI 结果。
+
+- 仓库管理员须为 `release` 环境设置必要审核人，并配置覆盖全部标签与当前仓库、无排除项且处于启用状态的标签规则集。门禁按仓库所有者类型核验形态（策略文件须附带 `repository.fullName` 与 `repository.ownerType`）：组织仓库只接受形态 A，个人仓库接受形态 A 或形态 B。
+  - **形态 A（组织仓库必须采用）**：规则集拦截 `creation`，至多允许单一 `Integration`（仅 GitHub Actions 应用，固定集成 ID `15368`）以 `always` 模式绕过；其他 GitHub App、管理员角色、组织管理员或团队等人工绕过均被拒绝。
+  - **形态 B（仅个人仓库，本仓库自 2.1.0 起采用）**：GitHub 拒绝为个人仓库配置 GitHub Actions 应用旁路，实测 `PUT /repos/asasa868/DuskMVX/rulesets/28561889` 返回 422（`Actor GitHub Actions integration must be part of the ruleset source or owner organization`）。因此规则集不拦截 `creation`，但必须同时保护 `deletion` 与 `update`（标签不可删除、不可移动），旁路至多一个 GitHub Actions 应用或 `RepositoryRole` 且必须为 `always`。标签创建改由发布门禁控制：候选证据、`release` 环境人工审核与 `authorize-tag` 的版本/提交校验。自 2.1.0 起本仓库采用这一形态；2.0 及以前「停用规则集→创建标签→恢复规则集」的恢复流程仅作历史记录。
+  - 规则集 `conditions` 只允许 `ref_name` 与 `repository_name`。组织级继承的规则集若声明 `repository_name`，其 `include` 必须以 `~ALL`、当前仓库名（不含所有者）或命中当前仓库名的 fnmatch 模式覆盖本仓库，且 `exclude` 不得命中或含无法判定的条目；按 `repository_id`、`repository_property` 等方式定位的规则集无法由策略文件核实，一律视为不满足。
 - 工作流通过接口校验实际策略，未配置或形态不符则失败。发布使用的自动化仍须具备该规则允许的标签创建权限；权限不足时保留失败，不关闭保护，也不改用未审核凭据。
 
 ## 二、发布步骤
@@ -57,7 +62,7 @@ JITPACK=true bash gradlew :dusk:verifyCandidate
 | Maven | `io.github.asasa868:Dusk` 与 `io.github.asasa868:Dusk-ui` 各有 AAR、POM、源码包和 `.module` |
 | JitPack | `com.github.asasa868.DuskMVX:dusk` 与 `com.github.asasa868.DuskMVX:ui` 各有 AAR、POM 和源码包，禁止 `.module` 和 `-ksp.jar` |
 
-每个模块的 `build/candidate-repository` 只包含本模块制品，报告位于 `build/reports/candidate-validation.txt`。渠道形态还在 `dusk/build/reports/jitpack-repository` 放入两个模块和本地模拟的仓库级聚合 POM、空 JAR。聚合 POM 必须直接依赖两个同版 AAR。模拟入口仅供演练，正式入口由 JitPack 生成。
+每个模块的 `build/candidate-repository` 只包含本模块制品，报告位于 `build/reports/candidate-validation.txt`；重建前上一轮候选目录经 `buildSrc` 的 `BuildRecycle` 送入系统回收站，回收不可用时任务失败并保留目录。渠道形态还在 `dusk/build/reports/jitpack-repository` 放入两个模块和本地模拟的仓库级聚合 POM、空 JAR。聚合 POM 必须直接依赖两个同版 AAR。模拟入口仅供演练，正式入口由 JitPack 生成。
 
 ### 2. 外部消费与升级演练
 
@@ -93,9 +98,9 @@ done
 
 1. 负责人授权后提交并推送拟发布提交。
 2. 在 GitHub Actions 手动运行 `.github/workflows/release.yml`，`release_tag` 留空，仅验证候选。候选作业包含设备回归、候选产物检查、外部消费验证与候选清单绑定。
-3. 候选通过后再次运行，`release_tag` 填写与 `PUBLISH_VERSION` 匹配的标签（版本号本身，或带小写 `v` 前缀的同版本号），经 `release` 环境人工审核。
+3. 候选通过后再次运行，`release_tag` 填写与 `PUBLISH_VERSION` 完全一致的标签（版本号本身，例如 `2.11.0`；不接受 `v` 前缀或其他别名——JitPack 以标签名作为构建版本传入 `PUBLISH_VERSION`，带前缀会导致版本约束校验失败），经 `release` 环境人工审核。
 4. 工作流校验候选、提交、版本、发布环境人工审核与标签保护规则后，创建同提交标签并触发 JitPack。
-5. 门禁轮询 JitPack，确认版本、提交、聚合 POM 的两个同版直接依赖与双坐标 `.pom` / `.aar` / `-sources.jar` 均可下载后才创建 GitHub Release。
+5. 门禁轮询 JitPack，确认版本、提交、聚合 POM 的两个同版直接依赖与双坐标 `.pom` / `.aar` / `-sources.jar` 均可下载后才创建 GitHub Release。轮询只对构建进行中、产物未就绪、网络错误与 404 / 5xx 重试；渠道返回确定失败（状态以 `error` 结尾，如 `gitError`）、仓库不存在或无权访问（401）等其他 4xx，以及提交、版本、模块清单、聚合 POM 与候选不一致时立即失败并输出原因，不再空等到超时。
 6. 记录主库与 UI 公开 AAR 的 SHA-256，切换 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`（及按需引入的 UI 坐标）与文档入口。
 7. 预发布版本公开消费实测通过后，再按同样步骤发布正式版本；不要把预发布版本与正式版混用同一标签。
 

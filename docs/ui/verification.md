@@ -93,9 +93,9 @@ python3 scripts/doc_snippets.py --check
 python3 scripts/check_translations.py
 ```
 
-在当前 Mac 回收约束环境，单测改用 `python3 /tmp/gitbot-211-p4a-safe-tests.py`（定向检查可附 test_doc_snippets.py 或 test_page_alignment.py）；上方 unittest discover 是既有 CI 方法，不在此环境绕过安全包装执行。
+脚本单测的临时目录统一经 `scripts/recycle.py` 送入系统回收站（macOS 用 `trash`，Linux 用 `gio trash`，Windows 用系统文件操作强制送入回收站），不依赖外部安全包装；回收不可用时用例失败并保留目录。Windows 不使用 `SendToRecycleBin`，因为它在 SSH 等非交互会话里会被系统静默降级为永久删除。
 
-文档同源脚本同时扫描 `README.md` 和 `docs/**/*.md` 的相对链接与已登记的 snippet 锚点；受管 Kotlin/Java 围栏须绑定源码锚点或真实反例豁免，所有显式 snippet 均校验。本次不改脚本清单，新 API 通过源码/夹具链接和行内调用核对，不伪造锚点。翻译校验检查 `dusk/src/main/res` 的 4 套资源。脚本单测不依赖外部网络。
+文档同源脚本同时扫描 `README.md` 和 `docs/**/*.md` 的相对链接与已登记的 snippet 锚点；受管 Kotlin/Java 围栏须绑定源码锚点或真实反例豁免，所有显式 snippet 均校验。含 Kotlin/Java 围栏的文档必须在 `DEFAULT_MANAGED_DOCS` 或附理由的 `EXEMPT_DOCS` 中登记，未登记即校验失败；新 API 通过源码/夹具链接和行内调用核对，不伪造锚点。翻译校验同时检查 `dusk/src/main/res` 与 `dusk-ui/src/main/res`。脚本单测不依赖外部网络。
 
 ## CI 基础职责
 

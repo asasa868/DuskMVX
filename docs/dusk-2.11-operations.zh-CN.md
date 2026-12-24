@@ -11,7 +11,7 @@ export WBUILD_OWNER=dusk-211-ops-session-unique
 bash gradlew :dusk-ui:exportDesignTokens :dusk-ui:checkDesignTokens --no-daemon --stacktrace
 ```
 
-将 owner 替换为本会话唯一标识。不要为导出新增名字含 token 的 -P/-D 参数，不放宽凭据过滤；exportDesignTokens 是任务名，不是属性。远端快照由包装器隔离，结果从 `build/wbuild/<snapshot>/` 读取，核对 source-manifest.json、完整提交及未提交文件摘要，不误用本地旧 build/outputs。文档里的命令是操作方法，不是本次执行记录。
+将 owner 替换为本会话唯一标识。不要为导出新增名字含 token 的 -P/-D 参数，不放宽凭据过滤；exportDesignTokens 是任务名，不是属性。远端快照由包装器隔离，结果从 `build/wbuild/<snapshot>/` 读取，核对 source-manifest.json、完整提交及未提交文件摘要，不误用本地旧 build/outputs。远端快照默认保留 7 天：未设置 `WBUILD_SNAPSHOT_KEEP_DAYS` 时，包装器在构建成功后把整棵树闲置超过 7 天的历史快照送入构建机的系统回收站；设置正整数 `WBUILD_SNAPSHOT_KEEP_DAYS=<天数>` 覆盖保留天数，设为 `0`、`off`、`false` 或 `no` 关闭回收（非法值提示后跳过，不删除快照）。回收只处理 `<远端根>/snapshots/` 下符合 `日期-时间-随机串` 命名、不含本次快照、非重解析点且整棵树没有保留期内文件的目录，逐个打印核对过的路径，任一步出错即停止并保留剩余快照；回收失败只提示，不改变构建退出码。需要长期留存的验收证据请在回收前回传本地 `build/wbuild/`。文档里的命令是操作方法，不是本次执行记录。
 
 ## 令牌生成与 golden 检查
 
@@ -67,15 +67,13 @@ python3 scripts/check_translations.py
 git diff --check
 ```
 
-本次交付环境要求脚本单测经已存在的安全包装执行，它只把测试临时目录清理替换成 trash，原断言不变：
+脚本单测的临时目录统一经 `scripts/recycle.py` 送入系统回收站（macOS 用 `trash`，Linux 用 `gio trash`，Windows 用系统文件操作强制送入回收站；类 Unix 缺少回收工具时移入回收站目录），不再永久删除，可直接运行，无需外部包装：
 
 ```bash
-python3 /tmp/gitbot-211-p4a-safe-tests.py 'test_doc_snippets.py'
-python3 /tmp/gitbot-211-p4a-safe-tests.py 'test_page_alignment.py'
-python3 /tmp/gitbot-211-p4a-safe-tests.py
+python3 -m unittest discover -s scripts/tests -p 'test_*.py'
 ```
 
-该 /tmp 包装是当前验收环境产物，不是仓库发布脚本；缺失时不得假装已运行，需由验证者提供等价回收实现。上方命令不触发 Gradle。其余环境可按现有 CI 运行脚本测试，但必须符合当地临时文件回收约束。
+上方命令不触发 Gradle。Gradle 侧 `clean` 与候选仓库清空同样走 `buildSrc` 的 `BuildRecycle`：回收不可用时任务失败并保留目录，不降级为永久删除。Windows 不使用 `SendToRecycleBin`：它在 SSH、服务等非交互会话里会被系统静默降级为永久删除（2026-12-24 在构建机实测，原路径消失而回收站无对应条目）。脚本与构建任务统一经 `IFileOperation` 的 `FOFX_RECYCLEONDELETE` 强制送入回收站，回收不可用时操作失败、目录保留（同日在构建机实测，条目进入回收站）。
 
 与 CI 相同的 Linux 非视觉选择如下；只能在对应 Linux runner 产 linux 平台证据，Windows 本地通过不能改名冒充：
 
@@ -100,7 +98,7 @@ python3 scripts/ui_fixture_evidence.py --fixture studio --platform linux \
 Windows 只收对应 VisualTest 精确集合。完整候选由受控 workflow 产生，目录如下：
 
 - reports/consumer-ui-core/{linux,windows}/ 与 reports/consumer-ui-studio/{linux,windows}/：各平台 evidence.json、依赖正反例、JUnit/HTML；Windows 含基线/Roborazzi/逐图记录；studio Linux 含双格式令牌及结论。
-- reports/runtime-observe/：主库独立宿主 Debug/Release APK、两变体依赖和精确 79/2 项单测；不是 UI 夹具传递主库的替代证据。
+- reports/runtime-observe/：主库独立宿主 Debug/Release APK、两变体依赖和精确 80/2 项单测；不是 UI 夹具传递主库的替代证据。面板格式化、布局、分区与反馈用例属于主库常规单测，不在此子集内。
 - reports/consumer/：原双制品归档消费与 R8 证据，不能用源码夹具替换。
 - repository/：原两个制品；manifest.json 为 release_gate schema 2，不新增发布制品。
 

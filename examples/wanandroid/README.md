@@ -52,7 +52,7 @@ bash gradlew -p examples/wanandroid \
 
 阅读业务模块与视觉基线的源码位于 `ui-modules/src/main/java/com/example/duskmvx/wanandroid/ui/modules`；录制候选图时追加 `-PrecordDuskUi=true`，验证命令为 `bash gradlew -p examples/wanandroid :ui-modules:testDebugUnitTest --tests '*DuskVisualTest'`。
 
-公开 AAR 关闭调试面板，即使示例使用 Debug 构建也不会显示面板。验证 Room 表格展示和抓包入口时，须使用本地 Debug 库。在仓库根运行 `bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :app:testDebugUnitTest`，设备回归也要加同一参数。
+公开 AAR 关闭调试面板，即使示例使用 Debug 构建也不会显示面板。验证 Room 表格展示和抓包入口时，须使用本地 Debug 库。在仓库根运行 `bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :app:testDebugUnitTest`，设备回归也要加同一参数。调试入口页默认展示「运行观测」页签，可切换到「调试面板」页签。
 
 调试包接受启动参数 `wan_base_url`，用回环受控服务验证失败、分页与账号操作；发布包忽略该参数，并开启 R8 压缩。设备测试通过 `WanTestTags` 定位；真实账号用例从仪器参数读取 `wan_username` 与 `wan_password`，缺少凭据时报告跳过，不计为通过。
 

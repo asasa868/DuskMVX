@@ -283,6 +283,8 @@ fun customUpdater(
 ```
 <!-- snippet:end id=update.custom -->
 
+默认下载器关闭跨协议重定向：安装包地址由 `DuskUpdater` 强制为 https，https→http 的跳转不跟随并按下载失败处理，同协议重定向照常跟随；请求同样经过网络插件的容灾与调试 Base URL 覆盖。
+
 ### 4.4 宿主清单声明
 
 FileProvider 由库清单内置，`authority` 为 `${applicationId}.dusk.update`，暂存路径为 `cache-path` 下的 `dusk-update`，宿主无需自建。安装未知来源应用的权限**必须由宿主自行声明**：
@@ -356,6 +358,10 @@ override val workManagerConfiguration: Configuration
 
 这段会同时停用其他 App Startup 初始化器（如 Emoji2、ProfileInstaller）。如果宿主依赖 App Startup 组织自己的初始化顺序，就不要实现 `Configuration.Provider`，改用框架默认的按需初始化——库清单已经单独移除了 WorkManager 的初始化项。
 
+库清单内置 `DuskWorkInitProvider`（authority `${applicationId}.dusk.work-init`），在 `Application.onCreate` 之前执行：只有宿主未实现 `Configuration.Provider`、WorkManager 尚未初始化且磁盘上已有 WorkManager 数据库（此前使用过后台能力）时，才用框架默认配置初始化 WorkManager，使进程重建后系统拉起 `SystemJobService` 时能拿到实例；从未使用过后台能力时不会创建任何实例。宿主不要自行调用 `WorkManager.initialize`。
+
+Worker 在运行时未就绪时：插件被显式关闭直接失败；尚未初始化（例如进程重建后系统先拉起 Worker）按 WorkManager 退避重试，最多重试 10 次后转为失败。
+
 ### 5.3 断点续传下载
 
 下载先落到 `.part` 临时文件，通过 `Range` 请求头续传，完成并通过可选 SHA-256 校验后才写入目标 `content://` 地址；目标地址不会被写入半截内容。失败或取消会删除 `.part` 文件。
@@ -394,7 +400,13 @@ fun downloadWithPolicy(
 ```
 <!-- snippet:end id=work.download-with-params -->
 
-`DuskDownloadRequest` 在构造期校验：地址必须是 `http` / `https`、`Range` 请求头由框架独占、请求头总长度不超过 4096 字符、`expectedSha256` 必须是 64 位十六进制。
+`DuskDownloadRequest` 在构造期校验：地址必须是 `http` / `https`、目标地址长度不超过 2048 字符、`Range` 请求头由框架独占、请求头总长度不超过 4096 字符、`expectedSha256` 必须是 64 位十六进制。
+
+续传与目标写入边界：
+
+- 206 响应必须带合法的 `Content-Range`，起始偏移与本地已有长度一致、响应体长度与区间一致，否则判为下载失败并保留 `.part` 供下次续传。
+- `file://` 目标先写同目录临时文件再原子替换，失败时原目标不变。
+- `content://` 目标写入失败时清空已写入内容，不删除目标，但目标原有内容不会保留；极少数 Provider 不支持截断时可能残留半截内容。
 
 ### 5.4 离线写队列
 
@@ -421,7 +433,7 @@ object FavoriteHandler : DuskOperationHandler {
 ```
 <!-- snippet:end id=work.handler -->
 
-处理器必须在插件安装完成后注册；在 `DuskApplication.onCreate` 里 `super.onCreate()` 之后注册即可：
+处理器必须在 `Application.onCreate` 中同步注册（在 `DuskApplication.onCreate` 里 `super.onCreate()` 之后即可）；未注册的处理器会让对应任务直接失败，不会等待延后注册：
 
 <!-- snippet:begin id=work.register-handler source=scripts/fixtures/consumer-2.1/src/main/java/com/example/dusk/consumer21/Consumer21Application.kt -->
 ```kotlin
@@ -485,7 +497,7 @@ fun cancelWork(id: UUID) {
 
 ### 5.6 前台服务与通知
 
-API 29+ 的长任务通过 `setForeground` 以 `dataSync` 类型执行，`SystemForegroundService` 由 `work-runtime` 自带，库清单已合并 `foregroundServiceType="dataSync"` 并声明 `FOREGROUND_SERVICE` 与 `FOREGROUND_SERVICE_DATA_SYNC` 两个普通权限，宿主无需逐个补齐。下载期间只保留一条进度通知（总量未知时自动切为不确定进度），任务结束或失败后取消；通知渠道由 `notificationChannelId` / `notificationChannelName` 决定，`progressNotificationEnabled = false` 可关闭前台进度通知。
+API 29+ 的长任务通过 `setForeground` 以 `dataSync` 类型执行，`SystemForegroundService` 由 `work-runtime` 自带，库清单已合并 `foregroundServiceType="dataSync"` 并声明 `FOREGROUND_SERVICE` 与 `FOREGROUND_SERVICE_DATA_SYNC` 两个普通权限，宿主无需逐个补齐。每个下载任务各自持有一条进度通知（通知 ID 互不重复，总量未知时自动切为不确定进度），结束时只取消自己的通知；进度刷新最多每 200 毫秒一次，首次与最终完成必定上报；系统拒绝前台服务后不再重复尝试。通知渠道由 `notificationChannelId` / `notificationChannelName` 决定，`progressNotificationEnabled = false` 可关闭前台进度通知。
 
 ## 6. 组合方式与注意事项
 
@@ -494,6 +506,7 @@ API 29+ 的长任务通过 `setForeground` 以 `dataSync` 类型执行，`System
 - 功能开关的远端来源失败不会清空已生效值，但 `load()` 中本地缓存读取失败会原样抛出，宿主应决定是否阻断启动。
 - 应用内更新不自动弹窗；是否提示、是否强制更新由宿主决定，框架只保证安装包安全。
 - `DuskWork` 的所有入口在插件未安装时抛出 `DuskWorkException`，不会静默降级为同步执行。
+- 推送事件订阅者需要持续消费：有订阅者时缓冲写满会挂起上游（背压），长期不消费的订阅者会阻塞后续事件分发，详见[2.4 运行时能力](dusk-2.4-runtime-capabilities.zh-CN.md)第 7 节。
 
 ## 7. 相关文档
 

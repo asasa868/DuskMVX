@@ -2,6 +2,57 @@
 
 当前公开版本为 [2.11.0](https://github.com/asasa868/DuskMVX/releases/tag/2.11.0)，可从 JitPack 获取。Maven Central 渠道仍未核验。
 
+## 2.11.1 — 2026-12-24
+
+2.11.1 为 2.11.0 的缺陷修复与行为收紧版本，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.0 兼容；当前公开版本仍为 2.11.0，发布 2.11.1 后切换。
+
+### 修复
+
+- **核心与调试**：`FeatureFlags` 并发覆盖与刷新不再丢更新；初始化快照并发读取一致；手动模式不再丢失 `replace`；API 33+ 语言默认值以系统语言为准；旧调试面板本地数据读取异常隔离并限制展示数量；旧 Room 调试读取不再重开已关闭数据库并截断大字段；`DuskUpdater.check` 校验失败不推进检查时间；`DuskContainer.reset` 卸载活动追踪器；诊断导出脱敏覆盖路径令牌、fragment、更多敏感键名与多种正文格式；`reportCrash` 未同意时丢弃；抓包缓冲新增 8 MiB 载荷预算。
+- **网络、认证与流式**：Base URL 改写保留原始编码查询串；401 并发刷新失败按入口序号共享，取消不记失败；WebSocket 慢消费改为背压且终态事件必达；SSE 保留 last event ID、清理事件类型并派发空 data；同目标并发文件传输按 `.part` 互斥；`DuskNetworkOptions.interceptors` 构造时冻结；`clearState` 不再吞取消；容灾与调试 Base URL 覆盖接入 SSE、文件传输、更新下载、后台下载与 WebSocket 握手。
+- **存储、后台、下载、推送与会话**：系统任务路径新增初始化 Provider，Worker 未就绪时重试；取消协程立即取消 OkHttp 调用；206 响应校验 `Content-Range`；下载进度节流；`content://` 目标失败后清空已写入内容；下载失败日志脱敏；并发下载通知 ID 互不重复；首次 hydrate 前 `clear` 清理残留密文键；Cookie 匹配按路径长度降序；推送事件不再丢失、取消异常不再被吞；`KeyValueDecodeException` 消息不再含原始值；下载目标地址长度上限 2048。
+- **相机与媒体**：对焦坐标按控件像素换算；播放器退后台暂停与回前台恢复；录像中切换镜头与更换分析器延后到录像结束；屏幕方向变化跟随；取景画面与播放画面离场解绑；`startWithPermission` 默认沿用最近一次镜头；启动前缩放延后生效；录像启动失败清理等待句柄；取景画面重组不再重建相机会话；录像失败回调按归属回报。
+- **导航、Compose、WebView 与测试**：WebView 策略与回调对已有实例实时生效；H5 `dusk.finish` 字符串载荷保留 JSON 引号，结果解码失败跳过并上报；守卫导航串行化并随宿主作用域取消；渲染进程崩溃恢复上限；默认加载遮罩阻断交互；`applySettings` 沿用视图策略；`FakeNetworkMonitor` 状态一致；崩溃恢复遵守首帧门闩；测试基座重置覆盖导航、相机与媒体运行时。
+- **运行观测面板**：相对时间与墙钟 `HH:mm:ss` 并列；零帧与少帧显示中性“样本过少”；趋势图无帧采样桶断开留空、图例回退到最近有帧桶；RTL 下数值单位固定从左到右；标题随内容滚动、页签与操作按钮吸顶，2.0 字号首屏可见 2 张指标卡；插件状态使用中文名；告警两行紧凑展示；缓存说明合并并保留标题括注；暂停时冻结快照、标注“已暂停”并禁用刷新，继续后重开采样窗口；本地数据与开关值默认遮罩并配本区显隐按钮。
+- **暮光阅读示例**：离线阅读切篇正文串扰；可撤销提示被打断后重复执行；收藏离线队列并发读改写；深链文章页永久占位；正文离线资源驻留上限；收藏夹分页上限；调试面板页新增运行观测页签。
+- **文档约束**：`DuskNetworkOptions`、`NetworkPlugin` 与 `DuskNetwork.Builder.retrofitFactory` 的 KDoc 明确传入自定义工厂后不经过框架默认 Retrofit 的 `callFactory` 包装，域名容灾切换、调试 Base URL 覆盖与默认转换器不生效；工厂另建客户端时 Cookie、超时、日志与抓包等默认 OkHttp 配置同样不应用，网络策略由宿主自行负责，更新下载等非 Retrofit 通道不经过该工厂。
+- **构建、脚本与 CI**：`wbuild.py` 安装任务守卫识别 Gradle 缩写；`check_translations.py` 覆盖 `dusk-ui`；`Invoke-Wbuild.ps1` 参数不经 shell 二次解释；`release_gate` 策略校验限定 GitHub Actions 应用 ID、区分组织与个人仓库并校验仓库名条件；`fetch_jitpack` 永久失败立即返回；`verify_central` 解析 POM 坐标；`doc_snippets` 文档必须归类；`check_page_alignment` 按各装载段自身对齐检查；`release.yml` 候选门禁补齐译文、页对齐、视觉基线与 starter 作业。
+
+### 安全
+
+- 诊断导出脱敏名单扩充并遮罩 URL 路径令牌与 fragment，无法解析的 URL 整条隐藏。
+- 更新下载关闭跨协议重定向，https→http 跳转不跟随并按下载失败处理。
+- Cookie 容器新增容量上限：单域 100 条、总数 500 条、单条名称加值不超过 4096 字节，超限淘汰最旧并只记一条警告日志。
+- `EncryptedKeyValueStore` 文档明确关联数据与键名直接拼接的边界，调用方不得让两者边界重叠（加密格式不变）。
+- 发布标签必须与版本号完全一致，`v` 前缀一律拒绝；规则集校验限定 GitHub Actions 应用 ID 并校验仓库名条件。
+
+### 行为变化
+
+- Worker 在运行时未就绪时由立即失败改为按退避重试，最多 10 次后失败；插件显式关闭仍直接失败。
+- 库清单新增 `DuskWorkInitProvider`：此前使用过后台能力的应用，冷启动时会在 `Application.onCreate` 之前初始化 WorkManager。
+- 根 `clean` 与发布候选目录清理改走系统回收站，回收不可用时任务失败并保留目录。
+- 发布标签必须与版本号完全一致（不再接受 `v` 前缀）。
+- 相机帧分析器抛异常不再让相机进入 Error：记录一条警告并停止向该分析器投递帧，重新注册即可恢复。
+- `examples/starter` 自带 `ui-modules` 副本，不再引用 `../wanandroid`。
+- Cookie 容器新增上限与淘汰规则（见「安全」）。
+- 更新下载不跟随跨协议重定向（见「安全」）。
+- 206 响应校验更严格；`content://` 目标写入失败后清空内容且不保留原内容；下载进度通知改为每个下载一条、最多每 200 毫秒刷新一次。
+- 推送事件有订阅者时改为背压，长期不消费的订阅者会阻塞后续分发；订阅前到达的事件在首个订阅者出现后补发一次。
+- H5 `dusk.finish` 字符串载荷保留 JSON 引号；结果解码失败复用 `onDecodeError` 上报并跳过该条。
+- 相机 Error 为粘性态；录像中 `setLens` 与需要重绑的 `setFrameAnalyzer` 延后到录像结束后生效；`startWithPermission` 不传镜头时沿用最近一次选择。
+- 播放器缓冲中退后台同样暂停，后台中的显式播放/暂停/停止回前台后不被覆盖。
+- 崩溃恢复待处理时首帧门闩最多等待 2000 毫秒。
+- 调试面板页默认展示运行观测页签，旧调试面板保留为第二个页签。
+
+### 构建与发布
+
+- 根 `clean` 与 `dusk`/`dusk-ui` 候选目录清理改走系统回收站（Windows 使用 `IFileOperation` + `FOFX_RECYCLEONDELETE`，非交互会话同样进入回收站）。
+- 发布标签必须与版本号完全一致；`release.yml` 候选门禁补齐译文、页对齐、视觉基线与 `starter` 作业。
+- `examples/starter` 自带 `ui-modules` 副本，可独立复制与构建。
+- `wbuild.py` 默认在构建成功后把闲置超过 7 天的历史快照送入系统回收站；`WBUILD_SNAPSHOT_KEEP_DAYS` 可改为正整数天数，或设为 `0`/`off`/`false`/`no` 关闭回收，非法值提示后跳过且不删快照；异常退出遗留的 `.part` 报告包送入回收站。
+- 移除遗留 1.x 工具 `coverage_report.py` 及其离线单测（其依赖的 `dawn/api/dawn.api` 在 2.x 不存在）；2.x 接口基线以 `dusk/api/dusk.api` 与 `dusk-ui/api/dusk-ui.api` 为准。
+- `check_translations.py` 默认同时检查 `dusk` 与 `dusk-ui`；`doc_snippets.py` 要求文档明确归类；`check_page_alignment.py` 按各装载段自身对齐校验。
+
 ## 2.11.0 — 2026-12-24
 
 [正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.0) 于 2026-12-23T18:39:37Z（北京时间 2026-12-24 02:39）完成，非草稿、非预发布。标签 `2.11.0` 指向 `64b60f4269cdf687505cdf4807ce9eb31a0ef1d8`。[受控发布工作流 51383614172](https://github.com/asasa868/DuskMVX/actions/runs/51383614172) 的 candidate 与 release 作业均成功，包含 1910 项测试（主库 1473、dusk-ui 154、buildSrc 14、候选消费者 16、Android 17 示例设备回归 120、UI 夹具 52、运行观测宿主 81）与 2 项启动基准（预算 3400 / 3200ms，实测中位 2308.72 / 2166.36ms）；release 环境经人工审批后完成标签、JitPack 校验与发布，归档 8 个附件。

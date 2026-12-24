@@ -186,7 +186,7 @@ class SessionViewModel @Inject constructor(
 
 ## 7. JUnit 4 / JUnit 5 测试基座
 
-每条用例独立持有 `DuskTestHarness`，结束后释放容器、网络、存储、WebView 运行时与浮层记录。
+每条用例独立持有 `DuskTestHarness`，结束后释放容器、网络、存储、WebView、导航运行时、已登记的能力运行时（相机、媒体）与浮层记录；相机与媒体运行时在安装时登记到内核重置表，未安装时重置为空操作。
 
 <!-- snippet:begin id=recipe.junit4-rule source=examples/wanandroid/core/src/test/java/com/example/duskmvx/wanandroid/core/recipes/DuskTestRuleRecipe.kt -->
 ```kotlin

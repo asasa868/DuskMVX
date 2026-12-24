@@ -42,6 +42,7 @@ install(MediaPlugin) {
 - `snapshot: StateFlow<DuskPlaybackSnapshot>` 持续发布不可变状态：`state`（`Idle` / `Buffering` / `Ready` / `Ended` / `Error`）、`isPlaying`、`positionMs`、`durationMs`、`bufferedMs`、`speed`。
 - `setSpeed(speed)` 将非有限值回退到 `1.0f`，其余夹取到 `0.5f..3.0f`；`seekTo(positionMs)` 自动夹取到 `0..durationMs`。
 - 进入 `DuskPlaybackState.Error` 后，内核后续的 `IDLE` / `BUFFERING` 回调不会覆盖错误态，直到下一次 `prepare` 或 `stop`。
+- 开启 `pauseOnBackground` 时：播放中或缓冲中（尚未出声）退后台都会暂停，回前台仅在仍有播放意图时恢复；后台期间显式调用 `play()` / `pause()` / `stop()` 会覆盖后台暂停状态，回前台后不会被再次改写。
 
 <!-- snippet:begin id=media.player-control source=scripts/fixtures/consumer-2.3/src/main/java/com/example/dusk/consumer23/MediaSample.kt -->
 ```kotlin
@@ -196,8 +197,11 @@ install(CameraPlugin) {
 通过 `Dusk.camera().createCamera()` 创建 `DuskCamera`，在 Compose 中挂载 `com.lzq.dusk.camera.preview.DuskCameraPreview`。启动时可使用：
 
 - `camera.start(lifecycleOwner, lens)`：未授予 `CAMERA` 权限时直接进入 `DuskCameraState.Error(DuskCameraError.PERMISSION_DENIED)`，**不抛异常、不弹系统对话框**。
-- `camera.startWithPermission(requester, lifecycleOwner, lens)`：通过宿主的 `PermissionRequester`（如 `DuskComposeActivity` 提供的 `permissionRequester`）申请权限后再启动，拒绝时同样进入 `PERMISSION_DENIED`。
-- 运行中支持 `setLens(DuskLens)`、`setFlash(DuskFlashMode)`、`setZoom(ratio)`（自动夹取到设备 `minZoomRatio..maxZoomRatio`）、`focus(x, y)`（`0f..1f` 归一化坐标）与 `stop()` / `release()`。
+- `camera.startWithPermission(requester, lifecycleOwner, lens)`：通过宿主的 `PermissionRequester`（如 `DuskComposeActivity` 提供的 `permissionRequester`）申请权限后再启动，拒绝时同样进入 `PERMISSION_DENIED`；不传 `lens` 时沿用最近一次 `setLens` 的选择，与 `start` 一致。
+- 运行中支持 `setLens(DuskLens)`、`setFlash(DuskFlashMode)`、`setZoom(ratio)`（自动夹取到设备 `minZoomRatio..maxZoomRatio`）、`focus(x, y)`（`0f..1f` 归一化坐标，越界值夹取到 0..1，取景控件尚未布局时忽略本次对焦）与 `stop()` / `release()`。
+- 启动前或停止后调用 `setZoom` 只记录期望倍率，下次启动拿到设备倍率范围后再夹取生效。
+- 录像中调用 `setLens` 延后到录像结束后生效，`Ready.lens` 在录像结束时更新；录像失败则丢弃延后切换。
+- **Error 是粘性态**：进入 `DuskCameraState.Error` 后，`setLens` / `setFlash` / `setZoom` 触发的刷新不会把状态改回 `Ready`，`error` 与 `cause` 保持最初那次；离开 Error 只有 `stop()`、`release()` 或重新调用 `start()` / `startWithPermission()`（先 `stop()` 更稳妥，会结束残留的录像等待）。Error 态下 `takePhoto()` 仍可能成功但状态保持 Error，`startRecording()` 抛出 `RECORDING_FAILED`。
 
 <!-- snippet:begin id=camera.preview-screen source=scripts/fixtures/consumer-2.3/src/main/java/com/example/dusk/consumer23/CameraSample.kt -->
 ```kotlin
@@ -286,7 +290,8 @@ fun cameraErrorMessage(error: DuskCameraError): String = when (error) {
 `DuskFrameAnalyzer` 与 `DuskFrame` 是纯 Kotlin SPI，框架只把 CameraX `ImageAnalysis`（固定单帧背压 `STRATEGY_KEEP_ONLY_LATEST`、输出 `YUV_420_888`）打包为紧凑排列的平面 `ByteArray` 并附带 `width`、`height`、`rotationDegrees`，**不打包 ML Kit、ZXing 或任何原生 `.so` 库**。
 
 - 回调运行在框架分析线程，返回后底层帧缓冲即回收；请勿阻塞分析线程，或及时拷贝所需数据。
-- 调用 `camera.setFrameAnalyzer(null)` 会立即清空分析器并解绑重新配置分析用例，停止继续产生帧回调。
+- 调用 `camera.setFrameAnalyzer(null)` 会立即清空分析器并停止帧回调；非录像时同时解绑分析用例，录像中只原地清空，解绑延后到录像结束后补做。录像中更换分析器同样只原地切换，需要重绑的变更延后到录像结束后生效。
+- 分析器抛异常不进入错误态：框架记录一条警告日志（同一分析器实例只记一次）并停止向该分析器投递帧，重新注册即可恢复；录像中失败不影响录像状态。
 - 宿主外接扫码/识别时，只需在自身模块引入 ML Kit 或 ZXing，在 `DuskFrameAnalyzer.analyze(frame)` 中按 `frame.width`、`frame.height`、`frame.rotationDegrees` 构造扫描库输入对象即可。
 
 <!-- snippet:begin id=camera.frame-analyzer source=scripts/fixtures/consumer-2.3/src/main/java/com/example/dusk/consumer23/CameraSample.kt -->

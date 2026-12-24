@@ -28,6 +28,8 @@ DuskMVX.activateDeferred()
 
 恢复页默认关闭。`enabled` 留空时仅在非调试模式启用崩溃捕获。示例显式开启捕获，保留原处理链。开启后，主进程将异常类型与时间原子写入 noBackupFilesDir，然后继续原有崩溃处理链。下一次启动消费该标记。DuskComposeActivity 已包含恢复页，其他 Compose Activity 可在主题内用 `DuskCrashRecoveryHost { AppContent() }` 包住业务内容。恢复页崩溃不会重复写入同一凭据。
 
+存在崩溃恢复待处理项时，`DuskComposeActivity` 仍遵守宿主 `isReadyForContent()` 首帧门闩，但最多等待 2000 毫秒，超时后放行首帧并回调 `onSplashScreenDismissed()`；普通启动没有超时放行，首帧停留完全由宿主决定。
+
 用户选择发送时，框架至多调用一次 `DuskCrashReporter.report`。上下文仅有 `exceptionType` 和 `atMillis`，异常对象为本次恢复构造的占位对象。宿主负责诊断授权、异步入队和失败处置。选择直接继续或未安装上报器时，业务页照常打开。埋点同意开关单独控制统计事件。
 
 ## 进程死亡后的列表

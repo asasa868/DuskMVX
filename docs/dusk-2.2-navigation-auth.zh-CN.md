@@ -136,6 +136,8 @@ fun dispatchDeepLink(uri: Uri): Boolean = DuskNavigation.handleDeepLink(uri)
 - **白名单交集**：实际允许的主机 = `DuskNavigationConfig.h5Whitelist` 与生效路由配置里各启用页面的 `h5Hosts` 合并后，再与 WebView 安全策略（协议、地址合法性）取交集。
 - **域外策略**：`h5ExternalPolicy` 默认 `DENY`（停留在占位页「该页面不在允许的 H5 白名单内」）；设为 `OPEN_EXTERNAL` 时交给系统浏览器，并通过 `DuskNavEvent.H5ExternalOpened` 告知结果。
 - **JSBridge 协议**：只对白名单来源开放。`dusk.navigate` 的 payload 是一条页面指令 JSON（`{"page":"article","params":{"id":"3"}}`），走与原生同一个解析器与守卫链；`dusk.finish` 的 payload 为 `{"key":"...","payload":...}`，容器转成 `DuskRouteResult` 后调用 `controller.finish`。无法处理的载荷回执 `{"ok":false}` 并上报 `DuskNavEvent.H5MessageIgnored`。
+- **`dusk.finish` 载荷契约**：`payload` 必须是合法 JSON 文本，字符串载荷保留 JSON 引号（如 `"done"`），与 `results(String.serializer())` 对齐；对象、数组与数字原样保留。旧写法「`payload` 为 `JSON.stringify` 后的对象」会被当作字符串字面量，用对象序列化器接收会解码失败并上报。
+- **结果解码失败**：`controller.results()` 收到无法解码的结果载荷时跳过该条并继续等待下一条，流不终止；同时以原始载荷调用 `DuskNavigationConfig.onDecodeError`（此时第一个入参是原始载荷而非页面名，返回值被忽略）。该上报复用页面参数解码的接管回调，不新增公开事件类型。
 
 <!-- snippet:begin id=navigation.h5-route source=scripts/fixtures/consumer-2.2/src/main/java/com/example/dusk/consumer22/NavigationSample.kt -->
 ```kotlin

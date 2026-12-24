@@ -13,7 +13,7 @@
 | `ui-modules/` | 从 `dusk-ui` 迁出的阅读业务页面、控制器、`RecordStore` 与 96 张视觉基线，不配置发布 |
 | `benchmark/`、`hilt-demo/`、`recipes/` | Baseline Profile、基准与工程配方模块 |
 
-示例的 `ui-modules` 只供仓库内示例和模板复用，不发布坐标；业务源码位于 `examples/wanandroid/ui-modules/src/main/java/com/example/duskmvx/wanandroid/ui/modules/`，包根为 `com.example.duskmvx.wanandroid.ui.modules`。具体页面、类型和旧 2.7 包路径迁移映射见[阅读业务内部模块](modules.md)。
+示例的 `ui-modules` 只供仓库内示例复用；Starter 模板自带一份同源副本以便独立复制，两者都不发布坐标；业务源码位于 `examples/wanandroid/ui-modules/src/main/java/com/example/duskmvx/wanandroid/ui/modules/`，包根为 `com.example.duskmvx.wanandroid.ui.modules`。具体页面、类型和旧 2.7 包路径迁移映射见[阅读业务内部模块](modules.md)。
 
 ## 主题与显式玻璃
 
@@ -70,7 +70,9 @@ bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate --no-daemon 
 bash scripts/ci_device_tests.sh -PduskPublicCoordinate=
 ```
 
-本地安装调试包时，先构建 `:app:assembleDebug`，再通过设备工具安装并在示例中打开“我的 → 组件画廊”查看通用组件、七个模板、玻璃材质和阅读业务入口。Starter 复用同一 `ui-modules`，可用 `bash gradlew -p examples/starter :app:starterCheck` 验证模板。
+本地安装调试包时，先构建 `:app:assembleDebug`，再通过设备工具安装并在示例中打开“我的 → 组件画廊”查看通用组件、七个模板、玻璃材质和阅读业务入口。Starter 内置同源 `ui-modules` 副本，可用 `bash gradlew -p examples/starter :app:starterCheck` 验证模板。
+
+设置页的调试入口打开后默认展示「运行观测」页签，可切换到「调试面板」页签查看旧面板；两个面板只挂载当前选中的那个，调试未启用时入口隐藏。
 
 ## 96 张视觉基线
 

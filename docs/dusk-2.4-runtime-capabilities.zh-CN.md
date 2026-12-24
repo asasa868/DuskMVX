@@ -53,6 +53,9 @@ fun logout(jar: DuskCookieJar) = jar.clear()
 
 - 读取路径不抛异常：存储或解析故障退化为当前内存快照，不拖垮真实请求。
 - `<domain, path>` 相同的 Cookie 以后写入者为准；过期项在读取时剔除并异步清理。
+- 匹配结果按路径长度降序返回（RFC 6265 §5.4），同长度保持原有顺序。
+- 容量上限：单个域最多 100 条、全部域合计最多 500 条，单条名称与值合计不超过 4096 字节（UTF-8）；超限时按保存先后淘汰最旧记录（同键覆盖刷新为最新），超长单条直接拒绝，一次保存只记一条警告日志，不影响已有请求。
+- `scope` 只决定落盘任务的生命周期，落盘固定在 IO 线程执行；传入的 `KeyValueStore` 必须支持多线程访问。
 - `clear()` 清空全部域并异步清空持久化内容；`clear(domain)` 只清除指定域。
 - `flush()` 等待挂起写入完成，适合登出后立即退出进程的场景。
 
@@ -177,6 +180,8 @@ fun client(delegate: Call.Factory, policy: DuskFailoverPolicy): Call.Factory =
 ```
 <!-- snippet:end id=failover.client -->
 
+容灾覆盖信封请求、Retrofit、SSE、文件传输、更新下载、后台下载与 WebSocket 握手（仅握手阶段，升级完成后的断连不做重放）。自定义 `retrofitFactory` 不经过容灾与调试 Base URL 覆盖，默认转换器也被替换，需要宿主自行接入；工厂另行创建客户端时 Cookie、超时、日志与抓包等默认 OkHttp 配置同样不应用，网络策略由宿主自行负责。更新下载等非 Retrofit 通道不经过该工厂，仍使用各自的客户端与统一入口。
+
 ### 4.3 切换语义
 
 | 行为 | 规则 |
@@ -266,7 +271,7 @@ fun reportFirstFrame() = Dusk.telemetry().reportFullyDrawn()
 - 同意状态只保存在运行时，宿主需要自己持久化并在启动后重新 `setConsent`。
 - `screen(name)` 统一发送为 `dusk.screen.<name>`。
 - `reportFullyDrawn()` 对当前前台 Activity 调用系统 TTFD 标记，同一实例幂等。
-- `reportCrash()` 把异常交给宿主配置的 `DuskCrashReporter`；上报器自身异常被吞掉，不影响崩溃现场。
+- `reportCrash()` 把异常交给宿主配置的 `DuskCrashReporter`；未同意或已撤销同意时直接丢弃，不调用上报器；上报器自身异常被吞掉，不影响崩溃现场。
 
 ### 6.3 Compose 曝光
 
@@ -340,6 +345,7 @@ fun register(adapter: DuskPushChannelAdapter) = Dusk.push().client().register(ad
 - `autoRouteClicks = true` 时，点击携带 `clickUri` 的消息自动交给 core 的 URI 注册表，深链沿用 2.2 的路由表。
 - `Dusk.push().notificationPermission()` 返回 `POST_NOTIFICATIONS`；`client().requestNotificationPermission(requester, onResult)` 在 API 33 以下直接回调已授权。
 - 适配器被 `unregister` 时会先取消其消息与点击订阅，再调用其 `unregister()`。
+- 订阅前到达的事件在首个订阅者出现后按序补发一次；有订阅者时缓冲写满会挂起上游（背压），长期不消费的订阅者会阻塞后续事件分发。
 
 ## 8. 调试（debug）
 
@@ -377,6 +383,8 @@ fun snapshot(): String {
 ```
 <!-- snippet:end id=debug.usage -->
 
+- 调试 Base URL 覆盖作用于信封请求、Retrofit、SSE、WebSocket 握手、上传下载、安装包更新与后台下载，只改写与主域名同 host+port 的请求；自定义 `retrofitFactory` 不经过该覆盖。
+
 ### 8.3 本地数据面板
 
 调试面板的「本地数据」分区展示已创建的 DataStore 键值与已登记的 Room 数据库表与行；Room 数据库必须先登记：
@@ -409,12 +417,12 @@ fun localDataSummary(): String {
 - 业务表通过 `sqlite_master` 枚举，`sqlite_%` 与 `room_%` 系统表不会出现；不在枚举结果里的表名一律拒绝查询。
 - BLOB 列返回 `<BLOB n bytes>`，NULL 返回 `null` 文本。
 - 面板对敏感列默认掩码（如 `token`、`secret`、`password`、`cookie`），需要时手动打开「显示敏感值」。
-- 导出诊断只包含名称、表名与计数，永不含令牌、Cookie、密码或本地数据原值。
+- 导出诊断包含插件状态、DI 绑定（不含实例值）、功能开关覆盖与抓包记录；抓包记录的头、URL 与正文统一脱敏，DataStore 与 Room 只导出名称、表名和计数，永不含令牌、Cookie、密码或本地数据原值。
 
 ## 9. 安全约定
 
 - **Release 零激活**：调试能力在 Release 构建恒关闭，不挂载拦截器、不缓冲抓包、不允许 Base URL 覆盖，本地数据枚举返回空列表。
-- **导出脱敏**：诊断导出对 `Authorization`、`Cookie`、`Set-Cookie`、`token`、`secret`、`password` 的头、URL 查询与正文统一脱敏；DataStore 与 Room 只导出名称、表名和计数。
+- **导出脱敏**：诊断导出对 `Authorization`、`Cookie`、`Set-Cookie`、`token`、`secret`、`password`、`passwd`/`pwd`、`credential`、`signature`、`api_key`/`apikey`/`app_key`/`private_key`/`access_key`/`secret_key`、`session_id`、`oauth` 以及独立成词的 `auth`/`sig`/`sign`/`key`/`jwt`/`sid` 的头、URL 查询与正文统一脱敏；URL 的用户信息一律不输出，路径中的令牌段（敏感关键字后的下一段、纯数字段、较长的字母数字混合段）与 fragment 同样遮罩，无法解析的 URL 整条隐藏；DataStore 与 Room 只导出名称、表名和计数。
 - **敏感键掩码**：本地数据面板默认隐藏敏感列，值只在用户显式打开开关后展示。
 - **会话与分享**：Cookie 密文落盘、密钥集在 Android Keystore；分享只允许 `cache/share` 与 `files/share` 两个目录，越界路径直接拒绝。
 - **容灾信任边界**：备用站点必须与主站同源信任，或使用与会话无关的鉴权头；不同域名之间不会自动携带 Cookie。
