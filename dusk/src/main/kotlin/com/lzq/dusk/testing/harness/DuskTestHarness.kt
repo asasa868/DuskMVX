@@ -12,6 +12,7 @@
 package com.lzq.dusk.testing.harness
 
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.core.plugin.DuskInitializationRuntime
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
 import com.lzq.dusk.core.ui.DuskDialogRequest
@@ -19,6 +20,7 @@ import com.lzq.dusk.core.ui.DuskLoadingState
 import com.lzq.dusk.core.ui.DuskOverlayController
 import com.lzq.dusk.core.ui.DuskSnackbarRequest
 import com.lzq.dusk.core.util.DuskClock
+import com.lzq.dusk.navigation.config.DuskNavigationRuntime
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 import com.lzq.dusk.storage.plugin.DuskStorageRuntime
 import com.lzq.dusk.webview.core.DuskWebViewRuntime
@@ -38,7 +40,7 @@ import kotlinx.coroutines.launch
  * 测试基座。
  *
  * @param dispatcher 内部订阅使用的调度器，测试可传入确定性调度器。
- * @param resetCapabilityRuntimes 是否同时重置网络、存储与 WebView 能力登记表。
+ * @param resetCapabilityRuntimes 是否同时重置网络、存储、WebView 与导航能力登记表。
  */
 class DuskTestHarness(
     val dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
@@ -71,16 +73,17 @@ class DuskTestHarness(
         reset()
     }
 
-    /** 重置全部框架状态并重新订阅当前浮层事件源。 */
+    /**
+     * 重置框架状态并重新订阅当前浮层事件源。
+     *
+     * 覆盖容器、依赖注入、浮层记录，以及网络、存储、WebView 与导航能力登记表；
+     * 相机与媒体等无法被测试基座直接依赖的能力包，在安装时登记到内核重置表，这里逐个调用。
+     */
     fun reset(): DuskTestHarness {
         subscription?.cancel()
         subscription = null
         DuskContainer.reset()
-        if (resetCapabilityRuntimes) {
-            DuskNetworkRuntime.reset()
-            DuskStorageRuntime.reset()
-            DuskWebViewRuntime.reset()
-        }
+        if (resetCapabilityRuntimes) resetCapabilityRuntimesNow()
         snackbarRecorder.clear()
         dialogRecorder.clear()
         loadingRecorder.clear()
@@ -110,11 +113,21 @@ class DuskTestHarness(
         subscription = null
         scope.cancel()
         DuskContainer.reset()
-        if (resetCapabilityRuntimes) {
-            DuskNetworkRuntime.reset()
-            DuskStorageRuntime.reset()
-            DuskWebViewRuntime.reset()
-        }
+        if (resetCapabilityRuntimes) resetCapabilityRuntimesNow()
+    }
+
+    /**
+     * 重置能力运行时。
+     *
+     * 网络、存储、WebView 与导航可直接访问，直接调用；
+     * 相机、媒体等通过内核重置表登记的动作在这里逐个执行，未安装时登记表为空、不产生任何调用。
+     */
+    private fun resetCapabilityRuntimesNow() {
+        DuskNetworkRuntime.reset()
+        DuskStorageRuntime.reset()
+        DuskWebViewRuntime.reset()
+        DuskNavigationRuntime.reset()
+        DuskCapabilityResetRegistry.resetAll()
     }
 
     private fun subscribe() {

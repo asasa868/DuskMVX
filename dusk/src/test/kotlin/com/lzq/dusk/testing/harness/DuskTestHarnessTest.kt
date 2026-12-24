@@ -10,11 +10,19 @@
  */
 package com.lzq.dusk.testing.harness
 
+import androidx.navigation3.runtime.NavBackStack
+import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.system.DuskNetworkType
 import com.lzq.dusk.core.system.PermissionStatus
+import com.lzq.dusk.navigation.config.DuskNavigationOptions
+import com.lzq.dusk.navigation.config.DuskNavigationRuntime
+import com.lzq.dusk.navigation.controller.DuskNavController
+import com.lzq.dusk.navigation.route.DuskRoute
+import kotlinx.serialization.Serializable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,7 +32,16 @@ import com.lzq.dusk.testing.fakes.FakeKeyValueStore
 import com.lzq.dusk.testing.fakes.FakeNetworkMonitor
 import com.lzq.dusk.testing.fakes.FakePermissionRequester
 
+@Serializable
+data object HarnessHome : DuskRoute
+
 class DuskTestHarnessTest {
+    @After
+    fun tearDown() {
+        DuskNavigationRuntime.reset()
+        DuskContainer.reset()
+    }
+
     @Test
     fun observesOverlayEventsAndResetsIsolation() = runBlocking {
         val harness = DuskTestHarness(Dispatchers.Unconfined)
@@ -127,5 +144,60 @@ class DuskTestHarnessTest {
         }.exceptionOrNull()
         assertTrue(failure is AssertionError)
         assertTrue(failure!!.message!!.contains("状态序列不一致"))
+    }
+
+    @Test
+    fun fakeNetworkMonitorKeepsConnectedAndTypeConsistent() {
+        val monitor = FakeNetworkMonitor(initialConnected = false, initialType = DuskNetworkType.WIFI)
+        assertFalse("初始未连接时类型必须为 NONE", monitor.isConnected.value)
+        assertEquals(DuskNetworkType.NONE, monitor.networkType.value)
+
+        monitor.setConnected(true)
+        assertTrue(monitor.isConnected.value)
+        assertEquals("从 NONE 恢复连接时必须给出默认类型", DuskNetworkType.WIFI, monitor.networkType.value)
+
+        monitor.setNetworkType(DuskNetworkType.CELLULAR)
+        assertEquals(DuskNetworkType.CELLULAR, monitor.networkType.value)
+
+        monitor.setNetworkType(DuskNetworkType.NONE)
+        assertFalse("切到 NONE 必须同步断开连接", monitor.isConnected.value)
+        assertEquals(DuskNetworkType.NONE, monitor.networkType.value)
+
+        monitor.setConnected(false)
+        assertFalse(monitor.isConnected.value)
+        assertEquals(DuskNetworkType.NONE, monitor.networkType.value)
+
+        val normalized = FakeNetworkMonitor(initialConnected = true, initialType = DuskNetworkType.NONE)
+        assertTrue("初始已连接时类型不得停在 NONE", normalized.isConnected.value)
+        assertEquals(DuskNetworkType.WIFI, normalized.networkType.value)
+    }
+
+    @Test
+    fun resetAndCloseRestoreNavigationRuntimeState() {
+        val harness = DuskTestHarness(Dispatchers.Unconfined)
+        try {
+            DuskNavigationRuntime.install(
+                DuskNavigationOptions(h5Whitelist = setOf("example.com")),
+                null,
+            )
+            val controller = DuskNavController(NavBackStack<DuskRoute>(HarnessHome))
+            DuskNavigationRuntime.attach(controller)
+            assertTrue(DuskNavigationRuntime.isInstalled)
+
+            harness.reset()
+
+            assertFalse("reset 必须清除导航插件安装状态", DuskNavigationRuntime.isInstalled)
+            assertTrue(DuskNavigationRuntime.options().h5Whitelist.isEmpty())
+            assertNull("reset 必须解绑已挂载控制器", DuskNavigationRuntime.activeController)
+
+            DuskNavigationRuntime.install(
+                DuskNavigationOptions(h5Whitelist = setOf("example.com")),
+                null,
+            )
+            harness.close()
+            assertFalse("close 必须清除导航插件安装状态", DuskNavigationRuntime.isInstalled)
+        } finally {
+            DuskNavigationRuntime.reset()
+        }
     }
 }

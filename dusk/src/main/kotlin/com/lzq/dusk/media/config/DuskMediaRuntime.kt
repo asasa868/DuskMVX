@@ -20,6 +20,7 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import com.lzq.dusk.DuskMVX
+import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.media.audio.DuskAudioFocusController
 import com.lzq.dusk.media.player.DuskMediaException
@@ -53,6 +54,8 @@ internal object DuskMediaRuntime {
             cache?.release()
             cache = null
             creations.set(0)
+            // 登记到内核重置表，测试基座重置与关闭时无需依赖媒体包即可清理本运行时。
+            DuskCapabilityResetRegistry.register(RESET_KEY, ::reset)
         }
     }
 
@@ -92,8 +95,9 @@ internal object DuskMediaRuntime {
         return player
     }
 
-    /** 清空登记表与缓存，供插件回滚与测试隔离使用。 */
+    /** 清空登记表与缓存并移除内核重置登记项，供插件回滚与测试隔离使用；未安装时重复调用无副作用。 */
     fun reset() {
+        DuskCapabilityResetRegistry.unregister(RESET_KEY)
         val previous = synchronized(lock) {
             val current = cache
             cache = null
@@ -119,3 +123,6 @@ internal object DuskMediaRuntime {
 
     private const val NOT_INSTALLED_MESSAGE = "Media 插件未安装：请先在 DuskMVX.initialize 中启用 MediaPlugin"
 }
+
+/** 媒体运行时在内核重置登记表中的键。 */
+private val RESET_KEY = Any()

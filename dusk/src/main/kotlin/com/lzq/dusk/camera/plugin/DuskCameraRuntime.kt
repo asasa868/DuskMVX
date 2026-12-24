@@ -20,6 +20,7 @@ import com.lzq.dusk.camera.capture.DuskCameraError
 import com.lzq.dusk.camera.capture.DuskCameraException
 import com.lzq.dusk.camera.capture.DuskCameraPermissionChecker
 import com.lzq.dusk.camera.config.DuskCameraOptions
+import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import java.util.concurrent.atomic.AtomicInteger
 
 /** 相机能力运行时登记表，仅包内与测试可见。 */
@@ -43,6 +44,8 @@ internal object DuskCameraRuntime {
             this.application = application.applicationContext as? Application ?: application
             this.options = options
             creations.set(0)
+            // 登记到内核重置表，测试基座重置与关闭时无需依赖相机包即可清理本运行时。
+            DuskCapabilityResetRegistry.register(RESET_KEY, ::reset)
         }
     }
 
@@ -69,8 +72,9 @@ internal object DuskCameraRuntime {
         return DuskCamera(engine, permissions)
     }
 
-    /** 清空登记表，供插件回滚与测试隔离使用。 */
+    /** 清空登记表并移除内核重置登记项，供插件回滚与测试隔离使用；未安装时重复调用无副作用。 */
     fun reset() {
+        DuskCapabilityResetRegistry.unregister(RESET_KEY)
         synchronized(lock) {
             options = null
             application = null
@@ -80,3 +84,6 @@ internal object DuskCameraRuntime {
 
     private const val NOT_INSTALLED_MESSAGE = "Camera 插件未安装：请先在 DuskMVX.initialize 中启用 CameraPlugin"
 }
+
+/** 相机运行时在内核重置登记表中的键。 */
+private val RESET_KEY = Any()
