@@ -12,6 +12,7 @@
 package com.lzq.dusk.compose.activity
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
@@ -27,6 +28,14 @@ import com.lzq.dusk.core.system.PermissionRequester
 import com.lzq.dusk.compose.overlay.DuskOverlayHost
 import com.lzq.dusk.compose.overlay.DuskCrashRecoveryHost
 import com.lzq.dusk.compose.theme.DuskAppTheme
+
+/**
+ * 崩溃恢复待处理时遵守宿主就绪门闩的最长等待（毫秒）。
+ *
+ * 恢复页会替换业务内容；宿主若把首屏初始化放在业务内容的组合副作用里，严格等待会让恢复页
+ * 永远出不来。超过该时长宿主仍未就绪时放行首帧，保证崩溃恢复入口可达。
+ */
+internal const val CRASH_RECOVERY_HOLD_LIMIT_MILLIS: Long = 2_000L
 
 /** 单层 Compose 页面基类。 */
 abstract class DuskComposeActivity : ComponentActivity(), ActivityResultCaller {
@@ -69,7 +78,12 @@ abstract class DuskComposeActivity : ComponentActivity(), ActivityResultCaller {
      */
     protected open fun beforeSetContent(savedInstanceState: Bundle?) = Unit
 
-    /** 启动画面是否继续显示；返回 `false` 表示内容已就绪。 */
+    /**
+     * 内容是否已就绪；返回 `false` 时继续拦截首帧，启动画面保持停留。
+     *
+     * 存在崩溃恢复待处理项时同样遵守本门闩，但最多等待 [CRASH_RECOVERY_HOLD_LIMIT_MILLIS] 毫秒，
+     * 超时后首帧照常放行并回调 [onSplashScreenDismissed]。
+     */
     protected open fun isReadyForContent(): Boolean = true
 
     /** 启动画面退场回调，宿主可在此开始首屏动画或埋点。 */
@@ -81,14 +95,26 @@ abstract class DuskComposeActivity : ComponentActivity(), ActivityResultCaller {
      * Android 12 及以上系统启动画面会在首帧绘制后自动退场，这里在内容就绪前持续拦截首帧，
      * 与官方行为一致且不引入 AppCompat 资源依赖。宿主返回 `false` 后，需要在数据就绪时
      * 触发一次重绘（例如修改 `mutableStateOf` 或调用 `window.decorView.invalidate()`）以重新询问。
+     *
+     * 存在崩溃恢复待处理项时同样遵守 [isReadyForContent]，宿主初始化时序（数据、埋点与首屏动画）
+     * 不因崩溃恢复而被绕过；但等待有上限，见 [CRASH_RECOVERY_HOLD_LIMIT_MILLIS]。
      */
     private fun holdFirstFrameUntilReady() {
         val content = findViewById<View>(android.R.id.content) ?: return
-        val observer = content.viewTreeObserver
-        observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+        val heldSince = SystemClock.uptimeMillis()
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
-                if (com.lzq.dusk.Dusk.container().crashRecovery?.pending?.value == null && !isReadyForContent()) return false
-                if (observer.isAlive) observer.removeOnPreDrawListener(this)
+                if (!isReadyForContent()) {
+                    // 只有崩溃恢复待处理才允许超时放行：普通启动下首帧停留完全由宿主决定。
+                    val recoveryPending = com.lzq.dusk.Dusk.container().crashRecovery?.pending?.value != null
+                    if (!recoveryPending || SystemClock.uptimeMillis() - heldSince < CRASH_RECOVERY_HOLD_LIMIT_MILLIS) {
+                        return false
+                    }
+                }
+                // 此处拿到的观察者才是存活的：`onCreate` 时视图尚未附着，当时登记的临时观察者在
+                // 附着时已被合并并作废，沿用它移除会静默失效，导致放行后每一帧都重复回调退场。
+                val liveObserver = content.viewTreeObserver
+                if (liveObserver.isAlive) liveObserver.removeOnPreDrawListener(this)
                 onSplashScreenDismissed()
                 return true
             }

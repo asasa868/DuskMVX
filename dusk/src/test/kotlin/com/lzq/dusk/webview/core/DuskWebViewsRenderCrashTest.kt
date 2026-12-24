@@ -10,8 +10,12 @@
  */
 package com.lzq.dusk.webview.core
 
+import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.widget.FrameLayout
+import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
@@ -62,6 +66,121 @@ class DuskWebViewsRenderCrashTest {
 
         assertEquals("每次崩溃都必须回调宿主", 3, crashed.size)
         assertEquals("父容器不得残留崩溃实例", 0, parent.childCount)
+    }
+
+    @Test
+    fun renderProcessGoneHonorsRecoveryBudgetPerView() {
+        var recovered = 0
+        val errors = mutableListOf<String>()
+        val web = DuskWebViews.create(
+            context = context,
+            onRenderProcessGone = { recovered++ },
+            onPageError = { errors += it },
+        )
+        // 崩溃销毁会替换实例上的客户端，这里保留原客户端模拟同一代际内连续崩溃。
+        val client = web.webViewClient
+
+        assertTrue(client.onRenderProcessGone(web, null))
+        assertEquals("首次崩溃必须触发一次宿主恢复回调", 1, recovered)
+        assertTrue("首次崩溃不得上报恢复耗尽", errors.isEmpty())
+
+        assertTrue(client.onRenderProcessGone(web, null))
+        assertEquals("超过恢复上限后不得继续触发重建回调", 1, recovered)
+        assertEquals(listOf(DuskWebViews.RECOVERY_EXHAUSTED_MESSAGE), errors)
+    }
+
+    @Test
+    fun sharedRecoveryBudgetCapsRebuildsAcrossGenerations() {
+        val budget = DuskWebViewRecoveryBudget(maxRecoveries = DuskWebViewController.DEFAULT_MAX_RECOVERIES)
+        var recovered = 0
+        val errors = mutableListOf<String>()
+
+        fun createWithBudget(): WebView = DuskWebViews.createManaged(
+            context = context,
+            policyProvider = { DuskWebViewPolicy() },
+            settings = DuskWebViewSettings(),
+            hooks = DuskWebViewHooks(),
+            jsBridge = null,
+            recoveryBudget = budget,
+            onRenderProcessGone = { recovered++ },
+            onPageStarted = null,
+            onPageFinished = null,
+            onPageError = { errors += it },
+        )
+
+        val first = createWithBudget()
+        first.webViewClient.onRenderProcessGone(first, null)
+        assertEquals(1, recovered)
+        assertEquals(1, budget.used)
+
+        // 模拟 Compose 代际重建：新 WebView 复用同一预算，未成功加载前再次崩溃必须放弃。
+        val second = createWithBudget()
+        second.webViewClient.onRenderProcessGone(second, null)
+        assertEquals("跨代际不得无限触发重建", 1, recovered)
+        assertEquals(listOf(DuskWebViews.RECOVERY_EXHAUSTED_MESSAGE), errors)
+
+        // 页面成功后预算清零，后续崩溃可以再次恢复一次。
+        val third = createWithBudget()
+        third.webViewClient.onPageStarted(third, "https://example.com/page", null)
+        third.webViewClient.onPageFinished(third, "https://example.com/page")
+        assertEquals("成功加载后必须清零恢复预算", 0, budget.used)
+        third.webViewClient.onRenderProcessGone(third, null)
+        assertEquals(2, recovered)
+    }
+
+    @Test
+    fun failedLoadDoesNotResetRecoveryBudget() {
+        val budget = DuskWebViewRecoveryBudget()
+        var recovered = 0
+        val errors = mutableListOf<String>()
+
+        fun create(): WebView = DuskWebViews.createManaged(
+            context = context,
+            policyProvider = { DuskWebViewPolicy() },
+            settings = DuskWebViewSettings(),
+            hooks = DuskWebViewHooks(),
+            jsBridge = null,
+            recoveryBudget = budget,
+            onRenderProcessGone = { recovered++ },
+            onPageStarted = null,
+            onPageFinished = null,
+            onPageError = { errors += it },
+        )
+
+        val first = create()
+        first.webViewClient.onRenderProcessGone(first, null)
+        assertEquals(1, recovered)
+
+        val second = create()
+        val url = "https://example.com/page"
+        second.webViewClient.onPageStarted(second, url, null)
+        second.webViewClient.onReceivedHttpError(
+            second,
+            mainFrameRequest(url),
+            WebResourceResponse("text/html", "utf-8", 500, "error", emptyMap(), ByteArrayInputStream(ByteArray(0))),
+        )
+        second.webViewClient.onPageFinished(second, url)
+
+        assertEquals("加载失败的主文档不得清零恢复预算", 1, budget.used)
+
+        second.webViewClient.onRenderProcessGone(second, null)
+
+        assertEquals("失败页随后崩溃必须按连续崩溃收口", 1, recovered)
+        assertEquals("恢复次数用尽必须通过错误回调通知", DuskWebViews.RECOVERY_EXHAUSTED_MESSAGE, errors.last())
+    }
+
+    private fun mainFrameRequest(url: String): WebResourceRequest = object : WebResourceRequest {
+        override fun getUrl(): Uri = Uri.parse(url)
+
+        override fun isForMainFrame(): Boolean = true
+
+        override fun isRedirect(): Boolean = false
+
+        override fun hasGesture(): Boolean = false
+
+        override fun getMethod(): String = "GET"
+
+        override fun getRequestHeaders(): MutableMap<String, String> = mutableMapOf()
     }
 
     @Test

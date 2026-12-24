@@ -33,6 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lzq.dusk.core.di.DuskContainer
@@ -66,11 +69,26 @@ class DuskOverlaySkin(
             },
         )
     },
-    /** 加载遮罩渲染槽。 */
+    /**
+     * 加载遮罩渲染槽。
+     *
+     * 默认实现拦截全部触摸并带无障碍描述；宿主整体替换该槽时需自行保证遮罩阻断交互。
+     */
     val loading: @Composable (DuskLoadingState) -> Unit = { state ->
         if (state.isLoading) {
             Box(
-                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.3f))
+                    // 默认遮罩承担阻断交互语义：消费全部指针事件，避免点击与滚动穿透到底层页面。
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent().changes.forEach { it.consume() }
+                            }
+                        }
+                    }
+                    .semantics { contentDescription = state.message ?: "加载中" },
                 contentAlignment = Alignment.Center,
             ) {
                 Column(

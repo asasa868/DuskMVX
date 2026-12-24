@@ -52,7 +52,12 @@ class DuskNavigationConfig {
     /** 未知页面的接管回调，返回空值继续走兜底与忽略。 */
     var onUnknownPage: ((String, DuskRoutePayload) -> DuskRoute?)? = null
 
-    /** 参数解码失败的接管回调，返回空值继续走兜底。 */
+    /**
+     * 参数解码失败的接管回调，返回空值继续走兜底。
+     *
+     * 页面参数解码失败时第一个入参是页面名。`DuskNavController.results()` 收到无法解码的结果载荷时
+     * 也会以原始载荷调用本回调，仅供宿主观测，此时返回值被忽略。
+     */
     var onDecodeError: ((String, Throwable) -> DuskRoute?)? = null
 
     /** 页面指令解码器，默认读取 `{"page","params"}`。 */

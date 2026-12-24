@@ -5,7 +5,7 @@
  * @version 2.2.0
  * @description: H5 目的地承载与 JS 互跳
  *
- * 页面加载完全委托 [com.lzq.dusk.webview.core.DuskSafeWebView] 的安全策略；
+ * 页面加载完全委托 [com.lzq.dusk.webview.core.DuskSafeWebViewInternal] 的安全策略；
  * 本包只做主机白名单交集判定、域外跳转策略与两条 JS 协议的分发，不自行创建 WebView。
  */
 package com.lzq.dusk.navigation.h5
@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,15 +35,15 @@ import com.lzq.dusk.navigation.controller.DuskNavEvent
 import com.lzq.dusk.navigation.route.DuskRouteResult
 import com.lzq.dusk.webview.bridge.DuskJsBridge
 import com.lzq.dusk.webview.bridge.DuskJsMessage
-import com.lzq.dusk.webview.core.DuskSafeWebView
+import com.lzq.dusk.webview.core.DuskSafeWebViewInternal
 import com.lzq.dusk.webview.core.DuskWebViewPolicy
 import com.lzq.dusk.webview.core.DuskWebViewRuntime
+import com.lzq.dusk.webview.core.DuskWebViews
 import java.net.URI
 import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
 
 /** H5 地址判定结论。 */
 internal enum class DuskH5Decision {
@@ -157,12 +158,18 @@ fun DuskH5Destination(
     val events = options.onEvent
     // 首帧就确定初始地址能否加载，拒绝时绝不把地址交给 WebView。
     val initialDecision = remember(route.url, policy) { policy.decide(route.url) }
-    // 白名单可能在运行期更新：拦截状态必须跟随当前策略重算，否则「拒绝→允许」会停在占位页，
-    // 「允许→拒绝」会继续保留 WebView。策略收紧时 DuskSafeWebView 离开组合即被销毁。
-    var blocked by remember(route.url, policy) {
+    // 拦截状态跨策略变化保持稳定，只随路由地址重建：旧回调写入与新组合读取的是同一个状态。
+    // 白名单在运行期更新时由下方副作用据此重算，「拒绝→允许」撤掉占位页，「允许→拒绝」卸载 WebView。
+    var blocked by remember(route.url) {
         mutableStateOf(if (initialDecision == DuskH5Decision.ALLOW) null else DuskH5Blocked(route.url, initialDecision))
     }
+    // 已派发过拒绝或外部跳转的地址：配置刷新后同一地址仍在拦截中时，不得重复上报或重复拉起浏览器。
+    var dispatchedUrl by remember(route.url) { mutableStateOf<String?>(null) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    // 最近一次主文档地址只取 WebViewClient 回调：策略变化时旧实例已被释放，getUrl() 读到的是空白页或上一页。
+    var loadedUrl by remember(route.url) { mutableStateOf<String?>(null) }
+    // 渲染进程反复崩溃后 WebView 已被销毁且不再重建，这里记住失败原因以便用占位页收口。
+    var pageFailure by remember(route.url) { mutableStateOf<String?>(null) }
 
     fun openExternal(url: String): Boolean {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -179,59 +186,80 @@ fun DuskH5Destination(
         }
     }
 
-    LaunchedEffect(route.url, policy, initialDecision) {
-        if (initialDecision != DuskH5Decision.ALLOW) dispatchBlocked(route.url, initialDecision)
+    /** 记录拦截；同一地址只在首次拦截时派发一次事件或外部跳转。 */
+    fun block(url: String, decision: DuskH5Decision) {
+        blocked = DuskH5Blocked(url, decision)
+        if (dispatchedUrl == url) return
+        dispatchedUrl = url
+        dispatchBlocked(url, decision)
     }
 
-    // 页面内跳转后的地址不会改变 route.url，策略变化时必须主动复核当前地址并收口。
-    LaunchedEffect(policy) {
-        val current = webView?.url
-        if (current != null && current != route.url && !current.startsWith("about:")) {
-            val decision = policy.decide(current)
-            if (decision != DuskH5Decision.ALLOW) {
-                blocked = DuskH5Blocked(current, decision)
-                dispatchBlocked(current, decision)
-                webView?.stopLoading()
-            } else if (blocked != null) {
-                // 策略重新放行当前页：撤掉占位页，让 WebView 重新承载该地址。
+    // 策略变化后复核当前地址，依次取拦截中的地址、已加载的页面地址、路由地址：仍被拒绝则保持拦截
+    // 且不重复派发，重新放行则撤掉占位页。页面内跳转不会改变 route.url，只能由这里主动收口。
+    LaunchedEffect(policy, route.url) {
+        val current = blocked?.url ?: loadedUrl ?: route.url
+        if (current.startsWith("about:")) return@LaunchedEffect
+        val decision = policy.decide(current)
+        if (decision == DuskH5Decision.ALLOW) {
+            if (blocked != null) {
                 blocked = null
+                dispatchedUrl = null
             }
+        } else {
+            block(current, decision)
         }
     }
 
+    val failure = pageFailure
+    if (failure != null) {
+        DuskH5Placeholder(modifier, failure)
+        return
+    }
     if (blocked != null) {
-        DuskH5Placeholder(modifier)
+        DuskH5Placeholder(modifier, BLOCKED_MESSAGE)
         return
     }
 
-    val bridge = remember(policy, controller, events) { createDuskH5Bridge(controller, policy, events) }
-    DuskSafeWebView(
+    // 事件回调按最新组合读取，桥只由放行来源与控制器决定：来源集合真正变化才重建桥与 WebView
+    // （旧通道无法撤销，只能换实例），配置刷新或重新安装但白名单内容不变时页面不应被打断。
+    val latestOnEvent by rememberUpdatedState(events)
+    val bridge = remember(policy.allowedOrigins, controller) {
+        createDuskH5Bridge(controller, policy) { event -> latestOnEvent?.invoke(event) }
+    }
+    DuskSafeWebViewInternal(
         url = route.url,
         modifier = modifier,
         policy = DuskWebViewRuntime.policy(),
         jsBridge = bridge,
         onWebViewCreated = { webView = it },
-        onPageStarted = {
-            val current = webView?.url
-            if (current != null && !current.startsWith("about:")) {
-                val decision = policy.decide(current)
+        onPageStarted = { startedUrl ->
+            loadedUrl = startedUrl
+            // 判定必须使用 WebViewClient 回调给出的目标地址；webView.url 在部分实现下仍是上一页。
+            if (startedUrl != null && !startedUrl.startsWith("about:")) {
+                val decision = policy.decide(startedUrl)
                 if (decision != DuskH5Decision.ALLOW) {
-                    blocked = DuskH5Blocked(current, decision)
-                    dispatchBlocked(current, decision)
+                    block(startedUrl, decision)
                     webView?.stopLoading()
                     webView?.loadUrl("about:blank")
                 }
             }
         },
+        // 恢复次数用尽后原实例已被销毁且不会再重建，继续承载只会留下一块空白。
+        onPageError = { message ->
+            if (message == DuskWebViews.RECOVERY_EXHAUSTED_MESSAGE) pageFailure = message
+        },
     )
 }
 
-/** 被拒绝或转交外部浏览器后的占位内容。 */
+/** 页面被白名单拒绝时的占位文案。 */
+private const val BLOCKED_MESSAGE: String = "该页面不在允许的 H5 白名单内"
+
+/** 页面无法继续承载时展示的占位内容。 */
 @Composable
-private fun DuskH5Placeholder(modifier: Modifier) {
+private fun DuskH5Placeholder(modifier: Modifier, message: String) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(
-            text = "该页面不在允许的 H5 白名单内",
+            text = message,
             style = MaterialTheme.typography.bodyMedium,
         )
     }
@@ -283,9 +311,14 @@ private data class DuskH5FinishPayload(
     val payload: JsonElement? = null,
 )
 
-/** 字符串结果保留原文，其余 JSON 值保留序列化文本。 */
-private fun JsonElement.toResultPayload(): String =
-    if (this is JsonPrimitive && isString) content else toString()
+/**
+ * 把 H5 消息里的 JSON 载荷转成与原生一致的结果载荷文本。
+ *
+ * 载荷契约是「合法 JSON 文本」：字符串必须保留 JSON 引号，才能与
+ * `Json.encodeToString(String.serializer(), ...)` 以及 `results(String.serializer())` 对齐；
+ * 对象、数组、数字、布尔值原样保留其 JSON 序列化文本。
+ */
+private fun JsonElement.toResultPayload(): String = toString()
 
 private val h5Json = Json {
     ignoreUnknownKeys = true

@@ -11,14 +11,26 @@ package com.lzq.dusk.navigation
 
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.navigation3.runtime.NavBackStack
+import com.lzq.dusk.navigation.config.DuskNavigationOptions
+import com.lzq.dusk.navigation.config.DuskNavigationRuntime
 import com.lzq.dusk.navigation.controller.DuskNavController
 import com.lzq.dusk.navigation.controller.DuskNavResultStore
+import com.lzq.dusk.navigation.guard.DuskNavGuard
+import com.lzq.dusk.navigation.guard.DuskNavGuardChain
+import com.lzq.dusk.navigation.guard.DuskNavGuardResult
 import com.lzq.dusk.navigation.route.DuskRoute
 import com.lzq.dusk.navigation.route.DuskRouteResult
 import com.lzq.dusk.navigation.route.routeKey
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -41,6 +53,7 @@ data object TestOther : DuskRoute
 @Serializable
 data class TestPayload(val value: String)
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DuskNavControllerTest {
     private fun controller(vararg routes: DuskRoute, store: DuskNavResultStore = DuskNavResultStore()) =
         DuskNavController(NavBackStack(*routes), store)
@@ -183,5 +196,229 @@ class DuskNavControllerTest {
         assertEquals("k", queue[0].key)
         assertEquals("""{"value":"saved"}""", queue[0].payload)
         assertNull(queue[1].payload)
+    }
+
+    @Test
+    fun concurrentGuardedNavigationsRunSeriallyAndKeepSubmissionOrder() = runTest {
+        val firstGate = CompletableDeferred<Unit>()
+        val entered = mutableListOf<String>()
+        val fromSeen = mutableMapOf<String, String?>()
+        val guard = object : DuskNavGuard {
+            override suspend fun intercept(target: DuskRoute, from: DuskRoute?): DuskNavGuardResult {
+                val id = (target as TestDetail).id
+                entered += id
+                if (id == "1") firstGate.await()
+                fromSeen[id] = (from as? TestDetail)?.id ?: "home"
+                return DuskNavGuardResult.Proceed
+            }
+        }
+        val controller = DuskNavController(
+            NavBackStack<DuskRoute>(TestHome),
+            guardChain = DuskNavGuardChain(listOf(guard)),
+            providedScope = backgroundScope,
+        )
+
+        controller.navigate(TestDetail("1"))
+        controller.navigate(TestDetail("2"))
+        runCurrent()
+
+        assertEquals("前一个守卫未完成时后一个导航不得开始", listOf("1"), entered)
+        firstGate.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf<DuskRoute>(TestHome, TestDetail("1"), TestDetail("2")), controller.stack)
+        assertEquals(listOf("1", "2"), entered)
+        assertEquals("首次导航应看到初始栈顶", "home", fromSeen["1"])
+        assertEquals("串行化后第二次导航应看到第一次入栈结果", "1", fromSeen["2"])
+    }
+
+    @Test
+    fun stackMutationDuringGuardDiscardsLateResult() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val controller = DuskNavController(
+            NavBackStack<DuskRoute>(TestHome, TestOther),
+            guardChain = DuskNavGuardChain(listOf(suspendingGuard(gate))),
+            providedScope = backgroundScope,
+        )
+
+        controller.navigate(TestDetail("1"))
+        runCurrent()
+        assertTrue("守卫挂起期间允许 pop", controller.pop())
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals("pop 后迟到的守卫结果不得写回", listOf<DuskRoute>(TestHome), controller.stack)
+    }
+
+    @Test
+    fun resetDuringGuardDiscardsLateResult() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val controller = DuskNavController(
+            NavBackStack<DuskRoute>(TestHome, TestOther),
+            guardChain = DuskNavGuardChain(listOf(suspendingGuard(gate))),
+            providedScope = backgroundScope,
+        )
+
+        controller.navigate(TestDetail("1"))
+        runCurrent()
+        controller.reset(TestOther)
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals("reset 后迟到的守卫结果不得写回", listOf<DuskRoute>(TestOther), controller.stack)
+    }
+
+    @Test
+    fun finishDuringGuardDiscardsLateResult() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val controller = DuskNavController(
+            NavBackStack<DuskRoute>(TestHome, TestOther),
+            guardChain = DuskNavGuardChain(listOf(suspendingGuard(gate))),
+            providedScope = backgroundScope,
+        )
+
+        controller.navigate(TestDetail("1"))
+        runCurrent()
+        controller.finish(DuskRouteResult("done", null))
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals("finish 后迟到的守卫结果不得写回", listOf<DuskRoute>(TestHome), controller.stack)
+    }
+
+    @Test
+    fun closeCancelsPendingGuardAndIgnoresFurtherGuardedNavigation() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var cancelled = false
+        val guard = object : DuskNavGuard {
+            override suspend fun intercept(target: DuskRoute, from: DuskRoute?): DuskNavGuardResult {
+                try {
+                    gate.await()
+                } catch (cancellation: CancellationException) {
+                    cancelled = true
+                    throw cancellation
+                }
+                return DuskNavGuardResult.Proceed
+            }
+        }
+        val controller = DuskNavController(
+            NavBackStack<DuskRoute>(TestHome),
+            guardChain = DuskNavGuardChain(listOf(guard)),
+            providedScope = backgroundScope,
+        )
+
+        controller.navigate(TestDetail("1"))
+        runCurrent()
+        controller.close()
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+
+        assertTrue("关闭控制器必须取消在途守卫协程", cancelled)
+        assertEquals(listOf<DuskRoute>(TestHome), controller.stack)
+
+        controller.navigate(TestDetail("2"))
+        runCurrent()
+        assertEquals("关闭后的守卫导航不得再修改返回栈", listOf<DuskRoute>(TestHome), controller.stack)
+    }
+
+    @Test
+    fun cancelPendingNavigationsDropsInFlightAndAllowsFutureNavigation() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val controller = DuskNavController(
+            NavBackStack<DuskRoute>(TestHome),
+            guardChain = DuskNavGuardChain(listOf(suspendingGuard(gate))),
+            providedScope = backgroundScope,
+        )
+
+        controller.navigate(TestDetail("1"))
+        runCurrent()
+        controller.cancelPendingNavigations()
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf<DuskRoute>(TestHome), controller.stack)
+
+        controller.navigate(TestDetail("2"))
+        runCurrent()
+        assertEquals(listOf<DuskRoute>(TestHome, TestDetail("2")), controller.stack)
+    }
+
+    @Test
+    fun cancellingProvidedScopeCancelsPendingGuard() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val parentJob = SupervisorJob()
+        val externalScope = CoroutineScope(parentJob + StandardTestDispatcher(testScheduler))
+        val controller = DuskNavController(
+            NavBackStack<DuskRoute>(TestHome),
+            guardChain = DuskNavGuardChain(listOf(suspendingGuard(gate))),
+            providedScope = externalScope,
+        )
+
+        controller.navigate(TestDetail("1"))
+        runCurrent()
+        parentJob.cancel()
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals("宿主作用域取消后迟到守卫不得写栈", listOf<DuskRoute>(TestHome), controller.stack)
+    }
+
+    @Test
+    fun resultDecodeFailureIsReportedSkippedAndStreamContinues() = runTest {
+        val errors = mutableListOf<Pair<String, Throwable>>()
+        DuskNavigationRuntime.install(
+            DuskNavigationOptions(
+                onDecodeError = { payload, error ->
+                    errors += payload to error
+                    null
+                },
+            ),
+            null,
+        )
+        try {
+            val controller = controller(TestHome)
+            controller.navigate(TestDetail("1"))
+            controller.finish(DuskRouteResult("bad", "not-json"))
+            controller.navigate(TestDetail("2"))
+            controller.finish(DuskRouteResult("good", """{"value":"ok"}"""))
+
+            val received = withTimeout(5_000) { controller.results(TestPayload.serializer()).first() }
+
+            assertEquals(TestPayload("ok"), received)
+            assertEquals("坏载荷必须消费一次并上报明确失败", listOf("not-json"), errors.map { it.first })
+            assertTrue(errors.single().second is IllegalArgumentException)
+        } finally {
+            DuskNavigationRuntime.reset()
+        }
+    }
+
+    @Test
+    fun throwingDecodeErrorCallbackDoesNotTerminateResultStream() = runTest {
+        DuskNavigationRuntime.install(
+            DuskNavigationOptions(onDecodeError = { _, _ -> throw IllegalStateException("宿主回调异常") }),
+            null,
+        )
+        try {
+            val controller = controller(TestHome)
+            controller.navigate(TestDetail("1"))
+            controller.finish(DuskRouteResult("bad", "not-json"))
+            controller.navigate(TestDetail("2"))
+            controller.finish(DuskRouteResult("good", """{"value":"ok"}"""))
+
+            val received = withTimeout(5_000) { controller.results(TestPayload.serializer()).first() }
+
+            assertEquals("宿主回调抛错时坏载荷仍被跳过", TestPayload("ok"), received)
+        } finally {
+            DuskNavigationRuntime.reset()
+        }
+    }
+
+    private fun suspendingGuard(gate: CompletableDeferred<Unit>) = object : DuskNavGuard {
+        override suspend fun intercept(target: DuskRoute, from: DuskRoute?): DuskNavGuardResult {
+            gate.await()
+            return DuskNavGuardResult.Proceed
+        }
     }
 }

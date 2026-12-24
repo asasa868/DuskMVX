@@ -60,7 +60,11 @@ fun DuskNavHost(
 
     DisposableEffect(controller) {
         DuskNavigationRuntime.attach(controller)
-        onDispose { DuskNavigationRuntime.detach(controller) }
+        onDispose {
+            // 宿主离场后取消在途守卫，防止迟到结果修改返回栈。
+            controller.cancelPendingNavigations()
+            DuskNavigationRuntime.detach(controller)
+        }
     }
 
     CompositionLocalProvider(LocalDuskNavController provides controller) {
@@ -92,13 +96,17 @@ fun rememberDuskNavController(vararg initial: DuskRoute): DuskNavController {
     val backStack = remember(rawStack) { rawStack.asDuskBackStack() }
     val resultStore = rememberSaveable(saver = DuskNavResultStore.Saver) { DuskNavResultStore() }
     val options = DuskNavigationRuntime.options()
-    return remember(backStack, resultStore, options) {
+    val controller = remember(backStack, resultStore, options) {
         DuskNavController(
             backStack = backStack,
             resultStore = resultStore,
             guardChain = DuskNavGuardChain(options.guards, onEvent = options.onEvent),
         )
     }
+    DisposableEffect(controller) {
+        onDispose { controller.close() }
+    }
+    return controller
 }
 
 /**

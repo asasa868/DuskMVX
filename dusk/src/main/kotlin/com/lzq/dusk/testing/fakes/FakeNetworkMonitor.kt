@@ -22,7 +22,13 @@ class FakeNetworkMonitor(
     initialType: DuskNetworkType = if (initialConnected) DuskNetworkType.WIFI else DuskNetworkType.NONE,
 ) : NetworkMonitor {
     private val connected = MutableStateFlow(initialConnected)
-    private val type = MutableStateFlow(initialType)
+    private val type = MutableStateFlow(
+        when {
+            !initialConnected -> DuskNetworkType.NONE
+            initialType == DuskNetworkType.NONE -> DuskNetworkType.WIFI
+            else -> initialType
+        },
+    )
     private val starts = AtomicInteger(0)
     private val stops = AtomicInteger(0)
 
@@ -46,15 +52,34 @@ class FakeNetworkMonitor(
         stops.incrementAndGet()
     }
 
-    /** 切换连通状态，未连接时网络类型自动变为 [DuskNetworkType.NONE]。 */
+    /**
+     * 切换连通状态。
+     *
+     * 保持「已连接 ⇔ 网络类型非 [DuskNetworkType.NONE]」不变量：
+     * 断开时类型归零，重新连接时若类型仍为零则补为 [DuskNetworkType.WIFI]。
+     */
     fun setConnected(value: Boolean) {
-        connected.value = value
-        if (!value) type.value = DuskNetworkType.NONE
+        if (!value) {
+            type.value = DuskNetworkType.NONE
+            connected.value = false
+            return
+        }
+        if (type.value == DuskNetworkType.NONE) type.value = DuskNetworkType.WIFI
+        connected.value = true
     }
 
-    /** 切换网络类型。 */
+    /**
+     * 切换网络类型。
+     *
+     * 切到 [DuskNetworkType.NONE] 表示断网，连通状态同步归零；切到其他类型视为已连接。
+     */
     fun setNetworkType(value: DuskNetworkType) {
+        if (value == DuskNetworkType.NONE) {
+            type.value = DuskNetworkType.NONE
+            connected.value = false
+            return
+        }
         type.value = value
-        if (value != DuskNetworkType.NONE) connected.value = true
+        connected.value = true
     }
 }
