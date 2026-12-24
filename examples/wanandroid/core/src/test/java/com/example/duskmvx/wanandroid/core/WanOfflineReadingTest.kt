@@ -20,6 +20,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -101,6 +103,26 @@ class WanOfflineReadingTest {
         assertEquals(1, fetches)
         assertEquals(OfflineDataSource.NETWORK, resource.state.value.source)
         assertEquals("<p>新正文</p>", resource.state.value.data?.html)
+    }
+
+    @Test
+    fun cachedResourcesEvictLeastRecentlyUsedWhenOverCapacity() {
+        val reader = WanArticleReader(store, { "<p>$it</p>" }, clock, maxResources = 2)
+        val first = Article(1, "文章一", "https://example.com/1")
+        val second = Article(2, "文章二", "https://example.com/2")
+        val third = Article(3, "文章三", "https://example.com/3")
+
+        val firstResource = reader.resource(first)
+        val secondResource = reader.resource(second)
+        assertEquals(2, reader.cachedResourceCount())
+        assertSame("命中复用同一资源并刷新最近使用顺序", firstResource, reader.resource(first))
+
+        reader.resource(third)
+        assertEquals("超过上限后淘汰最久未使用的资源", 2, reader.cachedResourceCount())
+        assertSame("最近命中的资源仍保留", firstResource, reader.resource(first))
+        val secondAgain = reader.resource(second)
+        assertNotSame("被淘汰的文章重新创建资源", secondResource, secondAgain)
+        assertEquals(2, reader.cachedResourceCount())
     }
 
     private companion object {

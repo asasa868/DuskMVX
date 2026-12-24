@@ -45,7 +45,6 @@ import androidx.navigation.compose.*
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
 import com.lzq.dusk.Dusk
-import com.lzq.dusk.debug.panel.DuskDebugPanel
 import com.lzq.dusk.navigation.DuskNavigation
 import com.lzq.dusk.navigation.h5.DuskH5Destination
 import com.lzq.dusk.navigation.h5.DuskH5Route
@@ -113,50 +112,37 @@ fun WanApp(
     }
     val notice = pendingEffects.lastOrNull { (it.effect as? WanEffect.Notice)?.undo == null && it.effect is WanEffect.Notice }
         ?: pendingEffects.firstOrNull { (it.effect as? WanEffect.Notice)?.undo != null }
-    // 失败提示打断可撤销提示时先收起后者但不确认，提示关闭后撤销入口还能回来。
-    var currentUndo by remember { mutableStateOf<Long?>(null) }
-    val interruptedUndo = remember { mutableSetOf<Long>() }
+    // 失败提示打断可撤销提示时先收起后者但不确认，普通提示关闭后撤销入口重新展示；
+    // 编排器只在展示真正结束时确认事件，被取消的重启不会误确认，也不会重复执行撤销。
+    val noticeHost = remember(snackbar) { WanSnackbarHost(snackbar) }
     LaunchedEffect(notice?.id) {
-        notice?.let { pending ->
-            val effect = pending.effect as WanEffect.Notice
-            pendingEffects.filter { it.id < pending.id && (it.effect as? WanEffect.Notice)?.let { value -> value.undo == null } == true }.forEach { model.acknowledgeEffect(it.id) }
-            // 无撤销动作的提示走 2.0 全局门面；若正在展示可撤销提示，先收起它再由宿主提示承接，关闭后撤销入口恢复。
-            if (effect.undo == null) {
-                val activeUndo = currentUndo
-                if (activeUndo != null) {
-                    interruptedUndo += activeUndo
-                    snackbar.currentSnackbarData?.dismiss()
-                    snackbar.showSnackbar(effect.text, withDismissAction = true, duration = SnackbarDuration.Indefinite)
-                } else {
-                    Dusk.snackbar(effect.text)
-                }
-                model.acknowledgeEffect(pending.id)
-                return@let
-            }
-            // 协程取消不会确认被打断或重建中的事件。
-            val result = coroutineScope {
-                var remaining = 10000L
-                val timer = launch {
-                    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                        val started = SystemClock.elapsedRealtime()
-                        try {
-                            delay(remaining)
-                            snackbar.currentSnackbarData?.dismiss()
-                        } finally {
-                            remaining = (remaining - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(0)
-                        }
+        val pending = notice ?: return@LaunchedEffect
+        val effect = pending.effect as WanEffect.Notice
+        val coordinator = WanNoticeCoordinator(noticeHost, model::acknowledgeEffect, model::undo)
+        // 无撤销动作的提示由编排器选择全局门面或宿主提示承接，关闭后才确认。
+        if (effect.undo == null) {
+            coordinator.present(pending, pendingEffects)
+            return@LaunchedEffect
+        }
+        // 协程取消不会确认被打断或重建中的事件，重新展示时由同一编排器继续处理。
+        coroutineScope {
+            var remaining = 10000L
+            val timer = launch {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    val started = SystemClock.elapsedRealtime()
+                    try {
+                        delay(remaining)
+                        snackbar.currentSnackbarData?.dismiss()
+                    } finally {
+                        remaining = (remaining - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(0)
                     }
                 }
-                currentUndo = pending.id
-                try {
-                    snackbar.showSnackbar(effect.text, "撤销", withDismissAction = true, duration = SnackbarDuration.Indefinite)
-                } finally {
-                    timer.cancel()
-                }
             }
-            currentUndo = null
-            if (result == SnackbarResult.ActionPerformed) effect.undo?.let(model::undo)
-            if (!interruptedUndo.remove(pending.id)) model.acknowledgeEffect(pending.id)
+            try {
+                coordinator.present(pending, pendingEffects)
+            } finally {
+                timer.cancel()
+            }
         }
     }
     // 导航宿主在组合期挂载控制器，等首帧后再把深链交给统一入口，避免 DeepLinkUnattached。
@@ -228,7 +214,7 @@ fun WanApp(
                         }
                     }
                     entry<MediaLabRoute> { SecondaryPage("媒体实验室", { nav.pop() }) { MediaLabScreen() } }
-                    entry<DebugPanelRoute> { SecondaryPage("调试面板", { nav.pop() }) { DuskDebugPanel(Modifier.fillMaxSize()) } }
+                    entry<DebugPanelRoute> { SecondaryPage("调试面板", { nav.pop() }) { DebugPanelScreen() } }
                     entry<CameraLabRoute> { SecondaryPage("相机实验室", { nav.pop() }) { CameraLabScreen() } }
                     entry<GalleryRoute> { GalleryScreen({ nav.pop() }) }
                     entry<DuskH5Route> { route -> DuskH5Destination(route, nav) }

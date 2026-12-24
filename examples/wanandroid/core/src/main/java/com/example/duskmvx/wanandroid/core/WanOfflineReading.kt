@@ -22,7 +22,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.util.concurrent.ConcurrentHashMap
 
 /** 一篇正文的离线快照。 */
 @Serializable
@@ -91,35 +90,57 @@ class WanArticleCache(
  * 正文读取器。
  *
  * 同一链接复用同一个 [OfflineFirstResource]，重复进入阅读页不会重复发起请求；
- * 缓存有效期 24 小时，时间来源由宿主注入，测试可直接推进虚拟时钟。
+ * 进程内资源表按访问顺序保留有界数量，超过上限时淘汰最久未使用的整页正文资源，
+ * 避免连续阅读多篇文章后 HTML 永久驻留内存；缓存有效期 24 小时，时间来源由宿主注入，
+ * 测试可直接推进虚拟时钟。
  *
  * @param store 宿主键值存储。
  * @param content 正文网络来源。
  * @param clock 时间来源。
+ * @param maxResources 进程内最多保留的正文资源数，必须为正数。
  */
 class WanArticleReader(
     private val store: KeyValueStore,
     private val content: ArticleContentSource,
     private val clock: DuskClock,
+    private val maxResources: Int = DEFAULT_MAX_RESOURCES,
 ) {
-    private val resources = ConcurrentHashMap<String, OfflineFirstResource<CachedArticle>>()
+    init {
+        require(maxResources > 0) { "maxResources 必须为正数，实际为 $maxResources" }
+    }
+
+    private val resourceLock = Any()
+
+    // 访问顺序表：命中会移动到队尾，插入超过上限时淘汰队首的最久未使用资源。
+    private val resources = object : LinkedHashMap<String, OfflineFirstResource<CachedArticle>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, OfflineFirstResource<CachedArticle>>): Boolean =
+            size > maxResources
+    }
 
     /** 取回（必要时创建）指定文章的离线优先资源。 */
     fun resource(article: Article, strategy: OfflineStrategy = OfflineStrategy.STALE_WHILE_REVALIDATE): OfflineFirstResource<CachedArticle> =
-        resources.getOrPut(article.link + "|" + strategy.name) {
-            OfflineFirstResource(
-                cache = WanArticleCache(store, article),
-                fetcher = {
-                    val html = content.fetch(article.link)
-                    CachedArticle(link = article.link, title = article.title, html = html)
-                },
-                strategy = strategy,
-                ttlMillis = ARTICLE_TTL_MILLIS,
-                clock = clock,
-            )
+        synchronized(resourceLock) {
+            resources.getOrPut(article.link + "|" + strategy.name) {
+                OfflineFirstResource(
+                    cache = WanArticleCache(store, article),
+                    fetcher = {
+                        val html = content.fetch(article.link)
+                        CachedArticle(link = article.link, title = article.title, html = html)
+                    },
+                    strategy = strategy,
+                    ttlMillis = ARTICLE_TTL_MILLIS,
+                    clock = clock,
+                )
+            }
         }
 
-    private companion object {
+    /** 当前进程内保留的正文资源数量，供容量回归断言。 */
+    internal fun cachedResourceCount(): Int = synchronized(resourceLock) { resources.size }
+
+    companion object {
+        /** 进程内默认最多保留的正文资源数。 */
+        const val DEFAULT_MAX_RESOURCES: Int = 8
+
         /** 正文缓存有效期：24 小时。 */
         const val ARTICLE_TTL_MILLIS: Long = 24 * 60 * 60 * 1000L
     }

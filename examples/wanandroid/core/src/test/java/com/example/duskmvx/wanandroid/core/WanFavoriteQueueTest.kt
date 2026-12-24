@@ -103,6 +103,74 @@ class WanFavoriteQueueTest {
     }
 
     @Test
+    fun hydrateRequeuesPendingRecordThatMissedEnqueueBeforeProcessExit() = runTest {
+        val request = favoriteRequestOf(article, USER_ID, desired = true)
+        val first = DuskFavoriteGateway(store, backgroundScope, { })
+        first.submit(request)
+        first.flush()
+
+        val enqueued = mutableListOf<DuskOperationRequest>()
+        val restored = DuskFavoriteGateway(store, backgroundScope, { enqueued += it })
+        restored.hydrate()
+
+        assertEquals("重启后待同步记录必须重新入队", 1, enqueued.size)
+        assertEquals(request.workKey(), enqueued.single().idempotencyKey)
+        assertEquals(DuskFavoriteGateway.HANDLER_ID, enqueued.single().handlerId)
+        assertEquals(request, FavoriteRequest.decode(enqueued.single().payload))
+    }
+
+    @Test
+    fun externalCollectionLookupRejectsResponseWithoutOverField() = runTest {
+        val calls = mutableListOf<Pair<String, List<Any?>>>()
+        val api = fakeWanApi(calls) { name, _ -> if (name == "collections") json("""{"datas":[]}""") else json("null") }
+        val external = Article(0, "站外文章", "https://example.com/a", linkOnly = true)
+        val result = FavoriteSync(api, FavoriteCollectionIds()).execute(favoriteRequestOf(external, USER_ID, desired = false))
+
+        assertTrue("缺少 over 字段必须按响应结构异常失败", result.isFailure)
+        assertTrue(result.exceptionOrNull() is WanFailure.Parse)
+        assertEquals(listOf("collections"), calls.map { it.first })
+    }
+
+    @Test
+    fun externalCollectionLookupStopsAtPageLimitWhenOverNeverArrives() = runTest {
+        val calls = mutableListOf<Pair<String, List<Any?>>>()
+        val api = fakeWanApi(calls) { _, _ -> json("""{"datas":[],"over":false}""") }
+        val external = Article(0, "站外文章", "https://example.com/a", linkOnly = true)
+        val result = FavoriteSync(api, FavoriteCollectionIds()).execute(favoriteRequestOf(external, USER_ID, desired = false))
+
+        assertTrue("分页超限必须明确失败而不是无限请求", result.isFailure)
+        assertTrue(result.exceptionOrNull() is WanFailure.Business)
+        assertTrue(result.exceptionOrNull()!!.message.orEmpty().contains("上限"))
+        assertEquals(FavoriteSync.MAX_COLLECTION_PAGES, calls.count { it.first == "collections" })
+        assertEquals(
+            (0 until FavoriteSync.MAX_COLLECTION_PAGES).toList(),
+            calls.filter { it.first == "collections" }.map { it.second.single() as Int },
+        )
+    }
+
+    @Test
+    fun externalCollectionLookupFindsMatchOnLaterPage() = runTest {
+        val calls = mutableListOf<Pair<String, List<Any?>>>()
+        val link = "https://example.com/a"
+        val api = fakeWanApi(calls) { name, args ->
+            if (name == "collections") {
+                if (args.single() as Int == 0) {
+                    json("""{"datas":[{"id":1,"link":"https://example.com/other"}],"over":false}""")
+                } else {
+                    json("""{"datas":[{"id":568,"link":"$link"}],"over":true}""")
+                }
+            } else {
+                json("null")
+            }
+        }
+        val external = Article(0, "站外文章", link, linkOnly = true)
+        val result = FavoriteSync(api, FavoriteCollectionIds()).execute(favoriteRequestOf(external, USER_ID, desired = false))
+
+        assertTrue(result.isSuccess)
+        assertTrue(calls.any { it.first == "uncollect" && it.second == listOf(568, -1) })
+    }
+
+    @Test
     fun internalArticleCollectsAndCancelsByArticleId() = runTest {
         val calls = mutableListOf<Pair<String, List<Any?>>>()
         val api = fakeWanApi(calls) { _, _ -> json("[]") }

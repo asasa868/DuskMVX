@@ -50,10 +50,13 @@ class WanSessionRestoreTest {
         first.updateSettings { it.copy(darkMode = "dark", textZoom = 130) }
         first.saveUser(User(id = 42, nickname = "读者", collectIds = listOf(7, 8)))
         first.rememberArticle(Article(32031, "文章", "https://wanandroid.com/blog/show/3956"))
-        testCookies(encrypted).saveFromResponse(
+        val firstCookies = testCookies(encrypted)
+        firstCookies.saveFromResponse(
             url,
             listOf(Cookie.Builder().name("token_personal").value("fixture").hostOnlyDomain(url.host).path("/").expiresAt(Long.MAX_VALUE).build()),
         )
+        // 落盘固定在 IO 线程异步执行，模拟进程重建前必须先等待写入完成。
+        runBlocking { firstCookies.flush() }
 
         // 模拟进程重建：新实例只从持久化存储水合。
         val restored = testStorage(plain).apply { runBlocking { hydrate() } }

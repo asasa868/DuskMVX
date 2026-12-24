@@ -54,7 +54,7 @@ fun ReaderScreen(model: WanViewModel, destination: ReaderDestination, back: () -
     LaunchedEffect(current.link, offlineEnabled) { if (offlineEnabled) model.loadArticle(current) }
     val cached = cachedState.data
     // 设备离线或本次刷新失败且存在缓存时才回退到缓存正文，在线路径保持原有 URL 加载。
-    val offlineFallback = offlineEnabled && cached != null && (!online || cachedState.error != null)
+    val offlineFallback = readerOfflineFallback(offlineEnabled, online, cached, cachedState)
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     var zoom by remember { mutableStateOf(false) }
@@ -175,7 +175,6 @@ fun FavoriteSyncBanner(pending: FavoritePending, retry: () -> Unit) {
 @Composable
 fun CachedArticleBody(cached: CachedArticle, zoom: Int, modifier: Modifier = Modifier, noImages: Boolean = false) {
     val policy = remember { DuskWebViewPolicy(timeoutSeconds = 60) }
-    var created by remember { mutableStateOf<WebView?>(null) }
     val settings = remember(zoom, noImages) {
         DuskWebViewSettings(textZoom = zoom, loadsImagesAutomatically = !noImages, blockNetworkImage = noImages)
     }
@@ -186,26 +185,30 @@ fun CachedArticleBody(cached: CachedArticle, zoom: Int, modifier: Modifier = Mod
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f).testTag(WanTestTags.READER_OFFLINE),
-            factory = { context ->
-                DuskWebViews.create(context, policy = policy, settings = settings).also { view ->
-                    created = view
-                    view.loadDataWithBaseURL(cached.link, cached.html, "text/html", "utf-8", null)
+        // 链接或正文变化时重建网页并销毁旧实例，避免 AndroidView 复用上一篇文章的 HTML。
+        key(cachedArticleContentKey(cached)) {
+            val created = remember { mutableStateOf<WebView?>(null) }
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().weight(1f).testTag(WanTestTags.READER_OFFLINE),
+                factory = { context ->
+                    DuskWebViews.create(context, policy = policy, settings = settings).also { view ->
+                        created.value = view
+                        view.loadDataWithBaseURL(cached.link, cached.html, "text/html", "utf-8", null)
+                    }
+                },
+                update = { view -> DuskWebViews.applySettings(view, settings) },
+            )
+            DisposableEffect(Unit) {
+                onDispose {
+                    created.value?.let { view ->
+                        view.webViewClient = WebViewClient()
+                        view.stopLoading()
+                        view.clearHistory()
+                        (view.parent as? ViewGroup)?.removeView(view)
+                        view.destroy()
+                    }
+                    created.value = null
                 }
-            },
-            update = { view -> DuskWebViews.applySettings(view, settings) },
-        )
-        DisposableEffect(Unit) {
-            onDispose {
-                created?.let { view ->
-                    view.webViewClient = WebViewClient()
-                    view.stopLoading()
-                    view.clearHistory()
-                    (view.parent as? ViewGroup)?.removeView(view)
-                    view.destroy()
-                }
-                created = null
             }
         }
     }

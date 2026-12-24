@@ -468,11 +468,15 @@ class WanViewModel(
     /** 取回指定文章的正文离线资源。 */
     fun articleResource(article: Article): OfflineFirstResource<CachedArticle> = client.articleResource(article)
 
-    /** 按开关启动正文加载；关闭离线阅读时不读缓存也不写缓存。 */
+    /**
+     * 按开关启动正文加载；关闭离线阅读时不读缓存也不写缓存。
+     *
+     * 加载任务挂在 ViewModel 作用域，离开阅读页不会主动取消，以便在后台完成缓存刷新与落盘；
+     * 同一链接已有加载任务时重复调用直接忽略。
+     */
     fun loadArticle(article: Article) {
         if (!offlineReadingEnabled()) return
         launchTask("reader:" + article.link, TaskPolicy.IGNORE_WHILE_RUNNING) {
-            // 资源任务挂在当前页面任务下，页面作用域取消时一并释放。
             articleResource(article).start(kotlinx.coroutines.CoroutineScope(currentCoroutineContext()))
         }
     }
@@ -567,9 +571,14 @@ class WanViewModel(
     /** 新会话不会继承旧账号的任务、收藏映射和服务端快照。 */
     private fun resetSessionState(cancelAction: Boolean = true) {
         sessionRevision++
-        // 收藏同步的订阅与页面任务生命周期不同，账号切换后仍需继续接收队列事件。
-        handles.filterKeys { key -> key != SYNC_TASK && (cancelAction || key != "action") }.values.forEach { it.cancel() }
-        handles.clear()
+        // 收藏同步的订阅与页面任务生命周期不同，账号切换后仍需继续接收队列事件；
+        // 登录中的动作也不在这次会话切换中取消。两者保留在句柄表里继续受追踪，
+        // 其余任务先移出句柄表再取消，避免取消回调改写表时漏删或误删。
+        val retained = handles.keys.filter { key -> key == SYNC_TASK || (!cancelAction && key == "action") }.toSet()
+        handles.filterKeys { key -> key !in retained }.toList().forEach { (name, job) ->
+            handles.remove(name)
+            job.cancel()
+        }
         afterLogin = null
         favorites.resetSession()
         pending.value = emptyList()

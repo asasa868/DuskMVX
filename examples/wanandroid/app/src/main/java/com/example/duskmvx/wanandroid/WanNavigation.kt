@@ -12,8 +12,14 @@
 package com.example.duskmvx.wanandroid
 
 import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,11 +28,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.duskmvx.wanandroid.core.Article
 import com.example.duskmvx.wanandroid.core.Feed
 import com.example.duskmvx.wanandroid.core.PageKey
 import com.example.duskmvx.wanandroid.core.WanViewModel
+import com.lzq.dusk.ui.component.button.DuskButton
+import com.lzq.dusk.ui.component.button.DuskButtonVariant
+import com.lzq.dusk.ui.token.DuskDensity
 import com.lzq.dusk.core.plugin.DuskConfiguration
 import com.lzq.dusk.navigation.config.DuskRouteConfigSource
 import com.lzq.dusk.navigation.deeplink.DuskDeepLink
@@ -169,26 +179,69 @@ internal fun DuskConfiguration.Builder.installWanNavigation(context: Context) {
 /**
  * 深链文章页。
  *
- * 先查浏览记录，再等首页数据到达后按编号匹配；两处都没有时展示可返回的占位。
+ * 先查浏览记录（随浏览记录变化更新），再等首页数据到达后按编号匹配；
+ * 首页尚未加载时触发首次加载，加载失败或已加载但无此文章时给出重试与返回入口。
  */
 @Composable
 fun ArticleRouteScreen(model: WanViewModel, id: Int, back: () -> Unit, navigator: WanNavigator) {
     val state by model.state.collectAsStateWithLifecycle()
-    val cached = remember(id) { model.storage.history().firstOrNull { it.id == id } }
+    val history by model.storage.historyEntries.collectAsStateWithLifecycle()
+    val home = state.pages[PageKey(Feed.HOME)]
     // 首页缓存保存的是原始 JSON 行，按公共模型解析后再匹配编号。
-    val fromFeed = remember(id, state) {
-        state.pages[PageKey(Feed.HOME)]?.items
-            ?.mapNotNull { runCatching { model.client.article(it) }.getOrNull() }
-            ?.firstOrNull { it.id == id }
+    val resolution = remember(id, history, home) {
+        resolveWanArticleRoute(id, history, home) { row -> runCatching { model.client.article(row) }.getOrNull() }
     }
-    val article: Article? = cached ?: fromFeed
-    LaunchedEffect(id) { if (cached == null) model.enter(PageKey(Feed.HOME)) }
-    if (article != null) {
-        LaunchedEffect(article) { model.storage.rememberArticle(article) }
-        ReaderScreenV2(model, ReaderDestination(article), back, navigator)
-    } else {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    LaunchedEffect(id, home?.started) {
+        if (resolution is WanArticleRouteState.Loading && home?.started != true) model.enter(PageKey(Feed.HOME))
+    }
+    when (val current = resolution) {
+        is WanArticleRouteState.Found -> {
+            LaunchedEffect(current.article) { model.storage.rememberArticle(current.article) }
+            ReaderScreenV2(model, ReaderDestination(current.article), back, navigator)
+        }
+        WanArticleRouteState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("正在打开文章 $id", Modifier.testTag("article-loading"))
         }
+        is WanArticleRouteState.Failed -> ArticleRouteFallback(
+            title = "暂时无法打开文章",
+            detail = current.message,
+            action = "重试加载首页",
+            actionTag = "article-retry",
+            retry = { model.refresh(PageKey(Feed.HOME)) },
+            back = back,
+        )
+        is WanArticleRouteState.Missing -> ArticleRouteFallback(
+            title = "未找到这篇文章",
+            detail = current.message,
+            action = "重新加载首页",
+            actionTag = "article-retry",
+            retry = { model.refresh(PageKey(Feed.HOME)) },
+            back = back,
+        )
+    }
+}
+
+/** 深链解析失败或无匹配时的说明页，提供重新加载与返回入口，避免停在加载占位。 */
+@Composable
+private fun ArticleRouteFallback(
+    title: String,
+    detail: String,
+    action: String,
+    actionTag: String,
+    retry: () -> Unit,
+    back: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(DuskDensity.page).testTag("article-error"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(16.dp))
+        DuskButton(action, retry, modifier = Modifier.testTag(actionTag))
+        Spacer(Modifier.height(8.dp))
+        DuskButton("返回", back, variant = DuskButtonVariant.TEXT, modifier = Modifier.testTag("article-back"))
     }
 }

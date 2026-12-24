@@ -174,7 +174,10 @@ class WanContractTest {
         val store = com.lzq.dusk.testing.fakes.FakeKeyValueStore()
         val url = "https://wanandroid.com/".toHttpUrl()
         val cookie = Cookie.Builder().name("LOGINUserName").value("fixture").hostOnlyDomain(url.host).path("/").expiresAt(9000).secure().build()
-        testCookies(store) { 1000 }.saveFromResponse(url, listOf(cookie))
+        val first = testCookies(store) { 1000 }
+        first.saveFromResponse(url, listOf(cookie))
+        // 落盘固定在 IO 线程异步执行，模拟进程重建前必须先等待写入完成。
+        runBlocking { first.flush() }
         val restored = testCookies(store) { 2000 }
         assertEquals("fixture", restored.loadForRequest(url).single().value)
         assertTrue(restored.loadForRequest("https://example.com/".toHttpUrl()).isEmpty())
