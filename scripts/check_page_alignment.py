@@ -11,7 +11,11 @@ import struct
 import sys
 
 
+MIN_PAGE_ALIGNMENT = 16384
+
+
 def load_alignments(data):
+    """校验每个 PT_LOAD 段按自身 p_align（至少 16 KB）对齐，返回各段 p_align。"""
     if len(data) < 64 or data[:4] != b'ELF' or data[4] not in (1, 2) or data[5] != 1:
         raise ValueError('无法识别安卓原生库')
     wide = data[4] == 2
@@ -24,11 +28,14 @@ def load_alignments(data):
         fields = struct.unpack_from('<II6Q' if wide else '<8I', data, offset + size * index)
         if fields[0] == 1:
             pos = 2 if wide else 1
-            if (fields[pos] - fields[pos + 1]) % 16384:
-                raise ValueError('装载段文件偏移与虚拟地址不同余')
-            loads.append(fields[-1])
-    if not loads or any(n < 16384 or n & (n - 1) for n in loads):
-        raise ValueError(f'原生装载段未按至少 16 KB 对齐 {loads}')
+            alignment = fields[-1]
+            if alignment < MIN_PAGE_ALIGNMENT or alignment & (alignment - 1):
+                raise ValueError(f'全部装载段须至少按 16 KB 对齐且 p_align 为 2 的幂 {alignment}')
+            if (fields[pos] - fields[pos + 1]) % alignment:
+                raise ValueError(f'装载段文件偏移与虚拟地址未按 p_align={alignment} 同余')
+            loads.append(alignment)
+    if not loads:
+        raise ValueError('缺少原生装载段')
     return loads
 
 

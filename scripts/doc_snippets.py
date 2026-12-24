@@ -40,6 +40,20 @@ DEFAULT_MANAGED_DOCS = [
     "docs/dusk-2.8-upgrade-from-2.7.zh-CN.md",
 ]
 
+# 明确不强制绑定源码锚点的文档及原因；新增含 Kotlin/Java 代码块的文档必须先归类。
+EXEMPT_DOCS = {
+    "README.md": "项目总览与快速开始示例，面向首次接入而非单一源码摘录",
+    "docs/dusk-2.10-upgrade-from-2.9.zh-CN.md": "迁移前后对照与外部宿主接入示例，仓库无对应源码锚点",
+    "docs/integration.md": "接入总览的最小依赖声明示例，不是单一源码摘录",
+    "docs/ui/README.md": "界面库入口与主题用法示意，按宿主组合方式展示",
+    "docs/ui/components.md": "多个组件的宿主用法示例，参数组合由文档独立维护",
+    "docs/ui/glass.md": "玻璃主题 opt-in 组合示例，演示层次关系而非源码摘录",
+    "docs/ui/preview.md": "固定预览调用示例；文件已声明不在强制受管清单且无源码锚点",
+    "docs/ui/theme.md": "主题组合示例，覆盖多种宿主页面写法",
+    "docs/showcase/wanandroid/README.md": "示例工程主题组合示例，依赖示例私有实现",
+    "docs/showcase/wanandroid/modules.md": "阅读业务模块 import 对照示例",
+}
+
 REGION_START_RE = re.compile(r"^\s*//\s*region\s+snippet:([A-Za-z0-9._-]+)\s*$")
 REGION_END_RE = re.compile(r"^\s*//\s*endregion(?:\s+snippet:([A-Za-z0-9._-]+))?\s*$")
 
@@ -259,6 +273,15 @@ def process_markdown_file(
     return errors
 
 
+def contains_code_fence(text: str) -> bool:
+    """判断 Markdown 是否存在 kotlin/java 代码围栏，用于未归类文档检查。"""
+    for line in text.splitlines():
+        fence = FENCE_OPEN_RE.match(line)
+        if fence and fence.group(1).lower() in ("kotlin", "kt", "java"):
+            return True
+    return False
+
+
 def check_relative_links(root: Path) -> list[str]:
     """校验 README.md 与 docs/**/*.md 中所有相对路径链接是否存在。"""
     errors: list[str] = []
@@ -317,10 +340,20 @@ def run_tool(
     for rel in sorted(managed_set):
         if not (root / rel).is_file():
             all_errors.append(f"受管文档不存在：{rel}")
+    if managed_docs is None:
+        for rel in sorted(EXEMPT_DOCS):
+            if rel in managed_set:
+                all_errors.append(f"受管文档与豁免清单冲突：{rel}")
+            if not (root / rel).is_file():
+                all_errors.append(f"豁免文档不存在：{rel}")
 
     for md_path in md_files:
         rel = md_path.relative_to(root).as_posix()
         is_managed = rel in managed_set
+        if (not is_managed and rel not in EXEMPT_DOCS
+                and contains_code_fence(md_path.read_text(encoding="utf-8"))):
+            all_errors.append(
+                f"{rel} 包含未归类的 Kotlin/Java 代码块：请纳入受管文档或登记到 EXEMPT_DOCS 并说明理由")
         all_errors.extend(process_markdown_file(root, md_path, is_managed, sync, cache))
 
     if not skip_links:

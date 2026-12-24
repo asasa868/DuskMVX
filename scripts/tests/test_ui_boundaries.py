@@ -7,17 +7,15 @@
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
-import tempfile
 import unittest
 
 from scripts import check_ui_boundaries as boundaries
+from scripts.tests.recycle_case import RecycledTestCase
 
 
-class UiBoundaryTest(unittest.TestCase):
+class UiBoundaryTest(RecycledTestCase):
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory(prefix="duskmvx-ui-boundary-")
-        self.addCleanup(self.directory.cleanup)
-        self.root = Path(self.directory.name)
+        self.root = self.temporary_directory("duskmvx-ui-boundary-")
         self.write(
             "settings.gradle.kts",
             'include(":dusk")\ninclude(":dusk-ui")\n',

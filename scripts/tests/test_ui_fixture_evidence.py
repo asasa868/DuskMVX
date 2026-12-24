@@ -2,10 +2,11 @@
 
 import importlib.util
 import re
-import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from scripts.tests.recycle_case import RecycledTestCase
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("ui_fixture_evidence", ROOT / "scripts/ui_fixture_evidence.py")
@@ -13,11 +14,9 @@ evidence = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(evidence)
 
 
-class UiEvidenceTest(unittest.TestCase):
+class UiEvidenceTest(RecycledTestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="duskmvx-ui-evidence-")
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        self.root = self.temporary_directory("duskmvx-ui-evidence-")
 
     def write_suite(self):
         suite = ET.Element("testsuite", name="example.Suite", tests="1", failures="0", errors="0", skipped="0")
@@ -96,7 +95,8 @@ class UiEvidenceTest(unittest.TestCase):
             self.assertIn("--tests '*UiCoreScopeAccessibilityTest'", text)
             self.assertIn("python3 -m unittest discover -s scripts/tests", text)
         self.assertIn("  ui-core-windows:\n", ci)
-        self.assertIn("needs: [candidate-linux, ui-consumers-windows]", release)
+        # 候选必须同时等待 Linux、Windows 与启动模板作业，单独派发也不能跳过模板构建检查。
+        self.assertIn("needs: [candidate-linux, ui-consumers-windows, starter]", release)
         self.assertIn("needs: candidate\n", release)
         self.assertIn("environment: release\n", release)
         record, = [line for line in release.splitlines() if "scripts/release_gate.py record" in line]

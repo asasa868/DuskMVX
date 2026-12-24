@@ -191,26 +191,7 @@ jobs:
           bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin :ui-modules:testDebugUnitTest --no-daemon --stacktrace
 
       - name: 核对四个模式的 96 张视觉基线
-        run: |
-          python3 - <<'PY'
-          import re
-          import xml.etree.ElementTree as ET
-          from pathlib import Path
-
-          module = Path('examples/wanandroid/ui-modules')
-          report = module / 'build/test-results/testDebugUnitTest/TEST-com.example.duskmvx.wanandroid.ui.visual.DuskVisualTest.xml'
-          suite = ET.parse(report).getroot()
-          modes = {'light', 'dark', 'rtl', 'large'}
-          scenes = {'widget', 'scan', 'player', 'gallery', 'controls', 'pickers', 'media', 'list', 'detail', 'form', 'settings', 'search', 'login', 'about',
-                    'account', 'inbox', 'favorites', 'history', 'lookup', 'preferences', 'profile', 'agreement', 'feedback', 'adaptive'}
-          expected = {f'{scene}-{mode}.png' for scene in scenes for mode in modes}
-          baselines = {p.name for p in (module / 'src/test/screenshots').glob('*.png')}
-          output = suite.findtext('system-out') or ''
-          compared = set(re.findall(r'Roborazzi: ([a-z0-9_-]+[.]png) .*pixelDifferences=0,.*changed:false', output))
-          if suite.get('skipped') != '0' or expected != baselines or compared != baselines:
-              raise SystemExit(f'基线差异 {expected ^ baselines}，未通过逐像素比对 {baselines ^ compared}')
-          print(f'已核对 {len(compared)} 张截图，像素差异为零')
-          PY
+        run: python3 scripts/check_visual_baselines.py
 
       - name: 保存示例视觉报告与截图差异
         if: always()

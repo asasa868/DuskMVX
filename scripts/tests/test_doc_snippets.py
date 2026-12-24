@@ -5,8 +5,10 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
-import tempfile
+from unittest.mock import patch
 import unittest
+
+from scripts.tests.recycle_case import RecycledTestCase
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("duskmvx_doc_snippets", ROOT / "scripts" / "doc_snippets.py")
@@ -15,11 +17,9 @@ sys.modules[SPEC.name] = doc_snippets
 SPEC.loader.exec_module(doc_snippets)
 
 
-class DocSnippetsTest(unittest.TestCase):
+class DocSnippetsTest(RecycledTestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="duskmvx-snip-")
-        self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
+        self.root = self.temporary_directory("duskmvx-snip-")
         (self.root / "src").mkdir(parents=True)
         (self.root / "docs/api/usage").mkdir(parents=True)
         (self.root / "README.md").write_text("[指南](docs/api/usage/guide.zh-CN.md)\n", encoding="utf-8")
@@ -79,6 +79,33 @@ class DocSnippetsTest(unittest.TestCase):
         )
         ok_cf, errs_cf, _ = doc_snippets.run_tool(self.root, sync=False, managed_docs=[self.guide_rel])
         self.assertTrue(ok_cf, errs_cf)
+
+    def test_unclassified_document_code_block_is_blocked(self):
+        unclassified = self.root / "docs/unclassified.md"
+        unclassified.write_text("# 未归类\n\n```kotlin\nval x = 1\n```\n", encoding="utf-8")
+
+        ok, errs, _ = doc_snippets.run_tool(self.root, sync=False, managed_docs=[], skip_links=True)
+
+        self.assertFalse(ok)
+        self.assertTrue(any("未归类" in e and "docs/unclassified.md" in e for e in errs))
+
+    def test_exempt_document_may_keep_illustrative_code_blocks(self):
+        exempt = self.root / "docs/exempt.md"
+        exempt.write_text("# 豁免\n\n```kotlin\nval x = 1\n```\n", encoding="utf-8")
+
+        with patch.dict(doc_snippets.EXEMPT_DOCS, {"docs/exempt.md": "测试豁免理由"}):
+            ok, errs, _ = doc_snippets.run_tool(self.root, sync=False, managed_docs=[], skip_links=True)
+
+        self.assertTrue(ok, errs)
+
+    def test_shipped_document_registry_classifies_every_code_block(self):
+        self.assertFalse(set(doc_snippets.DEFAULT_MANAGED_DOCS) & set(doc_snippets.EXEMPT_DOCS))
+
+        ok, errs, _ = doc_snippets.run_tool(ROOT, sync=False, skip_links=True)
+
+        self.assertTrue(ok, errs)
+        self.assertIn("docs/dusk-2.10-upgrade-from-2.9.zh-CN.md", doc_snippets.EXEMPT_DOCS)
+        self.assertIn("docs/ui/preview.md", doc_snippets.EXEMPT_DOCS)
 
     def test_broken_relative_link_and_bad_region_fail(self):
         # 断链检查

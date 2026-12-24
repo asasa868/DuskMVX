@@ -39,6 +39,7 @@ jobs:
           python3 scripts/check_ui_boundaries.py
           python3 -m unittest discover -s scripts/tests -p 'test_*.py'
           python3 scripts/doc_snippets.py --check
+          python3 scripts/check_translations.py
       - name: 双制品编译、单测、Lint、包边界与接口基线
         run: |
           set -euo pipefail
@@ -89,12 +90,15 @@ jobs:
       - name: 复核发布依赖、许可证、公告及权限清单
         run: |
           bash gradlew -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs --no-daemon --stacktrace
+          python3 scripts/check_page_alignment.py
           python3 scripts/compliance.py
       - name: 暮光阅读示例 Debug、R8 与单测
         run: |
           set -euo pipefail
           # 候选必须验证当前提交源码：清空公开坐标走仓库内复合构建，避免消费 gradle.properties 回填的已发布归档。
           bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate :core:testDebugUnitTest :ui-modules:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug -PduskPublicCoordinate= --stacktrace
+      - name: 核对四个模式的 96 张视觉基线
+        run: python3 scripts/check_visual_baselines.py
       - name: 开启模拟器硬件加速
         run: |
           set -euo pipefail
@@ -238,8 +242,37 @@ jobs:
             scripts/fixtures/consumer-ui-studio/src/test/screenshots/*_actual.png
           if-no-files-found: error
 
+  starter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '12266719'
+          packages: platform-tools
+      - name: 验证启动模板构建、静态检查、页面替换与账号测试
+        run: |
+          set -euo pipefail
+          sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+          bash gradlew -p examples/starter :app:starterCheck --configuration-cache --no-daemon --stacktrace
+          bash gradlew -p examples/starter :app:assembleRelease --configuration-cache --no-daemon --stacktrace
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          results = Path('examples/starter/app/build/test-results/testDebugUnitTest')
+          for name in ('GatewayTest', 'ReplacementTest'):
+              report, = results.glob(f'TEST-*.{name}.xml')
+              suite = ET.parse(report).getroot()
+              if int(suite.get('tests', 0)) == 0 or any(suite.get(k) != '0' for k in ('skipped', 'failures', 'errors')):
+                  raise SystemExit(f'{name} 未完整通过')
+          PY
+
   candidate:
-    needs: [candidate-linux, ui-consumers-windows]
+    needs: [candidate-linux, ui-consumers-windows, starter]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -304,7 +337,13 @@ jobs:
               });
               details.push(detail);
             }
-            require('fs').writeFileSync(process.env.RELEASE_POLICY_FILE, JSON.stringify({environment: data, rulesets: details}));
+            const {data: repository} = await github.rest.repos.get({
+              owner: context.repo.owner, repo: context.repo.repo
+            });
+            require('fs').writeFileSync(process.env.RELEASE_POLICY_FILE, JSON.stringify({
+              environment: data, rulesets: details,
+              repository: {fullName: repository.full_name, ownerType: repository.owner.type}
+            }));
       - uses: actions/download-artifact@v8
         with:
           name: release-candidate-${{ github.sha }}

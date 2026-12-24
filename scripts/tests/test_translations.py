@@ -7,10 +7,10 @@
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
-from tempfile import TemporaryDirectory
 import unittest
 
 from scripts import check_translations as translations
+from scripts.tests.recycle_case import RecycledTestCase
 
 
 class TranslationTest(unittest.TestCase):
@@ -19,6 +19,10 @@ class TranslationTest(unittest.TestCase):
         self.assertIn(('plurals', 'dusk_download_summary'), source)
         self.assertIn(('string', 'dusk_recovery_message'), source)
         self.assertTrue((translations.RES / 'values-de').is_dir())
+        # 默认扫描同时覆盖 dusk-ui 的格式参数与图形库文案。
+        self.assertIn(('string', 'dusk_ui_gallery_page'), source)
+        self.assertIn(('string', 'dusk_ui_action_confirm'), source)
+        self.assertEqual(34, len(source))
         for locale in ('en-XA', 'ar-XB'):
             output = StringIO()
             with redirect_stdout(output):
@@ -47,11 +51,9 @@ class TranslationTest(unittest.TestCase):
         self.assertEqual(translations.signature('%d'), translations.signature('%1$d'))
 
 
-class InvalidTranslationTest(unittest.TestCase):
+class InvalidTranslationTest(RecycledTestCase):
     def setUp(self):
-        directory = TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.res = Path(directory.name)
+        self.res = self.temporary_directory("duskmvx-translations-invalid-")
         (self.res / 'values').mkdir()
         (self.res / 'values-de').mkdir()
         (self.res / 'values' / 'strings.xml').write_text(
@@ -96,3 +98,43 @@ class InvalidTranslationTest(unittest.TestCase):
     def test_empty_resource_tree_is_not_a_pass(self):
         with self.assertRaisesRegex(ValueError, '没有可翻译资源'):
             translations.check(self.res / 'missing')
+
+
+class MultipleResourceRootTest(RecycledTestCase):
+    def setUp(self):
+        base = self.temporary_directory('duskmvx-translations-')
+        self.dusk = base / 'dusk'
+        self.ui = base / 'dusk-ui'
+        for root in (self.dusk, self.ui):
+            (root / 'values').mkdir(parents=True)
+            (root / 'values-en').mkdir(parents=True)
+        (self.dusk / 'values' / 'strings.xml').write_text(
+            '<resources><string name="title">离线阅读</string></resources>', encoding='utf-8')
+        (self.dusk / 'values-en' / 'strings.xml').write_text(
+            '<resources><string name="title">Offline</string></resources>', encoding='utf-8')
+        (self.ui / 'values' / 'strings.xml').write_text(
+            '<resources><string name="gallery_page">第 %1$d 张，共 %2$d 张</string></resources>', encoding='utf-8')
+        (self.ui / 'values-en' / 'strings.xml').write_text(
+            '<resources><string name="gallery_page">Image %1$d of %2$d</string></resources>', encoding='utf-8')
+
+    def test_multiple_roots_are_checked_together(self):
+        source = translations.check((self.dusk, self.ui))
+        self.assertEqual({('string', 'title'), ('string', 'gallery_page')}, set(source))
+        self.assertEqual(0, translations.main(['--res', str(self.dusk), '--res', str(self.ui)]))
+
+    def test_format_error_in_second_root_returns_nonzero(self):
+        (self.ui / 'values-en' / 'strings.xml').write_text(
+            '<resources><string name="gallery_page">Image %1$s of %2$d</string></resources>', encoding='utf-8')
+        errors = StringIO()
+        with redirect_stderr(errors):
+            self.assertEqual(1, translations.main(['--res', str(self.dusk), '--res', str(self.ui)]))
+        self.assertIn('values-en', errors.getvalue())
+        self.assertIn('格式参数', errors.getvalue())
+
+    def test_duplicate_resource_name_across_roots_is_rejected(self):
+        (self.ui / 'values' / 'strings.xml').write_text(
+            '<resources><string name="title">重复名称</string></resources>', encoding='utf-8')
+        (self.ui / 'values-en' / 'strings.xml').write_text(
+            '<resources><string name="title">Duplicate</string></resources>', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, '重复'):
+            translations.check((self.dusk, self.ui))

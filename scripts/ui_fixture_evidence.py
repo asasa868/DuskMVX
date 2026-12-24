@@ -346,6 +346,7 @@ RUNTIME_SUITES = {'debug': {'com.lzq.dusk.debug.observe.RuntimeContractGapTest':
                                                                      'reinstallationRejectsOldInFlightCompletion',
                                                                      'reinstallationClearsRecordsAndRejectsPreviousObserver',
                                                                      'bufferTracksUtf8PayloadEvictionAndClear',
+                                                                     'bufferEvictsOldestRecordsWhenPayloadBudgetExceeded',
                                                                      'recordsFreezeExternalHeaderMaps',
                                                                      'captureConfigurationKeepsExistingBoundsAndDisabledStateClears',
                                                                      'uncreatedNetworkSnapshotDoesNotInvokeProviderOrIncrementCreationCount',

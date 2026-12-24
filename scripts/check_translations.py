@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 
 
 RES = Path(__file__).resolve().parents[1] / 'dusk/src/main/res'
+RES_DIRS = (RES, Path(__file__).resolve().parents[1] / 'dusk-ui/src/main/res')
 LANGUAGE = re.compile(r'values-(?!car$)([a-z]{2,3}(?:-r[A-Z]{2})?|b\+[\w+]+)')
 QUANTITIES = {'zero', 'one', 'two', 'few', 'many', 'other'}
 # 只比较参数位置、类型和出现次数，允许译者调整语序、宽度和精度。
@@ -87,7 +88,21 @@ def read_catalog(directory):
     return catalog
 
 
-def check(res=RES):
+def check(res=RES_DIRS):
+    """默认检查 dusk 与 dusk-ui 两个资源根；传入单个目录时只校验该目录。"""
+    if isinstance(res, (str, Path)):
+        return check_directory(Path(res))
+    combined = {}
+    for root in res:
+        catalog = check_directory(Path(root))
+        duplicates = combined.keys() & catalog.keys()
+        if duplicates:
+            raise ValueError(f'{root} 资源名与先前资源根重复：{sorted(duplicates)}')
+        combined.update(catalog)
+    return combined
+
+
+def check_directory(res):
     """默认中文资源为基准，新增语言的复数分支按通用分支检查。"""
     source = read_catalog(res / 'values')
     targets = sorted(d for d in res.iterdir() if d.is_dir() and LANGUAGE.fullmatch(d.name))
@@ -133,19 +148,25 @@ def pseudo(text, locale):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--res', type=Path, default=RES, help='安卓资源目录')
+    parser.add_argument('--res', type=Path, action='append', default=None,
+                        help='安卓资源目录，可重复；默认检查 dusk 与 dusk-ui')
     parser.add_argument('--pseudo', choices=['en-XA', 'ar-XB'], help='输出扩展或反向文案预览')
     args = parser.parse_args(argv)
+    roots = [Path(item) for item in args.res] if args.res else list(RES_DIRS)
+    sources = []
     try:
-        source = check(args.res)
+        for root in roots:
+            sources.append((root, check_directory(root)))
     except (ValueError, OSError) as error:
         print(f'翻译校验失败，{error}', file=sys.stderr)
         return 1
-    print(f'翻译校验通过，共 {len(source)} 项资源')
+    for root, source in sources:
+        print(f'翻译校验通过：{root}，共 {len(source)} 项资源')
     if args.pseudo:
-        for (_, name), forms in source.items():
-            for form, (text, _) in forms.items():
-                print(name, form, pseudo(text, args.pseudo))
+        for _, source in sources:
+            for (_, name), forms in source.items():
+                for form, (text, _) in forms.items():
+                    print(name, form, pseudo(text, args.pseudo))
     return 0
 
 

@@ -193,8 +193,8 @@ val mavenArtifactId = if (jitpack) "dusk" else providers.gradleProperty("PUBLISH
 require(listOf(publishVersion, mavenGroupId, mavenArtifactId).all { it.isNotBlank() }) {
     "发布坐标不得为空"
 }
-// JitPack 以提交哈希（或标签）作为 $VERSION，渠道构建的版本由请求决定；
-// 仅该场景允许版本与开发版本号不一致，普通构建与正式标签仍强制一致。
+// JitPack 以提交哈希作为 $VERSION 时渠道构建版本由请求决定，仅该场景允许与开发版本号不一致；
+// 正式标签必须与版本号完全一致（发布门禁拒绝 v 前缀），普通构建与标签构建仍强制相等。
 val jitpackCommitVersion = System.getenv("JITPACK") == "true" &&
     Regex("^[0-9a-f]{7,40}$").matches(publishVersion)
 val developmentVersion = ProjectConfigs.versionName(rootDir)
@@ -518,9 +518,12 @@ tasks.named("check") { dependsOn(verifyPackageBoundaries, duskApiCheck) }
 
 // 同一工作区会连续校验多种渠道形态（默认 / JITPACK / JitPack 模块坐标），候选仓库必须在每次
 // 发布前清空，否则“唯一制品”“唯一 POM”这类断言会被上一种形态的残留产物破坏。
+// 上一轮候选目录送入系统回收站，不做永久删除；回收不可用时任务失败并保留原目录。
 // 发布任务由 maven-publish 在 afterEvaluate 阶段才注册，这里用匹配式配置避免提前查找失败。
 tasks.matching { it.name == "publishReleasePublicationToCandidateRepository" }.configureEach {
-    doFirst { layout.buildDirectory.dir("candidate-repository").get().asFile.deleteRecursively() }
+    // 配置阶段解析为普通文件对象，任务动作不引用脚本或 Project，保持与配置缓存兼容。
+    val directory = layout.buildDirectory.dir("candidate-repository").get().asFile
+    doFirst { BuildRecycle.send(directory) }
 }
 
 val verifyCandidate = tasks.register("verifyCandidate") {

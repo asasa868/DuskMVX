@@ -1,6 +1,7 @@
 """校验候选提交、产物摘要与发布渠道响应，不创建标签或发布。"""
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import re
@@ -358,9 +359,9 @@ def consumer_evidence(root, version):
 
 
 def validate_release_tag(tag, version):
-    """只接受候选配置中的版本及其带小写版本前缀的标签，非法值抛出门禁异常。"""
-    if not VERSION_PATTERN.fullmatch(version) or tag not in {version, "v" + version}:
-        raise GateError("发布标签必须匹配候选配置版本，可使用小写版本前缀")
+    """标签必须与候选配置版本完全一致；JitPack 以标签作为构建版本，不接受 v 前缀或其他别名。"""
+    if not VERSION_PATTERN.fullmatch(version) or tag != version:
+        raise GateError("发布标签必须与候选配置版本完全一致，不接受 v 前缀或其他形式")
     return tag
 
 
@@ -368,17 +369,37 @@ TAG_BYPASS_ALWAYS = "always"
 INTEGRATION_BYPASS = "Integration"
 REPOSITORY_ROLE_BYPASS = "RepositoryRole"
 REQUIRED_PERSONAL_TAG_RULES = {"deletion", "update"}
+PERSONAL_REPOSITORY_OWNER = "User"
+REPOSITORY_OWNER_TYPES = {PERSONAL_REPOSITORY_OWNER, "Organization"}
+REPOSITORY_FULL_NAME = re.compile(r"([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
+# GitHub Actions 应用在 GitHub 上的固定集成 ID；其他 GitHub App 旁路不视为受控发布路径。
+GITHUB_ACTIONS_INTEGRATION_ID = 15368
+# 仓库级规则集只有 ref_name 条件；组织级继承的规则集还会按仓库名定位。
+# 按 repository_id、repository_property 等方式定位时，策略文件无法核实是否覆盖当前仓库，一律拒绝。
+ALLOWED_RULESET_CONDITIONS = {"ref_name", "repository_name"}
+ALL_REPOSITORIES = "~ALL"
+# GitHub 的 fnmatch 不支持反斜杠转义与 ^ 取反，Python 会按另一种语义解释，含这些字符的条目不作判定依据。
+UNVERIFIABLE_PATTERN_CHARACTERS = ("\\", "^")
 
 
 def _valid_tag_bypasses(actors, allowed_types):
-    """确认旁路至多一个、类型受支持、标识为正整数且始终生效；空列表表示没有旁路。"""
+    """确认旁路至多一个、类型受支持、标识合法且始终生效；空列表表示没有旁路。"""
     if not isinstance(actors, list) or len(actors) > 1:
         return False
-    return all(
-        isinstance(actor, dict) and actor.get("actor_type") in allowed_types
-        and type(actor.get("actor_id")) is int and actor["actor_id"] > 0
-        and actor.get("bypass_mode") == TAG_BYPASS_ALWAYS
-        for actor in actors)
+    for actor in actors:
+        if not isinstance(actor, dict):
+            return False
+        actor_type = actor.get("actor_type")
+        actor_id = actor.get("actor_id")
+        if actor_type not in allowed_types:
+            return False
+        if type(actor_id) is not int or actor_id <= 0:
+            return False
+        if actor_type == INTEGRATION_BYPASS and actor_id != GITHUB_ACTIONS_INTEGRATION_ID:
+            return False
+        if actor.get("bypass_mode") != TAG_BYPASS_ALWAYS:
+            return False
+    return True
 
 
 def _tag_rule_types(ruleset):
@@ -389,37 +410,89 @@ def _tag_rule_types(ruleset):
     return {rule.get("type") for rule in rules if isinstance(rule, dict)}
 
 
-def _valid_tag_ruleset(ruleset):
-    """按组织仓库与个人仓库两种形态核验标签规则集是否满足发布门禁。"""
+def _verifiable_repository_entry(entry):
+    """判断 repository_name 条目是否为可核实的仓库名或 fnmatch 模式。"""
+    return (isinstance(entry, str)
+            and not any(character in entry for character in UNVERIFIABLE_PATTERN_CHARACTERS))
+
+
+def _matches_repository_name(entry, name):
+    """判断条目是否命中仓库名：条目可以是全部仓库标记、仓库名或 fnmatch 模式，比较区分大小写。"""
+    return entry == ALL_REPOSITORIES or fnmatch.fnmatchcase(name, entry)
+
+
+def _repository_name_covered(names, repository):
+    """核实 repository_name 条件确实覆盖当前仓库且未被排除。"""
+    if not isinstance(names, dict):
+        return False
+    include = names.get("include")
+    exclude = names.get("exclude")
+    if not isinstance(include, list) or not isinstance(exclude, list):
+        return False
+    name = repository["name"]
+    # 排除项只要可能命中当前仓库就视为未覆盖；包含项必须确实命中才视为覆盖。
+    if any(not _verifiable_repository_entry(entry) or _matches_repository_name(entry, name)
+           for entry in exclude):
+        return False
+    return any(_verifiable_repository_entry(entry) and _matches_repository_name(entry, name)
+               for entry in include)
+
+
+def _valid_tag_ruleset(ruleset, repository):
+    """按仓库形态与仓库条件核验标签规则集是否满足发布门禁。"""
     if not isinstance(ruleset, dict):
         return False
     if ruleset.get("target") != "tag" or ruleset.get("enforcement") != "active":
         return False
     conditions = ruleset.get("conditions")
-    names = conditions.get("ref_name") if isinstance(conditions, dict) else None
+    if not isinstance(conditions, dict) or set(conditions) - ALLOWED_RULESET_CONDITIONS:
+        return False
+    names = conditions.get("ref_name")
     if not isinstance(names, dict) or not isinstance(names.get("include"), list):
         return False
     if "~ALL" not in names["include"] or names.get("exclude") != []:
+        return False
+    if "repository_name" in conditions and not _repository_name_covered(conditions["repository_name"], repository):
         return False
     rule_types = _tag_rule_types(ruleset)
     if rule_types is None:
         return False
     bypasses = ruleset.get("bypass_actors")
     if "creation" in rule_types:
-        # 形态 A：规则集拦截标签创建，仅允许单一自动化应用始终绕过；
+        # 形态 A：规则集拦截标签创建，仅允许 GitHub Actions 应用始终绕过；
         # 人工角色绕过会与创建限制自相矛盾，按非法策略拒绝。
         return _valid_tag_bypasses(bypasses, {INTEGRATION_BYPASS})
-    # 形态 B：个人仓库不允许配置 GitHub Actions 应用旁路，创建环节交给发布门禁，
-    # 规则集必须同时保护标签删除与移动，旁路至多一个自动化应用或仓库角色。
-    if not REQUIRED_PERSONAL_TAG_RULES <= rule_types:
+    # 形态 B：规则集不拦截创建，创建环节交给发布门禁，必须同时保护标签删除与更新。
+    # GitHub 不允许个人仓库配置 GitHub Actions 应用旁路，个人仓库只能采用这一形态；
+    # 组织仓库必须由规则集拦截创建，不得只依赖门禁。
+    if (repository["ownerType"] != PERSONAL_REPOSITORY_OWNER
+            or not REQUIRED_PERSONAL_TAG_RULES <= rule_types):
         return False
     return _valid_tag_bypasses(bypasses, {INTEGRATION_BYPASS, REPOSITORY_ROLE_BYPASS})
 
 
+def _release_repository(policy):
+    """读取发布策略附带的仓库形态，缺失或字段非法时拒绝继续。"""
+    repository = policy.get("repository")
+    if not isinstance(repository, dict):
+        raise GateError("发布策略缺少仓库形态信息")
+    full_name = repository.get("fullName")
+    owner_type = repository.get("ownerType")
+    match = REPOSITORY_FULL_NAME.fullmatch(full_name) if isinstance(full_name, str) else None
+    if match is None or owner_type not in REPOSITORY_OWNER_TYPES:
+        raise GateError("发布策略仓库形态信息非法")
+    # 组织级规则集按仓库名（不含所有者）定位，核对覆盖范围时使用名称部分。
+    return {"fullName": full_name, "name": match.group(2), "ownerType": owner_type}
+
+
 def validate_release_policy(policy):
-    """核验接口返回的人工审核与标签规则集保护，缺失或存在非法绕过时拒绝发布。"""
+    """核验接口返回的人工审核、仓库形态与标签规则集保护，缺失或存在非法绕过时拒绝发布。
+
+    规则集至少有一条同时满足：覆盖全部标签与当前仓库、无排除项、处于启用状态，形态与仓库所有者类型相符。
+    """
     if not isinstance(policy, dict):
         raise GateError("发布策略格式错误")
+    repository = _release_repository(policy)
     environment = policy.get("environment")
     if not isinstance(environment, dict):
         raise GateError("发布环境策略缺失")
@@ -432,10 +505,12 @@ def validate_release_policy(policy):
     rulesets = policy.get("rulesets")
     if not isinstance(rulesets, list):
         raise GateError("标签保护策略缺失")
-    if not any(_valid_tag_ruleset(ruleset) for ruleset in rulesets):
+    if not any(_valid_tag_ruleset(ruleset, repository) for ruleset in rulesets):
         raise GateError(
-            "必须配置覆盖全部标签且无排除项的有效标签规则集：拦截创建时仅允许单一自动化应用绕过；"
-            "不拦截创建时必须同时保护标签删除与更新，且旁路至多一个自动化应用或仓库角色")
+            "必须配置覆盖全部标签与当前仓库且无排除项的有效标签规则集：拦截创建时仅允许 GitHub Actions "
+            "应用（集成 ID 15368）始终绕过；组织仓库必须拦截创建，个人仓库可不拦截创建但必须同时保护标签"
+            "删除与更新，旁路至多一个 GitHub Actions 应用或仓库角色；conditions 只允许 ref_name 与 "
+            "repository_name，且 repository_name 必须覆盖当前仓库")
 
 
 def read_release_policy(path):
@@ -517,7 +592,39 @@ def verify_aggregate_pom(data, version):
         raise GateError("聚合入口必须直接依赖同版主库与界面库归档")
 
 
+JITPACK_RETRYABLE_HTTP = {404, 408, 425, 429}
+JITPACK_STATUS_FAILED_SUFFIX = "error"
+JITPACK_STATUS_OK = "ok"
+JITPACK_MESSAGE_LIMIT = 200
+
+
+class _RetryablePollingError(Exception):
+    """仅表示渠道暂未就绪或网络类失败，允许按间隔重试。"""
+
+
+def _retryable_http_status(code):
+    return code in JITPACK_RETRYABLE_HTTP or code >= 500
+
+
+def _jitpack_status(payload):
+    """读取渠道构建状态；不是对象或状态为空时按未完成处理。"""
+    return str(payload.get("status") or "").strip().lower() if isinstance(payload, dict) else ""
+
+
+def _jitpack_failed(status):
+    """渠道用 ok 表示完成，确定失败的状态都以 error 结尾（如 error、gitError）。"""
+    return status.endswith(JITPACK_STATUS_FAILED_SUFFIX)
+
+
+def _jitpack_failure(payload):
+    """生成构建失败的门禁说明，带上渠道返回的失败原因；只保留单行且限长。"""
+    message = str(payload.get("message") or "") if isinstance(payload, dict) else ""
+    detail = " ".join(message.split())[:JITPACK_MESSAGE_LIMIT]
+    return "发布渠道构建未成功，状态：" + _jitpack_status(payload) + ("，" + detail if detail else "")
+
+
 def fetch_jitpack(url, commit, tag, module=None, artifacts=(), timeout=0, interval=0):
+    """轮询发布渠道；仅暂未就绪与网络类失败重试，身份/模块/POM 校验失败立即中止。"""
     if not url.startswith("https://jitpack.io/api/builds/"):
         raise GateError("只允许查询指定发布渠道")
     deadline = time.monotonic() + timeout
@@ -525,31 +632,52 @@ def fetch_jitpack(url, commit, tag, module=None, artifacts=(), timeout=0, interv
     while True:
         try:
             request = Request(url, headers={"Accept": "application/json", "User-Agent": "DuskMVX-release-gate"})
-            with urlopen(request, timeout=60) as response:
-                body = response.read()
+            try:
+                with urlopen(request, timeout=60) as response:
+                    body = response.read()
+            except HTTPError as error:
+                # 轮询可能持续数十分钟，每次失败的响应体都要随异常处理一起关闭。
+                with error:
+                    if not _retryable_http_status(error.code):
+                        raise GateError("发布渠道请求失败，状态码：" + str(error.code)) from error
+                    raise _RetryablePollingError("发布渠道请求失败，状态码：" + str(error.code)) from error
+            except (URLError, TimeoutError, OSError) as error:
+                raise _RetryablePollingError("发布渠道网络请求失败") from error
             try:
                 payload = json.loads(body)
             except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as error:
                 raise GateError("发布渠道未返回合法数据") from error
-            if isinstance(payload, dict) and str(payload.get("status", "")).lower() == "error":
-                raise GateError("发布渠道构建未成功")
+            # 确定失败与身份、模块、描述文件不匹配立即中止；渠道各进行中状态的取值不固定，
+            # 状态不是 ok 也不代表失败的构建一律按尚未完成继续轮询。
+            status = _jitpack_status(payload)
+            if _jitpack_failed(status):
+                raise GateError(_jitpack_failure(payload))
+            if status != JITPACK_STATUS_OK:
+                raise _RetryablePollingError("发布渠道构建尚未完成，状态：" + (status or "未返回"))
             result = validate_jitpack(200, body, commit, tag, module)
             version = str(result.get("version", tag))
             resolved = [artifact.replace("{version}", version).replace("{tag}", tag)
                         for artifact in artifacts]
-            if all(probe_url(artifact) for artifact in resolved):
-                if any("/ui/" in artifact for artifact in resolved):
-                    if sorted(result["modules"]) != ["dusk", "ui"]:
-                        raise GateError("渠道模块清单不匹配")
-                    aggregate = f"https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom"
+            if not all(probe_url(artifact) for artifact in resolved):
+                raise _RetryablePollingError("构建产物尚不可下载")
+            if any("/ui/" in artifact for artifact in resolved):
+                if sorted(result["modules"]) != ["dusk", "ui"]:
+                    raise GateError("渠道模块清单不匹配")
+                aggregate = f"https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom"
+                try:
                     with urlopen(aggregate, timeout=30) as response:
-                        verify_aggregate_pom(response.read(), version)
-                return result
-            last_error = "构建产物尚不可下载"
-        except GateError as error:
+                        aggregate_data = response.read()
+                except HTTPError as error:
+                    with error:
+                        if not _retryable_http_status(error.code):
+                            raise GateError("渠道聚合描述请求失败，状态码：" + str(error.code)) from error
+                        raise _RetryablePollingError("渠道聚合描述尚不可读取") from error
+                except (URLError, TimeoutError, OSError) as error:
+                    raise _RetryablePollingError("渠道聚合描述尚不可读取") from error
+                verify_aggregate_pom(aggregate_data, version)
+            return result
+        except _RetryablePollingError as error:
             last_error = str(error)
-        except (HTTPError, URLError, TimeoutError, OSError) as error:
-            last_error = "发布渠道网络请求失败"
         if time.monotonic() >= deadline:
             raise GateError("发布渠道未在限定时间内就绪：" + last_error)
         time.sleep(max(interval, 0))
@@ -561,8 +689,26 @@ def central_artifact_urls(base_url, group, artifact, version):
     return [prefix + suffix for suffix in (".pom", ".aar", "-sources.jar", ".module")]
 
 
+def pom_coordinates(data):
+    """解析 POM 顶层坐标；groupId/version 缺失时按父 POM 继承，artifactId 必须自身声明。"""
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as error:
+        raise GateError("Central POM 格式错误") from error
+    if root.tag.rsplit("}", 1)[-1] != "project":
+        raise GateError("Central POM 根节点非法")
+
+    def field(node, name):
+        return (node.findtext("{*}" + name) or "").strip()
+
+    parent = root.find("{*}parent")
+    group = field(root, "groupId") or (field(parent, "groupId") if parent is not None else "")
+    version = field(root, "version") or (field(parent, "version") if parent is not None else "")
+    return group, field(root, "artifactId"), version
+
+
 def verify_central(base_url, group, artifact, version, timeout=0, interval=0):
-    """确认 Maven Central 已可下载完整产物，并校验 POM 坐标。"""
+    """确认 Maven Central 已可下载完整产物，并按 POM 顶层坐标校验归属。"""
     urls = central_artifact_urls(base_url, group, artifact, version)
     deadline = time.monotonic() + timeout
     while True:
@@ -571,12 +717,10 @@ def verify_central(base_url, group, artifact, version, timeout=0, interval=0):
             try:
                 request = Request(urls[0], headers={"Accept": "application/xml", "User-Agent": "DuskMVX-release-gate"})
                 with urlopen(request, timeout=60) as response:
-                    pom = response.read().decode("utf-8", "replace")
+                    pom = response.read()
             except (HTTPError, URLError, TimeoutError, OSError) as error:
                 raise GateError("Central POM 不可读取") from error
-            if (f"<groupId>{group}</groupId>" not in pom
-                    or f"<artifactId>{artifact}</artifactId>" not in pom
-                    or f"<version>{version}</version>" not in pom):
+            if pom_coordinates(pom) != (group, artifact, version):
                 raise GateError("Central POM 坐标不一致")
             return urls
         if time.monotonic() >= deadline:

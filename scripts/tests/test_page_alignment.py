@@ -28,9 +28,19 @@ class PageAlignmentTest(unittest.TestCase):
     def test_loads(self):
         for wide in (False, True):
             self.assertEqual([16384, 65536], load_alignments(library(wide, 65536)))
+            self.assertEqual([16384, 65536], load_alignments(library(wide, 65536, 65536)))
+            self.assertEqual([16384, 16384], load_alignments(library(wide, 16384, 16384)))
 
-    def test_rejects_invalid_loads(self):
+    def test_rejects_offsets_not_congruent_modulo_each_segment_alignment(self):
+        for data in (library(True, 16384, 4), library(False, 16384, 4),
+                     library(True, 65536, 16384), library(False, 65536, 16384),
+                     library(True, 32768, 16384)):
+            with self.assertRaisesRegex(ValueError, '同余'):
+                load_alignments(data)
+
+    def test_rejects_invalid_loads_and_alignment_values(self):
         for data in (b'', library(True, 4096), library(False, 24576),
-                     library(True, 16384, 4), library(False, 16384)[:70]):
+                     library(True, 0), library(False, 8192),
+                     library(False, 16384)[:70]):
             with self.assertRaises(ValueError):
                 load_alignments(data)

@@ -2,6 +2,7 @@
 
 import hashlib
 import importlib.util
+import itertools
 import json
 import re
 import shutil
@@ -10,7 +11,9 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
+
+from scripts.tests.recycle_case import RecycledTestCase
 
 SPEC = importlib.util.spec_from_file_location("release_gate", Path(__file__).parents[1] / "release_gate.py")
 gate = importlib.util.module_from_spec(SPEC)
@@ -21,22 +24,40 @@ COORDINATE = "com.github.asasa868:DuskMVX:" + VERSION
 CHECKS = dict.fromkeys(gate.REQUIRED_CHECKS, "passed")
 
 
-class ReleaseGateTest(unittest.TestCase):
+class _Response:
+    """最小可读取响应上下文，供离线轮询用例复用。"""
+
+    def __init__(self, body):
+        self.body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def read(self):
+        return self.body
+
+
+class ReleaseGateTest(RecycledTestCase):
+    staging_prefix = "duskmvx-release-gate-staging-"
+
     @classmethod
     def setUpClass(cls):
-        super().setUpClass()
+        # 暂存目录也匹配该前缀，类结束时必须连同其中全部用例目录一起回收。
         cls.initial_temp_dirs = set(Path(tempfile.gettempdir()).glob("duskmvx-release-gate-*"))
+        super().setUpClass()
 
     @classmethod
     def tearDownClass(cls):
+        super().tearDownClass()
         current_temp_dirs = set(Path(tempfile.gettempdir()).glob("duskmvx-release-gate-*"))
         if current_temp_dirs - cls.initial_temp_dirs:
             raise AssertionError("测试产生了未清理的临时目录")
-        super().tearDownClass()
 
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="duskmvx-release-gate-"))
-        self.addCleanup(shutil.rmtree, self.root)
+        self.root = self.temporary_directory("duskmvx-release-gate-candidate-")
         self.manifest = self.root / "manifest.json"
         for suffix in (".pom", ".aar", ".module", "-sources.jar"):
             (self.root / ("candidate" + suffix)).write_bytes(b"candidate")
@@ -173,19 +194,20 @@ class ReleaseGateTest(unittest.TestCase):
         return self.root / "reports" / module / "test-results" / ("TEST-" + module + ".xml")
 
     def response(self, **changes):
-        result = {"status": "ok", "commit": COMMIT, "version": "v" + VERSION, "modules": ["dusk"]}
+        result = {"status": "ok", "commit": COMMIT, "version": VERSION, "modules": ["dusk"]}
         result.update(changes)
         return json.dumps(result)
 
     def policy(self):
         return {
+            "repository": {"fullName": "asasa868/DuskMVX", "ownerType": "Organization"},
             "environment": {"protection_rules": [
                 {"type": "required_reviewers", "reviewers": [{"type": "Team", "reviewer": {"id": 1}}]},
             ]},
             "rulesets": [{
                 "target": "tag", "enforcement": "active",
                 "conditions": {"ref_name": {"include": ["~ALL"], "exclude": []}},
-                "bypass_actors": [{"actor_type": "Integration", "actor_id": 1, "bypass_mode": "always"}],
+                "bypass_actors": [{"actor_type": "Integration", "actor_id": 15368, "bypass_mode": "always"}],
                 "rules": [{"type": "creation"}],
             }],
         }
@@ -193,6 +215,7 @@ class ReleaseGateTest(unittest.TestCase):
     def personal_policy(self):
         """个人仓库现实形态：规则集只保护标签删除与更新，创建环节交给发布门禁。"""
         policy = self.policy()
+        policy["repository"]["ownerType"] = "User"
         policy["rulesets"][0].update({
             "rules": [{"type": "deletion"}, {"type": "update"}],
             "bypass_actors": [{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}],
@@ -215,7 +238,7 @@ class ReleaseGateTest(unittest.TestCase):
         self.assertEqual(self.candidate_digest, actual["consumer"]["sha256"])
         self.assertEqual(list(gate.TRIM_REQUIRED_ABSENT), actual["consumer"]["trimmed"])
         self.assertEqual(0, actual["consumer"]["proguardDirectives"])
-        self.assertEqual(2 + 3 * len(gate.REQUIRED_TEST_MODULES) + 133, actual["tests"])
+        self.assertEqual(2 + 3 * len(gate.REQUIRED_TEST_MODULES) + 134, actual["tests"])
         self.assertEqual(2, actual["consumerTests"])
         self.assertEqual(dict.fromkeys(gate.REQUIRED_TEST_MODULES, 3), actual["moduleTests"])
 
@@ -580,12 +603,12 @@ class ReleaseGateTest(unittest.TestCase):
 
     def test_release_tag_matches_candidate_version(self):
         for version in ("0.0.30", "1.2.3-rc.1"):
-            for tag in (version, "v" + version):
-                with self.subTest(version=version, tag=tag):
-                    self.assertEqual(tag, gate.validate_release_tag(tag, version))
+            with self.subTest(version=version):
+                self.assertEqual(version, gate.validate_release_tag(version, version))
 
     def test_wrong_or_unsafe_release_tags_are_rejected(self):
-        for tag in ("v0.0.31", "V0.0.30", "refs/tags/v0.0.30", "v0.0.30/extra", "$(command)", ""):
+        # JitPack 以标签作为构建版本，v 前缀会让 PUBLISH_VERSION 与开发版本不一致而拒绝构建。
+        for tag in ("v0.0.30", "v0.0.31", "V0.0.30", "refs/tags/v0.0.30", "v0.0.30/extra", "$(command)", ""):
             with self.subTest(tag=tag), self.assertRaises(gate.GateError):
                 gate.validate_release_tag(tag, "0.0.30")
         for version in ("", "0.0.30/extra", "anything"):
@@ -643,19 +666,40 @@ class ReleaseGateTest(unittest.TestCase):
     def test_personal_repository_tag_protection_passes(self):
         for actors in (
                 [],
-                [{"actor_type": "Integration", "actor_id": 1, "bypass_mode": "always"}],
+                [{"actor_type": "Integration", "actor_id": 15368, "bypass_mode": "always"}],
                 [{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}]):
-            policy = self.personal_policy()
-            policy["rulesets"][0]["bypass_actors"] = actors
-            with self.subTest(actors=actors):
-                self.assertIsNone(gate.validate_release_policy(policy))
+            for rules in ([{"type": "deletion"}, {"type": "update"}],
+                          [{"type": "deletion"}, {"type": "update"}, {"type": "required_signatures"}]):
+                policy = self.personal_policy()
+                policy["rulesets"][0].update({"bypass_actors": actors, "rules": rules})
+                with self.subTest(actors=actors, rules=rules):
+                    self.assertIsNone(gate.validate_release_policy(policy))
 
     def test_personal_repository_requires_both_deletion_and_update(self):
-        for rules in ([{"type": "deletion"}], [{"type": "update"}], [{"type": "creation"}], []):
+        for rules in ([{"type": "deletion"}], [{"type": "update"}], [],
+                      [{"type": "required_signatures"}],
+                      [{"type": "deletion"}, {"type": "non_fast_forward"}]):
             policy = self.personal_policy()
             policy["rulesets"][0]["rules"] = rules
             with self.subTest(rules=rules), self.assertRaises(gate.GateError):
                 gate.validate_release_policy(policy)
+
+    def test_personal_repository_accepts_creation_ruleset_only_with_actions_bypass(self):
+        """个人仓库也可以采用拦截创建的形态，但旁路仍只认 GitHub Actions 应用。"""
+        for actors, accepted in (([], True),
+                                 ([{"actor_type": "Integration", "actor_id": 15368, "bypass_mode": "always"}], True),
+                                 ([{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}], False),
+                                 ([{"actor_type": "Integration", "actor_id": 42, "bypass_mode": "always"}], False)):
+            for rules in ([{"type": "creation"}],
+                          [{"type": "creation"}, {"type": "deletion"}, {"type": "update"}]):
+                policy = self.personal_policy()
+                policy["rulesets"][0].update({"rules": rules, "bypass_actors": actors})
+                with self.subTest(actors=actors, rules=rules):
+                    if accepted:
+                        self.assertIsNone(gate.validate_release_policy(policy))
+                    else:
+                        with self.assertRaises(gate.GateError):
+                            gate.validate_release_policy(policy)
 
     def test_personal_repository_rejects_multiple_or_unknown_bypasses(self):
         invalid_bypasses = (
@@ -681,26 +725,132 @@ class ReleaseGateTest(unittest.TestCase):
         with self.assertRaises(gate.GateError):
             gate.validate_release_policy(policy)
 
+    def test_ruleset_conditions_must_cover_repository(self):
+        """repository_name 条目的条目是仓库名或 fnmatch 模式，不含所有者。"""
+        for names, expected in (
+                ({"include": ["~ALL"], "exclude": []}, True),
+                ({"include": ["~ALL"], "exclude": ["other"]}, True),
+                ({"include": ["~ALL"], "exclude": ["not-dusk*"]}, True),
+                ({"include": ["~ALL", "other"], "exclude": ["other"]}, True),
+                ({"include": ["DuskMVX"], "exclude": []}, True),
+                ({"include": ["other", "DuskMVX"], "exclude": ["other"]}, True),
+                ({"include": ["Dusk*"], "exclude": []}, True),
+                ({"include": ["*MV?"], "exclude": []}, True),
+                ({"include": ["Dusk[LM]VX"], "exclude": []}, True),
+                ({"include": ["~ALL"], "exclude": [] , "protected": True}, True),
+                ({"include": ["other"], "exclude": []}, False),
+                ({"include": ["other*"], "exclude": []}, False),
+                ({"include": ["asasa868/DuskMVX"], "exclude": []}, False),
+                ({"include": ["duskmvx"], "exclude": []}, False),
+                ({"include": [], "exclude": []}, False),
+                ({"include": ["Dusk\\*"], "exclude": []}, False),
+                ({"include": ["Dusk[^o]*"], "exclude": []}, False),
+                ({"include": [None], "exclude": []}, False),
+                ({"include": "~ALL", "exclude": []}, False),
+                ({"include": ["~ALL"]}, False),
+                ({"include": ["~ALL"], "exclude": None}, False),
+                ({"include": ["~ALL"], "exclude": ["DuskMVX"]}, False),
+                ({"include": ["~ALL"], "exclude": ["Dusk*"]}, False),
+                ({"include": ["~ALL"], "exclude": ["~ALL"]}, False),
+                ({"include": ["DuskMVX"], "exclude": ["DuskMVX"]}, False),
+                ({"include": ["~ALL"], "exclude": ["Dusk[^o]*"]}, False),
+                ({"include": ["~ALL"], "exclude": [7]}, False),
+                ([], False),
+        ):
+            policy = self.policy()
+            policy["rulesets"][0]["conditions"]["repository_name"] = names
+            with self.subTest(names=names):
+                if expected:
+                    self.assertIsNone(gate.validate_release_policy(policy))
+                else:
+                    with self.assertRaises(gate.GateError):
+                        gate.validate_release_policy(policy)
+
+    def test_multiple_rulesets_require_one_that_covers_repository(self):
+        """只要有一条规则集同时覆盖全部标签与当前仓库即可，其余规则集不构成阻断。"""
+        policy = self.policy()
+        policy["rulesets"].extend([
+            dict(self.policy()["rulesets"][0],
+                 conditions={"ref_name": {"include": ["~ALL"], "exclude": []},
+                             "repository_name": {"include": ["other"], "exclude": []}}),
+            dict(self.policy()["rulesets"][0],
+                 conditions={"ref_name": {"include": ["~ALL"], "exclude": []},
+                             "repository_name": {"include": ["Dusk*"], "exclude": []}}),
+        ])
+        self.assertIsNone(gate.validate_release_policy(policy))
+        del policy["rulesets"][0]
+        self.assertIsNone(gate.validate_release_policy(policy))
+        policy["rulesets"][-1]["conditions"]["repository_name"] = {"include": ["Dusk*"], "exclude": ["DuskMVX"]}
+        with self.assertRaises(gate.GateError):
+            gate.validate_release_policy(policy)
+
+    def test_unknown_ruleset_conditions_are_rejected(self):
+        """按仓库 ID 或仓库属性定位的规则集，策略文件无法核实是否覆盖当前仓库。"""
+        for condition, value in (("repository_property", {"include": [], "exclude": []}),
+                                 ("repository_id", {"repository_ids": [1]}),
+                                 ("repository_name_or_property", {"include": ["~ALL"]})):
+            policy = self.policy()
+            policy["rulesets"][0]["conditions"][condition] = value
+            with self.subTest(condition=condition), self.assertRaises(gate.GateError):
+                gate.validate_release_policy(policy)
+
+    def test_repository_owner_type_selects_required_tag_ruleset(self):
+        org_with_personal = self.policy()
+        org_with_personal["rulesets"][0].update({
+            "rules": [{"type": "deletion"}, {"type": "update"}],
+            "bypass_actors": [{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}]})
+        org_without_bypass = self.policy()
+        org_without_bypass["rulesets"][0]["bypass_actors"] = []
+        self.assertIsNone(gate.validate_release_policy(org_without_bypass))
+        self.assertIsNone(gate.validate_release_policy(self.personal_policy()))
+        with self.assertRaises(gate.GateError):
+            gate.validate_release_policy(org_with_personal)
+
+    def test_integration_bypass_requires_github_actions_app_id(self):
+        for actor_id, accepted in ((15368, True), (1, False), (999, False), (-1, False)):
+            policy = self.policy()
+            policy["rulesets"][0]["bypass_actors"] = [
+                {"actor_type": "Integration", "actor_id": actor_id, "bypass_mode": "always"}]
+            with self.subTest(actor_id=actor_id):
+                if accepted:
+                    self.assertIsNone(gate.validate_release_policy(policy))
+                else:
+                    with self.assertRaises(gate.GateError):
+                        gate.validate_release_policy(policy)
+
+    def test_repository_metadata_must_be_valid(self):
+        for repository in (None, {}, {"fullName": "asasa868/DuskMVX"},
+                           {"fullName": "asasa868/DuskMVX", "ownerType": "Bot"},
+                           {"fullName": "invalid", "ownerType": "User"}):
+            policy = self.policy()
+            if repository is None:
+                del policy["repository"]
+            else:
+                policy["repository"] = repository
+            with self.subTest(repository=repository), self.assertRaises(gate.GateError):
+                gate.validate_release_policy(policy)
+
     def test_tag_authorization_requires_verified_candidate_policy_and_version(self):
         self.record()
 
-        tag = gate.authorize_tag_creation(self.root, self.manifest, COMMIT, self.policy(), "v" + VERSION, VERSION)
+        tag = gate.authorize_tag_creation(self.root, self.manifest, COMMIT, self.policy(), VERSION, VERSION)
 
-        self.assertEqual("v" + VERSION, tag)
+        self.assertEqual(VERSION, tag)
 
     def test_changed_candidate_cannot_authorize_tag_creation(self):
         self.record()
         (self.root / "candidate.aar").write_bytes(b"changed")
 
         with self.assertRaises(gate.GateError):
-            gate.authorize_tag_creation(self.root, self.manifest, COMMIT, self.policy(), "v" + VERSION, VERSION)
+            gate.authorize_tag_creation(self.root, self.manifest, COMMIT, self.policy(), VERSION, VERSION)
 
     def test_wrong_commit_unprotected_policy_or_wrong_version_cannot_authorize_tag(self):
         self.record()
         for commit, policy, tag in (
-                ("b" * 40, self.policy(), "v" + VERSION),
-                (COMMIT, {}, "v" + VERSION),
-                (COMMIT, self.policy(), "v9.9.9")):
+                ("b" * 40, self.policy(), VERSION),
+                (COMMIT, {}, VERSION),
+                (COMMIT, self.policy(), "9.9.9"),
+                (COMMIT, self.policy(), "v" + VERSION)):
             with self.subTest(commit=commit, policy=policy, tag=tag), self.assertRaises(gate.GateError):
                 gate.authorize_tag_creation(self.root, self.manifest, commit, policy, tag, VERSION)
 
@@ -709,7 +859,7 @@ class ReleaseGateTest(unittest.TestCase):
         policy_path.write_text(json.dumps(self.policy()), encoding="utf-8")
         self.record()
         arguments = ["authorize-tag", "--root", str(self.root), "--manifest", str(self.manifest),
-                     "--commit", COMMIT, "--policy", str(policy_path), "--tag", "v" + VERSION, "--version", VERSION]
+                     "--commit", COMMIT, "--policy", str(policy_path), "--tag", VERSION, "--version", VERSION]
 
         with patch("builtins.print"):
             self.assertEqual(0, gate.main(arguments))
@@ -743,34 +893,34 @@ class ReleaseGateTest(unittest.TestCase):
                 gate.verify_single_coordinate(invalid, "2.5.0")
 
     def test_http_success_requires_matching_build_commit_tag_and_module(self):
-        result = gate.validate_jitpack(200, self.response(), COMMIT, "v" + VERSION, "dusk")
+        result = gate.validate_jitpack(200, self.response(), COMMIT, VERSION, "dusk")
 
         self.assertEqual("ok", result["status"])
 
     def test_http_failure_is_rejected_even_with_success_json(self):
         for status in (302, 400, 404, 500, 503):
             with self.subTest(status=status), self.assertRaises(gate.GateError):
-                gate.validate_jitpack(status, self.response(), COMMIT, "v" + VERSION, "dusk")
+                gate.validate_jitpack(status, self.response(), COMMIT, VERSION, "dusk")
 
     def test_invalid_json_or_non_object_is_rejected(self):
         for body in ("<html>failure</html>", "null", "[]", "{}"):
             with self.subTest(body=body), self.assertRaises(gate.GateError):
-                gate.validate_jitpack(200, body, COMMIT, "v" + VERSION, "dusk")
+                gate.validate_jitpack(200, body, COMMIT, VERSION, "dusk")
 
     def test_wrong_build_status_or_identity_is_rejected(self):
         for changes in ({"status": "error"}, {"status": "building"}, {"commit": "b" * 40},
                         {"version": "other"}, {"modules": "dusk"}):
             with self.subTest(changes=changes), self.assertRaises(gate.GateError):
-                gate.validate_jitpack(200, self.response(**changes), COMMIT, "v" + VERSION, "dusk")
+                gate.validate_jitpack(200, self.response(**changes), COMMIT, VERSION, "dusk")
 
     def test_single_artifact_build_accepts_empty_module_list(self):
-        result = gate.validate_jitpack(200, self.response(modules=[]), COMMIT, "v" + VERSION, "dusk")
+        result = gate.validate_jitpack(200, self.response(modules=[]), COMMIT, VERSION, "dusk")
 
         self.assertEqual([], result["modules"])
 
     def test_non_empty_module_list_must_contain_expected_module(self):
         with self.assertRaises(gate.GateError):
-            gate.validate_jitpack(200, self.response(modules=["other"]), COMMIT, "v" + VERSION, "dusk")
+            gate.validate_jitpack(200, self.response(modules=["other"]), COMMIT, VERSION, "dusk")
 
     def consumer_file(self, name):
         return self.root / "reports" / "consumer" / name
@@ -912,13 +1062,160 @@ class ReleaseGateTest(unittest.TestCase):
     @patch.object(gate, "urlopen", side_effect=URLError("offline"))
     def test_network_failure_is_visible(self, request):
         with self.assertRaises(gate.GateError):
-            gate.fetch_jitpack("https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/v" + VERSION,
-                               COMMIT, "v" + VERSION, "dusk")
+            gate.fetch_jitpack("https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/" + VERSION,
+                               COMMIT, VERSION, "dusk")
         request.assert_called_once()
 
     def test_other_query_destinations_are_rejected(self):
         with self.assertRaises(gate.GateError):
-            gate.fetch_jitpack("https://example.invalid/builds", COMMIT, "v" + VERSION, "dusk")
+            gate.fetch_jitpack("https://example.invalid/builds", COMMIT, VERSION, "dusk")
+
+    @patch.object(gate, "probe_url", return_value=True)
+    @patch.object(gate, "urlopen")
+    def test_central_pom_requires_project_coordinates_not_dependency_entries(self, request, probe):
+        response = request.return_value.__enter__.return_value
+        response.read.return_value = (
+            b"<project xmlns='http://maven.apache.org/POM/4.0.0'>"
+            b"<groupId>io.github.other</groupId><artifactId>Other</artifactId><version>1.0.0</version>"
+            b"<dependencies><dependency><groupId>io.github.asasa868</groupId><artifactId>Dusk</artifactId>"
+            b"<version>1.0.0</version></dependency></dependencies></project>"
+        )
+
+        with self.assertRaisesRegex(gate.GateError, "坐标不一致"):
+            gate.verify_central("https://repo1.maven.org/maven2", "io.github.asasa868", "Dusk", "1.0.0")
+
+    @patch.object(gate, "probe_url", return_value=True)
+    @patch.object(gate, "urlopen")
+    def test_central_pom_inherits_parent_group_and_version(self, request, probe):
+        response = request.return_value.__enter__.return_value
+        response.read.return_value = (
+            b"<project xmlns='http://maven.apache.org/POM/4.0.0'>"
+            b"<parent><groupId>io.github.asasa868</groupId><artifactId>parent</artifactId>"
+            b"<version>1.0.0</version></parent><artifactId>Dusk</artifactId></project>"
+        )
+
+        urls = gate.verify_central("https://repo1.maven.org/maven2", "io.github.asasa868", "Dusk", "1.0.0")
+
+        self.assertEqual(4, len(urls))
+
+    def test_central_pom_rejects_malformed_document(self):
+        with self.assertRaises(gate.GateError):
+            gate.pom_coordinates(b"<project>")
+        with self.assertRaises(gate.GateError):
+            gate.pom_coordinates(b"<settings/>")
+
+    def immediate_failure_clock(self):
+        """单调时钟每读一次前进 1800 秒：实现若退化为继续轮询，用例会在下一次期限检查时失败，而不是空转到真实超时。"""
+        return patch.object(gate.time, "monotonic", side_effect=itertools.count(0, 1800))
+
+    def test_permanent_jitpack_mismatch_fails_without_retrying(self):
+        cases = (
+            (self.response(commit="b" * 40).encode(), "提交或版本"),
+            (self.response(version="9.9.9").encode(), "提交或版本"),
+            (self.response(modules=["other"]).encode(), "模块"),
+            (b"<html>not json</html>", "合法数据"),
+            (json.dumps({"status": "error"}).encode(), "未成功"),
+        )
+        url = "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/" + VERSION
+        for body, reason in cases:
+            with self.subTest(reason=reason), \
+                    patch.object(gate, "urlopen", return_value=_Response(body)) as request, \
+                    self.immediate_failure_clock(), patch.object(gate.time, "sleep") as sleep:
+                with self.assertRaisesRegex(gate.GateError, reason):
+                    gate.fetch_jitpack(url, COMMIT, VERSION, "dusk", timeout=1800, interval=30)
+                self.assertEqual(1, request.call_count)
+                sleep.assert_not_called()
+
+    def test_permanent_http_failure_and_aggregate_pom_mismatch_fail_immediately(self):
+        url = "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/" + VERSION
+        # 渠道对不存在或无权访问的仓库返回 401，其余 4xx 同样不会因重试而恢复。
+        for code in (400, 401, 403, 410, 422):
+            with self.subTest(code=code), \
+                    patch.object(gate, "urlopen", side_effect=HTTPError(url, code, "bad", {}, None)) as request, \
+                    patch.object(gate.time, "sleep") as sleep:
+                with self.assertRaisesRegex(gate.GateError, "状态码：" + str(code)):
+                    gate.fetch_jitpack(url, COMMIT, VERSION, "dusk", timeout=1800, interval=30)
+                self.assertEqual(1, request.call_count)
+                sleep.assert_not_called()
+        responses = [
+            _Response(self.response(modules=["dusk", "ui"]).encode()),
+            _Response(b"<project><groupId>com.github.asasa868</groupId><artifactId>DuskMVX</artifactId>"
+                      b"<version>" + VERSION.encode() + b"</version></project>"),
+        ]
+        with patch.object(gate, "probe_url", return_value=True), \
+                patch.object(gate, "urlopen", side_effect=responses) as request, \
+                patch.object(gate.time, "sleep") as sleep:
+            with self.assertRaisesRegex(gate.GateError, "聚合入口"):
+                gate.fetch_jitpack(url, COMMIT, VERSION, "dusk",
+                                   artifacts=["https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}.aar"],
+                                   timeout=1800, interval=30)
+            self.assertEqual(2, request.call_count)
+            sleep.assert_not_called()
+
+    def test_pending_jitpack_build_and_transient_http_retry_until_ready(self):
+        url = "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/" + VERSION
+        responses = [
+            _Response(json.dumps({"status": "building"}).encode()),
+            HTTPError(url, 503, "busy", {}, None),
+            HTTPError(url, 404, "not yet", {}, None),
+            _Response(self.response().encode()),
+        ]
+        with patch.object(gate, "urlopen", side_effect=responses) as request, \
+                patch.object(gate.time, "sleep") as sleep:
+            result = gate.fetch_jitpack(url, COMMIT, VERSION, "dusk", timeout=1800, interval=30)
+        self.assertEqual("ok", result["status"])
+        self.assertEqual(4, request.call_count)
+        self.assertEqual(3, sleep.call_count)
+
+    def test_in_progress_jitpack_statuses_retry_until_ready(self):
+        """渠道进行中状态的取值不固定，只要不是确定失败就继续轮询。"""
+        url = "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/" + VERSION
+        responses = [
+            _Response(json.dumps({"status": "building"}).encode()),
+            _Response(json.dumps({"status": "someNewInProgressState"}).encode()),
+            _Response(json.dumps({"status": None}).encode()),
+            _Response(b"[]"),
+            _Response(b"{}"),
+            _Response(self.response().encode()),
+        ]
+        with patch.object(gate, "urlopen", side_effect=responses) as request, \
+                patch.object(gate.time, "sleep") as sleep:
+            result = gate.fetch_jitpack(url, COMMIT, VERSION, "dusk", timeout=1800, interval=30)
+        self.assertEqual("ok", result["status"])
+        self.assertEqual(6, request.call_count)
+        self.assertEqual(5, sleep.call_count)
+
+    def test_jitpack_polling_stops_at_timeout_with_last_state(self):
+        url = "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/" + VERSION
+        with patch.object(gate, "urlopen", return_value=_Response(b'{"status": "building"}')) as request, \
+                patch.object(gate.time, "monotonic", side_effect=[0, 1, 1801]) as clock, \
+                patch.object(gate.time, "sleep") as sleep:
+            with self.assertRaisesRegex(gate.GateError, "未在限定时间内就绪：.*状态：building"):
+                gate.fetch_jitpack(url, COMMIT, VERSION, "dusk", timeout=1800, interval=30)
+        self.assertEqual(3, clock.call_count)
+        self.assertEqual(2, request.call_count)
+        sleep.assert_called_once_with(30)
+
+    def test_confirmed_jitpack_build_failure_reports_channel_reason(self):
+        """渠道确定失败的状态以 error 结尾（如 gitError），立即失败并带回原因。"""
+        url = "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/" + VERSION
+        for payload in ({"status": "gitError", "message": "Git error.\nInvalid ref name"},
+                        {"status": "ErrOR"},
+                        {"status": "error", "message": "x" * 500, "modules": ["dusk"]}):
+            body = json.dumps(payload).encode()
+            with self.subTest(payload=payload), \
+                    patch.object(gate, "urlopen", return_value=_Response(body)) as request, \
+                    self.immediate_failure_clock(), patch.object(gate.time, "sleep") as sleep:
+                with self.assertRaises(gate.GateError) as raised:
+                    gate.fetch_jitpack(url, COMMIT, VERSION, "dusk", timeout=1800, interval=30)
+                message = str(raised.exception)
+                self.assertTrue(message.startswith("发布渠道构建未成功，状态：" + payload["status"].lower()), message)
+                self.assertNotIn("\n", message)
+                self.assertLessEqual(len(message), gate.JITPACK_MESSAGE_LIMIT + 60)
+                if "message" in payload:
+                    self.assertIn(" ".join(payload["message"].split())[:gate.JITPACK_MESSAGE_LIMIT], message)
+                self.assertEqual(1, request.call_count)
+                sleep.assert_not_called()
 
 
 if __name__ == "__main__":

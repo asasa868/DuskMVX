@@ -4,17 +4,17 @@ $resolved = [IO.Path]::GetFullPath($Snapshot)
 Write-Output "实际构建目录：$resolved"
 if ($resolved.Replace([char]92,[char]47) -notmatch '^[A-Za-z]:/.+/snapshots/[0-9]{8}-[0-9]{6}-[a-f0-9]{8}$') { throw '拒绝非隔离快照目录' }
 Set-Location -LiteralPath $resolved
-$decodedArguments = ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($ArgumentsBase64)))
-# 旧版终端将顶层数组作为一个管道对象输出，外层收集会把整组参数嵌套起来。
-if ($null -eq $decodedArguments) {
-    $arguments = @()
-} elseif ($decodedArguments -is [array]) {
-    $arguments = $decodedArguments
-} else {
-    $arguments = @($decodedArguments)
+$decoded = ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($ArgumentsBase64)))
+# 参数数组只用于类型校验与审计；实际命令行已在开发机按进程参数规则编码。
+if ($null -ne $decoded.arguments) {
+    foreach ($argument in @($decoded.arguments)) {
+        if ($argument -isnot [string]) { throw '构建参数必须是字符串数组' }
+    }
 }
-foreach ($argument in $arguments) {
-    if ($argument -isnot [string]) { throw '构建参数必须是字符串数组' }
+$commandLine = $decoded.commandLine
+if ($commandLine -isnot [string] -or -not $commandLine.StartsWith('-jar ')) { throw '构建命令行非法' }
+if ($commandLine.IndexOf([char]0) -ge 0 -or $commandLine.Contains([char]13) -or $commandLine.Contains([char]10)) {
+    throw '构建命令行不能包含空字符或换行'
 }
 if (-not $env:ANDROID_HOME) { throw '构建机必须配置安卓开发工具目录' }
 # 仅配置远端必需的开发工具路径，不同步开发机私密属性；盘符冒号按属性文件规则转义。
@@ -38,31 +38,31 @@ if ($shellCommand) {
     if ($LASTEXITCODE -ne 0) { throw 'POSIX shell 预检失败' }
 }
 
-function ConvertTo-JavaCommandArgument([string]$Value) {
-    # 成对引号保证命令处理器始终包裹元字符，反斜杠按启动器规则转义。
-    if ($Value.IndexOf([char]0) -ge 0 -or $Value.Contains([char]13) -or $Value.Contains([char]10)) {
-        throw '构建参数不能包含空字符或换行'
-    }
-    $quoted = [regex]::Replace($Value, '(\\*)"', '$1$1""')
-    $quoted = [regex]::Replace($quoted, '(\\+)$', '$1$1')
-    return '"' + $quoted + '"'
+# 找到 Java 启动器，复现 gradlew.bat 的默认 JVM 参数；构建参数已按进程命令行规则编码。
+# 与 gradlew.bat 保持一致：JAVA_HOME 已设置时只认其下的 java.exe，不回退到 PATH 上的其他 JDK。
+$javaHome = $env:JAVA_HOME
+if ($javaHome) { $javaHome = $javaHome.Trim('"') }
+$javaExe = $null
+if ($javaHome) {
+    $candidate = Join-Path $javaHome 'bin\java.exe'
+    if (-not (Test-Path -LiteralPath $candidate)) { throw "JAVA_HOME 指向无效目录：$javaHome" }
+    $javaExe = $candidate
+} else {
+    $javaCommand = Get-Command java.exe -ErrorAction SilentlyContinue
+    if (-not $javaCommand) { throw 'JAVA_HOME 未设置且 PATH 中找不到 java.exe' }
+    $javaExe = $javaCommand.Source
 }
-
-# 传统终端会吞嵌入引号；只在命令文件中展开一次环境变量，避免重新解释参数。
+Write-Output ('实际 Java：' + $javaExe)
+$javaOptions = '-Dfile.encoding=UTF-8 -Xmx64m -Xms64m'
+foreach ($extra in @($env:JAVA_OPTS, $env:GRADLE_OPTS)) {
+    if (-not [string]::IsNullOrWhiteSpace($extra)) { $javaOptions = $javaOptions + ' ' + $extra }
+}
+# 直接启动 java.exe：不经过 cmd 与批处理，避免嵌入引号和反斜杠被二次解释。
 $invocation = [Diagnostics.ProcessStartInfo]::new()
-$invocation.FileName = $env:ComSpec
+$invocation.FileName = $javaExe
 $invocation.UseShellExecute = $false
 $invocation.WorkingDirectory = $resolved
-$invocation.Arguments = '/d /v:off /c wbuild-invoke.cmd'
-$invocation.EnvironmentVariables['DUSKMVX_WRAPPER'] = (Join-Path $resolved 'gradlew.bat')
-$references = @()
-for ($index = 0; $index -lt $arguments.Count; $index++) {
-    $name = 'DUSKMVX_ARGUMENT_' + $index
-    $invocation.EnvironmentVariables[$name] = ConvertTo-JavaCommandArgument ([string]$arguments[$index])
-    $references += '%' + $name + '%'
-}
-$commandFile = @('@echo off', 'setlocal DisableDelayedExpansion', ('"%DUSKMVX_WRAPPER%" ' + ($references -join ' '))) -join [Environment]::NewLine
-[IO.File]::WriteAllText((Join-Path $resolved 'wbuild-invoke.cmd'), $commandFile + [Environment]::NewLine, [Text.Encoding]::ASCII)
+$invocation.Arguments = $javaOptions + ' -Dorg.gradle.appname=gradlew ' + $commandLine
 Write-Output ('开始时间：' + [DateTime]::UtcNow.ToString('o'))
 $taskProcess = [Diagnostics.Process]::new()
 $taskProcess.StartInfo = $invocation
