@@ -15,6 +15,7 @@ import com.lzq.dusk.core.state.OfflineStrategy
 import com.lzq.dusk.testing.fakes.FakeDuskClock
 import com.lzq.dusk.testing.fakes.FakeKeyValueStore
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -26,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 正文缓存的写入、命中与离线回退。 */
+@OptIn(ExperimentalCoroutinesApi::class)
 class WanOfflineReadingTest {
     private val store = FakeKeyValueStore()
     private val clock = FakeDuskClock(1_000L)

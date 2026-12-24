@@ -98,7 +98,7 @@ class WanContractTest {
                     else -> "中文 空格&+="
                 }
             }.toTypedArray()
-            val request = (method.invoke(endpoints, *arguments) as Call<JsonElement>).request()
+            val request = (method.invoke(endpoints, *arguments) as Call<*>).request()
 
             val get = method.getAnnotation(GET::class.java)
             val post = method.getAnnotation(POST::class.java)
