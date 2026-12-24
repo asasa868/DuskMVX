@@ -10,10 +10,13 @@
  */
 package com.lzq.dusk.network.http
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -27,6 +30,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -163,6 +167,80 @@ class DuskTokenAuthenticatorTest {
         val retriedCall = server.takeRequest()
         assertEquals("/data", retriedCall.path)
         assertEquals("Bearer T1", retriedCall.getHeader("Authorization"))
+    }
+
+    @Test
+    fun concurrentRefreshFailureCallsRefreshTokenOnce() = runBlocking {
+        val refreshCount = AtomicInteger()
+        val expired = AtomicInteger()
+        val barrier = CyclicBarrier(8)
+        val authenticator = DuskTokenAuthenticator(
+            refreshToken = {
+                refreshCount.incrementAndGet()
+                null
+            },
+            initialToken = "T0",
+            onSessionExpired = { expired.incrementAndGet() },
+        )
+
+        val results = (1..8).map {
+            async(Dispatchers.IO) {
+                authenticator.execute(
+                    block = {
+                        barrier.await(5, TimeUnit.SECONDS)
+                        "401"
+                    },
+                    isUnauthorized = { it == "401" },
+                )
+            }
+        }
+
+        assertEquals(List(8) { "401" }, results.awaitAll())
+        assertEquals("同代并发 401 刷新失败必须只调用一次 refreshToken", 1, refreshCount.get())
+        assertEquals(1, expired.get())
+
+        assertEquals("401", authenticator.execute(block = { "401" }, isUnauthorized = { it == "401" }))
+        assertEquals("失败后发起的新请求仍允许重试刷新", 2, refreshCount.get())
+    }
+
+    @Test
+    fun cancelledRefreshDoesNotBlockWaitersOrCountAsFailure() = runBlocking {
+        val refreshCount = AtomicInteger()
+        val expired = AtomicInteger()
+        val firstStarted = CompletableDeferred<Unit>()
+        val firstGate = CompletableDeferred<String?>()
+        val authenticator = DuskTokenAuthenticator(
+            refreshToken = {
+                if (refreshCount.incrementAndGet() == 1) {
+                    firstStarted.complete(Unit)
+                    firstGate.await()
+                } else {
+                    "T1"
+                }
+            },
+            initialToken = "T0",
+            onSessionExpired = { expired.incrementAndGet() },
+        )
+        val first = launch(Dispatchers.IO) {
+            // launch 期望返回 Unit，显式声明结果类型避免泛型被推断成 Unit。
+            authenticator.execute<String>(block = { "401" }, isUnauthorized = { it == "401" })
+        }
+        firstStarted.await()
+
+        val second = async(Dispatchers.IO) {
+            authenticator.execute(
+                block = { token -> if (token == "T1") "ok" else "401" },
+                isUnauthorized = { it == "401" },
+            )
+        }
+        // 给第二个请求时间进入刷新锁等待；即使稍后才进入，取消不记录失败也会让它自行刷新。
+        delay(50)
+        first.cancelAndJoin()
+
+        assertEquals("取消首轮刷新后等待者必须自行重试拿到新令牌", "ok", second.await())
+        assertEquals(2, refreshCount.get())
+        assertEquals("取消不是刷新失败，不得通知会话过期", 0, expired.get())
+        assertEquals("T1", authenticator.currentToken)
     }
 
     @Test

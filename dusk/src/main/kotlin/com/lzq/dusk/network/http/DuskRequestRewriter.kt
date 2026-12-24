@@ -16,6 +16,10 @@ import okhttp3.Request
 /**
  * 把请求改写到目标基础地址。
  *
+ * 基于原始 URL 改写 scheme、host、port 与路径前缀，查询串保持原始编码形式不被解码重编码，
+ * 避免 `%26`、`%3D`、`%2B`、`%2F`、中文与空格等被拆成不同参数或改变字节；
+ * 原 URL 中的用户信息与片段不会带到目标地址。
+ *
  * @param original 原始请求。
  * @param baseUrl 目标基础地址，可带路径前缀。
  * @throws IllegalArgumentException 目标地址不是合法 HTTP(S) URL 时抛出。
@@ -23,9 +27,15 @@ import okhttp3.Request
 internal fun rewriteRequestBaseUrl(original: Request, baseUrl: String): Request {
     val base = baseUrl.toHttpUrl()
     val prefix = base.encodedPath.trimEnd('/')
-    val url = base.newBuilder()
-        .encodedPath(prefix + original.url.encodedPath)
-        .query(original.url.query)
+    val originalUrl = original.url
+    val url = originalUrl.newBuilder()
+        .scheme(base.scheme)
+        .host(base.host)
+        .port(base.port)
+        .username("")
+        .password("")
+        .encodedPath(prefix + originalUrl.encodedPath)
+        .fragment(null)
         .build()
     return original.newBuilder()
         .url(url)

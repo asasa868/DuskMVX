@@ -12,7 +12,9 @@
 package com.lzq.dusk.network.http
 
 import com.lzq.dusk.network.failover.DuskFailoverCallFactory
+import com.lzq.dusk.network.failover.DuskFailoverInterceptor
 import com.lzq.dusk.network.failover.DuskFailoverPolicy
+import com.lzq.dusk.network.failover.DuskFailoverState
 import java.io.IOException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -44,6 +46,11 @@ class DuskNetwork internal constructor(
 
     private val retrofitLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) { buildRetrofit() }
 
+    /** 与容灾工厂共享的熔断状态，让 Retrofit、流式、传输与下载通道看到同一个主备健康度。 */
+    private val failoverStateLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        options.failover?.let { DuskFailoverState(it) }
+    }
+
     /**
      * Retrofit 与信封请求共用的调用工厂。
      *
@@ -52,13 +59,53 @@ class DuskNetwork internal constructor(
      * 保证调试环境切换绝对优先。未登记覆盖时行为与原实现一致。
      */
     private val callFactoryLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        val policy = options.failover
         val primary: okhttp3.Call.Factory =
-            options.failover?.let { DuskFailoverCallFactory(client, it) } ?: client
+            if (policy != null) DuskFailoverCallFactory(client, policy, requireNotNull(failoverStateLazy.value)) else client
         DuskDebugBaseUrlCallFactory(primary, client, options.baseUrl)
     }
 
     private val callFactory: okhttp3.Call.Factory
         get() = callFactoryLazy.value
+
+    /**
+     * 供 SSE、文件传输等非 Retrofit 通道复用的统一调用工厂。
+     *
+     * 与 Retrofit 共用同一个容灾熔断状态，并应用调试 Base URL 覆盖。
+     */
+    internal val effectiveCallFactory: okhttp3.Call.Factory
+        get() = callFactoryLazy.value
+
+    /**
+     * WebSocket 握手使用的客户端。
+     *
+     * OkHttp 的 `newWebSocket` 不经过 `Call.Factory`，通过应用拦截器补齐调试 Base URL 覆盖与容灾重放，
+     * 并复用与其它通道相同的熔断状态。
+     */
+    internal val webSocketClient: OkHttpClient
+        get() = webSocketClientLazy.value
+
+    private val webSocketClientLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        val policy = options.failover
+        val failover = policy?.let { DuskFailoverInterceptor(it, requireNotNull(failoverStateLazy.value)) }
+        client.newBuilder()
+            .addInterceptor(DuskWebSocketRequestInterceptor(options.baseUrl, failover))
+            .build()
+    }
+
+    /**
+     * 给已完成自身配置（如自定义超时）的客户端套用插件的容灾策略与调试 Base URL 覆盖。
+     *
+     * 下载器等需要派生客户端的通道用它接入统一改写入口，避免绕过容灾与调试地址切换。
+     *
+     * @param base 已配置完成的底层客户端，包装不修改调用方持有的实例。
+     */
+    internal fun instrumentCallFactory(base: OkHttpClient): okhttp3.Call.Factory {
+        val policy = options.failover
+        val primary: okhttp3.Call.Factory =
+            if (policy != null) DuskFailoverCallFactory(base, policy, requireNotNull(failoverStateLazy.value)) else base
+        return DuskDebugBaseUrlCallFactory(primary, base, options.baseUrl)
+    }
 
     /** 当前使用的 OkHttp 客户端，首次读取时才创建。 */
     val client: OkHttpClient
@@ -162,7 +209,8 @@ class DuskNetwork internal constructor(
     private fun buildRetrofit(): Retrofit {
         require(options.baseUrl.isNotEmpty()) { "调用 Retrofit 服务前必须配置非空基础地址" }
         val normalized = if (options.baseUrl.endsWith('/')) options.baseUrl else options.baseUrl + "/"
-        // 自定义 Retrofit 工厂会自行创建 Retrofit，容灾包装需由宿主在该工厂内部接入。
+        // 自定义 Retrofit 工厂会自行创建 Retrofit，容灾与调试 Base URL 覆盖需由宿主在该工厂内部接入；
+        // OkHttp 5 的客户端无法注入外部 Call.Factory，框架不在此处暗中改写宿主的 Retrofit。
         options.retrofitFactory?.let { return it(client, normalized) }
         return Retrofit.Builder()
             .baseUrl(normalized)
@@ -211,7 +259,9 @@ class DuskNetwork internal constructor(
         /**
          * 设置域名容灾策略。
          *
-         * 容灾包装在 Call 层，[withClient] 复用的宿主客户端同样生效；但 Cookie 按真实请求地址匹配，
+         * 容灾包装在 Call 层，[withClient] 复用的宿主客户端同样生效；信封请求、Retrofit、SSE、
+         * 文件传输、更新下载与后台下载经同一入口生效，WebSocket 握手经拦截器生效；
+         * 仅 [retrofitFactory] 自定义工厂例外，需宿主自行接入。Cookie 按真实请求地址匹配，
          * 主备域名不同时不会互相携带 Cookie，需要会话的接口应由宿主显式携带会话请求头。
          */
         fun failover(value: DuskFailoverPolicy): Builder = apply { failover = value }
@@ -219,7 +269,15 @@ class DuskNetwork internal constructor(
         /** 追加一个拦截器。 */
         fun addInterceptor(interceptor: okhttp3.Interceptor): Builder = apply { interceptors += interceptor }
 
-        /** 自定义 Retrofit 创建方式。 */
+        /**
+         * 自定义 Retrofit 创建方式。
+         *
+         * 工厂拿到的是框架默认客户端与规范化后的基础地址：框架不会给返回的 Retrofit 套用默认
+         * `callFactory` 与转换器，域名容灾切换与调试 Base URL 覆盖都不会经过这里生效，需要这些
+         * 能力的宿主必须在工厂内部自行接入，否则该通道只会直连主地址。若工厂另行创建客户端，
+         * Cookie、超时、日志与抓包等默认 OkHttp 配置同样不会应用，网络策略由宿主自行负责；
+         * 更新下载等非 Retrofit 通道不经过本工厂。
+         */
         fun retrofitFactory(factory: (OkHttpClient, String) -> Retrofit): Builder = apply { retrofitFactory = factory }
 
         /** 指定阻塞网络读写使用的调度器。 */

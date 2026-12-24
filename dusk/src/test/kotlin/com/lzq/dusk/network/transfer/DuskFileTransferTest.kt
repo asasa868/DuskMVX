@@ -9,6 +9,15 @@
  */
 package com.lzq.dusk.network.transfer
 
+import com.lzq.dusk.network.failover.DuskFailoverPolicy
+import com.lzq.dusk.network.http.DuskNetwork
+import com.lzq.dusk.network.http.DuskNetworkDebugHooks
+import java.net.ServerSocket
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -20,8 +29,10 @@ import okhttp3.RequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -140,5 +151,91 @@ class DuskFileTransferTest {
 
         assertEquals(DuskTransferProgress(7L, 7L, true), progress.last())
         assertEquals("payload", server.takeRequest().body.readUtf8())
+    }
+
+    @Test
+    fun concurrentDownloadsToSameTargetDoNotInterleave() = runBlocking {
+        val slowBody = "S".repeat(128 * 1024)
+        val fastBody = "F".repeat(128 * 1024)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                "/slow" -> MockResponse().setBody(slowBody).throttleBody(8 * 1024, 10, TimeUnit.MILLISECONDS)
+                "/fast" -> MockResponse().setBody(fastBody).throttleBody(8 * 1024, 2, TimeUnit.MILLISECONDS)
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        val directory = temporaryFolder.newFolder("concurrent")
+        val target = File(directory, "result.bin")
+        val transfer = DuskFileTransfer(client)
+
+        // 慢速下载先开始，快速下载稍后加入：两路若同时写同一个 .part，各块的最后写入者会交错，
+        // 最终内容既不是慢速全文也不是快速全文；串行化后目标只能是其中一路的完整内容。
+        val jobs = mutableListOf<Deferred<List<DuskTransferProgress>>>()
+        jobs += async(Dispatchers.IO) {
+            transfer.download(Request.Builder().url(server.url("/slow")).build(), target).toList()
+        }
+        delay(60)
+        jobs += async(Dispatchers.IO) {
+            transfer.download(Request.Builder().url(server.url("/fast")).build(), target).toList()
+        }
+        jobs.awaitAll()
+
+        val content = target.readText()
+        assertTrue("并发下载同一目标后必须是其中一路的完整内容", content == slowBody || content == fastBody)
+        assertTrue("两路都必须完整结束", jobs.all { it.await().last().done })
+        assertFalse("完成后不得残留临时文件", File(directory, "result.bin.part").exists())
+    }
+
+    @Test
+    fun networkBackedDownloadUsesFailoverBackupWhenPrimaryIsDown() = runBlocking {
+        server.enqueue(MockResponse().setBody("backup-file"))
+        val primary = closedBaseUrl()
+        val network = DuskNetwork.builder()
+            .baseUrl(primary)
+            .withClient(client)
+            .failover(DuskFailoverPolicy(listOf(server.url("/").toString())))
+            .build()
+        val directory = temporaryFolder.newFolder("failover-download")
+        val target = File(directory, "result.txt")
+
+        DuskFileTransfer(network).download(
+            Request.Builder().url(primary + "file").build(),
+            target,
+        ).toList()
+
+        assertEquals("backup-file", target.readText())
+        assertEquals("/file", server.takeRequest().path)
+    }
+
+    @Test
+    fun networkBackedDownloadUsesDebugBaseUrlOverride() = runBlocking {
+        val overrideServer = MockWebServer().apply { start() }
+        overrideServer.enqueue(MockResponse().setBody("override-file"))
+        try {
+            val network = DuskNetwork.builder()
+                .baseUrl(server.url("/").toString())
+                .withClient(client)
+                .build()
+            DuskNetworkDebugHooks.baseUrlOverride = overrideServer.url("/").toString()
+            val directory = temporaryFolder.newFolder("override-download")
+            val target = File(directory, "result.txt")
+
+            DuskFileTransfer(network).download(
+                Request.Builder().url(server.url("/file")).build(),
+                target,
+            ).toList()
+
+            assertEquals("override-file", target.readText())
+            assertEquals("/file", overrideServer.takeRequest().path)
+            assertEquals("覆盖生效时不得请求主地址", 0, server.requestCount)
+        } finally {
+            DuskNetworkDebugHooks.reset()
+            overrideServer.shutdown()
+        }
+    }
+
+    private fun closedBaseUrl(): String {
+        val port = ServerSocket(0).use { it.localPort }
+        return "http://127.0.0.1:$port/"
     }
 }

@@ -6,6 +6,7 @@
  * @description: 服务端事件流客户端
  *
  * 复用 [DuskNetwork] 的单一客户端与超时配置，以冷流逐事件投递；
+ * 连接请求经网络统一入口发出，域名容灾与调试 Base URL 覆盖同样生效；
  * 收集协程取消时立即取消底层 `Call` 并关闭响应，绝不留悬挂连接。
  */
 package com.lzq.dusk.network.stream
@@ -30,7 +31,7 @@ import com.lzq.dusk.network.http.DuskNetworkTimeoutException
 
 /** 一条服务端事件。 */
 data class DuskSseEvent(
-    /** 事件标识，服务端未提供时为空。 */
+    /** 事件标识（SSE last event ID），服务端从未提供或已用空 id 清空时为空。 */
     val id: String? = null,
     /** 事件类型，默认为 `message` 时为空。 */
     val event: String? = null,
@@ -50,7 +51,8 @@ class DuskSseClient(
 ) {
     /** 连接到事件流并逐事件投递；取消收集即取消连接。 */
     fun events(request: Request): Flow<DuskSseEvent> = channelFlow {
-        val call = network.client.newCall(request)
+        // 经网络统一调用工厂发起请求，与普通接口一样享受容灾切换与调试 Base URL 覆盖。
+        val call = network.effectiveCallFactory.newCall(request)
         val watchdog = launch {
             try {
                 awaitCancellation()
@@ -83,17 +85,25 @@ class DuskSseClient(
     }
 
     private suspend fun readEvents(source: okio.BufferedSource, channel: ProducerScope<DuskSseEvent>) {
-        var id: String? = null
+        // SSE 规范：last event ID 跨事件保留，直到服务端发送新的 id 或空 id 才改变。
+        var lastEventId: String? = null
         var event: String? = null
         val data = StringBuilder()
+        var hasData = false
+
+        /** 处理空行：有 data（含空 data 行）时派发事件；无 data 时只清理 event 类型，last event ID 保留。 */
         suspend fun dispatch() {
-            if (data.isEmpty()) return
-            val payload = data.toString().removeSuffix("\n")
+            if (!hasData) {
+                event = null
+                return
+            }
+            val payload = data.toString()
+            channel.send(DuskSseEvent(lastEventId, event, payload))
             data.setLength(0)
-            channel.send(DuskSseEvent(id, event, payload))
-            id = null
+            hasData = false
             event = null
         }
+
         while (true) {
             val line = source.readUtf8Line() ?: break
             when {
@@ -105,12 +115,13 @@ class DuskSseClient(
                     val value = if (separator >= 0) line.substring(separator + 1).removePrefix(" ") else ""
                     when (field) {
                         "data" -> {
-                            if (data.isNotEmpty()) data.append('\n')
+                            if (hasData) data.append('\n')
                             data.append(value)
+                            hasData = true
                         }
 
                         "event" -> event = value
-                        "id" -> id = value
+                        "id" -> if ('\u0000' !in value) lastEventId = value.ifEmpty { null }
                     }
                 }
             }

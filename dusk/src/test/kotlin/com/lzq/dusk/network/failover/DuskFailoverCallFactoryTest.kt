@@ -72,6 +72,20 @@ class DuskFailoverCallFactoryTest {
     }
 
     @Test
+    fun failoverPreservesOriginalEncodedQuery() {
+        val encodedQuery = "next=https%3A%2F%2Fx%2F%3Fa%3D1%26b%3D2" +
+            "&q=%E4%B8%AD%E6%96%87%20%E7%A9%BA%E6%A0%BC&plus=a+b&enc=%2B%2F%26%3D&flag"
+        val factory = DuskFailoverCallFactory(client(), policy(backup)) { 1_000_000L }
+
+        factory.newCall(
+            Request.Builder().url("http://127.0.0.1:${closedPort()}/v1/items?$encodedQuery").build(),
+        ).execute().use { assertEquals(200, it.code) }
+
+        val recorded = backup.takeRequest()
+        assertEquals("容灾改写必须保留原始编码查询串", "/v1/items?$encodedQuery", recorded.path)
+    }
+
+    @Test
     fun nonIdempotentRequestIsNotReplayedButStillOpensCircuit() {
         val factory = DuskFailoverCallFactory(client(), policy(backup)) { 1_000_000L }
         val primary = "http://127.0.0.1:${closedPort()}/v1/items"

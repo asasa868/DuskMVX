@@ -40,6 +40,7 @@ import com.lzq.dusk.auth.model.DuskSignInRequest
 import com.lzq.dusk.auth.model.toAuthResult
 import com.lzq.dusk.auth.model.toBiometricAvailability
 import com.lzq.dusk.auth.model.toBiometricResult
+import com.lzq.dusk.core.plugin.builtin.DuskLog
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -72,7 +73,9 @@ internal class AndroidDuskCredentialGateway(
     }
 
     override suspend fun clearState() {
-        runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
+        clearDuskCredentialState {
+            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+        }
     }
 
     private fun DuskSignInRequest.toCredentialOption(): CredentialOption = when (kind) {
@@ -93,6 +96,27 @@ internal class AndroidDuskCredentialGateway(
         else -> DuskCredential(type, "")
     }
 }
+
+/**
+ * 清除系统凭据会话状态。
+ *
+ * 协程取消必须原样抛出，不能被当作普通失败吞掉；其余系统异常（无 Provider、服务异常）
+ * 记录结构化日志后返回，保持登出为尽力而为的清理动作且不向宿主抛出未声明异常。
+ *
+ * @param clear 实际执行清理的挂起动作。
+ */
+internal suspend fun clearDuskCredentialState(clear: suspend () -> Unit) {
+    try {
+        clear()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: Throwable) {
+        DuskLog.w(TAG_LOG, "清除系统凭据会话状态失败", error)
+    }
+}
+
+/** 认证模块日志标签。 */
+private const val TAG_LOG: String = "DuskAuth"
 
 /** 生产生物识别网关。 */
 internal class AndroidDuskBiometricGateway(

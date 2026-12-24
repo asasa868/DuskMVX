@@ -17,6 +17,7 @@ import kotlin.reflect.KClass
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.EventListener
+import okhttp3.Interceptor
 import com.lzq.dusk.network.http.rewriteRequestBaseUrl
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -33,30 +34,67 @@ import okio.Timeout
  * @param policy 容灾策略。
  * @param clock 毫秒时钟，测试可注入可控时钟。
  */
-class DuskFailoverCallFactory(
+class DuskFailoverCallFactory internal constructor(
     private val delegate: Call.Factory,
     private val policy: DuskFailoverPolicy,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val state: DuskFailoverState,
 ) : Call.Factory {
-    private val state = DuskFailoverState(policy, clock)
+    /** 创建持有独立熔断状态的容灾工厂。 */
+    constructor(
+        delegate: Call.Factory,
+        policy: DuskFailoverPolicy,
+        clock: () -> Long = System::currentTimeMillis,
+    ) : this(delegate, policy, DuskFailoverState(policy, clock))
 
     override fun newCall(request: Request): Call = DuskFailoverCall(delegate, policy, state, request)
 }
 
+/**
+ * 把容灾重放挂到 OkHttp 拦截器链上。
+ *
+ * 仅用于无法注入 `Call.Factory` 的通道（如 WebSocket 握手）：应用拦截器可以多次调用 `chain.proceed`，
+ * 在与 [DuskFailoverCall] 相同的熔断状态与失败分类下重放到备用地址。
+ */
+internal class DuskFailoverInterceptor(
+    private val policy: DuskFailoverPolicy,
+    private val state: DuskFailoverState,
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val original = chain.request()
+        val plan = state.plan(original)
+        var lastError: IOException? = null
+        for (index in plan.candidates.indices) {
+            val candidate = plan.candidates[index]
+            if (chain.call().isCanceled()) throw IOException("Canceled")
+            try {
+                val response = chain.proceed(candidate.request)
+                state.onResponse(candidate)
+                return response
+            } catch (error: IOException) {
+                lastError = error
+                state.onFailure(candidate, error)
+                if (plan.nextIndex(index, candidate, error, policy) == null) throw error
+                if (chain.call().isCanceled()) throw IOException("Canceled")
+            }
+        }
+        throw lastError ?: IOException("没有可用的请求地址")
+    }
+}
+
 /** 一次逻辑请求的候选地址序列。 */
-private class DuskFailoverPlan(val candidates: List<DuskFailoverCandidate>)
+internal class DuskFailoverPlan(val candidates: List<DuskFailoverCandidate>)
 
 /** 单个候选地址及其是否为原始主地址。 */
-private class DuskFailoverCandidate(val request: Request, val isPrimary: Boolean)
+internal class DuskFailoverCandidate(val request: Request, val isPrimary: Boolean)
 
 /**
  * 熔断状态：记录主地址最近一次失败时间与最近一次探测时间。
  *
  * 所有读写都在同一把锁内完成，多个线程并发触发切换时不会互相覆盖冷却状态。
  */
-private class DuskFailoverState(
+internal class DuskFailoverState(
     private val policy: DuskFailoverPolicy,
-    private val clock: () -> Long,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** 进入冷却期的时间，`null` 表示主地址可用。 */
     private var openedAt: Long? = null

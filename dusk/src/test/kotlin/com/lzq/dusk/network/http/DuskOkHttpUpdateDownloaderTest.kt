@@ -12,6 +12,8 @@ package com.lzq.dusk.network.http
 
 import com.lzq.dusk.core.update.DuskUpdateError
 import com.lzq.dusk.core.update.DuskUpdateException
+import com.lzq.dusk.network.failover.DuskFailoverPolicy
+import java.net.ServerSocket
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -19,6 +21,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -149,5 +152,148 @@ class DuskOkHttpUpdateDownloaderTest {
         job.join()
 
         assertFalse("取消后不得残留半截文件", target.exists())
+        assertTrue("测试前应已收到请求", server.requestCount >= 1)
+    }
+
+    @Test
+    fun cancellationUnblocksBlockedResponseBeforeReadTimeout() = runBlocking {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        val slowDownloader = DuskOkHttpUpdateDownloader(
+            clientProvider = { OkHttpClient() },
+            connectTimeoutMillis = 5_000,
+            readTimeoutMillis = 3_000,
+        )
+        val target = File(temporaryFolder.newFolder("cancel-blocked"), "app.apk")
+        val job = launch(Dispatchers.IO) {
+            slowDownloader.download(server.url("/app.apk").toString(), target) { _, _ -> }
+        }
+
+        val deadline = System.currentTimeMillis() + 2_000
+        while (server.requestCount == 0 && System.currentTimeMillis() < deadline) {
+            delay(10)
+        }
+        assertTrue("请求应已到达服务端", server.requestCount >= 1)
+
+        job.cancel()
+        val completed = kotlinx.coroutines.withTimeoutOrNull(1_500) {
+            job.join()
+            true
+        } ?: false
+        if (!completed) job.join()
+        assertTrue("取消必须立即中断阻塞响应，而不是等待读超时", completed)
+        assertFalse("取消后不得残留半截文件", target.exists())
+    }
+
+    @Test
+    fun defaultDownloaderUsesFailoverBackupWhenPrimaryIsDown() = runBlocking {
+        val primary = closedBaseUrl()
+        DuskNetworkRuntime.install(
+            DuskNetworkOptions(baseUrl = primary).apply {
+                failover = DuskFailoverPolicy(listOf(server.url("/").toString()))
+            },
+            null,
+        )
+        try {
+            server.enqueue(MockResponse().setBody("update-from-backup"))
+            val target = File(temporaryFolder.newFolder("failover"), "app.apk")
+
+            DuskOkHttpUpdateDownloader().download(primary + "app.apk", target) { _, _ -> }
+
+            assertEquals("update-from-backup", target.readText())
+            assertEquals("/app.apk", server.takeRequest().path)
+        } finally {
+            DuskNetworkRuntime.reset()
+        }
+    }
+
+    @Test
+    fun defaultDownloaderUsesDebugBaseUrlOverride() = runBlocking {
+        DuskNetworkRuntime.install(DuskNetworkOptions(baseUrl = server.url("/").toString()), null)
+        val overrideServer = MockWebServer().apply { start() }
+        overrideServer.enqueue(MockResponse().setBody("update-from-override"))
+        try {
+            DuskNetworkDebugHooks.baseUrlOverride = overrideServer.url("/").toString()
+            val target = File(temporaryFolder.newFolder("override"), "app.apk")
+
+            DuskOkHttpUpdateDownloader().download(server.url("/app.apk").toString(), target) { _, _ -> }
+
+            assertEquals("update-from-override", target.readText())
+            assertEquals("/app.apk", overrideServer.takeRequest().path)
+            assertEquals("覆盖生效时不得请求主地址", 0, server.requestCount)
+        } finally {
+            DuskNetworkDebugHooks.reset()
+            overrideServer.shutdown()
+            DuskNetworkRuntime.reset()
+        }
+    }
+
+    @Test
+    fun crossProtocolRedirectIsNotFollowedAndFailsAsDownloadError() = runBlocking {
+        val httpsServer = httpsServer()
+        try {
+            httpsServer.enqueue(
+                MockResponse()
+                    .setResponseCode(302)
+                    .setHeader("Location", server.url("/app.apk").toString()),
+            )
+            val target = File(temporaryFolder.newFolder("cross-protocol"), "app.apk")
+
+            val error = runCatching {
+                tlsDownloader().download(httpsServer.url("/app.apk").toString(), target) { _, _ -> }
+            }.exceptionOrNull()
+
+            assertTrue("https→http 重定向不得跟随，应按下载失败处理", error is DuskUpdateException)
+            assertEquals(DuskUpdateError.DOWNLOAD_FAILED, (error as DuskUpdateException).reason)
+            assertTrue("失败原因应指向未跟随的 302 响应", error.message?.contains("HTTP 302") == true)
+            assertEquals("明文地址不得收到任何请求", 0, server.requestCount)
+            assertFalse("失败后不得留下文件", target.exists())
+        } finally {
+            httpsServer.shutdown()
+        }
+    }
+
+    @Test
+    fun sameProtocolRedirectIsStillFollowed() = runBlocking {
+        val httpsServer = httpsServer()
+        try {
+            httpsServer.enqueue(
+                MockResponse()
+                    .setResponseCode(302)
+                    .setHeader("Location", httpsServer.url("/final/app.apk").toString()),
+            )
+            httpsServer.enqueue(MockResponse().setBody("https-redirected-payload"))
+            val target = File(temporaryFolder.newFolder("same-protocol"), "app.apk")
+
+            tlsDownloader().download(httpsServer.url("/app.apk").toString(), target) { _, _ -> }
+
+            assertEquals("同协议重定向必须照常跟随并写入最终内容", "https-redirected-payload", target.readText())
+            assertEquals("/app.apk", httpsServer.takeRequest().path)
+            assertEquals("/final/app.apk", httpsServer.takeRequest().path)
+        } finally {
+            httpsServer.shutdown()
+        }
+    }
+
+    private fun httpsServer(): MockWebServer = MockWebServer().apply {
+        useHttps(DuskUpdateRedirectTls.serverSocketFactory(), false)
+        start()
+    }
+
+    private fun tlsDownloader(): DuskOkHttpUpdateDownloader = DuskOkHttpUpdateDownloader(
+        clientProvider = {
+            OkHttpClient.Builder()
+                .sslSocketFactory(
+                    DuskUpdateRedirectTls.sslContext().socketFactory,
+                    DuskUpdateRedirectTls.clientTrustManager(),
+                )
+                .build()
+        },
+        connectTimeoutMillis = 5_000,
+        readTimeoutMillis = 5_000,
+    )
+
+    private fun closedBaseUrl(): String {
+        val port = ServerSocket(0).use { it.localPort }
+        return "http://127.0.0.1:$port/"
     }
 }

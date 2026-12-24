@@ -50,7 +50,10 @@ enum class DuskNetworkLogLevel { NONE, BASIC, HEADERS, BODY }
  * @param logLevel 日志级别，默认关闭。
  * @param clientProvider 宿主客户端工厂；框架只在首次真正发请求时调用一次。
  * @param interceptors 额外拦截器，按声明顺序追加在日志拦截器之前。
- * @param retrofitFactory 自定义 Retrofit 工厂，便于宿主接入自有 Converter。
+ * @param retrofitFactory 自定义 Retrofit 工厂，便于宿主接入自有 Converter。传入后该通道不经过框架默认
+ * Retrofit 的 `callFactory` 包装：域名容灾切换与调试 Base URL 覆盖不会自动生效，默认转换器也被替换。
+ * 工厂拿到的是框架默认客户端与规范化后的基础地址；若工厂另行创建客户端，Cookie、超时、日志与抓包等
+ * 默认 OkHttp 配置同样不会应用，网络策略由宿主自行负责。更新下载等非 Retrofit 通道不经过本工厂。
  * @param ioDispatcher 阻塞网络读写的调度器，测试可注入确定性调度器。
  * @param envelopeFields 响应信封字段名映射，宿主按自己的服务端契约声明。
  * @param successCodes 视为成功的业务码集合，默认零与二百。
@@ -61,7 +64,7 @@ class DuskNetworkOptions(
     val timeouts: DuskNetworkTimeouts = DuskNetworkTimeouts(),
     val logLevel: DuskNetworkLogLevel = DuskNetworkLogLevel.NONE,
     val clientProvider: (() -> OkHttpClient)? = null,
-    val interceptors: List<Interceptor> = emptyList(),
+    interceptors: List<Interceptor> = emptyList(),
     val retrofitFactory: ((OkHttpClient, String) -> Retrofit)? = null,
     val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     val envelopeFields: DuskEnvelopeFields = DuskEnvelopeFields(),
@@ -74,6 +77,13 @@ class DuskNetworkOptions(
      * 构造时复制为独立集合，调用方在构造后修改传入的可变集合不会改变运行期配置。
      */
     val successCodes: Set<Int> = successCodes.toSet()
+
+    /**
+     * 额外拦截器列表，按声明顺序追加在日志拦截器之前。
+     *
+     * 构造时复制为独立列表，调用方在构造后修改传入的可变列表不会改变运行期配置。
+     */
+    val interceptors: List<Interceptor> = interceptors.toList()
 
     /**
      * 持久化 Cookie 容器；为空表示不持久化会话。

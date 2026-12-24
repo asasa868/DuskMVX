@@ -14,11 +14,13 @@ import com.lzq.dusk.auth.biometric.DuskBiometricResult
 import com.lzq.dusk.auth.credential.DuskAuthOptions
 import com.lzq.dusk.auth.credential.DuskAuthRuntime
 import com.lzq.dusk.auth.credential.DuskCredentialGateway
+import com.lzq.dusk.auth.credential.clearDuskCredentialState
 import com.lzq.dusk.auth.model.DuskAuthError
 import com.lzq.dusk.auth.model.DuskAuthResult
 import com.lzq.dusk.auth.model.DuskCredential
 import com.lzq.dusk.auth.model.DuskCredentialKind
 import com.lzq.dusk.auth.model.DuskSignInRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -119,6 +121,27 @@ class DuskAuthTest {
         auth.signOut()
 
         assertEquals(1, gateway.clearCount)
+    }
+
+    @Test
+    fun clearCredentialStatePropagatesCancellation() = runTest {
+        val error = runCatching {
+            clearDuskCredentialState { throw CancellationException("取消") }
+        }.exceptionOrNull()
+
+        assertTrue("取消必须原样抛出，不能被吞掉", error is CancellationException)
+    }
+
+    @Test
+    fun clearCredentialStateSwallowsNonCancellationFailure() = runTest {
+        var called = false
+
+        clearDuskCredentialState {
+            called = true
+            throw IllegalStateException("系统无凭据提供方")
+        }
+
+        assertTrue("清理动作必须被执行", called)
     }
 
     @Test

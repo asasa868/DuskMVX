@@ -12,7 +12,9 @@ package com.lzq.dusk.network.http
 
 import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.Request
+import okhttp3.Response
 
 /**
  * @param primary 未覆盖时的调用工厂（通常已包装容灾）。
@@ -37,5 +39,29 @@ internal class DuskDebugBaseUrlCallFactory(
             return primary.newCall(request)
         }
         return direct.newCall(rewriteRequestBaseUrl(request, override))
+    }
+}
+
+/**
+ * WebSocket 握手请求的调试 Base URL 覆盖与容灾重放拦截器。
+ *
+ * OkHttp 的 `newWebSocket` 不经过 `Call.Factory` 且内部直接创建调用，只能在应用拦截器链上补齐：
+ * 命中主域名的调试覆盖先改写地址并跳过容灾；其余情况交给容灾拦截器按同一熔断状态重放。
+ */
+internal class DuskWebSocketRequestInterceptor(
+    baseUrl: String,
+    private val failover: Interceptor?,
+) : Interceptor {
+    private val mainUrl = runCatching { baseUrl.toHttpUrl() }.getOrNull()
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val override = DuskNetworkDebugHooks.baseUrlOverride
+        val main = mainUrl
+        if (override != null && main != null && main.host.isNotBlank()) {
+            val sameMain = request.url.host.equals(main.host, ignoreCase = true) && request.url.port == main.port
+            if (sameMain) return chain.proceed(rewriteRequestBaseUrl(request, override))
+        }
+        return failover?.intercept(chain) ?: chain.proceed(request)
     }
 }

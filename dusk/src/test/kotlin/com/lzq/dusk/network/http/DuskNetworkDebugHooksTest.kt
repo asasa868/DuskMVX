@@ -184,6 +184,29 @@ class DuskNetworkDebugHooksTest {
     }
 
     @Test
+    fun baseUrlOverridePreservesOriginalEncodedQuery() = runBlocking {
+        val overrideServer = MockWebServer().apply { start() }
+        overrideServer.enqueue(envelopeResponse(3, "encoded"))
+        try {
+            val primary = closedBaseUrl()
+            val encodedQuery = "next=https%3A%2F%2Fx%2F%3Fa%3D1%26b%3D2" +
+                "&q=%E4%B8%AD%E6%96%87%20%E7%A9%BA%E6%A0%BC&plus=a+b&enc=%2B%2F%26%3D&flag"
+            val network = DuskNetwork.builder().baseUrl(primary).build()
+            DuskNetworkDebugHooks.baseUrlOverride = overrideServer.url("/").toString()
+
+            val result = network.execute(
+                request = Request.Builder().url(primary + "envelope?$encodedQuery").build(),
+                dataSerializer = DebugPayload.serializer(),
+            )
+
+            assertEquals(DuskHttpResult.Success(DebugPayload(3, "encoded")), result)
+            assertEquals("/envelope?$encodedQuery", overrideServer.takeRequest().path)
+        } finally {
+            overrideServer.shutdown()
+        }
+    }
+
+    @Test
     fun overrideSkipsRequestsOutsideMainHost() = runBlocking {
         val other = MockWebServer().apply { start() }
         val overrideServer = MockWebServer().apply { start() }

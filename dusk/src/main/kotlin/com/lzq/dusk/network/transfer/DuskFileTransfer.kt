@@ -21,6 +21,8 @@ import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.OkHttpClient
@@ -61,8 +63,13 @@ class DuskFileTransfer(
     private val client: OkHttpClient,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    /** 实际发起调用的工厂；直接传入客户端时就是客户端本身，从网络派生的实例带容灾与调试覆盖。 */
+    private var callFactory: Call.Factory = client
+
     /** 直接从网络客户端配置派生。 */
-    constructor(network: DuskNetwork) : this(network.client, network.configuration.ioDispatcher)
+    constructor(network: DuskNetwork) : this(network.client, network.configuration.ioDispatcher) {
+        callFactory = network.effectiveCallFactory
+    }
 
     /**
      * 下载到本地文件。
@@ -71,20 +78,24 @@ class DuskFileTransfer(
      */
     fun download(request: Request, target: File): Flow<DuskTransferProgress> = downloadFlow(request) { call, emit ->
         val part = File(target.absoluteFile.parentFile, target.name + PART_SUFFIX)
-        try {
-            target.absoluteFile.parentFile?.mkdirs()
-            part.outputStream().use { output ->
-                streamBody(call) { total, transferred, buffer, read ->
-                    output.write(buffer, 0, read)
-                    output.flush()
-                    emit(DuskTransferProgress(transferred, total, false))
+        // 同一目标的临时文件必须串行写入：并发下载各写各的偏移会互相截断并把半成品发布为目标。
+        val lock = partLocks.computeIfAbsent(part.absolutePath) { Mutex() }
+        lock.withLock {
+            try {
+                target.absoluteFile.parentFile?.mkdirs()
+                part.outputStream().use { output ->
+                    streamBody(call) { total, transferred, buffer, read ->
+                        output.write(buffer, 0, read)
+                        output.flush()
+                        emit(DuskTransferProgress(transferred, total, false))
+                    }
                 }
+                moveAtomically(part, target)
+                val size = target.length()
+                emit(DuskTransferProgress(size, size, true))
+            } finally {
+                if (part.exists()) part.delete()
             }
-            moveAtomically(part, target)
-            val size = target.length()
-            emit(DuskTransferProgress(size, size, true))
-        } finally {
-            if (part.exists()) part.delete()
         }
     }
 
@@ -156,7 +167,7 @@ class DuskFileTransfer(
             }
         }
         val uploadRequest = request.newBuilder().method(request.method, progressBody).build()
-        val call = client.newCall(uploadRequest)
+        val call = callFactory.newCall(uploadRequest)
         val watchdog = launch {
             try {
                 awaitCancellation()
@@ -189,7 +200,7 @@ class DuskFileTransfer(
         request: Request,
         block: suspend ProducerScope<DuskTransferProgress>.(call: Call, emit: suspend (DuskTransferProgress) -> Unit) -> Unit,
     ): Flow<DuskTransferProgress> = channelFlow {
-        val call = client.newCall(request)
+        val call = callFactory.newCall(request)
         val watchdog = launch {
             try {
                 awaitCancellation()
@@ -252,5 +263,8 @@ class DuskFileTransfer(
 
         /** 单次读写缓冲区大小。 */
         const val BUFFER_SIZE: Int = 8 * 1024
+
+        /** 同一目标 `.part` 文件写锁，进程内共享；条目只与下载路径数量同阶，不主动回收。 */
+        val partLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
     }
 }

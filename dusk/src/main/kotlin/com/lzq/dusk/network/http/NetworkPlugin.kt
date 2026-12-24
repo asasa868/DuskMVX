@@ -38,7 +38,13 @@ class NetworkConfig {
     /** 额外拦截器，按声明顺序追加。 */
     var interceptors: MutableList<Interceptor> = mutableListOf()
 
-    /** 自定义 Retrofit 工厂。 */
+    /**
+     * 自定义 Retrofit 工厂。
+     *
+     * 传入后该通道不经过框架默认 Retrofit 的 `callFactory` 包装：域名容灾切换与调试 Base URL 覆盖
+     * 不会自动生效，默认转换器也被替换；工厂另行创建客户端时 Cookie、超时、日志与抓包等默认
+     * OkHttp 配置同样不会应用，网络策略由宿主自行负责。更新下载等非 Retrofit 通道不经过本工厂。
+     */
     var retrofitFactory: ((OkHttpClient, String) -> Retrofit)? = null
 
     /** 阻塞网络读写调度器。 */

@@ -7,10 +7,14 @@
  *
  * 复用 [DuskNetwork] 的单一客户端与超时配置，把文本帧、二进制帧、打开与关闭原因
  * 统一建模为 [DuskWebSocketEvent]；收集协程取消时关闭连接，不留后台线程。
+ * 握手经网络统一入口应用容灾与调试 Base URL 覆盖；事件通过有界阻塞投递形成背压，
+ * 缓冲满时不会静默丢弃帧、关闭原因或失败事件。
  */
 package com.lzq.dusk.network.stream
 
+import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import okhttp3.Request
@@ -47,15 +51,15 @@ class DuskWebSocketClient(private val network: DuskNetwork) {
     fun connect(request: Request): Flow<DuskWebSocketEvent> = callbackFlow {
         val listener = object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                trySend(DuskWebSocketEvent.Opened(response.header("Sec-WebSocket-Protocol")))
+                deliver(DuskWebSocketEvent.Opened(response.header("Sec-WebSocket-Protocol")))
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                trySend(DuskWebSocketEvent.Text(text))
+                deliver(DuskWebSocketEvent.Text(text))
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                trySend(DuskWebSocketEvent.Binary(bytes.toByteArray()))
+                deliver(DuskWebSocketEvent.Binary(bytes.toByteArray()))
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -63,16 +67,31 @@ class DuskWebSocketClient(private val network: DuskNetwork) {
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                trySend(DuskWebSocketEvent.Closed(code, reason))
+                deliver(DuskWebSocketEvent.Closed(code, reason))
                 channel.close()
             }
 
             override fun onFailure(webSocket: WebSocket, throwable: Throwable, response: Response?) {
-                trySend(DuskWebSocketEvent.Failure(throwable))
+                deliver(DuskWebSocketEvent.Failure(throwable))
                 channel.close()
             }
+
+            /** 有界阻塞投递：缓冲满时反压 OkHttp 读线程而非丢帧，通道已关闭时直接放弃。 */
+            private fun deliver(event: DuskWebSocketEvent) {
+                this@callbackFlow.deliverEvent(event)
+            }
         }
-        val socket = network.client.newWebSocket(request, listener)
+        // OkHttp 5 的 newWebSocket 内部直接创建调用、没有 Call.Factory 注入点，网络层改用拦截器补齐。
+        val socket = network.webSocketClient.newWebSocket(request, listener)
         awaitClose { socket.cancel() }
+    }
+}
+
+/** 有界阻塞投递一个 WebSocket 事件；线程被中断时恢复中断标记并放弃本次投递。 */
+private fun ProducerScope<DuskWebSocketEvent>.deliverEvent(event: DuskWebSocketEvent) {
+    try {
+        trySendBlocking(event)
+    } catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
     }
 }

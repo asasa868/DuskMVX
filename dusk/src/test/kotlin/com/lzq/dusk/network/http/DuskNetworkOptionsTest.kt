@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.network.http
 
+import okhttp3.Interceptor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -25,6 +26,19 @@ class DuskNetworkOptionsTest {
         source += 500
 
         assertEquals("构造后修改原集合不得改变配置", setOf(0, 200), options.successCodes)
+    }
+
+    @Test
+    fun optionsFreezeInterceptorsAgainstLaterMutation() {
+        val first = object : Interceptor {
+            override fun intercept(chain: Interceptor.Chain) = chain.proceed(chain.request())
+        }
+        val source = mutableListOf<Interceptor>(first)
+
+        val options = DuskNetworkOptions(interceptors = source)
+        source.clear()
+
+        assertEquals("构造后修改原列表不得改变拦截器配置", listOf(first), options.interceptors)
     }
 
     @Test
