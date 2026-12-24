@@ -22,7 +22,7 @@ import android.os.Build
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
@@ -81,13 +81,13 @@ class PlatformIntegrationDeviceTest {
     @After fun cleanup() {
         closeScenario(compose, scenario)
         scenario = null
-        runCatching { Dusk.setAppLocales(emptyList()) }
+        val _ = runCatching { Dusk.setAppLocales(emptyList()) }
         prefs.edit().remove(WanRouteConfigSource.KEY_ROUTE_CONFIG_URL).commit()
-        listOf("search", "free", "about").forEach { runCatching { DuskNavigation.registry().unregister(it) } }
+        listOf("search", "free", "about").forEach { val _ = runCatching { DuskNavigation.registry().unregister(it) } }
         config?.close()
         config = null
         backend.close()
-        runCatching { Intents.release() }
+        val _ = runCatching { Intents.release() }
     }
 
     @Test fun backendConfigGatesPagesAndResolvesPayloads() {

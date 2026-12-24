@@ -21,7 +21,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.SystemClock
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -140,7 +140,7 @@ class MediaLabDeviceTest {
 
     /** 清空待读取请求，避免上一阶段的分段请求影响下一阶段判定。 */
     private fun drainRequests() {
-        while (server.takeRequest(50, TimeUnit.MILLISECONDS) != null) Unit
+        while (server.takeRequest(50, TimeUnit.MILLISECONDS) != null) { }
     }
 
     private fun cacheBytes(): Long {
@@ -178,7 +178,7 @@ class MediaLabDeviceTest {
         player = null
         closeScenario(compose, scenario)
         scenario = null
-        runCatching { server.shutdown() }
+        val _ = runCatching { server.shutdown() }
         WanLinks.mediaUrl = null
     }
 

@@ -2,7 +2,7 @@ package com.example.duskmvx.wanandroid
 
 import android.content.Intent
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -33,7 +33,7 @@ class LiveNetworkDeviceTest {
             for((index,key)in listOf(1 to PageKey(Feed.TREE),2 to PageKey(Feed.WX_CHAPTERS),3 to PageKey(Feed.NAV))){compose.onNodeWithTag(WanTestTags.NAV+index).performClick();awaitPage(key);capture("T10-real-primary-$index")}
             compose.onNodeWithTag(WanTestTags.NAV+0).performClick();compose.onNodeWithTag(WanTestTags.LIST).performTouchInput{swipeUp()};compose.waitForIdle()
             var first:Article?=null;scenario.withActivity{first=it.model.state.value.pages.getValue(PageKey(Feed.HOME)).items.first().let(it.model.client::article)}
-            compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+first!!.id));compose.onNodeWithTag(WanTestTags.ARTICLE+first!!.id).performClick()
+            compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+first!!.id));compose.onNodeWithTag(WanTestTags.ARTICLE+first.id).performClick()
             compose.waitUntilEvidence(30000){compose.onAllNodesWithText("原文加载完成").fetchSemanticsNodes().isNotEmpty()};capture("T10-real-reader");compose.onNodeWithTag(WanTestTags.BACK).performClick()
             compose.onNodeWithTag(WanTestTags.NAV+4).performClick();compose.onNodeWithTag(WanTestTags.LOGIN).performClick()
             val args=InstrumentationRegistry.getArguments();val username=requireNotNull(args.getString("wan_username"));val password=requireNotNull(args.getString("wan_password"))

@@ -21,7 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -89,7 +89,7 @@ class CameraLabDeviceTest {
             val requiredPermissions = listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
             requiredPermissions.forEach { permission ->
                 val descriptor = instrumentation.uiAutomation.executeShellCommand("pm grant ${context.packageName} $permission")
-                ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
+                ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { val _ = it.readBytes() }
             }
             await(10000, "相机与录音权限生效") {
                 requiredPermissions.all { permission ->

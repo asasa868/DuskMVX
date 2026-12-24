@@ -38,7 +38,7 @@ internal fun captureScreenshot(device:UiDevice,file:File) {
         return
     }
     // 超大分辨率下两种位图接口都可能返回空，直接落盘 screencap 的 PNG 输出。
-    runCatching {
+    val _ = runCatching {
         val descriptor=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("screencap -p")
         android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
             file.outputStream().use { output -> input.copyTo(output) }
@@ -141,7 +141,7 @@ internal inline fun <reified A:Activity> closeScenario(compose:ComposeTestRule,s
 internal fun <A:Activity> closeScenarioInternal(compose:ComposeTestRule,scenario:ActivityScenario<A>?,activityClass:Class<A>,timeoutMs:Long) {
     if(scenario==null)return
     var failure:Throwable?=null
-    fun record(error:Throwable){if(failure==null)failure=error else failure!!.addSuppressed(error)}
+    fun record(error:Throwable){if(failure==null)failure=error else failure.addSuppressed(error)}
     try {
         mainThreadAccess(timeoutMs,"推进收尾帧"){compose.mainClock.advanceTimeBy(CLOSE_FRAME_BUDGET_MS)}
     }catch(error:Throwable){record(error)}
@@ -208,7 +208,7 @@ class DeviceGuardRule(private val timeoutMs:Long=300000):TestRule {
                 InstrumentationRegistry.getInstrumentation().finish(Activity.RESULT_CANCELED,Bundle().apply{putString("stream","\n$message\n");putString("shortMsg",message);putString("longMsg",message)})
             }
             // 每个用例开始前清空离线收藏队列，避免上一轮任务在本轮的服务地址上重放。
-            runCatching{(InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as? WanApplication)?.resetFavoriteQueueForTest()}
+            val _=runCatching{(InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as? WanApplication)?.resetFavoriteQueueForTest()}
             try{base.evaluate()}finally{guard.close();DeviceEvidence.armed=false;DeviceEvidence.testThread=null}
         }
     }

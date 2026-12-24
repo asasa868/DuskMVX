@@ -3,7 +3,7 @@ package com.example.duskmvx.wanandroid
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -217,9 +217,9 @@ class GalleryDeviceTest {
         } finally {
             device.executeShellCommand("settings put system font_scale $font")
             // 恢复默认语言并等页面重建落定，避免把重建中的窗口留给后续用例类。
-            runCatching { com.lzq.dusk.Dusk.setAppLocales(listOf("zh-CN")) }
-            runCatching { compose.waitUntilEvidence(20000) { com.lzq.dusk.Dusk.appLocales.value == listOf("zh-CN") } }
-            runCatching { backToRoot() }
+            val _ = runCatching { com.lzq.dusk.Dusk.setAppLocales(listOf("zh-CN")) }
+            val _ = runCatching { compose.waitUntilEvidence(20000) { com.lzq.dusk.Dusk.appLocales.value == listOf("zh-CN") } }
+            val _ = runCatching { backToRoot() }
         }
     }
 }
