@@ -45,7 +45,7 @@ class DuskUiTest {
 
     @Test
     fun shapesAndMotionTokensAreComplete() {
-        assertTrue(DuskShapes.extraSmall is RoundedCornerShape)
+        assertTrue(DuskShapes.material.extraSmall is RoundedCornerShape)
         assertTrue(DuskShapes.material.medium is RoundedCornerShape)
         assertTrue(DuskMotion.SHORT < DuskMotion.MEDIUM)
         assertTrue(DuskMotion.MEDIUM < DuskMotion.LONG)

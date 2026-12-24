@@ -127,7 +127,7 @@ class DuskThemeExportTest {
         assertThrows(IllegalArgumentException::class.java) { canonicalDesignJson(mapOf("value" to Double.NaN)) }
         assertThrows(IllegalArgumentException::class.java) { canonicalDesignJson(mapOf("value" to Float.POSITIVE_INFINITY)) }
         assertThrows(IllegalArgumentException::class.java) { designColor(Color.Unspecified) }
-        val bad = nodes.map { (id, node) -> if (id == "dusk.typography.bodyLarge") id to node.copy(value = (node.value as Map<String, Any>) + ("fontFamily" to "missing")) else id to node }
+        val bad = nodes.map { (id, node) -> if (id == "dusk.typography.bodyLarge") id to node.copy(value = (node.value as Map<*, *>) + ("fontFamily" to "missing")) else id to node }
         assertThrows(IllegalArgumentException::class.java) { validateDesignNodes(bad) }
     }
 

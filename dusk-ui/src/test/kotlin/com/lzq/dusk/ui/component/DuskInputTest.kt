@@ -18,7 +18,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -66,6 +66,7 @@ class DuskInputTest {
         }
 
         compose.onNode(hasSetTextAction()).performTextInput("ab")
+        compose.waitForIdle()
 
         assertTrue("每次输入都必须回调，实际：$changes", changes.isNotEmpty())
         assertTrue("回传内容必须包含输入文本，实际：$changes", changes.lastOrNull()?.contains("ab") == true)
@@ -233,7 +234,7 @@ class DuskInputTest {
         }
 
         compose.onNodeWithContentDescription("音量")
-            .performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> setProgress(0.5f) }
+            .performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> val _ = setProgress(0.5f) }
 
         assertTrue("滑块必须回传新进度，实际：$values", values.contains(0.5f))
     }

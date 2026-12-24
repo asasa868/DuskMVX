@@ -12,7 +12,7 @@ package com.lzq.dusk.ui.component
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.component.action.DuskAction
 import com.lzq.dusk.ui.component.button.DuskButtonGroup

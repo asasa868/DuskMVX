@@ -22,8 +22,9 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -51,7 +52,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class DuskAppleInteractionTest {
     @get:Rule
-    val compose = createAndroidComposeRule<ComponentActivity>()
+    val compose = createAndroidComposeRule<ComponentActivity>(
+        ComposeUiTestConfig(inputMode = InputMode.Keyboard),
+    )
 
     @Test
     fun buttonCanBeFocusedAndActivatedByKeyboard() {
@@ -88,7 +91,7 @@ class DuskAppleInteractionTest {
             }
         }
         compose.onNodeWithContentDescription("阅读字号")
-            .performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> setProgress(200f) }
+            .performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> val _ = setProgress(200f) }
         assertEquals(145f, values.last(), 0.01f)
     }
 
