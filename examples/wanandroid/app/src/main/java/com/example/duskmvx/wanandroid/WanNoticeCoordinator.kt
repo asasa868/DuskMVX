@@ -6,8 +6,9 @@
  * @description: 一次性提示的展示编排
  *
  * 把提示选择、打断与确认规则从 Compose 组合中抽出：普通提示优先于撤销提示；
- * 撤销提示被普通提示打断时不确认，等普通提示关闭后重新展示；展示结束或被取消
- * 只确认一次，从而保证撤销动作只执行一次且不遗留展示状态。
+ * 撤销提示被普通提示打断时不确认，等普通提示关闭后重新展示；撤销提示尚未展示时
+ * 普通提示走全局短暂提示，避免永久阻塞撤销入口；展示结束或被取消只确认一次，
+ * 从而保证撤销动作只执行一次且不遗留展示状态。
  */
 package com.example.duskmvx.wanandroid
 
@@ -36,6 +37,14 @@ interface WanNoticeHost {
 
     /** 通过全局门面展示短暂普通提示。 */
     fun showTransient(text: String)
+
+    /**
+     * 撤销提示是否处于展示中或被打断后等待恢复。
+     *
+     * 从 showUndo 开始到展示正常结束前为真；被取消（例如被普通提示打断）不改变该状态，
+     * 用于区分“撤销提示已被展示并打断”和“撤销提示仅排队尚未展示”。
+     */
+    fun hasActiveUndo(): Boolean
 }
 
 /**
@@ -56,15 +65,16 @@ class WanNoticeCoordinator(
      * 协程取消时取消异常向上传播，不确认事件也不执行撤销；重新进入组合后同一事件会再次展示。
      *
      * @param pending 当前选中的提示事件。
-     * @param all 当前待处理的事件快照，用于清理更早的普通提示并判断是否还有撤销提示待恢复。
+     * @param all 当前待处理的事件快照，用于清理更早的普通提示。
      */
     suspend fun present(pending: PendingWanEffect, all: List<PendingWanEffect>) {
         val effect = pending.effect as? WanEffect.Notice ?: return
         all.filter { it.id < pending.id && (it.effect as? WanEffect.Notice)?.undo == null }
             .forEach { acknowledge(it.id) }
         if (effect.undo == null) {
-            // 还有撤销提示未确认时，普通提示占位展示并等待关闭，之后撤销入口才能恢复。
-            if (all.any { (it.effect as? WanEffect.Notice)?.undo != null }) {
+            // 只有撤销提示已展示并被本次普通提示打断时，普通提示才占位展示并等待关闭，
+            // 之后撤销入口重新展示；撤销提示仅排队未展示时走短暂提示，避免无人关闭的占位条永久挡住撤销。
+            if (host.hasActiveUndo()) {
                 host.dismissCurrent()
                 host.showBlocking(effect.text)
             } else {

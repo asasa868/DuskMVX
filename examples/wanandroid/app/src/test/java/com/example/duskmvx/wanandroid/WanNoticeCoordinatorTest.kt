@@ -6,14 +6,17 @@
  * @description: 一次性提示编排回归
  *
  * 用可挂起的假宿主模拟组合键变化取消旧协程、普通提示打断撤销提示、撤销提示重新展示与关闭，
- * 断言被打断的撤销提示最终确认、撤销动作只执行一次，取消展示不确认也不执行撤销。
+ * 并覆盖撤销提示尚未展示时不阻塞、真实 SnackbarHost 被打断后保持状态，断言被打断的撤销提示
+ * 最终确认、撤销动作只执行一次，取消展示不确认也不执行撤销。
  */
 package com.example.duskmvx.wanandroid
 
+import androidx.compose.material3.SnackbarHostState
 import com.example.duskmvx.wanandroid.core.PendingWanEffect
 import com.example.duskmvx.wanandroid.core.WanEffect
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -127,6 +130,88 @@ class WanNoticeCoordinatorTest {
         assertTrue("更早的普通提示和当前提示都要确认", pending.isEmpty())
     }
 
+    @Test
+    fun pendingUndoNotYetShownDoesNotBlockOrdinaryNotice() = runTest {
+        val host = FakeHost()
+        val pending = mutableListOf<PendingWanEffect>()
+        var undoRuns = 0
+        val coordinator = WanNoticeCoordinator(
+            host = host,
+            acknowledge = { id -> pending.removeAll { it.id == id } },
+            undo = { action -> launch { action() } },
+        )
+        val undoEvent = PendingWanEffect(1, WanEffect.Notice("已删除", undo = { undoRuns++ }))
+        val ordinary = PendingWanEffect(2, WanEffect.Notice("提交失败"))
+        pending += undoEvent
+        pending += ordinary
+
+        coordinator.present(ordinary, pending.toList())
+
+        assertEquals(listOf("提交失败"), host.transient)
+        assertTrue("撤销提示仅排队未展示时不得占用宿主阻塞", host.blocking.isEmpty())
+        assertEquals("未展示过撤销提示时无需收起宿主提示", 0, host.dismissCount)
+        assertFalse("普通提示已立即确认", pending.any { it.id == ordinary.id })
+        assertTrue("撤销提示保持待展示", pending.contains(undoEvent))
+        assertEquals(0, undoRuns)
+
+        // 普通提示确认后撤销入口可正常展示并执行撤销。
+        val showUndo = launch { coordinator.present(undoEvent, pending.toList()) }
+        runCurrent()
+        assertEquals(listOf("已删除"), host.undos)
+        host.undoGates.single().complete(WanNoticeResult.ActionPerformed)
+        showUndo.join()
+        runCurrent()
+        assertTrue(pending.isEmpty())
+        assertEquals(1, undoRuns)
+    }
+
+    @Test
+    fun ordinaryNoticeAfterUndoFinishedNormallyDoesNotBlock() = runTest {
+        val host = FakeHost()
+        val pending = mutableListOf<PendingWanEffect>()
+        val coordinator = WanNoticeCoordinator(
+            host = host,
+            acknowledge = { id -> pending.removeAll { it.id == id } },
+            undo = { _ -> },
+        )
+        val undoEvent = PendingWanEffect(1, WanEffect.Notice("已删除", undo = {}))
+        pending += undoEvent
+        val showUndo = launch { coordinator.present(undoEvent, pending.toList()) }
+        runCurrent()
+        host.undoGates.single().complete(WanNoticeResult.Dismissed)
+        showUndo.join()
+        runCurrent()
+        assertFalse("正常关闭后不再处于展示或打断状态", host.hasActiveUndo())
+
+        val ordinary = PendingWanEffect(2, WanEffect.Notice("提交失败"))
+        pending += ordinary
+        coordinator.present(ordinary, pending.toList())
+
+        assertEquals(listOf("提交失败"), host.transient)
+        assertTrue("撤销提示已正常结束后普通提示走短暂提示", host.blocking.isEmpty())
+        assertTrue(pending.isEmpty())
+    }
+
+    @Test
+    fun snackbarHostKeepsInterruptedUndoUntilReshownCompletes() = runTest {
+        val snackbar = SnackbarHostState()
+        val host = WanSnackbarHost(snackbar)
+        val first = launch { host.showUndo("已删除", "撤销") }
+        runCurrent()
+        assertTrue("展示中的撤销提示视为活动", host.hasActiveUndo())
+
+        first.cancel()
+        first.join()
+        runCurrent()
+        assertTrue("被普通提示打断后仍保持活动直到重新展示结束", host.hasActiveUndo())
+
+        val reshown = async { host.showUndo("已删除", "撤销") }
+        runCurrent()
+        snackbar.currentSnackbarData?.performAction()
+        assertEquals(WanNoticeResult.ActionPerformed, reshown.await())
+        assertFalse("撤销提示正常结束后清除活动状态", host.hasActiveUndo())
+    }
+
     /** 可挂起的提示宿主替身：每次展示分配独立闸门，由测试控制关闭结果。 */
     private class FakeHost : WanNoticeHost {
         var dismissCount = 0
@@ -136,9 +221,14 @@ class WanNoticeCoordinatorTest {
         val undoGates = mutableListOf<CompletableDeferred<WanNoticeResult>>()
         val blockingGates = mutableListOf<CompletableDeferred<Unit>>()
 
+        /** 从 showUndo 开始到正常结束前为真；闸门被取消时跳过清理，模拟被打断后待恢复。 */
+        private var activeUndo = false
+
         override fun dismissCurrent() {
             dismissCount++
         }
+
+        override fun hasActiveUndo(): Boolean = activeUndo
 
         override suspend fun showBlocking(text: String) {
             blocking += text
@@ -149,9 +239,12 @@ class WanNoticeCoordinatorTest {
 
         override suspend fun showUndo(text: String, action: String): WanNoticeResult {
             undos += text
+            activeUndo = true
             val gate = CompletableDeferred<WanNoticeResult>()
             undoGates += gate
-            return gate.await()
+            val result = gate.await()
+            activeUndo = false
+            return result
         }
 
         override fun showTransient(text: String) {

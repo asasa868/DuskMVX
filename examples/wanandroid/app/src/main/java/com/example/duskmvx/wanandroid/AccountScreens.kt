@@ -112,8 +112,17 @@ fun ManagedEntry(model: WanViewModel, key: PageKey, row: JsonObject, navigator: 
             model.notice("已删除",undo={when(key.feed){Feed.TODOS->{val restored=model.client.api.addTodo(row.text("title"),row.text("content"),row.text("dateStr").ifBlank{LocalDate.now().toString()},row.int("type"),row.int("priority",1));currentCoroutineContext().ensureActive();if(row.int("status")==1)model.client.api.doneTodo(restored.jsonObject.int("id"),1)};Feed.USER_TOOLS->model.client.api.addTool(row.text("name"),row.text("link"));else->model.client.api.addShare(row.text("title"),row.text("link"))};currentCoroutineContext().ensureActive();model.refresh(key)})
         }
     }
-    val dismiss=rememberSwipeToDismissBoxState(confirmValueChange={value->if(value==SwipeToDismissBoxValue.EndToStart){remove()};false})
-    SwipeToDismissBox(dismiss,modifier=Modifier.testTag("managed-"+id),backgroundContent={Surface(color=MaterialTheme.colorScheme.errorContainer,modifier=Modifier.fillMaxSize(),shape=MaterialTheme.shapes.large){Box(Modifier.padding(20.dp),contentAlignment=androidx.compose.ui.Alignment.CenterEnd){Icon(Icons.Rounded.Delete,"删除")}}},enableDismissFromStartToEnd=false) {
+    // Material3 1.5 的 onDismiss 在滑到停靠位后触发；回弹期间重组可能重启回调，用 dismissing 保证一次滑动只删除一次。
+    val scope=rememberCoroutineScope()
+    var dismissing by remember {mutableStateOf(false)}
+    val dismiss=rememberSwipeToDismissBoxState()
+    SwipeToDismissBox(dismiss,modifier=Modifier.testTag("managed-"+id),backgroundContent={Surface(color=MaterialTheme.colorScheme.errorContainer,modifier=Modifier.fillMaxSize(),shape=MaterialTheme.shapes.large){Box(Modifier.padding(20.dp),contentAlignment=androidx.compose.ui.Alignment.CenterEnd){Icon(Icons.Rounded.Delete,"删除")}}},enableDismissFromStartToEnd=false,onDismiss={direction->
+        if(direction==SwipeToDismissBoxValue.EndToStart && !dismissing) {
+            dismissing=true
+            remove()
+            scope.launch { try { dismiss.reset() } finally { dismissing=false } }
+        }
+    }) {
         Column {
             content()
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
