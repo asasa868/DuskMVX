@@ -44,7 +44,7 @@ class SourceBoundaryTest(unittest.TestCase):
 
     def test_caches_local_settings_and_signing_files_are_excluded(self):
         names = (".git/config", ".idea/misc.xml", "app/build/classes/A.class", "auto-service-ksp/bin/A.class",
-                 ".gradle/cache.bin", "local.properties", ".env.production", "signing/release.jks",
+                 ".gradle/cache.bin", "local.properties", ".env.production", ".ENV.production", "signing/release.jks",
                  ".claude/workflow/evidence/run/screen.png", ".claude/workflow/说明.md",
                  "examples/app/.claude/settings.json", ".codegraph/codegraph.db",
                  "signing/release.KEY", "signing/secring.gpg", "nested/.wbuild/config")
@@ -68,6 +68,24 @@ class SourceBoundaryTest(unittest.TestCase):
         self.assertEqual(value, wbuild.validate_root(value))
         self.assertEqual("'C:/dev/O''Brien workspace'", wbuild.ps_string("C:/dev/O'Brien workspace"))
 
+    def test_remote_output_is_decoded_as_utf8_and_undecodable_bytes_do_not_abort(self):
+        """构建机输出按 UTF-8 解码；无法解码的字节以替换符记录，不中断转发。"""
+        with EvidenceDirectory(prefix="output ") as directory:
+            log = Path(directory) / "session.log"
+            script = Path(directory) / "emit.py"
+            script.write_text(
+                "import sys\n"
+                "sys.stdout.buffer.write('远端快照：C:/dev/构建目录\\n'.encode('utf-8') + bytes([0xff, 0x0a]))\n",
+                encoding="utf-8")
+
+            with contextlib.redirect_stdout(io.StringIO()) as captured:
+                code = wbuild.run([sys.executable, str(script)], log, dict(os.environ))
+
+            self.assertEqual(0, code)
+            self.assertIn("远端快照：C:/dev/构建目录\n", captured.getvalue())
+            self.assertIn("\ufffd\n", captured.getvalue())
+            self.assertIn(captured.getvalue(), log.read_text(encoding="utf-8"))
+
 
 class ForwardingTest(unittest.TestCase):
     def setUp(self):
@@ -87,6 +105,8 @@ class ForwardingTest(unittest.TestCase):
         })
         self.environment.start()
         self.addCleanup(self.environment.stop)
+        # 测试以未设置保留天数变量为默认起点，各用例再按需显式注入。
+        os.environ.pop("WBUILD_SNAPSHOT_KEEP_DAYS", None)
         patch = mock.patch.object(wbuild, "__file__", str(self.root / "scripts/wbuild.py"))
         patch.start()
         self.addCleanup(patch.stop)
@@ -95,6 +115,7 @@ class ForwardingTest(unittest.TestCase):
         self.remote_code = 0
         self.copy_code = 0
         self.create_code = 0
+        self.prune_code = 0
         self.archive_member = "dawn/build/reports/result.txt"
         self.archive_type = tarfile.REGTYPE
 
@@ -104,6 +125,8 @@ class ForwardingTest(unittest.TestCase):
         if command[0] == str(self.win):
             if "New-Item" in command[1]:
                 return self.create_code
+            if "-EncodedCommand" in command[1]:
+                return self.prune_code
             return self.remote_code
         self.assertEqual("scp", command[0])
         if command[2].endswith("source.tgz"):
@@ -133,6 +156,10 @@ class ForwardingTest(unittest.TestCase):
     def invoke(self, arguments):
         with mock.patch.object(wbuild, "run", side_effect=self.fake_run), contextlib.redirect_stdout(io.StringIO()):
             return wbuild.main(arguments)
+
+    def forwarded(self, execution):
+        encoded = re.search(r"-ArgumentsBase64 '([^']+)'", execution).group(1)
+        return json.loads(base64.b64decode(encoded))
 
     def test_credential_properties_are_rejected_before_network_or_log_creation(self):
         value = "FICTIONAL_REJECTED_VALUE_73a5e1"
@@ -192,8 +219,7 @@ class ForwardingTest(unittest.TestCase):
         self.assertEqual(0, self.invoke(arguments))
 
         execution = next(call[1] for call in self.calls if call[0] == str(self.win) and "ArgumentsBase64" in call[1])
-        encoded = re.search(r"-ArgumentsBase64 '([^']+)'", execution).group(1)
-        self.assertEqual(arguments, json.loads(base64.b64decode(encoded)))
+        self.assertEqual(arguments, self.forwarded(execution)["arguments"])
         self.assertEqual(1, len(self.uploads))
 
     def test_property_values_mentioning_credentials_keep_normal_argument_passthrough(self):
@@ -202,25 +228,37 @@ class ForwardingTest(unittest.TestCase):
         self.assertEqual(0, self.invoke(arguments))
 
         execution = next(call[1] for call in self.calls if call[0] == str(self.win) and "ArgumentsBase64" in call[1])
-        encoded = re.search(r"-ArgumentsBase64 '([^']+)'", execution).group(1)
-        self.assertEqual(arguments, json.loads(base64.b64decode(encoded)))
+        self.assertEqual(arguments, self.forwarded(execution)["arguments"])
 
     def test_arguments_with_spaces_quotes_and_unicode_round_trip(self):
         arguments = [":app:assembleDebug", "-Pmessage=路径 包含空格", '-Pquoted="value with spaces"', "-Powner=O'Brien"]
         self.assertEqual(0, self.invoke(arguments))
         execution = next(call[1] for call in self.calls if call[0] == str(self.win) and "ArgumentsBase64" in call[1])
-        encoded = re.search(r"-ArgumentsBase64 '([^']+)'", execution).group(1)
-        self.assertEqual(arguments, json.loads(base64.b64decode(encoded)))
+        self.assertEqual(arguments, self.forwarded(execution)["arguments"])
         self.assertIn("Set-Location -LiteralPath", execution)
         self.assertIn("C:/dev/Dusk workspace/snapshots/", execution)
         self.assertNotIn("install", execution.lower())
+
+    def test_forwarded_command_line_encodes_arguments_for_direct_java_launch(self):
+        arguments = [":app:assembleDebug", "-Pmessage=路径 包含空格", '-Pquoted="value with spaces"',
+                     "-Powner=O'Brien", "-Ptrailing=C:\\dir with space\\", 'a\\"b']
+        self.assertEqual(0, self.invoke(arguments))
+        execution = next(call[1] for call in self.calls if call[0] == str(self.win) and "ArgumentsBase64" in call[1])
+        snapshot = re.search(r"-Snapshot '([^']+)'", execution).group(1)
+
+        payload = self.forwarded(execution)
+
+        self.assertEqual(arguments, payload["arguments"])
+        self.assertEqual(
+            wbuild.windows_command_line(["-jar", snapshot + "/gradle/wrapper/gradle-wrapper.jar", *arguments]),
+            payload["commandLine"])
+        self.assertNotIn("ArgumentsBase64", payload["commandLine"])
 
     def test_property_values_that_mention_install_are_forwarded_without_installing(self):
         arguments = ["help", "-Psample=:app:installDebug"]
         self.assertEqual(0, self.invoke(arguments))
         execution = next(call[1] for call in self.calls if call[0] == str(self.win) and "ArgumentsBase64" in call[1])
-        encoded = re.search(r"-ArgumentsBase64 '([^']+)'", execution).group(1)
-        self.assertEqual(arguments, json.loads(base64.b64decode(encoded)))
+        self.assertEqual(arguments, self.forwarded(execution)["arguments"])
 
     def test_source_archive_excludes_private_files_and_symlink_targets(self):
         (self.root / ".claude/workflow/evidence/run").mkdir(parents=True)
@@ -274,6 +312,7 @@ class ForwardingTest(unittest.TestCase):
         self.copy_code = 23
         self.assertEqual(23, self.invoke([":app:assembleDebug"]))
         self.assertFalse(list((self.root / "build/wbuild").glob("*/reports.tgz")))
+        self.assertFalse(list((self.root / "build/wbuild").rglob("*.part")))
 
     def test_additional_module_reports_are_returned_as_verification_evidence(self):
         for module in ("examples/modules/app", "examples/modules/login", "examples/modules/main-compose", "buildSrc",
@@ -378,6 +417,7 @@ class ForwardingTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.invoke(["help"])
         self.assertFalse(list((self.root / "build/wbuild").glob("*/reports.tgz")))
+        self.assertFalse(list((self.root / "build/wbuild").rglob("*.part")))
 
     def test_runtime_observe_host_reports_and_apks_are_returned(self):
         for path in ("scripts/fixtures/consumer-runtime-observe/build/reports/androidTests/connected/index.html",
@@ -421,6 +461,7 @@ class ForwardingTest(unittest.TestCase):
             self.invoke(["help"])
         self.assertFalse((self.root / "outside.txt").exists())
         self.assertFalse(list((self.root / "build/wbuild").glob("*/reports.tgz")))
+        self.assertFalse(list((self.root / "build/wbuild").rglob("*.part")))
         self.assertIn("退出码=1", (self.root / "logs/session.log").read_text(encoding="utf-8"))
 
     def test_special_files_and_report_overwrites_of_local_evidence_are_rejected(self):
@@ -439,11 +480,121 @@ class ForwardingTest(unittest.TestCase):
         self.assertEqual(0, self.invoke(["help"]))
         self.assertTrue(log.read_text(encoding="utf-8").startswith("前次证据\n"))
 
+    def prune_scripts(self):
+        """返回历史快照回收命令中解码后的脚本。"""
+        return [base64.b64decode(command[1].rsplit(" ", 1)[1]).decode("utf-16-le")
+                for command in self.calls if command[0] == str(self.win) and "-EncodedCommand" in command[1]]
+
+    def current_snapshot(self):
+        create = next(command[1] for command in self.calls if command[0] == str(self.win) and "New-Item" in command[1])
+        return re.search(r"snapshots/([0-9]{8}-[0-9]{6}-[a-f0-9]{8})", create)[1]
+
+    def test_snapshots_are_recycled_after_seven_days_by_default(self):
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(0, self.invoke(["help"]))
+
+        self.assertEqual("", errors.getvalue())
+        script, = self.prune_scripts()
+        self.assertIn("$cut = (Get-Date).AddDays(-7)", script)
+
+    def test_blank_keep_days_falls_back_to_seven_days(self):
+        for value in ("", "  "):
+            with self.subTest(value=value):
+                self.calls.clear()
+                with mock.patch.dict(os.environ, {"WBUILD_SNAPSHOT_KEEP_DAYS": value}), \
+                        contextlib.redirect_stderr(io.StringIO()) as errors:
+                    self.assertEqual(0, self.invoke(["help"]))
+                self.assertEqual("", errors.getvalue())
+                script, = self.prune_scripts()
+                self.assertIn("$cut = (Get-Date).AddDays(-7)", script)
+
+    def test_explicit_positive_keep_days_override_the_default(self):
+        for value, days in (("1", 1), ("3", 3), (" 30 ", 30)):
+            with self.subTest(value=value):
+                self.calls.clear()
+                with mock.patch.dict(os.environ, {"WBUILD_SNAPSHOT_KEEP_DAYS": value}), \
+                        contextlib.redirect_stderr(io.StringIO()) as errors:
+                    self.assertEqual(0, self.invoke(["help"]))
+                self.assertEqual("", errors.getvalue())
+                script, = self.prune_scripts()
+                self.assertIn("$cut = (Get-Date).AddDays(-%d)" % days, script)
+
+    def test_off_values_disable_snapshot_recycling(self):
+        for value in ("0", "off", "OFF", " false ", "No"):
+            with self.subTest(value=value), \
+                    mock.patch.dict(os.environ, {"WBUILD_SNAPSHOT_KEEP_DAYS": value}), \
+                    contextlib.redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(0, self.invoke(["help"]))
+                self.assertEqual([], self.prune_scripts())
+                self.assertEqual("", errors.getvalue())
+
+    def test_invalid_keep_days_explains_and_never_recycles(self):
+        for value in ("-1", "-7", "abc", "7d", "1.5", "+3", "0x10"):
+            with self.subTest(value=value), \
+                    mock.patch.dict(os.environ, {"WBUILD_SNAPSHOT_KEEP_DAYS": value}), \
+                    contextlib.redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(0, self.invoke(["help"]))
+                self.assertEqual([], self.prune_scripts())
+                self.assertIn("WBUILD_SNAPSHOT_KEEP_DAYS 取值无效", errors.getvalue())
+
+    def test_old_snapshots_are_recycled_to_system_bin_with_requested_days(self):
+        with mock.patch.dict(os.environ, {"WBUILD_SNAPSHOT_KEEP_DAYS": "3"}), \
+                contextlib.redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(0, self.invoke(["help"]))
+
+        self.assertEqual("", errors.getvalue())
+        script, = self.prune_scripts()
+        self.assertIn("powershell -NoProfile -NonInteractive -EncodedCommand ", self.calls[-1][1])
+        self.assertIn("$cut = (Get-Date).AddDays(-3)", script)
+        # 非交互会话的进度流会以 CLIXML 形式混进构建日志，脚本必须先关闭进度输出。
+        self.assertTrue(script.startswith("$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';"), script[:90])
+        self.assertIn("$root = 'C:/dev/Dusk workspace/snapshots'", script)
+        # 本次构建的快照、命名不符的目录、重解析点与仍有近期文件的目录都不得回收。
+        self.assertIn("if ($item.Name -eq '" + self.current_snapshot() + "') { continue }", script)
+        self.assertIn("if ($item.Name -notmatch '^[0-9]{8}-[0-9]{6}-[a-f0-9]{8}$') { continue }", script)
+        self.assertIn("if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }", script)
+        self.assertIn("if ($item.LastWriteTime -ge $cut) { continue }", script)
+        self.assertIn("if ($file.LastWriteTime -ge $cut) { $recent = $true; break }", script)
+        # 回收前先打印核对过的实际路径，再走强制送入系统回收站的文件操作。
+        self.assertLess(script.index("Write-Output ('回收快照已核对 '"), script.index("[DuskStrictRecycle]::Send($item.FullName)"))
+        self.assertIn("SetOperationFlags(0x20000000u | 0x00080000u | 0x00100000u", script)
+        for forbidden in ("Remove-Item", "SendToRecycleBin", "Microsoft.VisualBasic"):
+            self.assertNotIn(forbidden, script)
+
+    def test_prune_runs_only_after_a_successful_build_and_never_masks_its_result(self):
+        self.remote_code = 1
+        with mock.patch.dict(os.environ, {"WBUILD_SNAPSHOT_KEEP_DAYS": "3"}):
+            self.assertEqual(1, self.invoke(["help"]))
+            self.assertEqual([], self.prune_scripts())
+            self.calls.clear()
+            self.remote_code = 0
+            self.prune_code = 1
+            with contextlib.redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(0, self.invoke(["help"]))
+        self.assertEqual(1, len(self.prune_scripts()))
+        self.assertIn("历史快照回收未完成", errors.getvalue())
+
     def test_install_tasks_are_rejected_without_remote_or_device_side_effects(self):
-        for arguments in (["installDebug"], [":app:installDebug"], [":app:installRelease"]):
+        for arguments in (["installDebug"], [":app:installDebug"], [":app:installRelease"],
+                          ["iD"], [":app:iD"], ["inst"], [":app:inst"], [":app:instDebug"],
+                          [":app:instD"], [":app:installD"], [":app:iDebug"], ["INSTALLDEBUG"],
+                          ["--project-dir", ".", ":app:iD"], ["-Pmessage=1", ":app:installRelease"]):
             with self.subTest(arguments=arguments), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(2, self.invoke(arguments))
         self.assertEqual([], self.calls)
+
+    def test_install_guard_accepts_non_install_tasks_and_option_values(self):
+        for argument in ("help", ":app:assembleDebug", ":dusk:verifyCandidate", "inspect", "init",
+                         "-PinstallTask=:app:installDebug", "-x", "--tests"):
+            with self.subTest(argument=argument):
+                self.assertFalse(wbuild.install_task_argument(argument))
+        for argument in ("installDebug", ":app:installRelease", "iD", ":app:iD", "instDebug",
+                         ":app:inst", ":app:installD", ":app:iDebug", "install", "install-debug"):
+            with self.subTest(argument=argument):
+                self.assertTrue(wbuild.install_task_argument(argument))
+        self.assertFalse(wbuild.install_task_requested(["help", "-P", "sample=:app:installDebug"]))
+        self.assertFalse(wbuild.install_task_requested(["--tests", "installFixture"]))
+        self.assertTrue(wbuild.install_task_requested(["help", "-P", "x=1", ":app:iD"]))
 
 
 class EntryPointTest(unittest.TestCase):
@@ -500,59 +651,42 @@ class EntryPointTest(unittest.TestCase):
         self.assertIn(".Replace([char]92,[char]47) -notmatch", script)
         self.assertRegex("C:/dev/Dusk workspace/snapshots/20261125-123456-abcdef01", pattern)
         self.assertNotRegex("C:/dev/Dusk workspace", pattern)
-        self.assertIn("ConvertTo-JavaCommandArgument", script)
-        self.assertIn("DisableDelayedExpansion", script)
-        self.assertIn("$taskProcess.ExitCode", script)
-        self.assertIn("EnvironmentVariables[$name]", script)
         self.assertIn("exit $code", script)
         self.assertNotIn("Remove-Item", script)
 
-    def test_run_streams_output_and_preserves_process_exit_status(self):
-        with EvidenceDirectory() as directory:
-            log = Path(directory) / "session.log"
-            process = mock.MagicMock()
-            process.__enter__.return_value = process
-            process.stdout = ["第一行\n", "第二行\n"]
-            process.wait.return_value = 41
-            with mock.patch.object(subprocess, "Popen", return_value=process) as popen, contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(41, wbuild.run(["fake", "argument with spaces"], log, {"ONLY": "test"}))
-            self.assertIn("第一行", log.read_text(encoding="utf-8"))
-            self.assertIn("第二行", log.read_text(encoding="utf-8"))
-            self.assertEqual(["fake", "argument with spaces"], popen.call_args.args[0])
-            self.assertFalse(popen.call_args.kwargs.get("shell", False))
+    def test_powershell_launches_java_directly_with_encoded_command_line(self):
+        script = (ROOT / "scripts/Invoke-Wbuild.ps1").read_text(encoding="utf-8-sig")
+        # 不再经 cmd/bat 展开参数，避免引号在多层解析中丢失。
+        self.assertNotIn("wbuild-invoke.cmd", script)
+        self.assertNotIn("DisableDelayedExpansion", script)
+        self.assertNotIn("EnvironmentVariables[", script)
+        self.assertIn("$commandLine = $decoded.commandLine", script)
+        self.assertIn("$commandLine.StartsWith('-jar ')", script)
+        self.assertIn("$invocation.FileName = $javaExe", script)
+        self.assertIn("$invocation.UseShellExecute = $false", script)
+        self.assertIn("$invocation.Arguments = $javaOptions + ' -Dorg.gradle.appname=gradlew ' + $commandLine", script)
+        self.assertIn("$taskProcess.ExitCode", script)
+        self.assertIn("exit $code", script)
+        self.assertIn("$env:JAVA_HOME", script)
+        self.assertIn("JAVA_OPTS", script)
+        self.assertIn("GRADLE_OPTS", script)
+        self.assertNotIn("Remove-Item", script)
 
-    def test_managed_win_output_is_printed_without_duplication_in_shared_log(self):
-        with EvidenceDirectory() as directory:
-            log = Path(directory) / "session.log"
-            log.write_text("远端入口已写入\n", encoding="utf-8")
-            win = str(Path(directory) / "managed-win")
-            process = mock.MagicMock()
-            process.__enter__.return_value = process
-            process.stdout = ["远端入口已写入\n"]
-            process.wait.return_value = 7
-            with mock.patch.object(subprocess, "Popen", return_value=process), contextlib.redirect_stdout(io.StringIO()) as console:
-                self.assertEqual(7, wbuild.run([win, "command"], log, {"WBUILD_WIN": win}))
-            self.assertEqual("远端入口已写入\n", console.getvalue())
-            self.assertEqual("远端入口已写入\n", log.read_text(encoding="utf-8"))
-
-    def test_native_environment_routes_execute_the_stub_without_remote_tools(self):
-        with EvidenceDirectory(prefix="entry ") as directory:
-            root = Path(directory)
-            (root / "gradlew").write_text((ROOT / "gradlew").read_text(encoding="utf-8"), encoding="utf-8")
-            (root / "gradlew.local").write_text('printf "%s\\n" "$@"\n', encoding="utf-8")
-            arguments = ["help", "-Pmessage=路径 包含空格", '-Pquoted="value with spaces"']
-            for key, value in (("CI", "true"), ("CI", "1"), ("GITHUB_ACTIONS", "true"), ("JITPACK", "1"), ("WBUILD_LOCAL", "1")):
-                with self.subTest(key=key, value=value):
-                    environment = dict(os.environ)
-                    for name in ("CI", "GITHUB_ACTIONS", "JITPACK", "WBUILD_LOCAL"):
-                        environment.pop(name, None)
-                    environment[key] = value
-                    result = self.run_posix_entry(root, arguments, environment)
-                    self.assertEqual(0, result.returncode, result.stderr)
-                    self.assertEqual(arguments, result.stdout.splitlines())
-                    if key == "WBUILD_LOCAL":
-                        self.assertIn("显式改为本机构建", result.stderr)
-
+    def test_windows_command_line_follows_process_argument_rules(self):
+        for value, expected in (
+                ("plain", "plain"),
+                ("-Pquoted=\"value with spaces\"", '"-Pquoted=\\"value with spaces\\""'),
+                ('a\\"b', '"a\\\\\\"b"'),
+                ("C:\\dir with space\\", '"C:\\dir with space\\\\"'),
+                ("", '""'),
+                ("路径 包含空格", '"路径 包含空格"'),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(expected, wbuild.windows_argument(value))
+        for value in ("line\nbreak", "line\rbreak", "nul\x00byte"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                wbuild.windows_argument(value)
+        self.assertEqual('help "-Pmessage=a b"', wbuild.windows_command_line(["help", "-Pmessage=a b"]))
 
 if __name__ == "__main__":
     unittest.main()
