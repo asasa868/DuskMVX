@@ -184,6 +184,8 @@ class WanContractTest {
         assertTrue(restored.loadForRequest("http://wanandroid.com/".toHttpUrl()).isEmpty())
         assertTrue(testCookies(store) { 10000 }.loadForRequest(url).isEmpty())
         restored.clear()
+        // clear 同样在 IO 线程异步落盘，模拟进程重建前必须先等待清除写入完成。
+        runBlocking { restored.flush() }
         assertTrue(testCookies(store) { 2000 }.loadForRequest(url).isEmpty())
     }
 
