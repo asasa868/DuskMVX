@@ -153,7 +153,9 @@ class DuskNetwork internal constructor(
      * `Call<DuskHttpResult<T>>`。业务类型必须有可解析的序列化器，空数据成功还需
      * 可空类型和 [DuskNetworkOptions.allowNullData]。其他返回类型沿用原转换器。
      *
-     * 接口需保留泛型签名和语言元数据，类型无法解析时首次调用抛出 [IllegalArgumentException]。
+     * Kotlin 接口需保留泛型签名和元数据，运行时使用 kotlin-metadata-jvm 读取各层可空性。
+     * 使用具体类型和列表，避免星投影和对象数组。类型无法解析时首次调用抛出 [IllegalArgumentException]。
+     * 业务码失败时保留业务错误，手工 [execute] 则沿用原有的错误数据校验。
      * 挂起调用取消会取消底层请求。自定义 [Builder.retrofitFactory] 需自行提供适配器。
      */
     fun <T : Any> create(service: KClass<T>): T = retrofit.create(service.java)

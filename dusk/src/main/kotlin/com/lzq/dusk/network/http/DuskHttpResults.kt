@@ -58,6 +58,19 @@ object DuskHttpResults {
         statusCode: Int = 200,
         fields: DuskEnvelopeFields = DuskEnvelopeFields(),
         allowNullData: Boolean = false,
+    ): DuskHttpResult<T> = decodeEnvelope(
+        body, dataSerializer, successCodes, json, statusCode, fields, allowNullData, validateErrorData = true,
+    )
+
+    private fun <T> decodeEnvelope(
+        body: String,
+        dataSerializer: KSerializer<T>,
+        successCodes: Set<Int>,
+        json: Json,
+        statusCode: Int,
+        fields: DuskEnvelopeFields,
+        allowNullData: Boolean,
+        validateErrorData: Boolean,
     ): DuskHttpResult<T> {
         val root = try {
             json.parseToJsonElement(body)
@@ -82,9 +95,9 @@ object DuskHttpResults {
                 body.take(MAX_RAW_BODY_CHARS),
             )
         val message = (envelope[fields.message] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
-        // 错误响应的业务数据可能是另一种结构，优先保留错误码和提示。
-        if (code !in successCodes) return DuskHttpResult.ApiFailure(code, message, statusCode)
-        val dataElement = envelope[fields.data]?.takeUnless { it is JsonNull }
+        // 保留既有手工入口对错误载荷的校验。声明式接口只约定成功模型，错误载荷可为另一种结构。
+        val success = code in successCodes
+        val dataElement = envelope[fields.data]?.takeUnless { it is JsonNull || (!success && !validateErrorData) }
         val data: T? = if (dataElement == null) {
             null
         } else {
@@ -97,6 +110,7 @@ object DuskHttpResults {
             }
         }
         return when {
+            !success -> DuskHttpResult.ApiFailure(code, message, statusCode)
             data != null -> DuskHttpResult.Success(data)
             // 只有目标类型本身可空时才允许 null；否则调用方会按非空类型使用而空指针。
             allowNullData && dataSerializer.descriptor.isNullable -> {
@@ -148,9 +162,10 @@ object DuskHttpResults {
         json: Json,
         fields: DuskEnvelopeFields,
         allowNullData: Boolean,
+        validateErrorData: Boolean = true,
     ): DuskHttpResult<T> {
         if (status in 200..299) {
-            return parseEnvelope(body, serializer, successCodes, json, status, fields, allowNullData)
+            return decodeEnvelope(body, serializer, successCodes, json, status, fields, allowNullData, validateErrorData)
         }
         val envelope = try {
             json.parseToJsonElement(body) as? JsonObject

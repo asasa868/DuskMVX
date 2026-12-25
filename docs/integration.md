@@ -100,11 +100,11 @@ dependencies {
 | 2xx 信封损坏、缺业务码或必填模型字段、类型错误 | `SerializationFailure` 的 `rawBody` 最多保留 512 个字符。此限制只针对诊断片段，普通响应仍会整体读取。 |
 | 连接或读写异常 | `NetworkFailure` 带原始 `IOException`。协程取消会取消底层调用并继续传播，不交给业务失败处理器。 |
 
-默认 Retrofit 复用同一请求工厂、熔断状态、调试地址覆盖与客户端配置。分类与 `DuskNetwork.execute` 共用实现，失败由 `NetworkConfig.errorHandler` 统一观察。挂起方法通过 Retrofit 异步执行，解码在回调线程完成。手工 `execute(request, serializer)` 使用配置的阻塞调度器，仍适合需显式指定序列化器的场合。
+默认 Retrofit 复用同一请求工厂、熔断状态、调试地址覆盖与客户端配置。两种入口共用状态码和信封分类。若业务码失败且错误载荷与成功模型不兼容，声明式接口优先保留业务错误，原有手工执行与解析入口仍会校验载荷并返回序列化失败。失败由 `NetworkConfig.errorHandler` 统一观察。挂起方法通过 Retrofit 异步执行，解码在回调线程完成。手工 `execute(request, serializer)` 使用配置的阻塞调度器，仍适合需显式指定序列化器的场合。
 
 普通方法也可声明 `Call<DuskHttpResult<T>>`。`execute()` 或 `enqueue` 的外层响应以成功方式交付分类结果，HTTP 失败查看内层 `ApiFailure.statusCode`，回调直接在底层回调线程执行。原有 `Call<T>` 和直接返回 `T` 的挂起方法继续使用原转换器。自定义 `retrofitFactory` 由宿主完全控制，不会自动注册此适配器。
 
-业务类型应有可解析的序列化器，例如 `@Serializable` 模型、`List<Banner>`、`PageBean<Article>` 和 `JsonElement`。适配器用 `kotlin-reflect` 读取 Kotlin 方法的类型和嵌套可空标记，每个方法缓存序列化器。请保留接口、泛型签名、Kotlin 元数据及模型序列化器的混淆规则，避免星投影、未绑定类型参数或缺少序列化器的模型。无法解析的声明会在调用时抛出异常。启用裁剪的宿主还需用实际安装包回归接口调用。
+业务类型应有可解析的序列化器，例如 `@Serializable` 模型、`List<Banner>`、`PageBean<Article>` 和 `JsonElement`。适配器通过 Retrofit 的泛型签名确定运行时类型。JVM 泛型签名无法区分可空元素，因此引入运行时依赖 `kotlin-metadata-jvm`，按方法名和 JVM 描述符读取每层可空标记。每个服务接口解析一次元数据，每个方法缓存序列化器。请保留接口、泛型签名、Kotlin 元数据及模型序列化器的混淆规则。使用具体类型，避免星投影、未绑定类型参数、对象数组或缺少序列化器的模型。无法解析的声明会在调用时抛出异常。启用裁剪的宿主还需用实际安装包回归接口调用。
 
 ## 已验证与未验证的边界
 

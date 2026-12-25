@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.OkHttpClient
@@ -35,6 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Call
 import retrofit2.http.GET
+import retrofit2.http.Query
 
 /** 验证默认服务工厂的公开调用行为。 */
 class DuskResultCallAdapterTest {
@@ -53,6 +55,8 @@ class DuskResultCallAdapterTest {
         @GET("items") suspend fun items(): DuskHttpResult<List<Item>>
         @GET("page") suspend fun page(): DuskHttpResult<Page<Item?>>
         @GET("optional") suspend fun optional(): DuskHttpResult<Item?>
+        @GET("optional") suspend fun optional(@Query("id") id: Int): DuskHttpResult<Item>
+        @GET("nested") fun nested(): Call<DuskHttpResult<List<Item?>?>>
         @GET("dynamic") suspend fun dynamic(): DuskHttpResult<JsonElement>
         @GET("call") fun call(): Call<DuskHttpResult<Item>>
         @GET("plain") fun plain(): Call<Item>
@@ -104,6 +108,45 @@ class DuskResultCallAdapterTest {
         assertEquals(DuskHttpResult.ApiFailure(0, "拒绝", 200), api.item())
         respond("""{"rc":9,"msg":"过期"}""", 401)
         assertEquals(DuskHttpResult.ApiFailure(9, "过期", 401), api.item())
+    }
+
+    @Test fun overloadsAndNestedNullabilityUseExactJvmSignatures() = runBlocking {
+        val api = builder.allowNullData(true).build().create(Service::class)
+        repeat(3) { respond("""{"code":0,"data":null}""") }
+        assertEquals(DuskHttpResult.Success(null), api.optional())
+        assertTrue(api.optional(1) is DuskHttpResult.ApiFailure)
+        assertEquals(DuskHttpResult.Success(null), api.nested().execute().body())
+        respond("""{"code":0,"data":[null,{"id":2}]}""")
+        assertEquals(DuskHttpResult.Success(listOf(null, Item(2))), api.nested().execute().body())
+        respond("""{"code":0,"data":[null]}""")
+        assertTrue(api.items() is DuskHttpResult.SerializationFailure)
+    }
+
+    @Test fun typedAndManualCallsShareEnvelopeAndStatusRules() = runBlocking {
+        val network = builder.allowNullData(true).build()
+        val api = network.create(Service::class)
+        val request = Request.Builder().url(server.url("/manual")).build()
+        for ((status, body) in listOf(
+            401 to """{"code":8,"message":"过期","data":false}""",
+            503 to """{"code":null,"message":null}""",
+            500 to "损坏",
+            200 to """{"code":0}""",
+            200 to """{"code":0,"data":null}""",
+            200 to """{"code":7,"data":null}""",
+        )) {
+            repeat(2) { respond(body, status) }
+            assertEquals(network.execute(request, Item.serializer().nullable), api.optional())
+        }
+        for (body in listOf("{}", """{"code":0,"data":{}}""")) {
+            repeat(2) { respond(body) }
+            assertTrue(network.execute(request, Item.serializer()) is DuskHttpResult.SerializationFailure)
+            assertTrue(api.item() is DuskHttpResult.SerializationFailure)
+        }
+        val damaged = """{"code":7,"data":false}"""
+        repeat(2) { respond(damaged) }
+        assertTrue(DuskHttpResults.parseEnvelope(damaged, Item.serializer()) is DuskHttpResult.SerializationFailure)
+        assertTrue(network.execute(request, Item.serializer()) is DuskHttpResult.SerializationFailure)
+        assertEquals(DuskHttpResult.ApiFailure(7, null, 200), api.item())
     }
 
     @Test fun callSupportsCloneAndReportsEachFailureOnce() {
