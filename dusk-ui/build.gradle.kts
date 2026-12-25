@@ -75,6 +75,13 @@ android {
     publishing { singleVariant("release") { withSourcesJar() } }
 }
 
+// 与主库一致，发布变体也运行同一组单元测试。
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        (variant as com.android.build.api.variant.HasUnitTestBuilder).enableUnitTest = true
+    }
+}
+
 tasks.withType<GenerateModuleMetadata>().configureEach {
     enabled = System.getenv("JITPACK") != "true"
 }
@@ -100,6 +107,7 @@ dependencies {
     // 组件行为只能在组合中验证；以下依赖只进入测试与 debug 变体，不改变发布 POM。
     testImplementation(libs.robolectric)
     testImplementation(libs.ui.test.junit4)
+    testImplementation(libs.ui.test.manifest)
     debugImplementation(libs.ui.test.manifest)
 }
 
