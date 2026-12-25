@@ -1,0 +1,14 @@
+<!--
+    @projectName com.lzq.dusk.ui
+    @author Lzq
+    @date 2026/12/25
+    @version 2.11.2
+    @description 发布变体的分页列表组合测试宿主
+
+    仅在发布变体的单元测试中注册宿主，避免将调试依赖带入发布制品。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name="androidx.activity.ComponentActivity" android:exported="false" />
+    </application>
+</manifest>
