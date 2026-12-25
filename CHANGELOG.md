@@ -2,6 +2,25 @@
 
 当前公开版本为 [2.11.2](https://github.com/asasa868/DuskMVX/releases/tag/2.11.2)，可从 JitPack 获取。Maven Central 渠道仍未核验。
 
+## 2.11.3 — 2026-12-25
+
+2.11.3 为 2.11.2 的缺陷修复与网络/示例写法升级版本，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.2 兼容；当前公开版本仍为 2.11.2，发布 2.11.3 后切换。
+
+### 网络与示例
+
+- 默认 Retrofit 服务支持直接声明 `suspend fun banners(): DuskHttpResult<List<Banner>>` 和 `Call<DuskHttpResult<T>>`，原有 `Call<T>` 和直接返回 `T` 的挂起函数仍可使用。新写法复用现有 `callFactory`、域名容灾、调试 Base URL、信封解析、错误分类和运行时观测。取消挂起请求会取消底层传输并向调用方传播取消。自定义 `retrofitFactory` 仍由宿主配置。
+- HTTP 2xx 响应中，若业务码表示失败且 `data` 不符合成功模型，声明式接口优先返回 `ApiFailure`。手工调用 `DuskNetwork.execute` 保留原行为，继续校验 `data` 并返回 `SerializationFailure`。补充了 CallAdapter 回归测试和接入文档。
+- 新增运行时依赖 `org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0`，用于读取 Kotlin 泛型及嵌套类型的可空信息，替代开发阶段使用的完整 `kotlin-reflect`。相同构建配置下，玩安卓示例的 Release APK 从 6,892,483 字节增至 6,991,223 字节，增加 98,740 字节（约 99 KB）。
+- 玩安卓示例的 54 个接口及其调用点迁移到强类型结果。只有路径动态指定的 `get(path)` 保留 `JsonElement` 作为结果中的数据类型。
+
+### 缺陷修复
+
+- `PageListController.close()` 只取消控制器自己的任务，保留宿主作用域。加载任务在启动前取消或启动失败时也会复位忙态。重试沿用失败时的动作和目标页，刷新失败后重试仍执行刷新。补充分页控制器和界面回归测试，启用 `dusk-ui` 的 Release 单元测试。
+- `DuskCookieJar` 恢复会话时，任一域读取失败或取消都保留原有完整快照，并向调用方传播取消。内置 `PermissionRequester` 支持撤销排队中的挂起请求，启动异常会回传给对应等待者，后续请求可继续执行。
+- 更新下载与普通文件下载共用写入流程，每次请求独占同目录临时文件，优先原子替换目标，文件系统不支持时回退到普通替换。移除常驻锁表，保留 `PART_SUFFIX` 常量的二进制兼容性。更新示例、消费夹具和教程将安装前的整包复验移至后台线程。
+- 测试基座在重置或关闭时默认释放已安装的调试、推送、埋点、后台任务和认证运行时，避免状态跨用例残留。主题导出改用内部密封类型，两种格式的导出字节与既有基线一致。
+- 玩安卓与 starter 的阅读业务模板逐条跳过损坏记录，兼容读取旧分区，仅在显式更新时迁移到具名字段。外层数据损坏或版本未知时仍报错，读取不会覆盖原快照。
+
 ## 2.11.2 — 2026-12-24
 
 [正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.2) 于 2026-12-25T02:59:13Z（北京时间 2026-12-25 10:59）完成，非草稿、非预发布。标签 `2.11.2` 指向 `ed3b92525f99cbddc13c367a493b155c375132f7`。[受控发布工作流 51705656964](https://github.com/asasa868/DuskMVX/actions/runs/51705656964) 的 candidate-linux 首次因 Maven Central 返回 HTTP 429 失败。重跑失败作业后，candidate-linux、ui-consumers-windows、starter、candidate 与 release 均成功。2335 项测试零失败、零错误、零跳过（主库 1892、dusk-ui 154、buildSrc 19、候选消费者 16、Android 17 示例设备回归 120、UI 夹具 52、运行观测宿主 82）。JIT 与 Baseline Profile 两项启动基准中位数分别为 1647.88 / 1623.63 ms，均低于 3400 / 3200 ms 预算。`release` 环境经人工审批后完成标签创建、JitPack 校验与发布，归档 8 个附件。发布后以同标签和完整提交运行 `release_gate.py jitpack`，7 个公开制品 URL、聚合依赖与构建状态门禁通过（退出码 0）。
