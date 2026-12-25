@@ -17,11 +17,16 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityOptionsCompat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +37,7 @@ import org.robolectric.RobolectricTestRunner
 class ActivityResultPermissionRequesterTest {
     private val camera = "android.permission.CAMERA"
     private val audio = "android.permission.RECORD_AUDIO"
+    private val location = "android.permission.ACCESS_FINE_LOCATION"
 
     @Test
     fun concurrentRequestsQueueAndEachCallbackReceivesItsOwnResult() {
@@ -80,6 +86,123 @@ class ActivityResultPermissionRequesterTest {
 
         assertEquals(mapOf(camera to PermissionStatus.GRANTED), first.await())
         assertEquals(mapOf(audio to PermissionStatus.GRANTED), second.await())
+    }
+
+    @Test
+    fun cancellingMiddleAwaitSkipsItsLaunchAndPreservesOrder() = runTest {
+        val harness = Harness()
+        val first = async { harness.requester.requestAwait(listOf(camera)) }
+        val second = async { harness.requester.requestAwait(listOf(audio)) }
+        val third = async { harness.requester.requestAwait(listOf(location)) }
+        runCurrent()
+
+        second.cancel()
+        harness.registry.complete(0, mapOf(camera to true))
+
+        assertEquals(listOf(listOf(camera), listOf(location)), harness.registry.launches.map { it.permissions })
+        harness.registry.complete(1, mapOf(location to false))
+        assertTrue(second.isCancelled)
+        assertEquals(mapOf(camera to PermissionStatus.GRANTED), first.await())
+        assertEquals(mapOf(location to PermissionStatus.PERMANENTLY_DENIED), third.await())
+    }
+
+    @Test
+    fun cancellingLastAwaitLeavesQueueIdleAfterFirstResult() = runTest {
+        val harness = Harness()
+        val first = async { harness.requester.requestAwait(listOf(camera)) }
+        val last = async { harness.requester.requestAwait(listOf(audio)) }
+        runCurrent()
+
+        last.cancel()
+        harness.registry.complete(0, mapOf(camera to true))
+
+        assertTrue(last.isCancelled)
+        assertEquals(mapOf(camera to PermissionStatus.GRANTED), first.await())
+        assertEquals(1, harness.registry.launches.size)
+    }
+
+    @Test
+    fun parentCancellationSkipsQueueButConsumesInFlightResultBeforeNextLaunch() = runTest {
+        val harness = Harness()
+        val parent = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
+        val first = parent.async { harness.requester.requestAwait(listOf(camera)) }
+        val second = parent.async { harness.requester.requestAwait(listOf(audio)) }
+        runCurrent()
+
+        parent.cancel()
+        val next = async { harness.requester.requestAwait(listOf(location)) }
+        runCurrent()
+        assertTrue(first.isCancelled && second.isCancelled)
+        assertEquals(1, harness.registry.launches.size)
+        harness.registry.complete(0, mapOf(camera to true))
+
+        assertEquals(listOf(location), harness.registry.launches[1].permissions)
+        harness.registry.complete(1, mapOf(location to true))
+        assertEquals(mapOf(location to PermissionStatus.GRANTED), next.await())
+    }
+
+    @Test
+    fun queuedLaunchFailureResumesOnlyItsWaiterAndLaunchesNextRequest() = runTest {
+        val harness = Harness()
+        val failure = IllegalStateException("无法启动")
+        harness.registry.failures[audio] = failure
+        val first = async { harness.requester.requestAwait(listOf(camera)) }
+        val second = async { runCatching { harness.requester.requestAwait(listOf(audio)) }.exceptionOrNull() }
+        val third = async { harness.requester.requestAwait(listOf(location)) }
+        runCurrent()
+
+        harness.registry.complete(0, mapOf(camera to true))
+        runCurrent()
+
+        assertEquals(mapOf(camera to PermissionStatus.GRANTED), first.await())
+        assertTrue("启动失败必须立即通知等待者", second.isCompleted)
+        assertLaunchFailure(failure, second.await())
+        assertEquals(listOf(location), harness.registry.launches[1].permissions)
+        harness.registry.complete(1, mapOf(location to true))
+        assertEquals(mapOf(location to PermissionStatus.GRANTED), third.await())
+    }
+
+    @Test
+    fun queuedCallbackLaunchFailureDoesNotEscapePreviousResultOrBlockNextAwait() = runTest {
+        val harness = Harness()
+        harness.registry.failures[audio] = IllegalStateException("无法启动")
+        val first = mutableListOf<Map<String, PermissionStatus>>()
+        harness.requester.request(listOf(camera)) { first += it }
+        harness.requester.request(listOf(audio)) { error("启动失败不得回调授权结果") }
+        val next = async { harness.requester.requestAwait(listOf(location)) }
+        runCurrent()
+
+        harness.registry.complete(0, mapOf(camera to true))
+
+        assertEquals(listOf(mapOf(camera to PermissionStatus.GRANTED)), first)
+        assertEquals(listOf(location), harness.registry.launches[1].permissions)
+        harness.registry.complete(1, mapOf(location to true))
+        assertEquals(mapOf(location to PermissionStatus.GRANTED), next.await())
+    }
+
+    @Test
+    fun immediateLaunchFailureReachesAwaiterAndSynchronousCallbackCaller() = runTest {
+        val harness = Harness()
+        val failure = IllegalStateException("无法启动")
+        harness.registry.failures[camera] = failure
+
+        assertLaunchFailure(failure, runCatching { harness.requester.requestAwait(listOf(camera)) }.exceptionOrNull())
+        val synchronous = assertThrows(IllegalStateException::class.java) {
+            harness.requester.request(listOf(camera)) { error("启动失败不得回调授权结果") }
+        }
+        assertSame(failure, synchronous)
+
+        val next = async { harness.requester.requestAwait(listOf(audio)) }
+        runCurrent()
+        harness.registry.complete(0, mapOf(audio to true))
+        assertEquals(mapOf(audio to PermissionStatus.GRANTED), next.await())
+    }
+
+    private fun assertLaunchFailure(expected: Throwable, actual: Throwable?) {
+        // 协程恢复堆栈时可能复制异常，原始启动异常仍须是同一对象。
+        assertEquals(expected.javaClass, actual?.javaClass)
+        assertEquals(expected.message, actual?.message)
+        assertSame(expected, actual?.cause ?: actual)
     }
 
     @Test
@@ -136,6 +259,7 @@ class ActivityResultPermissionRequesterTest {
         data class Launch(val requestCode: Int, val permissions: List<String>)
 
         val launches = mutableListOf<Launch>()
+        val failures = mutableMapOf<String, Throwable>()
 
         override fun <I, O> onLaunch(
             requestCode: Int,
@@ -143,8 +267,9 @@ class ActivityResultPermissionRequesterTest {
             input: I,
             options: ActivityOptionsCompat?,
         ) {
-            @Suppress("UNCHECKED_CAST")
-            launches += Launch(requestCode, (input as Array<String>).toList())
+            val permissions = (input as Array<*>).map { it as String }
+            failures[permissions.firstOrNull()]?.let { throw it }
+            launches += Launch(requestCode, permissions)
         }
 
         /** 回灌第 [index] 次启动的授权结果，按 `RequestMultiplePermissions` 的结果格式组装。 */

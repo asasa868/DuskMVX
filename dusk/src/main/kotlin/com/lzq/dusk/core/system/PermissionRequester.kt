@@ -17,8 +17,12 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 import androidx.core.content.ContextCompat
+import com.lzq.dusk.core.plugin.builtin.DuskLog
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /** 单个权限的最终状态。 */
 enum class PermissionStatus {
@@ -61,14 +65,25 @@ class ActivityResultPermissionRequester(
     private val launcher: ActivityResultLauncher<Array<String>>,
     private val showRationale: (String) -> Boolean,
 ) : PermissionRequester {
-    /** 等待发起的请求，按调用顺序排队。 */
-    private val pending = ArrayDeque<PendingRequest>()
+    /** 取消处理可能来自其他线程，只允许它移除排队项，启动和在途状态仍由主线程管理。 */
+    private val pending = ConcurrentLinkedQueue<PendingRequest>()
 
     /** 已经调用启动器、正在等待系统结果的请求；同一时刻最多一个。 */
     private var inFlight: PendingRequest? = null
 
     override fun request(permissions: List<String>, onResult: (Map<String, PermissionStatus>) -> Unit) {
-        pending.addLast(PendingRequest(permissions, onResult))
+        val request = PendingRequest(permissions, onResult)
+        pending.add(request)
+        launchNext(caller = request)
+    }
+
+    internal fun requestCancellable(
+        permissions: List<String>,
+        waiter: CancellableContinuation<Map<String, PermissionStatus>>,
+    ) {
+        val request = PendingRequest(permissions, { waiter.resume(it) }, waiter)
+        pending.add(request)
+        waiter.invokeOnCancellation { pending.remove(request) }
         launchNext()
     }
 
@@ -82,9 +97,12 @@ class ActivityResultPermissionRequester(
         inFlight = null
         var failure: Throwable? = null
         try {
-            current.onResult(PermissionStatusMapper.classify(grants, current.permissions, showRationale))
+            // 在途请求即使已取消，也要等本次结果到达后才能启动后继请求。
+            if (current.waiter?.isActive != false) {
+                current.onResult(PermissionStatusMapper.classify(grants, current.permissions, showRationale))
+            }
         } catch (error: Throwable) {
-            failure = error
+            if (current.waiter != null) current.waiter.resumeWithException(error) else failure = error
         }
         // 宿主回调抛异常也必须推进队列，避免后续排队请求永久停滞。
         try {
@@ -96,17 +114,26 @@ class ActivityResultPermissionRequester(
         failure?.let { throw it }
     }
 
-    /** 空闲时发起队首请求；已有请求在途时保持等待，避免系统丢弹窗。 */
-    private fun launchNext() {
-        if (inFlight != null) return
-        val next = pending.removeFirstOrNull() ?: return
-        inFlight = next
-        try {
-            launcher.launch(next.permissions.toTypedArray())
-        } catch (error: Throwable) {
-            // 启动器不可用（页面已销毁等）时恢复到空闲状态，异常交还调用方。
-            inFlight = null
-            throw error
+    /** 逐项跳过已取消或启动失败的请求，直到队列为空或有一个请求在途。 */
+    private fun launchNext(caller: PendingRequest? = null) {
+        while (inFlight == null) {
+            val next = pending.poll() ?: return
+            if (next.waiter?.isActive == false) continue
+            inFlight = next
+            try {
+                launcher.launch(next.permissions.toTypedArray())
+                return
+            } catch (error: Throwable) {
+                // 同步回调可能已完成当前请求并启动下一项，不能误清后继请求。
+                if (inFlight !== next) throw error
+                inFlight = null
+                when {
+                    next.waiter != null -> next.waiter.resumeWithException(error)
+                    next === caller -> throw error
+                    // 已返回的回调接口没有异常通道，不能把启动错误抛给前一个请求。
+                    else -> DuskLog.w("排队的权限请求启动失败", error)
+                }
+            }
         }
     }
 
@@ -114,6 +141,7 @@ class ActivityResultPermissionRequester(
     private class PendingRequest(
         val permissions: List<String>,
         val onResult: (Map<String, PermissionStatus>) -> Unit,
+        val waiter: CancellableContinuation<Map<String, PermissionStatus>>? = null,
     )
 }
 
@@ -138,11 +166,15 @@ object PermissionStatusMapper {
     }
 }
 
-/** 以挂起方式发起权限请求，便于在协程里顺序编排。 */
+/** 以挂起方式请求权限。内置请求器支持撤销排队请求，启动失败时向本次调用抛出异常。 */
 suspend fun PermissionRequester.requestAwait(permissions: List<String>): Map<String, PermissionStatus> =
     suspendCancellableCoroutine { continuation ->
-        request(permissions) { result ->
-            if (continuation.isActive) continuation.resume(result)
+        if (this is ActivityResultPermissionRequester) {
+            requestCancellable(permissions, continuation)
+        } else {
+            request(permissions) { result ->
+                if (continuation.isActive) continuation.resume(result)
+            }
         }
     }
 
