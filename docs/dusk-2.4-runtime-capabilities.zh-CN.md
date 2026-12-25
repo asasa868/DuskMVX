@@ -182,7 +182,7 @@ fun client(delegate: Call.Factory, policy: DuskFailoverPolicy): Call.Factory =
 
 容灾覆盖信封请求、Retrofit、SSE、文件传输、更新下载、后台下载与 WebSocket 握手（仅握手阶段，升级完成后的断连不做重放）。自定义 `retrofitFactory` 不经过容灾与调试 Base URL 覆盖，默认转换器也被替换，需要宿主自行接入；工厂另行创建客户端时 Cookie、超时、日志与抓包等默认 OkHttp 配置同样不应用，网络策略由宿主自行负责。更新下载等非 Retrofit 通道不经过该工厂，仍使用各自的客户端与统一入口。
 
-当前源码的强类型 Retrofit 接口也共用上述容灾入口，详见[返回 DuskHttpResult 的声明和边界](integration.md#retrofit-返回-duskhttpresultt)。该扩展晚于本文所述的 2.4 版本。
+2.11.3 引入的强类型 Retrofit 接口也共用上述容灾入口，详见[返回 DuskHttpResult 的声明和边界](integration.md#retrofit-返回-duskhttpresultt)。该扩展晚于本文所述的 2.4 版本。
 
 ### 4.3 切换语义
 

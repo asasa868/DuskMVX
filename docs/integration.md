@@ -86,7 +86,7 @@ dependencies {
 
 ## Retrofit 返回 `DuskHttpResult<T>`
 
-此能力随当前仓库源码提供，已发布的 2.11.2 尚未包含适配器。运行[暮光阅读](../examples/wanandroid/)时使用 `bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :core:testDebugUnitTest`。
+从 2.11.3 起，默认 Retrofit 服务内置强类型结果适配器。[暮光阅读](../examples/wanandroid/)默认使用同版 JitPack 坐标。运行 `bash gradlew -p examples/wanandroid :core:testDebugUnitTest` 可测试示例核心模块，联调仓库源码时再加 `-PduskPublicCoordinate=`。
 
 1. 在 `NetworkPlugin` 或 `DuskNetwork.builder()` 中设置基础地址、`envelopeFields` 和 `successCodes`。默认信封为 `code/message/data`，默认成功码为 0 或 200。玩安卓使用 `errorCode/errorMsg/data`，只接受 0。
 2. 在 Kotlin 接口里声明 `@GET("banner/json") suspend fun banners(): DuskHttpResult<List<Banner>>`。用 `network.create(WanEndpoints::class)` 创建服务，调用 `api.banners()` 后按结果分支处理。参见[端点声明](../examples/wanandroid/core/src/main/java/com/example/duskmvx/wanandroid/core/WanEndpoints.kt)和[错误映射](../examples/wanandroid/core/src/main/java/com/example/duskmvx/wanandroid/core/WanGateway.kt)。无需手工构造请求或二次解码。

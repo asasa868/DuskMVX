@@ -1,10 +1,12 @@
 # Changelog
 
-当前公开版本为 [2.11.2](https://github.com/asasa868/DuskMVX/releases/tag/2.11.2)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+当前公开版本为 [2.11.3](https://github.com/asasa868/DuskMVX/releases/tag/2.11.3)，可从 JitPack 获取。Maven Central 渠道仍未核验。
 
 ## 2.11.3 — 2026-12-25
 
-2.11.3 为 2.11.2 的缺陷修复与网络/示例写法升级版本，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.2 兼容；当前公开版本仍为 2.11.2，发布 2.11.3 后切换。
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.3) 于 2026-12-25T12:44:59Z（北京时间 2026-12-25 20:44）完成，非草稿、非预发布。标签 `2.11.3` 指向 `905b38ed33bba343670fe787d659ad0dc833db60`。[受控发布工作流 51778467424](https://github.com/asasa868/DuskMVX/actions/runs/51778467424) 的 candidate-linux 首次因 Maven Central 限流（HTTP 429）失败，重跑失败作业后全部通过。2423 项测试零失败、零错误、零跳过。JIT 与 Baseline Profile 启动中位数分别为 2260.644379 ms 和 2222.523481 ms，均低于预算。`release` 环境经人工审批后完成标签创建、JitPack 校验与发布，归档 8 个附件。发布后 JitPack 门禁通过，7 个公开制品 URL、聚合依赖与构建状态均已核验，详见[发布记录](docs/release.md#2113--2026-12-25)。
+
+2.11.3 为 2.11.2 的缺陷修复与网络/示例写法升级版本，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.2 兼容。
 
 ### 网络与示例
 

@@ -1,6 +1,6 @@
 # 验证与截图
 
-本页保留 2.10 基础流程并补充 2.11 的新增门禁。2.11.0 已发布（2026-12-24），当前公开版本为 2.11.2。所有 Gradle/Kotlin/Lint/截图操作都必须经仓库根 `gradlew` 或 `scripts/wbuild.py` 转发 Windows 构建机，不在 Mac 本机启动高消耗 Gradle 构建；Windows 直接命令写入 `~/.wbuild/session.log`，转发快照和报告保存在 `build/wbuild/`。
+本页保留 2.10 基础流程并补充 2.11 的新增门禁。2.11.0 已发布（2026-12-24），当前公开版本为 2.11.3。所有 Gradle/Kotlin/Lint/截图操作都必须经仓库根 `gradlew` 或 `scripts/wbuild.py` 转发 Windows 构建机，不在 Mac 本机启动高消耗 Gradle 构建；Windows 直接命令写入 `~/.wbuild/session.log`，转发快照和报告保存在 `build/wbuild/`。
 
 ## 库侧门禁
 
@@ -119,6 +119,8 @@ bash gradlew :dusk-ui:exportDesignTokens :dusk-ui:checkDesignTokens \
 
 2.11.2 发布候选 [51705656964](https://github.com/asasa868/DuskMVX/actions/runs/51705656964) 共 2335 项测试，零失败、零错误、零跳过。其中 dusk-ui 154 项，双平台 UI 夹具 core 16 项（Linux 8、Windows 8）、studio 36 项（Linux 20、Windows 16），Android 17 示例设备回归 120 项，运行观测宿主 82 项。
 
+2.11.3 发布候选 [51778467424](https://github.com/asasa868/DuskMVX/actions/runs/51778467424) 共 2423 项测试，零失败、零错误、零跳过。其中 dusk-ui 156 项，双平台 UI 夹具 core 16 项（Linux 8、Windows 8）、studio 36 项（Linux 20、Windows 16），Android 17 示例设备回归 120 项，运行观测宿主 82 项。
+
 export 调编译后的 DuskThemeExport；四个 Neutral profile × 两格式为 8 JSON 加 manifest 共 9 文件。check 只读核验集合/schema/coverage/规范字节/运行重建/golden，不覆写 golden；单独 check 不先生成来修复损坏输出。两次独立导出须逐字节一致，见[令牌](tokens.md)。
 
 | 证据 | 路径 |
@@ -200,7 +202,7 @@ python3 scripts/ui_fixture_evidence.py --fixture studio --platform linux \
 
 candidate-evidence/reports/consumer-ui-{core,studio}/{linux,windows}/ 含 evidence.json、dependencies.txt、dependency-contract-negatives.txt、test-results/、html/。Windows 加 baselines/ 与 Roborazzi 结果；studio Windows 加 visual/，studio Linux 加 tokens/ 两格式及 token-export.json。绑定文件摘要、当前源基线、依赖、平台、verify 模式、完整提交；拒绝符号链接、缺证、额外/重复套件、跳过或篡改。
 
-reports/runtime-observe/ 包含 Debug/Release APK、两变体依赖及测试，2.11.2 发布候选实测 Debug 80、Release 2 项，含 RuntimeReleaseIsolationTest/TelemetryAlertsTest。APK 是验证证据，不是新发布制品。归档消费/R8 仍在 reports/consumer/，源码夹具不可替代；双制品在 repository/。
+reports/runtime-observe/ 包含 Debug/Release APK、两变体依赖及测试，2.11.2 与 2.11.3 发布候选均实测 Debug 80、Release 2 项，含 RuntimeReleaseIsolationTest/TelemetryAlertsTest。APK 是验证证据，不是新发布制品。归档消费/R8 仍在 reports/consumer/，源码夹具不可替代；双制品在 repository/。
 
 [release_gate.py](../../scripts/release_gate.py) 的 manifest schema=2，checks 精确为 build、tests、lint、candidate、consumer、ui-linux、ui-windows、runtime 且均 passed。新增 uiConsumers/runtime 语义校验；record、verify、authorize-tag 都重核文件集合与摘要。旧 schema 候选须重新产证，不从其它 run/SHA 拼接。
 
@@ -211,5 +213,7 @@ reports/runtime-observe/ 包含 Debug/Release APK、两变体依赖及测试，2
 2.11.0 已随发布候选 51383614172 与受控发布工作流完成合流后的库测试、Lint、ABI、包边界、双平台 UI 证据、示例设备回归与启动基准验证。2.11.1 已随发布候选 51569179521 与受控发布工作流完成同范围验证并发布，公开 API 未变。
 
 2.11.2 受控发布工作流 51705656964 重跑失败作业后通过，测试、启动基准和 JitPack 核验结果见[发布记录](../release.md#2112--2026-12-25)。
+
+2.11.3 受控发布工作流 51778467424 重跑失败作业后通过，详见[测试、启动基准和 JitPack 核验记录](../release.md#2113--2026-12-25)。
 
 Tokens Studio 插件实际导入/版本、真机 GPU 实时模糊、长时功耗/帧开销未验。观测目录竞态、API26–29 复制 fd 无 CLOEXEC、取消交错/异常专项见[运行观测](../dusk-2.11-runtime-observation.zh-CN.md)。不放宽断言、名单、像素阈值或摘要校验。

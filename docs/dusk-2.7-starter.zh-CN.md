@@ -57,7 +57,7 @@ compose.setContent { Starter(app, mapOf(Page.ACCOUNT to custom)) }
 
 ## 复制到独立目录
 
-独立构建时，复制模板目录及仓库根目录的 `gradle/wrapper`、`gradlew.local` 和 `gradlew.bat`，将 `gradlew.local` 更名为 `gradlew`；模板自带的 `ui-modules/` 已包含阅读业务模块副本，无需复制其他示例目录。在模板的 `gradle.properties` 写入 `duskVersion=<PUBLISH_VERSION>`（当前可写 `2.11.2`）即可从 JitPack 解析同版主库和界面库。留空可在仓库中联调源码。复制后请更改应用标识、命名空间、包名和清单，按项目需要配置发布签名。
+独立构建时，复制模板目录及仓库根目录的 `gradle/wrapper`、`gradlew.local` 和 `gradlew.bat`，将 `gradlew.local` 更名为 `gradlew`；模板自带的 `ui-modules/` 已包含阅读业务模块副本，无需复制其他示例目录。在模板的 `gradle.properties` 写入 `duskVersion=<PUBLISH_VERSION>`（当前可写 `2.11.3`）即可从 JitPack 解析同版主库和界面库。留空可在仓库中联调源码。复制后请更改应用标识、命名空间、包名和清单，按项目需要配置发布签名。
 
 `duskVersion` 是普通 Gradle 项目属性，按 Gradle 的优先级合并：命令行 `-P` 最高，其次是 `org.gradle.project.duskVersion` 系统属性与 `ORG_GRADLE_PROJECT_duskVersion` 环境变量，再次是用户目录 `~/.gradle/gradle.properties`，最后才是模板目录的 `gradle.properties`。用户目录或环境中留有同名属性时，即使模板没有声明版本，联调也会被切到公开坐标；联调源码前先确认这些位置没有定义，或用 `-PduskVersion=` 显式覆盖为空值。
 

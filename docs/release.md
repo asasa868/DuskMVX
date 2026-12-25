@@ -2,7 +2,7 @@
 
 > 版本兼容与演进规则见[版本演进策略](versioning-strategy.md)。
 
-DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.11.2` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
+DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.11.3` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
 
 | 写法 | 坐标 | 实际内容 |
 |---|---|---|
@@ -164,6 +164,8 @@ python3 scripts/release_gate.py central \
 
 ## 六、渠道记录
 
+当前公开版本见 [2.11.3 发布与验证记录](#2113--2026-12-25)。
+
 ### 2.0.0 — 2026-12-11
 
 - 公开坐标 `com.github.asasa868:DuskMVX:2.0.0`（JitPack）；发布于 2026-12-11T09:00:41Z，标签 `2.0.0` 指向提交 `ecce463`。
@@ -249,6 +251,66 @@ python3 scripts/release_gate.py central \
 发布后 `release_gate.py jitpack` 通过，两个 AAR 与两个源码包均与发布附件逐字节一致。聚合入口 `com.github.asasa868:DuskMVX:2.6.0` 直接依赖同版双模块，配套 JAR 仅含清单，大小 265 字节。UI 以 `compile` 范围依赖同版主库。映射主库坐标并按字段核对排除项后，两个 POM 的 51 和 6 项依赖均与发布附件相符。两个模块的 `.module` 与 `-ksp.jar` 均返回 HTTP 404。
 
 [升级演练](../scripts/fixtures/consumer-2.6/verify.sh) 使用公开 JitPack 仓库通过 2.4 旧宿主与 2.5 聚合、双模块两种接入方式的验证。暮光阅读默认使用公开聚合入口，联调与回退见[升级指南](dusk-2.6-upgrade-from-2.5.zh-CN.md)。
+
+### 2.11.3 — 2026-12-25
+
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.3) 于 2026-12-25T12:44:59Z（北京时间 2026-12-25 20:44）完成，非草稿、非预发布。标签 `2.11.3` 指向 `905b38ed33bba343670fe787d659ad0dc833db60`。`release` 环境经人工审批后完成标签创建、JitPack 校验与发布，归档 8 个附件。
+
+[受控发布工作流 51778467424](https://github.com/asasa868/DuskMVX/actions/runs/51778467424) 于 2026-12-25T11:33:05Z 创建，12:45:08Z 结束，共 1 小时 12 分 3 秒。attempt 1 的 candidate-linux 因 Maven Central 限流（HTTP 429）失败。执行 `gh run rerun --failed` 后，attempt 2 显示全部作业成功。下表列出各作业的成功执行时间（UTC）。
+
+| 作业 | 开始 → 结束 | 耗时 |
+| --- | --- | --- |
+| ui-consumers-windows | 11:33:10 → 11:39:33 | 6 分 23 秒 |
+| starter | 11:33:14 → 11:44:52 | 11 分 38 秒 |
+| candidate-linux | 11:45:50 → 12:41:14 | 55 分 24 秒 |
+| candidate | 12:41:21 → 12:41:37 | 16 秒 |
+| release | 12:42:41 → 12:45:08 | 2 分 27 秒 |
+
+**测试与性能**
+
+共 2423 项测试，零失败、零错误、零跳过。candidate-linux 运行 2399 项，ui-consumers-windows 运行 24 项。
+
+- 主库 1978 项（Debug 1070、Release 908），较 2.11.2 增加 86 项。dusk-ui 156 项，buildSrc 19 项，候选消费者 16 项。
+- Android 17 示例设备回归 120 项。UI 夹具 52 项，其中 core 在 Linux 和 Windows 各 8 项，studio 在 Linux 20 项、Windows 16 项。运行观测宿主 82 项（Debug 80、Release 2）。
+
+| 启动基准 | 中位数 / 预算（ms） | 峰值匿名 RSS / 预算（KB） |
+| --- | ---: | ---: |
+| JIT | 2260.644379 / 3400 | 73,216.0 / 98,304 |
+| Baseline Profile | 2222.523481 / 3200 | 75,144.0 / 98,304 |
+
+体积门禁均通过，实测值与预算以字节计。`mainAarBytes` 为 1,782,605 / 1,800,000，`uiAarBytes` 为 877,293 / 950,000，`releaseApkBytes` 为 6,991,223 / 7,500,000。[合规清单](dusk-2.11-compliance.json)覆盖 229 项依赖，公告零命中，权限来源 7。
+
+**Release 附件与 JitPack 校验**
+
+发布后以同一标签和完整提交运行 `python3 scripts/release_gate.py jitpack`，7 个公开制品 URL、聚合依赖与构建状态门禁通过（退出码 0）。JitPack 构建记录为 `status=ok`、`commit=905b38ed33bba343670fe787d659ad0dc833db60`、`version=2.11.3`、`modules=[dusk, ui]`。两个 AAR 和两个源码包均与对应 Release 附件逐字节一致。
+
+| Release 附件 | 字节 | SHA-256 | JitPack 同内容文件 |
+| --- | ---: | --- | --- |
+| `Dusk-2.11.3.aar` | 1,782,605 | `2bad0e2bba558e12a9c5e5f97eb3dd513c3ee86b16735816b297ac741fd1f7cf` | `dusk-2.11.3.aar` |
+| `Dusk-2.11.3-sources.jar` | 432,286 | `e77df616ca8a7a421c99c260d498ed789807f042264c59717dc0e88f6e70bd43` | `dusk-2.11.3-sources.jar` |
+| `Dusk-2.11.3.pom` | 11,772 | `21838646a03271ea33cc0dda8ae4c6c178745712ea635057d1ff48dae6492339` | — |
+| `Dusk-2.11.3.module` | 16,135 | `1fa47fd2aa1467c9640c5d90157f085b913586f6df6a8389c9179439efcb4aef` | — |
+| `Dusk-ui-2.11.3.aar` | 877,293 | `916291b8768ac99ee6750bcbbfe0fc4bb3c389802bb5dfc1b53bc89c8955f69d` | `ui-2.11.3.aar` |
+| `Dusk-ui-2.11.3-sources.jar` | 139,030 | `34cc9842b4262a6f052ef2ae6150af719b596cb01b0ec636fa5b2462377ec96a` | `ui-2.11.3-sources.jar` |
+| `Dusk-ui-2.11.3.pom` | 2,938 | `b8e3e5efd81c90b17db165691e516ac14f8fa2f7936f540a397efbfe5e02d28c` | — |
+| `Dusk-ui-2.11.3.module` | 5,079 | `c29a4463309169832335a61506979ccf645774288282329770ed538886b056c3` | — |
+
+| JitPack 坐标 | 类型 | 字节 | SHA-256 |
+| --- | --- | ---: | --- |
+| `com.github.asasa868:DuskMVX:2.11.3` | POM | 791 | `a14deb65317ea32f0b3272fc69912022bcb055b50de8b4fe1cd927f01d0027a2` |
+| `com.github.asasa868:DuskMVX:2.11.3` | JAR | 265 | `88542cb62fbc80dba2a84b2fb1117ff4862f5f569cf6e4b90eeed6941ece014a` |
+| `com.github.asasa868.DuskMVX:dusk:2.11.3` | POM | 11,461 | `788660a6e14cf2cfdd7480bd1780f60c22949b106cb4869aee5660ecc0424c95` |
+| `com.github.asasa868.DuskMVX:ui:2.11.3` | POM | 2,626 | `322052577c994b68dcdb96e655e093d3d5bc0b1f9b5e74644e6cbd6ca7df23c1` |
+
+聚合 POM 仅直接依赖同版 `dusk` 和 `ui` 两个 AAR，配套 JAR 仅含 `META-INF/MANIFEST.MF`。主库与 UI 的 JitPack POM 分别为 11,461 和 2,626 字节，对应 Release POM 为 11,772 和 2,938 字节。将 `io.github.asasa868:Dusk` 映射到 `com.github.asasa868.DuskMVX:dusk` 后，主库 52 项、UI 6 项直接依赖、各 1 项依赖管理及排除项均一致。
+
+与 2.11.2 相比，主库新增 `org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0` 运行时依赖，在 `tink-android` 上仍排除 `com.google.code.gson:gson`。UI 以 `compile` 范围依赖主库 2.11.3，无排除项。JitPack 两个模块的 `.module` 和 `-ksp.jar` 均返回 HTTP 404，Release 附件保留 Maven 形态的 `.module`。
+
+**示例与兼容性**
+
+[暮光阅读](../examples/wanandroid/README.md)默认使用 `com.github.asasa868:DuskMVX:2.11.3`。Windows 构建机未传 `-PduskPublicCoordinate=`，`:core:verifyPublishedCoordinate` 确认 10 个运行时类路径的聚合入口、主库和 UI 均解析到 2.11.3，`:app:compileDebugKotlin` 与 `:core:compileDebugKotlin` 编译通过。联调仓库源码时仍可加 `-PduskPublicCoordinate=`。
+
+2.11.3 修复了 2.11.2 的缺陷并更新网络接口与示例写法，公开 API 与 `dusk/api/dusk.api` 未变。外部消费夹具 `consumer-2.4`、`consumer-2.6` 和 `consumer-2.7` 未在 2.11.3 重新运行，兼容性沿用 2.11.0 至 2.11.2 的已有结论。
 
 ### 2.11.2 — 2026-12-25
 
