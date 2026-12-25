@@ -61,6 +61,9 @@ class PageListController<T>(
     )
     private val stateFlow = MutableStateFlow(PageListState<T>())
     private val busy = AtomicBoolean(false)
+    private var failedRequest: Request? = null
+
+    private data class Request(val target: Int, val append: Boolean)
 
     /** 当前分页状态。 */
     val state: StateFlow<PageListState<T>> = stateFlow.asStateFlow()
@@ -70,7 +73,7 @@ class PageListController<T>(
      *
      * @return 本次加载任务；已有任务在执行或已关闭时返回空值。
      */
-    fun refresh(): Job? = reload(1)
+    fun refresh(): Job? = load { Request(target = 1, append = false) }
 
     /**
      * 仅在空控制器上按保存的页码重新取数，完成前不发布中间页，避免列表截断滚动位置。
@@ -78,52 +81,50 @@ class PageListController<T>(
      */
     fun restoreThrough(page: Int, maxPages: Int = 20): Job? {
         require(maxPages > 0) { "最大恢复页数必须为正数" }
-        return reload(if (page in 1..maxPages) page else 1, onlyIfEmpty = true)
+        val target = if (page in 1..maxPages) page else 1
+        return load { if (it.page == 0) Request(target, append = false) else null }
     }
-
-    private var retryPage = 1
-
-    private fun reload(target: Int, onlyIfEmpty: Boolean = false): Job? =
-        load(append = false, target = target, onlyIfEmpty = onlyIfEmpty)
 
     /**
      * 加载下一页。
      *
      * @return 本次加载任务；尚未加载首页、没有下一页、正在加载或已关闭时返回空值。
      */
-    fun loadMore(): Job? = load(append = true)
+    fun loadMore(): Job? = load { current ->
+        if (current.hasMore && current.page > 0) Request(current.page + 1, append = true) else null
+    }
 
-    private fun load(append: Boolean, target: Int = 1, onlyIfEmpty: Boolean = false): Job? {
+    /** 重试最近失败的刷新、恢复或追加，沿用原目标页。无失败记录、正在加载或已关闭时返回空值。 */
+    fun retry(): Job? = load { failedRequest }
+
+    private fun load(select: (PageListState<T>) -> Request?): Job? {
+        // 取得独占权后再读取快照和失败动作，避免并发请求使用过期页码。
         if (!scope.isActive || !busy.compareAndSet(false, true)) return null
         val current = stateFlow.value
-        if ((onlyIfEmpty && current.page != 0) || (append && (!current.hasMore || current.page == 0))) {
+        val request = select(current)
+        if (request == null) {
             busy.set(false)
             return null
         }
-        if (!append) retryPage = target
-        stateFlow.value = current.copy(isRefreshing = !append, isLoadingMore = append, error = null)
+        stateFlow.value = current.copy(isRefreshing = !request.append, isLoadingMore = request.append, error = null)
         var completed = current
 
         // 任务可能在执行协程体前就被取消，只有完成后才发布最终快照并放行下一次请求。
         fun finish(cause: Throwable?) {
-            stateFlow.value = when (cause) {
+            val next = when (cause) {
                 null -> completed
                 is CancellationException -> current
                 else -> current.copy(error = cause)
             }
+            if (cause !is CancellationException) failedRequest = request.takeIf { next.error != null }
+            stateFlow.value = next
             busy.set(false)
         }
 
         val job = try {
             scope.async {
                 completed = try {
-                    if (append) {
-                        val page = current.page + 1
-                        val result = loader(page, pageSize)
-                        PageListState(items = current.items + result, page = page, hasMore = result.size >= pageSize)
-                    } else {
-                        fetchThrough(target)
-                    }
+                    fetch(request, current)
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (error: Throwable) {
@@ -138,20 +139,20 @@ class PageListController<T>(
         return job
     }
 
-    private suspend fun fetchThrough(target: Int): PageListState<T> {
-        var page = 1
+    private suspend fun fetch(request: Request, current: PageListState<T>): PageListState<T> {
+        var page = if (request.append) request.target else 1
         var result = loader(page, pageSize)
+        if (request.append) {
+            return PageListState(items = current.items + result, page = page, hasMore = result.size >= pageSize)
+        }
         val items = result.toMutableList()
-        while (page < target && result.size >= pageSize) {
+        while (page < request.target && result.size >= pageSize) {
             currentCoroutineContext().ensureActive()
             result = loader(++page, pageSize)
             items.addAll(result)
         }
         return PageListState(items = items, page = page, hasMore = result.size >= pageSize)
     }
-
-    /** 失败后重试：尚未加载过数据时重新刷新，否则重新加载下一页。 */
-    fun retry(): Job? = if (stateFlow.value.page == 0) reload(retryPage) else loadMore()
 
     /** 释放控制器自建作用域，外部传入的作用域不受影响。 */
     fun close() {

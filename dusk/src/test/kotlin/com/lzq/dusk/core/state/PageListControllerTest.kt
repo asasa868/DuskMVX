@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
@@ -23,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -62,7 +64,9 @@ class PageListControllerTest {
     @Test
     fun restoreIsAtomicRetriesAndContinuesAtSavedCursor() = runTest(dispatcher) {
         var fail = true
+        val requested = mutableListOf<Int>()
         val controller = PageListController(1, dispatchers) { page, _ ->
+            requested += page
             if (page == 2 && fail) error("离线")
             listOf(page)
         }
@@ -72,6 +76,9 @@ class PageListControllerTest {
         fail = false
         controller.retry()?.join()
         assertEquals(listOf(1, 2, 3), controller.state.value.items)
+        assertEquals(listOf(1, 2, 1, 2, 3), requested)
+        assertNull(controller.state.value.error)
+        assertNull(controller.retry())
         assertNull(controller.restoreThrough(2))
         controller.loadMore()?.join()
         assertEquals(4, controller.state.value.page)
@@ -128,7 +135,9 @@ class PageListControllerTest {
     @Test
     fun failureIsRecordedAndRetryRecovers() = runTest(dispatcher) {
         var attempts = 0
-        val controller = PageListController<String>(pageSize = PAGE_SIZE, dispatchers = dispatchers) { _, _ ->
+        val requested = mutableListOf<Int>()
+        val controller = PageListController<String>(pageSize = PAGE_SIZE, dispatchers = dispatchers) { page, _ ->
+            requested += page
             attempts += 1
             if (attempts == 1) throw IllegalStateException("网络失败")
             listOf("ok")
@@ -142,6 +151,95 @@ class PageListControllerTest {
         controller.retry()?.join()
         assertNull(controller.state.value.error)
         assertEquals(listOf("ok"), controller.state.value.items)
+        assertEquals(listOf(1, 1), requested)
+        assertNull(controller.retry())
+        controller.close()
+    }
+
+    @Test
+    fun failedRefreshRetriesPageOneFromFullOrFinalPage() = runTest(dispatcher) {
+        for (full in listOf(true, false)) {
+            val requested = mutableListOf<Int>()
+            val controller = PageListController(2, dispatchers) { page, _ ->
+                requested += page
+                when (requested.size) {
+                    1 -> listOf(1, 2)
+                    2 -> if (full) listOf(3, 4) else listOf(3)
+                    3, 4 -> error("刷新失败")
+                    else -> listOf(5)
+                }
+            }
+            checkNotNull(controller.refresh()).join()
+            checkNotNull(controller.loadMore()).join()
+            val previous = controller.state.value
+            assertEquals(2, previous.page)
+            assertEquals(full, previous.hasMore)
+
+            checkNotNull(controller.refresh()).join()
+            assertEquals("刷新失败", controller.state.value.error?.message)
+            assertEquals(previous, controller.state.value.copy(error = null))
+            checkNotNull(controller.retry()).join()
+            assertEquals("刷新失败", controller.state.value.error?.message)
+            assertEquals(previous, controller.state.value.copy(error = null))
+            checkNotNull(controller.retry()).join()
+
+            assertEquals(listOf(1, 2, 1, 1, 1), requested)
+            assertEquals(PageListState(items = listOf(5), page = 1, hasMore = false), controller.state.value)
+            assertNull(controller.retry())
+            controller.close()
+        }
+    }
+
+    @Test
+    fun failedAppendRetriesSamePageAndSuccessClearsRetry() = runTest(dispatcher) {
+        val requested = mutableListOf<Int>()
+        val controller = PageListController(1, dispatchers) { page, _ ->
+            requested += page
+            if (requested.size == 2) error("追加失败")
+            listOf(page)
+        }
+        assertNull(controller.retry())
+        checkNotNull(controller.refresh()).join()
+        assertNull(controller.retry())
+        checkNotNull(controller.loadMore()).join()
+        assertEquals("追加失败", controller.state.value.error?.message)
+        assertEquals(listOf(1), controller.state.value.items)
+        assertEquals(1, controller.state.value.page)
+        assertFalse(controller.state.value.isLoadingMore)
+
+        checkNotNull(controller.retry()).join()
+
+        assertEquals(listOf(1, 2, 2), requested)
+        assertEquals(PageListState(items = listOf(1, 2), page = 2), controller.state.value)
+        assertNull(controller.retry())
+        checkNotNull(controller.loadMore()).join()
+        assertEquals(listOf(1, 2, 3), controller.state.value.items)
+        controller.close()
+    }
+
+    @Test
+    fun cancelledRetryPreservesFailedRefreshUntilSuccess() = runTest {
+        val requested = mutableListOf<Int>()
+        val controller = PageListController(1, TestDispatchers(StandardTestDispatcher(testScheduler))) { page, _ ->
+            requested += page
+            if (requested.size == 2) error("刷新失败")
+            listOf(requested.size)
+        }
+        checkNotNull(controller.refresh()).join()
+        checkNotNull(controller.refresh()).join()
+        val failure = controller.state.value
+        val retry = checkNotNull(controller.retry())
+        assertTrue(controller.state.value.isRefreshing)
+        assertFalse(controller.state.value.isLoadingMore)
+        assertNull(controller.retry())
+        retry.cancel()
+        retry.join()
+
+        assertEquals(failure, controller.state.value)
+        checkNotNull(controller.retry()).join()
+        assertEquals(listOf(1, 1, 1), requested)
+        assertEquals(PageListState(items = listOf(3), page = 1), controller.state.value)
+        assertNull(controller.retry())
         controller.close()
     }
 
@@ -198,6 +296,26 @@ class PageListControllerTest {
         assertNull(controller.loadMore())
         assertNull(controller.refresh())
         controller.close()
+    }
+
+    @Test
+    fun lateResultAfterCloseCannotPublishOrFetchMoreRestorePages() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val requested = mutableListOf<Int>()
+        val controller = PageListController(1, dispatchers) { page, _ ->
+            requested += page
+            withContext(NonCancellable) { gate.await() }
+            listOf(page)
+        }
+        val restore = checkNotNull(controller.restoreThrough(3))
+        assertEquals(listOf(1), requested)
+        controller.close()
+        gate.complete(Unit)
+        restore.join()
+
+        assertTrue(restore.isCancelled)
+        assertEquals(listOf(1), requested)
+        assertEquals(PageListState<Int>(), controller.state.value)
     }
 
     @Test

@@ -117,6 +117,43 @@ class DuskPagedListTest {
     }
 
     @Test
+    fun footerRetriesRefreshEvenAfterReachingEnd() {
+        val requested = mutableListOf<Int>()
+        val controller = controller { page, _ ->
+            requested += page
+            when (requested.size) {
+                1 -> listOf("旧内容")
+                2 -> throw IOException("刷新失败")
+                else -> listOf("新内容")
+            }
+        }
+        compose.setContent {
+            DuskTheme {
+                DuskPagedList(
+                    controller = controller,
+                    retryText = "再试一次",
+                    endText = "已到底",
+                    itemContent = { Text(it) },
+                )
+            }
+        }
+        compose.runOnIdle { controller.refresh() }
+        compose.onNodeWithText("已到底").assertExists()
+        compose.runOnIdle { controller.refresh() }
+        compose.onNodeWithText("旧内容").assertExists()
+        compose.onNodeWithText("刷新失败").assertExists()
+
+        compose.onNodeWithText("再试一次").performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(1, 1, 1), requested)
+        compose.onNodeWithText("新内容").assertExists()
+        compose.onNodeWithText("旧内容").assertDoesNotExist()
+        compose.onNodeWithText("刷新失败").assertDoesNotExist()
+        compose.onNodeWithText("已到底").assertExists()
+    }
+
+    @Test
     fun loadingStateHidesEmptyTextBeforeFirstLoad() {
         val controller = controller { _, _ -> listOf("数据") }
         compose.setContent {

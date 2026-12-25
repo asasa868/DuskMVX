@@ -225,6 +225,37 @@ class DuskPagedContentTest {
     }
 
     @Test
+    fun footerRetriesRefreshAfterTwoFullPages() {
+        val requested = mutableListOf<Int>()
+        val controller = controller(pageSize = 2) { page, _ ->
+            requested += page
+            when (requested.size) {
+                1 -> listOf("甲", "乙")
+                2 -> listOf("丙", "丁")
+                3 -> throw IOException("刷新失败")
+                else -> listOf("新首页")
+            }
+        }
+        // 先准备两页数据和刷新错误，避免组合初次布局触发自动翻页。
+        controller.refresh()
+        controller.loadMore()
+        controller.refresh()
+        compose.setContent {
+            DuskPagedContent(controller = controller, retryLabel = "重试", itemContent = { Text(it) })
+        }
+        compose.onNodeWithText("丁").assertIsDisplayed()
+        compose.onNodeWithText("刷新失败").assertIsDisplayed()
+
+        compose.onNodeWithText("重试").performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(1, 2, 1, 1), requested)
+        compose.onNodeWithText("新首页").assertIsDisplayed()
+        compose.onNodeWithText("丁").assertDoesNotExist()
+        compose.onNodeWithText("重试").assertDoesNotExist()
+    }
+
+    @Test
     fun refreshWithExistingItemsKeepsContent() {
         val gate = CompletableDeferred<Unit>()
         var gated = false
