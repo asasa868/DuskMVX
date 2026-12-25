@@ -82,6 +82,8 @@ object DuskHttpResults {
                 body.take(MAX_RAW_BODY_CHARS),
             )
         val message = (envelope[fields.message] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
+        // 错误响应的业务数据可能是另一种结构，优先保留错误码和提示。
+        if (code !in successCodes) return DuskHttpResult.ApiFailure(code, message, statusCode)
         val dataElement = envelope[fields.data]?.takeUnless { it is JsonNull }
         val data: T? = if (dataElement == null) {
             null
@@ -95,22 +97,16 @@ object DuskHttpResults {
             }
         }
         return when {
-            code in successCodes && data != null -> DuskHttpResult.Success(data)
+            data != null -> DuskHttpResult.Success(data)
             // 只有目标类型本身可空时才允许 null；否则调用方会按非空类型使用而空指针。
-            code in successCodes && allowNullData && dataSerializer.descriptor.isNullable -> {
+            allowNullData && dataSerializer.descriptor.isNullable -> {
                 @Suppress("UNCHECKED_CAST")
                 DuskHttpResult.Success(null as T)
             }
 
-            code in successCodes -> DuskHttpResult.ApiFailure(
-                code = code,
-                message = message ?: if (allowNullData) NULL_DATA_FOR_NON_NULL_MESSAGE else "响应成功但缺少业务数据",
-                statusCode = statusCode,
-            )
-
             else -> DuskHttpResult.ApiFailure(
                 code = code,
-                message = message,
+                message = message ?: if (allowNullData) NULL_DATA_FOR_NON_NULL_MESSAGE else "响应成功但缺少业务数据",
                 statusCode = statusCode,
             )
         }
@@ -134,26 +130,35 @@ object DuskHttpResults {
     ): DuskHttpResult<T> = withContext(ioDispatcher) {
         val result: DuskHttpResult<T> = try {
             callFactory.newCall(request).execute().use { response ->
-                val body = response.body.string()
-                if (response.isSuccessful) {
-                    parseEnvelope(body, dataSerializer, successCodes, json, response.code, fields, allowNullData)
-                } else {
-                    val envelope = runCatching {
-                        json.parseToJsonElement(body) as? JsonObject
-                    }.getOrNull()
-                    val code = (envelope?.get(fields.code) as? JsonPrimitive)?.takeUnless { it is JsonNull }?.intOrNull
-                    val message = (envelope?.get(fields.message) as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
-                    DuskHttpResult.ApiFailure(
-                        code = code ?: response.code,
-                        message = message ?: "HTTP 状态码 ${response.code}",
-                        statusCode = response.code,
-                    )
-                }
+                classify(response.code, response.body.string(), dataSerializer, successCodes, json, fields, allowNullData)
             }
         } catch (error: IOException) {
             DuskHttpResult.NetworkFailure(error)
         }
         DuskNetworkRuntime.report(result)
         result
+    }
+
+    /** 两种请求入口在读取响应后共用状态码判断、错误信封回退和业务数据解码。 */
+    internal fun <T> classify(
+        status: Int,
+        body: String,
+        serializer: KSerializer<T>,
+        successCodes: Set<Int>,
+        json: Json,
+        fields: DuskEnvelopeFields,
+        allowNullData: Boolean,
+    ): DuskHttpResult<T> {
+        if (status in 200..299) {
+            return parseEnvelope(body, serializer, successCodes, json, status, fields, allowNullData)
+        }
+        val envelope = try {
+            json.parseToJsonElement(body) as? JsonObject
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        val code = (envelope?.get(fields.code) as? JsonPrimitive)?.intOrNull
+        val message = (envelope?.get(fields.message) as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
+        return DuskHttpResult.ApiFailure(code ?: status, message ?: "HTTP 状态码 $status", status)
     }
 }

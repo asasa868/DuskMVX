@@ -119,6 +119,7 @@ dependencies {
     implementation(libs.okhttp.logging.interceptor)
     api(libs.retrofit) // 出现在公开 API 签名中，必须对消费端可见
     implementation(libs.retrofit.converter.serialization)
+    implementation(libs.kotlin.reflect) // 读取服务方法的嵌套泛型与可空标记
     api(libs.androidx.datastore.preferences) // 出现在公开 API 签名中，必须对消费端可见
     api(libs.androidx.room.runtime) // 出现在公开 API 签名中，必须对消费端可见
     implementation(libs.androidx.room.ktx)

@@ -148,10 +148,17 @@ class DuskNetwork internal constructor(
         )
     }
 
-    /** 创建 Retrofit 服务接口。 */
+    /**
+     * 创建服务。默认工厂支持挂起方法返回 [DuskHttpResult]，也支持普通方法返回
+     * `Call<DuskHttpResult<T>>`。业务类型必须有可解析的序列化器，空数据成功还需
+     * 可空类型和 [DuskNetworkOptions.allowNullData]。其他返回类型沿用原转换器。
+     *
+     * 接口需保留泛型签名和语言元数据，类型无法解析时首次调用抛出 [IllegalArgumentException]。
+     * 挂起调用取消会取消底层请求。自定义 [Builder.retrofitFactory] 需自行提供适配器。
+     */
     fun <T : Any> create(service: KClass<T>): T = retrofit.create(service.java)
 
-    /** 创建 Retrofit 服务接口。 */
+    /** 与类引用重载相同，默认工厂可直接声明强类型 [DuskHttpResult]。 */
     fun <T : Any> create(service: Class<T>): T = retrofit.create(service)
 
     /**
@@ -215,6 +222,7 @@ class DuskNetwork internal constructor(
         return Retrofit.Builder()
             .baseUrl(normalized)
             .callFactory(callFactory)
+            .addCallAdapterFactory(DuskResultCallAdapterFactory(options))
             .addConverterFactory(DEFAULT_JSON.asConverterFactory("application/json".toMediaType()))
             .build()
     }
