@@ -17,6 +17,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
@@ -33,7 +35,7 @@ import okhttp3.HttpUrl
  * 线程安全：读走内存快照，写异步落盘；按域、路径、名称合并。
  * OkHttp 的 [loadForRequest] 是同步调用，因此首次访问会把持久化会话一次性水合到内存；
  * [hydrate] 可重复调用，[flush] 用于关闭前与测试等待挂起写入完成。
- * 显式 [hydrate] 不会用较旧的磁盘状态覆盖内存：读取期间有并发写入、上次落盘失败或索引读取失败时保留内存快照。
+ * 显式 [hydrate] 在并发写入、上次落盘失败、索引或任一域读取失败时保留内存快照。
  *
  * 容量上限：单个域最多 100 条、全部域合计最多 500 条，单条名称与值合计不超过 4096 字节（UTF-8）。
  * 超出时按记录先后淘汰最旧的条目（同键覆盖会刷新到最新），超长单条直接拒绝且不影响已有记录；
@@ -117,37 +119,47 @@ class DuskCookieJar(
     /**
      * 从持久化存储恢复会话，可重复调用；调用前会等待挂起写入完成。
      *
-     * 磁盘快照只在「读取期间内存没有变更、且上次落盘成功」时替换内存，否则保留内存中较新的会话。
+     * 所有域读取成功后才允许替换内存或回写清理结果。缺失的域跳过，损坏的内容剔除，取消向调用方传递。
      */
     suspend fun hydrate() {
-        flush()
         val startEpoch = synchronized(lock) { mutationEpoch }
-        // 索引读取失败时磁盘状态不可信：保留内存快照，不把读取故障当成「没有持久化会话」而清空内存。
+        flush()
+        val context = currentCoroutineContext()
+        context.ensureActive()
         val domains = try {
             readDomains()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            null
-        }
-        if (domains == null) {
-            hydrated.set(true)
-            DuskLog.w(TAG_LOG, "Cookie 会话索引读取失败，保留当前内存快照")
+            DuskLog.w(TAG_LOG, "会话索引读取失败，保留当前内存快照")
             return
         }
         var pruned = false
         val restored = buildList {
             domains.forEach domain@{ domain ->
-                val raw = runCatching { store.read(domainKey(domain)) }.getOrNull() ?: return@domain
-                val stored = runCatching {
+                context.ensureActive()
+                val raw = try {
+                    store.read(domainKey(domain))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // 之前读出的域也不能应用，否则清理损坏项时还可能覆盖未读到的域。
+                    DuskLog.w(TAG_LOG, "分域会话读取失败，保留当前内存快照")
+                    return
+                } ?: return@domain
+                val stored = try {
                     JSON.decodeFromString(ListSerializer(StoredCookie.serializer()), raw)
-                }.getOrElse {
+                } catch (_: IllegalArgumentException) {
                     pruned = true
-                    emptyList()
+                    return@domain
                 }
                 val timestamp = now()
                 stored.forEach item@{ item ->
-                    val cookie = runCatching { item.toCookie() }.getOrNull()
+                    val cookie = try {
+                        item.toCookie()
+                    } catch (_: IllegalArgumentException) {
+                        null
+                    }
                     if (cookie == null || cookie.expiresAt <= timestamp) {
                         pruned = true
                         return@item
@@ -159,6 +171,8 @@ class DuskCookieJar(
         var applied = false
         var evicted = 0
         synchronized(lock) {
+            // 存储可能同步返回，最后一次读取期间的取消也要在替换前检查。
+            context.ensureActive()
             if (mutationEpoch == startEpoch && !lastWriteFailed.get()) {
                 // 旧版本可能落盘了超过现行上限的记录，恢复时同样按最旧优先淘汰。
                 val limited = restored.toMutableList()
@@ -338,7 +352,7 @@ class DuskCookieJar(
         enqueueWrite {
             // 与磁盘实际索引合并计算待删域：首次 hydrate 前直接 clear 时内存不知道旧域，
             // 只靠 persistedDomains 会漏删之前落盘的密文键。
-            val diskDomains = runCatching { readDomains() }.getOrDefault(emptyList()).toSet()
+            val diskDomains = readDomainsForWrite().toSet()
             val stale = (diskDomains + removedDomains) - domains
             stale.forEach { store.remove(domainKey(it)) }
             if (payloads.isEmpty()) {
@@ -354,7 +368,7 @@ class DuskCookieJar(
     /** 未 hydrate 时按指定域局部删除：从磁盘索引摘除目标域并删除对应密文键，其它域保持不变。 */
     private fun persistDomainRemoval(domains: Set<String>) {
         enqueueWrite {
-            val index = runCatching { readDomains() }.getOrDefault(emptyList())
+            val index = readDomainsForWrite()
             val remaining = index.filterNot { normalizeDomain(it) in domains }
             domains.forEach { store.remove(domainKey(it)) }
             if (remaining.isEmpty()) {
@@ -376,6 +390,8 @@ class DuskCookieJar(
                     block()
                     lastWriteFailed.set(false)
                 } catch (cancelled: CancellationException) {
+                    // 索引读取或写入被取消后，磁盘也可能仍是旧版本。
+                    lastWriteFailed.set(true)
                     throw cancelled
                 } catch (error: Exception) {
                     // 落盘失败不回滚内存快照，也不把异常抛给请求线程，但记录状态与日志。
@@ -388,9 +404,16 @@ class DuskCookieJar(
 
     private suspend fun readDomains(): List<String> {
         val raw = store.read(KEY_INDEX) ?: return emptyList()
-        return runCatching {
-            JSON.decodeFromString(ListSerializer(String.serializer()), raw)
-        }.getOrDefault(emptyList())
+        return JSON.decodeFromString(ListSerializer(String.serializer()), raw)
+    }
+
+    /** 写入时沿用原有的索引重建策略，取消时则立即停止写入。 */
+    private suspend fun readDomainsForWrite(): List<String> = try {
+        readDomains()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        emptyList()
     }
 
     private fun domainKey(domain: String): String = "$KEY_PREFIX$domain"

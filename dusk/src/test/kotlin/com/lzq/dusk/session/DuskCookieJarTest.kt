@@ -19,12 +19,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -34,6 +36,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -273,6 +276,167 @@ class DuskCookieJarTest {
         jar.hydrate()
 
         assertEquals("索引读取失败不得清空内存会话", listOf("kept"), jar.loadForRequest(target).map { it.value })
+    }
+
+    @Test
+    fun domainReadFailureRejectsWholeSnapshotEvenWithoutConcurrentWrites() = runBlocking {
+        val store = ReadHookStore()
+        val jar = seedTwoDomains(store)
+        // 用另一个容器只更新磁盘，原容器的内存代次保持不变。
+        val writer = jar(store)
+        writer.saveFromResponse(url("a.com"), listOf(cookie("sid", "disk")))
+        writer.flush()
+        val before = store.base.snapshot.value
+        store.beforeRead = { if (it == "session.cookies.b.com") throw IOException("分域读取失败") }
+
+        jar.hydrate()
+        jar.flush()
+
+        assertEquals("a", jar.loadForRequest(url("a.com")).single().value)
+        assertEquals("b", jar.loadForRequest(url("b.com")).single().value)
+        assertEquals(before, store.base.snapshot.value)
+        store.beforeRead = {}
+        jar.hydrate()
+        assertEquals("disk", jar.loadForRequest(url("a.com")).single().value)
+    }
+
+    @Test
+    fun failedLastReadDoesNotPersistEarlierPruning() = runBlocking {
+        val store = ReadHookStore()
+        val jar = seedTwoDomains(store)
+        store.write("session.cookies.a.com", "{")
+        val before = store.base.snapshot.value
+        store.beforeRead = { if (it == "session.cookies.b.com") throw IOException("分域读取失败") }
+
+        jar.hydrate()
+        jar.flush()
+
+        assertEquals(before, store.base.snapshot.value)
+        assertEquals("a", jar.loadForRequest(url("a.com")).single().value)
+        assertEquals("b", jar.loadForRequest(url("b.com")).single().value)
+    }
+
+    @Test
+    fun indexAndLastDomainCancellationPropagateWithoutReplacingMemory() = runBlocking {
+        val store = ReadHookStore()
+        val jar = seedTwoDomains(store)
+        for (key in listOf("session.cookies.index", "session.cookies.b.com")) {
+            val cancellation = CancellationException("取消读取")
+            store.beforeRead = { if (it == key) throw cancellation }
+
+            val failure = runCatching { jar.hydrate() }.exceptionOrNull()
+
+            assertSame(cancellation, failure)
+            assertEquals("a", jar.loadForRequest(url("a.com")).single().value)
+            assertEquals("b", jar.loadForRequest(url("b.com")).single().value)
+        }
+    }
+
+    @Test
+    fun malformedIndexCannotReplaceMemoryWithEmptySnapshot() = runBlocking {
+        val store = MemoryKeyValueStore()
+        val jar = seedTwoDomains(store)
+        store.write("session.cookies.index", "{")
+
+        jar.hydrate()
+
+        assertEquals("a", jar.loadForRequest(url("a.com")).single().value)
+        assertEquals("b", jar.loadForRequest(url("b.com")).single().value)
+    }
+
+    @Test
+    fun cancelledWriteIndexReadKeepsNewSessionUntilNextSuccessfulWrite() = runBlocking {
+        val store = ReadHookStore()
+        val jar = seedTwoDomains(store)
+        val before = store.base.snapshot.value
+        store.beforeRead = { if (it == "session.cookies.index") throw CancellationException("写入前取消") }
+        jar.saveFromResponse(url("a.com"), listOf(cookie("sid", "fresh")))
+        jar.flush()
+        assertEquals(before, store.base.snapshot.value)
+
+        store.beforeRead = {}
+        jar.hydrate()
+        jar.flush()
+
+        assertEquals("fresh", jar.loadForRequest(url("a.com")).single().value)
+        assertEquals("fresh", jar(store.base).loadForRequest(url("a.com")).single().value)
+    }
+
+    @Test
+    fun cancelledReaderCannotApplySnapshotEvenIfLastReadReturnsNormally() = runBlocking {
+        val store = ReadHookStore()
+        val jar = seedTwoDomains(store)
+        store.remove("session.cookies.b.com")
+        store.beforeRead = { if (it == "session.cookies.b.com") currentCoroutineContext().cancel() }
+
+        val reading = launch { jar.hydrate() }
+        reading.join()
+
+        assertTrue(reading.isCancelled)
+        assertEquals("b", jar.loadForRequest(url("b.com")).single().value)
+    }
+
+    @Test
+    fun concurrentSaveSurvivesFailureDuringLastDomainRead() = runBlocking {
+        val store = ReadHookStore()
+        val jar = seedTwoDomains(store)
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        store.beforeRead = {
+            if (it == "session.cookies.b.com") {
+                started.complete(Unit)
+                release.await()
+                throw IOException("分域读取失败")
+            }
+        }
+
+        val reading = launch { jar.hydrate() }
+        withTimeout(5_000) { started.await() }
+        jar.saveFromResponse(url("a.com"), listOf(cookie("sid", "fresh")))
+        release.complete(Unit)
+        reading.join()
+        jar.flush()
+
+        assertEquals("fresh", jar.loadForRequest(url("a.com")).single().value)
+        assertEquals("b", jar.loadForRequest(url("b.com")).single().value)
+        assertEquals("fresh", jar(store.base).loadForRequest(url("a.com")).single().value)
+    }
+
+    @Test
+    fun missingDomainIsSkippedAndMalformedDomainIsPrunedAfterCompleteRead() = runBlocking {
+        val store = MemoryKeyValueStore()
+        val jar = seedTwoDomains(store)
+        store.remove("session.cookies.b.com")
+        val before = store.snapshot.value
+        jar.hydrate()
+        jar.flush()
+        assertTrue(jar.loadForRequest(url("b.com")).isEmpty())
+        assertEquals(before, store.snapshot.value)
+
+        store.write("session.cookies.b.com", "{")
+        jar.hydrate()
+        jar.flush()
+
+        assertFalse(store.snapshot.value.containsKey("session.cookies.b.com"))
+        assertEquals("a", jar.loadForRequest(url("a.com")).single().value)
+        assertTrue(jar.loadForRequest(url("b.com")).isEmpty())
+    }
+
+    private suspend fun seedTwoDomains(store: KeyValueStore): DuskCookieJar {
+        val jar = jar(store)
+        jar.saveFromResponse(url("a.com"), listOf(cookie("sid", "a")))
+        jar.saveFromResponse(url("b.com"), listOf(cookie("sid", "b", domain = "b.com")))
+        jar.flush()
+        return jar
+    }
+
+    private class ReadHookStore(val base: MemoryKeyValueStore = MemoryKeyValueStore()) : KeyValueStore by base {
+        var beforeRead: suspend (String) -> Unit = {}
+
+        override suspend fun read(key: String): String? {
+            beforeRead(key)
+            return base.read(key)
+        }
     }
 
     @Test
