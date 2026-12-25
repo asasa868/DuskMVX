@@ -17,7 +17,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.testing.fakes.FakeDuskClock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -25,6 +27,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -405,6 +408,68 @@ class DuskUpdaterTest {
     }
 
     @Test
+    fun installOnIoRechecksDownloadedFileAndArchiveOffCallerThread() = runTest {
+        val caller = Thread.currentThread()
+        val checks = mutableListOf<Pair<File, Thread>>()
+        var inspectionThread: Thread? = null
+        val body = "verified-apk".toByteArray()
+        val updater = updater(
+            downloader = RecordingDownloader(body),
+            checksum = { file ->
+                checks += file to Thread.currentThread()
+                computeSha256Hex(file)
+            },
+            inspector = DuskArchiveInspector {
+                inspectionThread = Thread.currentThread()
+                DuskArchiveInfo(application.packageName, 42L)
+            },
+        )
+        val apk = updater.download(info(body))
+
+        withContext(Dispatchers.IO) { updater.install(apk) }
+
+        assertEquals(2, checks.size)
+        assertTrue(checks.first().first.name.endsWith(".part"))
+        assertEquals(apk, checks.last().first)
+        assertTrue(checks.all { it.second !== caller })
+        assertEquals(checks.last().second, inspectionThread)
+        assertNotNull(shadowOf(application).nextStartedActivity)
+    }
+
+    @Test
+    fun installOnIoPropagatesChecksumCancellationWithoutLaunchingInstaller() = runTest {
+        val body = "cancel-install".toByteArray()
+        val updater = updater(
+            downloader = RecordingDownloader(body),
+            checksum = { file ->
+                if (file.name.endsWith(".apk")) throw CancellationException("取消安装校验")
+                computeSha256Hex(file)
+            },
+        )
+        val apk = updater.download(info(body))
+
+        val error = runCatching { withContext(Dispatchers.IO) { updater.install(apk) } }.exceptionOrNull()
+
+        assertTrue(error is CancellationException)
+        assertTrue(apk.isFile)
+        assertNull(shadowOf(application).nextStartedActivity)
+    }
+
+    @Test
+    fun installOnIoRejectsChangedDownloadBeforeLaunchingInstaller() = runTest {
+        val body = "initial".toByteArray()
+        val updater = updater(downloader = RecordingDownloader(body))
+        val apk = updater.download(info(body))
+        apk.writeText("changed")
+
+        val error = runCatching { withContext(Dispatchers.IO) { updater.install(apk) } }.exceptionOrNull()
+
+        assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+        assertFalse(apk.exists())
+        assertNull(shadowOf(application).nextStartedActivity)
+    }
+
+    @Test
     fun installRejectsFileOutsideProviderRoots() {
         val uriFactory = RecordingUriFactory().apply { failure = IllegalArgumentException("不在共享目录") }
         val file = writeApk("outside.apk")
@@ -511,6 +576,7 @@ class DuskUpdaterTest {
         downloader: DuskUpdateDownloader = RecordingDownloader(),
         inspector: DuskArchiveInspector = DuskArchiveInspector { null },
         uriFactory: DuskUpdateUriFactory = RecordingUriFactory(),
+        checksum: (File) -> String = ::computeSha256Hex,
     ): DuskUpdater = DuskUpdater(
         context = application,
         source = source,
@@ -518,7 +584,7 @@ class DuskUpdaterTest {
         directory = directory,
         clock = clock,
         archiveInspector = inspector,
-        checksum = ::computeSha256Hex,
+        checksum = checksum,
         uriFactory = uriFactory,
     )
 

@@ -16,6 +16,8 @@ import com.lzq.dusk.core.update.DuskUpdateInfo
 import com.lzq.dusk.core.update.DuskUpdateSource
 import com.lzq.dusk.core.update.DuskUpdater
 import com.lzq.dusk.network.http.DuskOkHttpUpdateDownloader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -49,7 +51,8 @@ suspend fun checkAndInstall(currentVersionCode: Long, onProgress: (Long, Long?) 
     val updater = DuskUpdate.updater(fixedUpdateSource)
     val info = updater.check(currentVersionCode) ?: return
     val apk = updater.download(info, onProgress)
-    updater.install(apk)
+    // 安装前会同步复验整个安装包，切到后台执行。
+    withContext(Dispatchers.IO) { updater.install(apk) }
 }
 // endregion
 

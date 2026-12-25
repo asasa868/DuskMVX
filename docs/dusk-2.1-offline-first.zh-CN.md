@@ -232,6 +232,8 @@ val fixedUpdateSource = DuskUpdateSource { currentVersionCode ->
 
 ### 4.2 查询、下载与安装
 
+两个 `install` 重载都会在调用线程同步重算整包摘要、读取包名和版本，再请求系统安装器。界面协程从 `download` 返回时会恢复原来的调度器，所以示例使用 `kotlinx.coroutines` 的 `withContext(Dispatchers.IO)` 执行安装。取消协程无法保证中断已经开始的同步复验或撤回已发出的安装请求。
+
 <!-- snippet:begin id=update.flow source=scripts/fixtures/consumer-2.1/src/main/java/com/example/dusk/consumer21/UpdateSample.kt -->
 ```kotlin
 /**
@@ -245,7 +247,8 @@ suspend fun checkAndInstall(currentVersionCode: Long, onProgress: (Long, Long?) 
     val updater = DuskUpdate.updater(fixedUpdateSource)
     val info = updater.check(currentVersionCode) ?: return
     val apk = updater.download(info, onProgress)
-    updater.install(apk)
+    // 安装前会同步复验整个安装包，切到后台执行。
+    withContext(Dispatchers.IO) { updater.install(apk) }
 }
 ```
 <!-- snippet:end id=update.flow -->
@@ -261,7 +264,7 @@ suspend fun checkAndInstall(currentVersionCode: Long, onProgress: (Long, Long?) 
 | 版本 | 安装包 `versionCode` 不得低于更新信息 | `VERSION_TOO_LOW` |
 | 安装 | 系统没有可处理 APK 的应用 | `INSTALLER_MISSING` |
 
-任一步失败都会删除暂存文件；只有本实例 `download()` 成功并记录过的文件才允许 `install(file)`。
+下载失败或取消时只清理本次下载的暂存文件。同一目标的并发下载各自校验，最后一次成功替换的文件保留在目标路径。只有本实例 `download()` 成功并记录过的文件才允许 `install(file)`。
 
 ### 4.3 有参数形态：自定义下载器或暂存目录
 

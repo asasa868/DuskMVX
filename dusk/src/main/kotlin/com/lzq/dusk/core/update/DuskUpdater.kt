@@ -204,6 +204,7 @@ class DuskUpdater internal constructor(
      * 安装通过 [download] 得到的安装包。
      *
      * 只接受本实例下载并校验过的文件；找不到对应记录时拒绝安装，避免误装任意文件。
+     * 安装前会在调用线程同步重算整包摘要并读取包名和版本，请在后台线程调用。
      *
      * @param file [download] 返回的安装包。
      * @throws DuskUpdateException 无下载记录、包名不符、版本过低或安装器缺失。
@@ -224,7 +225,7 @@ class DuskUpdater internal constructor(
      * 最后读取安装包元信息：包名必须等于当前应用包名，`longVersionCode` 不得低于
      * [info] 声明的 `versionCode`；任一不满足都会删除文件并抛出异常。
      *
-     * 摘要计算在调用线程同步执行，宿主应避免在主线程调用。
+     * 安装前会在调用线程同步重算整包摘要并读取包名和版本，请在后台线程调用。
      *
      * @param file 安装包文件，必须位于 FileProvider 可共享目录内。
      * @param info 该安装包对应的更新信息。
