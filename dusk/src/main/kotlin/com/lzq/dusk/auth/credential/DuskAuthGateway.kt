@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.auth.credential
 
+import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.auth.DuskAuth
 import com.lzq.dusk.auth.biometric.DuskBiometric
 import com.lzq.dusk.auth.biometric.DuskBiometricAvailability
@@ -57,12 +58,14 @@ object DuskAuthRuntime {
         synchronized(lock) {
             authInstance = auth
             biometricInstance = biometric
+            DuskCapabilityResetRegistry.register(this, ::reset)
         }
     }
 
     /** 清空登记表，供插件回滚与测试隔离使用。 */
     fun reset() {
         synchronized(lock) {
+            DuskCapabilityResetRegistry.unregister(this)
             authInstance = null
             biometricInstance = null
         }

@@ -19,6 +19,7 @@ import android.util.Log
 import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.builtin.DuskLog
@@ -77,6 +78,7 @@ object DuskWorkRuntime {
             workManager = null
             creations.set(0)
             handlers.clear()
+            DuskCapabilityResetRegistry.register(this, ::reset)
         }
     }
 
@@ -89,6 +91,7 @@ object DuskWorkRuntime {
             workManager = null
             creations.set(0)
             handlers.clear()
+            DuskCapabilityResetRegistry.register(this, ::reset)
         }
     }
 
@@ -158,6 +161,7 @@ object DuskWorkRuntime {
             workManager = null
             creations.set(0)
             handlers.clear()
+            DuskCapabilityResetRegistry.unregister(this)
             observer = scope
             scope = null
             pendingFlow = null

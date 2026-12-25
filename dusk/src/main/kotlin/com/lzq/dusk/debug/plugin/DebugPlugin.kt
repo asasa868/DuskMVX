@@ -26,7 +26,7 @@ object DebugPlugin : DuskPlugin<DebugConfig> {
     override fun createConfig(): DebugConfig = DebugConfig()
 
     override fun install(context: DuskPluginContext, config: DebugConfig) {
-        DebugRuntime.install(context.container, config)
         context.onRollback { DebugRuntime.reset() }
+        DebugRuntime.install(context.container, config)
     }
 }

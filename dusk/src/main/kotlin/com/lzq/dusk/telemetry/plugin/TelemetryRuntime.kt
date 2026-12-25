@@ -11,6 +11,7 @@ package com.lzq.dusk.telemetry.plugin
 
 import android.app.Activity
 import android.app.Application
+import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.telemetry.DuskTelemetry
 
 /** 埋点运行时登记表，仅包内与测试可见。 */
@@ -31,10 +32,12 @@ internal object TelemetryRuntime {
         isForeground: () -> Boolean,
     ) {
         state.install(application, config, currentActivity, isForeground)
+        DuskCapabilityResetRegistry.register(this, ::reset)
     }
 
     /** 清空状态，供插件回滚与测试隔离使用。 */
     fun reset() {
+        DuskCapabilityResetRegistry.unregister(this)
         state.reset()
     }
 

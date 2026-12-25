@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.debug.plugin
 
+import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.DuskInitializationRuntime
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
@@ -135,6 +136,7 @@ internal object DebugRuntime {
             resetInternal()
             if (!container.isDebug || config.enabled == false) return
             this.container = container
+            DuskCapabilityResetRegistry.register(this, ::reset)
             effective = true
             captureLimit = config.captureLimit.coerceIn(1, MAX_CAPTURE_LIMIT)
             previewLimit = config.captureBodyPreviewBytes.coerceIn(1, MAX_PREVIEW_BYTES)
@@ -346,6 +348,7 @@ internal object DebugRuntime {
 
 
     private fun resetInternal() {
+        DuskCapabilityResetRegistry.unregister(this)
         generation += 1
         mutableSession.value = generation
         effective = false

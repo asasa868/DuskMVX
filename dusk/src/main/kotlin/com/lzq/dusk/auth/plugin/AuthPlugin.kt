@@ -43,13 +43,13 @@ object AuthPlugin : DuskPlugin<DuskAuthConfig> {
             AndroidDuskBiometricGateway(context.application, options, activityProvider),
             options,
         )
-        DuskAuthRuntime.install(auth, biometric)
-        container.di.put(DuskAuth::class, auth)
-        container.di.put(DuskBiometric::class, biometric)
         context.onRollback {
             container.di.remove(DuskAuth::class)
             container.di.remove(DuskBiometric::class)
             DuskAuthRuntime.reset()
         }
+        DuskAuthRuntime.install(auth, biometric)
+        container.di.put(DuskAuth::class, auth)
+        container.di.put(DuskBiometric::class, biometric)
     }
 }

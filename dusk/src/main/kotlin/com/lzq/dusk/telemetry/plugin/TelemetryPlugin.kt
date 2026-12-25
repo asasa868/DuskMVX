@@ -27,12 +27,12 @@ object TelemetryPlugin : DuskPlugin<TelemetryConfig> {
 
     override fun install(context: DuskPluginContext, config: TelemetryConfig) {
         val tracker = context.container.activityTracker
+        context.onRollback { TelemetryRuntime.reset() }
         TelemetryRuntime.install(
             application = context.application,
             config = config,
             currentActivity = { tracker.topActivity },
             isForeground = { tracker.isAppForeground.value },
         )
-        context.onRollback { TelemetryRuntime.reset() }
     }
 }

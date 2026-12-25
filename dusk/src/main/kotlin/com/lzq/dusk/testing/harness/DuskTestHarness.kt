@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
  * 测试基座。
  *
  * @param dispatcher 内部订阅使用的调度器，测试可传入确定性调度器。
- * @param resetCapabilityRuntimes 是否同时重置网络、存储、WebView 与导航能力登记表。
+ * @param resetCapabilityRuntimes 是否同时重置直接依赖的能力运行时及插件登记的重置动作。
  */
 class DuskTestHarness(
     val dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
@@ -77,7 +77,7 @@ class DuskTestHarness(
      * 重置框架状态并重新订阅当前浮层事件源。
      *
      * 覆盖容器、依赖注入、浮层记录，以及网络、存储、WebView 与导航能力登记表；
-     * 相机与媒体等无法被测试基座直接依赖的能力包，在安装时登记到内核重置表，这里逐个调用。
+     * 相机、媒体、后台任务、认证、调试、推送与埋点等能力包，在安装时登记到内核重置表，这里逐个调用。
      */
     fun reset(): DuskTestHarness {
         subscription?.cancel()

@@ -29,17 +29,16 @@ object WorkPlugin : DuskPlugin<WorkConfig> {
 
     override fun install(context: DuskPluginContext, config: WorkConfig) {
         val options = config.snapshot()
+        context.onRollback { DuskWorkRuntime.reset() }
         // 宿主显式关闭时连运行时都不登记，门面调用会给出明确异常；
         // 同时记录关闭状态，让残留任务直接失败而不是无限重试。
         if (!options.enabled) {
             DuskWorkRuntime.markDisabled()
-            context.onRollback { DuskWorkRuntime.reset() }
             return
         }
         DuskWorkRuntime.install(options, context.application)
         // 进程重建且宿主推迟初始化时，系统任务可能早于门面首次访问启动；
         // 已有持久化数据库时在安装期完成初始化，未使用过后台能力的进程仍保持零实例。
         DuskWorkRuntime.initializeForSystemProcess(context.application, context.isMainProcess)
-        context.onRollback { DuskWorkRuntime.reset() }
     }
 }

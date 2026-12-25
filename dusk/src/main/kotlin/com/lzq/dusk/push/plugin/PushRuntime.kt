@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.push.plugin
 
+import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.push.client.DuskPushClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,7 @@ internal object PushRuntime {
             if (client != null) return
             val newScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
             scope = newScope
+            DuskCapabilityResetRegistry.register(this, ::reset)
             DuskPushClient(newScope, autoRouteClicks = config.autoRouteClicks).also { client = it }
         }
         created.install()
@@ -45,6 +47,7 @@ internal object PushRuntime {
     fun reset() {
         val previousScope: CoroutineScope?
         synchronized(lock) {
+            DuskCapabilityResetRegistry.unregister(this)
             previousScope = scope
             scope = null
             client = null
