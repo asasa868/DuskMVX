@@ -10,10 +10,17 @@
 package com.lzq.dusk.core.state
 
 import com.lzq.dusk.core.util.DuskDispatchers
-import com.lzq.dusk.core.state.PageListController
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -136,6 +143,128 @@ class PageListControllerTest {
         assertNull(controller.state.value.error)
         assertEquals(listOf("ok"), controller.state.value.items)
         controller.close()
+    }
+
+    @Test
+    fun closingTwiceCancelsOnlyOwnedWorkInSharedScope() = runTest(dispatcher) {
+        val host = CoroutineScope(Job() + dispatcher)
+        val unrelated = host.launch { awaitCancellation() }
+        val gate = CompletableDeferred<Unit>()
+        val first = PageListController<Int>(1, dispatchers, host) { _, _ -> awaitCancellation() }
+        val second = PageListController(1, dispatchers, host) { page, _ ->
+            gate.await()
+            listOf(page)
+        }
+        val cancelled = checkNotNull(first.refresh())
+        val running = checkNotNull(second.refresh())
+
+        first.close()
+        first.close()
+        cancelled.join()
+
+        assertTrue(cancelled.isCancelled)
+        assertFalse(first.state.value.isRefreshing)
+        assertNull(first.state.value.error)
+        assertNull(first.refresh())
+        assertTrue(host.isActive)
+        assertTrue(unrelated.isActive)
+        assertTrue(running.isActive)
+        gate.complete(Unit)
+        running.join()
+        checkNotNull(second.loadMore()).join()
+        assertEquals(listOf(1, 2), second.state.value.items)
+        second.close()
+        assertTrue(host.isActive)
+        host.cancel()
+    }
+
+    @Test
+    fun cancellingHostStopsAppendAndKeepsLastPage() = runTest(dispatcher) {
+        val host = CoroutineScope(Job() + dispatcher)
+        val controller = PageListController(1, dispatchers, host) { page, _ ->
+            if (page > 1) awaitCancellation()
+            listOf(page)
+        }
+        checkNotNull(controller.refresh()).join()
+        val previous = controller.state.value
+        val append = checkNotNull(controller.loadMore())
+        assertTrue(controller.state.value.isLoadingMore)
+
+        host.cancel()
+        append.join()
+
+        assertTrue(append.isCancelled)
+        assertEquals(previous, controller.state.value)
+        assertNull(controller.loadMore())
+        assertNull(controller.refresh())
+        controller.close()
+    }
+
+    @Test
+    fun cancellationBeforeDispatchReleasesRefreshAndAppend() = runTest {
+        val requested = mutableListOf<Int>()
+        val controller = PageListController(1, TestDispatchers(StandardTestDispatcher(testScheduler))) { page, _ ->
+            requested += page
+            listOf(page)
+        }
+        val refresh = checkNotNull(controller.refresh())
+        assertTrue(controller.state.value.isRefreshing)
+        refresh.cancel()
+        refresh.join()
+        assertEquals(PageListState<Int>(), controller.state.value)
+        assertTrue(requested.isEmpty())
+
+        checkNotNull(controller.refresh()).join()
+        val previous = controller.state.value
+        val append = checkNotNull(controller.loadMore())
+        assertTrue(controller.state.value.isLoadingMore)
+        append.cancel()
+        append.join()
+        assertEquals(previous, controller.state.value)
+        assertEquals(listOf(1), requested)
+
+        checkNotNull(controller.loadMore()).join()
+        assertEquals(listOf(1, 2), requested)
+        assertEquals(listOf(1, 2), controller.state.value.items)
+        controller.close()
+    }
+
+    @Test
+    fun throwingDispatcherReleasesBusyStateForNextRequest() = runTest(dispatcher) {
+        var reject = true
+        val rejecting = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                if (reject) error("调度失败")
+                block.run()
+            }
+        }
+        val host = CoroutineScope(Job() + rejecting)
+        val requested = mutableListOf<Int>()
+        val controller = PageListController(1, dispatchers, host) { page, _ ->
+            requested += page
+            listOf(page)
+        }
+
+        for (page in 1..2) {
+            reject = true
+            val failure = runCatching {
+                if (page == 1) controller.refresh() else controller.loadMore()
+            }.exceptionOrNull()
+            assertEquals("调度失败", failure?.message)
+            assertEquals("调度失败", controller.state.value.error?.message)
+            assertFalse(controller.state.value.isRefreshing)
+            assertFalse(controller.state.value.isLoadingMore)
+            assertEquals(page - 1, requested.size)
+            assertTrue(host.isActive)
+
+            reject = false
+            checkNotNull(controller.retry()).join()
+            assertNull(controller.state.value.error)
+            assertEquals(page, controller.state.value.page)
+        }
+        assertEquals(listOf(1, 2), requested)
+        controller.close()
+        host.cancel()
     }
 
     /** 并发状态标记，避免测试里写复杂的条件表达式。 */

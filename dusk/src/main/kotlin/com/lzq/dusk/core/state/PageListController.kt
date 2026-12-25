@@ -10,19 +10,21 @@
  */
 package com.lzq.dusk.core.state
 
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.util.DuskDispatchers
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
-import com.lzq.dusk.core.di.DuskContainer
-import com.lzq.dusk.core.util.DuskDispatchers
+import kotlinx.coroutines.isActive
 
 /** 不可变分页状态。 */
 data class PageListState<T>(
@@ -45,7 +47,7 @@ data class PageListState<T>(
  *
  * @param pageSize 每页期望条数，用于判断是否还有下一页。
  * @param dispatchers 调度器集合。
- * @param scope 外部作用域，为空时使用控制器自建作用域。
+ * @param scope 宿主作用域，取消会传递给控制器，关闭控制器不会取消宿主。
  * @param loader 分页加载器，入参为页码（从 1 开始）与每页条数。
  */
 class PageListController<T>(
@@ -54,7 +56,9 @@ class PageListController<T>(
     scope: CoroutineScope? = null,
     private val loader: suspend (page: Int, pageSize: Int) -> List<T>,
 ) {
-    private val scope = scope ?: CoroutineScope(SupervisorJob() + dispatchers.default)
+    private val scope = CoroutineScope(
+        (scope?.coroutineContext ?: dispatchers.default) + SupervisorJob(scope?.coroutineContext?.get(Job)),
+    )
     private val stateFlow = MutableStateFlow(PageListState<T>())
     private val busy = AtomicBoolean(false)
 
@@ -64,7 +68,7 @@ class PageListController<T>(
     /**
      * 从第一页重新加载。
      *
-     * @return 本次加载任务；已有任务在执行时返回空值。
+     * @return 本次加载任务；已有任务在执行或已关闭时返回空值。
      */
     fun refresh(): Job? = reload(1)
 
@@ -79,76 +83,71 @@ class PageListController<T>(
 
     private var retryPage = 1
 
-    private fun reload(target: Int, onlyIfEmpty: Boolean = false): Job? {
-        if (!busy.compareAndSet(false, true)) return null
-        if (onlyIfEmpty && stateFlow.value.page != 0) {
-            busy.set(false)
-            return null
-        }
-        retryPage = target
-        stateFlow.update { it.copy(isRefreshing = true, isLoadingMore = false, error = null) }
-        return scope.launch {
-            try {
-                var page = 1
-                var result = loader(page, pageSize)
-                val items = result.toMutableList()
-                while (page < target && result.size >= pageSize) {
-                    result = loader(++page, pageSize)
-                    items.addAll(result)
-                }
-                stateFlow.update {
-                    it.copy(
-                        items = items,
-                        page = page,
-                        isRefreshing = false,
-                        isLoadingMore = false,
-                        hasMore = result.size >= pageSize,
-                        error = null,
-                    )
-                }
-            } catch (cancellation: CancellationException) {
-                stateFlow.update { it.copy(isRefreshing = false, isLoadingMore = false) }
-                throw cancellation
-            } catch (error: Throwable) {
-                stateFlow.update { it.copy(isRefreshing = false, isLoadingMore = false, error = error) }
-            } finally {
-                busy.set(false)
-            }
-        }
-    }
+    private fun reload(target: Int, onlyIfEmpty: Boolean = false): Job? =
+        load(append = false, target = target, onlyIfEmpty = onlyIfEmpty)
 
     /**
      * 加载下一页。
      *
-     * @return 本次加载任务；已在加载、没有下一页或正在刷新时返回空值。
+     * @return 本次加载任务；尚未加载首页、没有下一页、正在加载或已关闭时返回空值。
      */
-    fun loadMore(): Job? {
+    fun loadMore(): Job? = load(append = true)
+
+    private fun load(append: Boolean, target: Int = 1, onlyIfEmpty: Boolean = false): Job? {
+        if (!scope.isActive || !busy.compareAndSet(false, true)) return null
         val current = stateFlow.value
-        if (!current.hasMore || current.page == 0) return null
-        if (!busy.compareAndSet(false, true)) return null
-        stateFlow.update { it.copy(isLoadingMore = true, error = null) }
-        return scope.launch {
-            try {
-                val nextPage = stateFlow.value.page + 1
-                val result = loader(nextPage, pageSize)
-                stateFlow.update {
-                    it.copy(
-                        items = it.items + result,
-                        page = nextPage,
-                        isLoadingMore = false,
-                        hasMore = result.size >= pageSize,
-                        error = null,
-                    )
-                }
-            } catch (cancellation: CancellationException) {
-                stateFlow.update { it.copy(isLoadingMore = false) }
-                throw cancellation
-            } catch (error: Throwable) {
-                stateFlow.update { it.copy(isLoadingMore = false, error = error) }
-            } finally {
-                busy.set(false)
-            }
+        if ((onlyIfEmpty && current.page != 0) || (append && (!current.hasMore || current.page == 0))) {
+            busy.set(false)
+            return null
         }
+        if (!append) retryPage = target
+        stateFlow.value = current.copy(isRefreshing = !append, isLoadingMore = append, error = null)
+        var completed = current
+
+        // 任务可能在执行协程体前就被取消，只有完成后才发布最终快照并放行下一次请求。
+        fun finish(cause: Throwable?) {
+            stateFlow.value = when (cause) {
+                null -> completed
+                is CancellationException -> current
+                else -> current.copy(error = cause)
+            }
+            busy.set(false)
+        }
+
+        val job = try {
+            scope.async {
+                completed = try {
+                    if (append) {
+                        val page = current.page + 1
+                        val result = loader(page, pageSize)
+                        PageListState(items = current.items + result, page = page, hasMore = result.size >= pageSize)
+                    } else {
+                        fetchThrough(target)
+                    }
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Throwable) {
+                    current.copy(error = error)
+                }
+            }
+        } catch (error: Throwable) {
+            finish(error)
+            throw error
+        }
+        job.invokeOnCompletion { finish(it) }
+        return job
+    }
+
+    private suspend fun fetchThrough(target: Int): PageListState<T> {
+        var page = 1
+        var result = loader(page, pageSize)
+        val items = result.toMutableList()
+        while (page < target && result.size >= pageSize) {
+            currentCoroutineContext().ensureActive()
+            result = loader(++page, pageSize)
+            items.addAll(result)
+        }
+        return PageListState(items = items, page = page, hasMore = result.size >= pageSize)
     }
 
     /** 失败后重试：尚未加载过数据时重新刷新，否则重新加载下一页。 */
