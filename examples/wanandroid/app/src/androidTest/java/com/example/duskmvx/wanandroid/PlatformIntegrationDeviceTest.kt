@@ -69,10 +69,7 @@ class PlatformIntegrationDeviceTest {
                 .putExtra("wan_base_url", backend.base)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
-        compose.waitUntilEvidence(20000) {
-            backend.paths.any { it.startsWith("/article/list/") } &&
-                compose.onAllNodesWithTag(WanTestTags.LIST).fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.awaitHomeArticle(20000) { backend.paths.any { it.startsWith("/article/list/") } }
         // 首页头图区增高后首篇可能尚未组合，先滚入视口再确认文章节点。
         compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE + 1))
         compose.onNodeWithTag(WanTestTags.ARTICLE + 1).assertExists()

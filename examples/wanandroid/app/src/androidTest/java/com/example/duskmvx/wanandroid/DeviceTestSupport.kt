@@ -7,6 +7,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -16,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.UiDevice
+import com.example.duskmvx.wanandroid.core.ui.WanTestTags
 import org.junit.Assert.assertTrue
 import org.junit.rules.TestRule
 import org.junit.runner.Description
@@ -122,6 +124,16 @@ internal fun ComposeTestRule.clickUntilEffect(node:SemanticsMatcher,timeoutMilli
 /** 行、弹层这些界面结果是应用自己的异步流程产出的，后端状态就绪不等于语义树就绪：点击下一步之前先等目标标签出现。 */
 internal fun ComposeTestRule.awaitTag(tag:String,timeoutMillis:Long=10000,description:String="等待节点进入语义树") {
     waitUntilEvidence(timeoutMillis,description) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+}
+
+/** 首页列表首帧只有头部和占位，等首篇数据进入列表语义后再滚动。横屏时首篇可能尚未组合，按行键也能确认它已就绪。 */
+internal fun ComposeTestRule.awaitHomeArticle(timeoutMillis:Long,requested:()->Boolean={true}) {
+    waitUntilEvidence(timeoutMillis,"等待首页首篇文章") {
+        if(!requested())return@waitUntilEvidence false
+        val list=onAllNodesWithTag(WanTestTags.LIST).fetchSemanticsNodes().singleOrNull()?:return@waitUntilEvidence false
+        onAllNodesWithTag(WanTestTags.ARTICLE+1).fetchSemanticsNodes().isNotEmpty() ||
+            (list.config.getOrNull(SemanticsProperties.IndexForKey)?.invoke("article:1")?:-1)>=0
+    }
 }
 
 /** 与 awaitTag 对称：弹层关闭、行被移除这类「必须先消失」的界面变化，同样不能只等后端。 */

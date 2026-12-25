@@ -67,6 +67,7 @@ class SecondReviewDeviceTest {
         assertEquals(setOf("第一条撤销","第二条撤销"),backend.todoRows.map{it["title"]}.toSet())
     }
     @Test fun pinnedFavoriteUpdatesItsToggleAndGuestNeverKeepsItSelected(){
+        compose.awaitTag(WanTestTags.FAVORITE+101,description="等待置顶文章收藏按钮")
         compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.FAVORITE+101))
         compose.onNodeWithTag(WanTestTags.FAVORITE+101).assertIsOff().performClick()
         compose.waitUntilEvidence(10000){var selected=false;scenario.withActivity{selected=it.model.isFavorite(it.model.state.value.top.single())};selected}

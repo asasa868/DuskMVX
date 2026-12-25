@@ -138,7 +138,7 @@ class Navigation3DeviceTest {
 
     /** 列表首项可能在小高度窗口里位于折叠线下方，先滚动到它再点击。 */
     private fun openFirstArticle() {
-        compose.waitUntilEvidence(15000) { compose.onAllNodesWithTag(WanTestTags.LIST).fetchSemanticsNodes().isNotEmpty() }
+        compose.awaitHomeArticle(15000)
         compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE + 1))
         compose.waitUntilEvidence(10000) { compose.onAllNodesWithTag(WanTestTags.ARTICLE + 1).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(WanTestTags.ARTICLE + 1).performClick()

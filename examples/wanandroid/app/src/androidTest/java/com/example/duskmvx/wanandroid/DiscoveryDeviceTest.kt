@@ -43,6 +43,7 @@ class DiscoveryDeviceTest {
     }
     @Test fun treeFilterChapterAndEveryKnowledgeTab(){
         nav(1);requested("/tree/json")
+        compose.waitUntilEvidence(10000,"等待体系章节"){compose.onAllNodesWithText("Android").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithTag("catalog-filter").assertDoesNotExist();compose.onNodeWithTag(WanTestTags.SEARCH).performClick()
         compose.onNodeWithTag("catalog-filter").performTextInput("不存在的章节");compose.onNodeWithText("Android").assertDoesNotExist()
         compose.onNodeWithTag("catalog-filter").performTextClearance();compose.onNodeWithText("Android").performClick();requested("/article/list/0/json?cid=60");capture("T5-chapter")

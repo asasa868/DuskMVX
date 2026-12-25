@@ -82,6 +82,7 @@ class ReviewFixDeviceTest {
         compose.waitUntilEvidence(15000){compose.onAllNodesWithTag(WanTestTags.ARTICLE+21).fetchSemanticsNodes().isNotEmpty()}
     }
     @Test fun appendFailureButtonRetriesTheFailedPage(){
+        compose.awaitHomeArticle(10000)
         backend.fail.set(true);compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.MORE))
         compose.waitUntilEvidence(10000){compose.onAllNodesWithText("重试加载").fetchSemanticsNodes().isNotEmpty()}
         val before=backend.paths.count{it=="/article/list/1/json"}

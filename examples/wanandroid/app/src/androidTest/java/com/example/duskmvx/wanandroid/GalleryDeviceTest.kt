@@ -126,7 +126,7 @@ class GalleryDeviceTest {
 
     @Test fun rewrittenListReaderAndSettingsPagesRender() {
         compose.onNodeWithTag(WanTestTags.NAV + 0).performClick()
-        compose.waitUntilEvidence(15000) { compose.onAllNodesWithTag(WanTestTags.LIST).fetchSemanticsNodes().isNotEmpty() }
+        compose.awaitHomeArticle(15000)
         capture("m4-page-list")
 
         compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE + 1))

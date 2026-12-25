@@ -47,7 +47,10 @@ class InteractionDeviceTest {
         }
     }
     private fun capture(name:String){compose.waitForIdle();android.os.SystemClock.sleep(400);val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
-    private fun article(){compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1))}
+    private fun article(){
+        compose.awaitHomeArticle(10000)
+        compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1))
+    }
     @Test fun unauthenticatedFavoriteOpensLoginAndLongPressOpensActions(){
         article();compose.onNodeWithTag(WanTestTags.FAVORITE+1).performClick();compose.onNodeWithTag(WanTestTags.USERNAME).assertIsDisplayed();device.pressBack();compose.waitForIdle()
         article();compose.onNodeWithTag(WanTestTags.ARTICLE+1).performTouchInput{longClick()};compose.onNodeWithText("复制链接").assertIsDisplayed();capture("T10-long-press-actions")

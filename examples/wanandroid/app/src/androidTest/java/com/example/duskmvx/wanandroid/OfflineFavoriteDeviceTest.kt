@@ -34,7 +34,6 @@ class OfflineFavoriteDeviceTest {
         scenario = ActivityScenario.launch(
             Intent(app, MainActivity::class.java).putExtra("wan_base_url", backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
-        compose.waitUntilEvidence(15000) { compose.onAllNodesWithTag(WanTestTags.LIST).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @After fun cleanup() {
@@ -88,6 +87,7 @@ class OfflineFavoriteDeviceTest {
     }
 
     private fun openArticle() {
+        compose.awaitHomeArticle(15000)
         compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE + 1))
         compose.waitUntilEvidence(15000) { compose.onAllNodesWithTag(WanTestTags.ARTICLE + 1).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(WanTestTags.ARTICLE + 1).performClick()
