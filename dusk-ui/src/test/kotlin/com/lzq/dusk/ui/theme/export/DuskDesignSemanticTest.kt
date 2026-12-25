@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lzq.dusk.ui.theme.*
+import com.lzq.dusk.ui.theme.export.DuskDesignToken.*
 import com.lzq.dusk.ui.token.*
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -34,7 +35,7 @@ class DuskDesignSemanticTest {
             val values = text.split(" ")
             assertEquals(48, names.size); assertEquals(48, values.size)
             val nodes = DuskThemeExport.snapshot(DuskSkins.Neutral, isDark).nodes
-            names.zip(values).forEach { (role, hex) -> assertEquals(role, "#$hex" + "FF", nodes.getValue("dusk.color.$role").value) }
+            names.zip(values).forEach { (role, hex) -> assertEquals(role, Rgba("#$hex" + "FF"), nodes.getValue("dusk.color.$role")) }
         }
         assertEquals("#80402080", designColor(Color(0x80804020)))
     }
@@ -128,15 +129,23 @@ class DuskDesignSemanticTest {
 
     @Test fun malformedStructuresAndIllegalModelValuesFailExplicitly() {
         val snapshot = DuskThemeExport.snapshot(DuskSkins.Neutral, false)
-        fun reject(id: String, value: Any) {
-            assertThrows(id, IllegalArgumentException::class.java) { validateDesignNodes(snapshot.nodes.map { (key, node) -> key to if (key == id) node.copy(value = value) else node }) }
+        fun reject(id: String, value: DuskDesignToken) {
+            assertThrows(id, IllegalArgumentException::class.java) {
+                validateDesignNodes(snapshot.nodes.map { (key, node) -> key to if (key == id) value else node })
+            }
         }
-        reject("dusk.shape.large", mapOf("amount" to -1, "unit" to "dp"))
-        reject("dusk.shape.large", mapOf("amount" to Float.NaN, "unit" to "dp"))
-        reject("dusk.color.primary", "#ffffff")
-        reject("dusk.motion.standard", mapOf("x1" to 1.1, "x2" to 0, "y1" to 0, "y2" to 1))
-        reject("dusk.motion.press", mapOf("dampingRatio" to 1, "stiffness" to Double.POSITIVE_INFINITY))
-        reject("dusk.font.system-default", mapOf("kind" to "unknown", "id" to "system-default", "designFamily" to "Roboto"))
+        reject("dusk.shape.large", Dimension((-1).dp))
+        reject("dusk.shape.large", Dimension(Float.NaN.dp))
+        reject("dusk.color.primary", Rgba("#ffffff"))
+        reject("dusk.motion.short", Duration(-1))
+        reject("dusk.motion.short", Dimension(0.dp))
+        reject("dusk.glass.config.pressScale", Ratio(Float.POSITIVE_INFINITY))
+        reject("dusk.glass.config.pressScale", Ratio(0.999f))
+        reject("dusk.glass.config.highlightBlackAlpha", Ratio(1.001f))
+        reject("dusk.font.system-default", Font(DuskFontToken.Named("unknown", "Roboto", FontFamily.Serif)))
+        assertThrows(IllegalArgumentException::class.java) { Bezier(DuskBezierToken(1.1f, 0f, 0f, 1f)) }
+        assertThrows(IllegalArgumentException::class.java) { Spring(DuskSpringToken(1f, Float.POSITIVE_INFINITY)) }
+        assertThrows(IllegalArgumentException::class.java) { DuskFontToken.Named("system-default", "Roboto", FontFamily.Serif) }
         assertThrows(IllegalArgumentException::class.java) { DuskSkin("", DuskLightColorScheme, DuskDarkColorScheme) }
         assertThrows(IllegalArgumentException::class.java) { DuskSkin("Bad.Id", DuskLightColorScheme, DuskDarkColorScheme) }
         assertThrows(IllegalArgumentException::class.java) { DuskTextToken(androidx.compose.ui.unit.TextUnit.Unspecified, 10.sp) }
@@ -152,11 +161,31 @@ class DuskDesignSemanticTest {
         val reversed = DuskThemeSnapshot(original.resolved, false, original.nodes.toList().reversed())
         assertEquals(DuskThemeExport.toJson(original), DuskThemeExport.toJson(reversed))
         assertEquals(DuskThemeExport.toTokensStudioJson(original), DuskThemeExport.toTokensStudioJson(reversed))
-        @Suppress("UNCHECKED_CAST")
-        val map = original.nodes.getValue("dusk.typography.bodyLarge").value as MutableMap<String, Any>
-        assertThrows(UnsupportedOperationException::class.java) { map["fontWeight"] = 1 }
-        @Suppress("UNCHECKED_CAST")
-        val nested = map.getValue("fontSize") as MutableMap<String, Any>
-        assertThrows(UnsupportedOperationException::class.java) { nested["amount"] = 1 }
+        val nodes = original.nodes as MutableMap<String, DuskDesignToken>
+        assertThrows(UnsupportedOperationException::class.java) { nodes["dusk.shape.large"] = Dimension(1.dp) }
+        val nested = (nodes.getValue("dusk.typography.bodyLarge") as Typography).text.inheritedFields as MutableList<String>
+        assertThrows(UnsupportedOperationException::class.java) { nested.add("fontSize") }
+        assertEquals(DuskThemeExport.toJson(reversed), DuskThemeExport.toJson(original))
+    }
+
+    @Test fun zeroAndMaximumDurationsAndBoundaryRatiosKeepUnitsAndValues() {
+        val source = DuskThemeExport.snapshot(DuskSkins.Neutral, false)
+        val replacements = mapOf(
+            "dusk.motion.short" to Duration(0), "dusk.motion.long" to Duration(Int.MAX_VALUE),
+            "dusk.glass.config.pressScale" to Ratio(1f), "dusk.glass.config.rimLightAlpha" to Ratio(-0f),
+            "dusk.glass.config.rimDarkAlpha" to Ratio(1f),
+        )
+        val snapshot = DuskThemeSnapshot(source.resolved, false, (source.nodes + replacements).toList())
+        val generic = JSONObject(DuskThemeExport.toJson(snapshot)).getJSONObject("tokens")
+        val extension = JSONObject(DuskThemeExport.toTokensStudioJson(snapshot)).getJSONObject("dusk").getJSONObject("extension")
+        val motion = extension.getJSONObject("motion")
+        val glass = extension.getJSONObject("glass").getJSONObject("config")
+        assertEquals("ms", generic.getJSONObject("dusk.motion.short").getJSONObject("value").getString("unit"))
+        assertEquals(Int.MAX_VALUE, generic.getJSONObject("dusk.motion.long").getJSONObject("value").getInt("amount"))
+        assertEquals("0ms", motion.getJSONObject("short").getString("value"))
+        assertEquals("2147483647ms", motion.getJSONObject("long").getString("value"))
+        assertEquals("1", glass.getJSONObject("pressScale").getString("value"))
+        assertEquals("0", glass.getJSONObject("rimLightAlpha").getString("value"))
+        assertEquals("1", glass.getJSONObject("rimDarkAlpha").getString("value"))
     }
 }

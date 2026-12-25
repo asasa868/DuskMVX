@@ -9,79 +9,74 @@
  */
 package com.lzq.dusk.ui.theme.export
 
-private fun fields(node: DuskDesignToken): Map<String, Any> {
-    @Suppress("UNCHECKED_CAST")
-    return node.value as Map<String, Any>
-}
+import com.lzq.dusk.ui.theme.export.DuskDesignToken.*
+import com.lzq.dusk.ui.token.DuskFontToken
+import java.util.Locale
 
-private fun px(value: Any): String {
-    val dimension = value as Map<*, *>
-    return canonicalDesignNumber(dimension["amount"] as Number) + "px"
-}
+private class StudioGroup : LinkedHashMap<String, Any>()
 
 internal fun tokensStudioJson(snapshot: DuskThemeSnapshot): String {
-    val root = linkedMapOf<String, Any>()
+    val root = StudioGroup()
     snapshot.nodes.forEach { (id, node) ->
-        val path: String
-        val type: String
-        val value: Any
-        val description: String
-        when (node.type) {
-            "color" -> {
-                path = id; type = "color"; value = node.value
-                description = "Dusk ${snapshot.skinId} ${if (snapshot.dark) "dark" else "light"}; sRGB RGBA"
+        fun leaf(path: String, type: String, value: Any, description: String) {
+            var destination = root
+            val pieces = path.split('.')
+            for (piece in pieces.dropLast(1)) {
+                val child = destination.getOrPut(piece) { StudioGroup() }
+                require(child is StudioGroup) { "$path 投影路径冲突" }
+                destination = child
             }
-            "dimension" -> {
-                path = id
-                type = when { id.startsWith("dusk.shape.") -> "borderRadius"; id.startsWith("dusk.spacing.") -> "spacing"; id.startsWith("dusk.density.") -> "sizing"; else -> "dimension" }
-                value = px(node.value)
-                description = "Dusk ${canonicalDesignNumber((node.value as Map<*, *>)["amount"] as Number)}dp at designDensity=1; sourceUnit=dp"
-            }
-            "typography" -> {
-                path = id; type = "typography"
-                val text = fields(node)
-                val fontId = text.getValue("fontFamily") as String
-                val font = fields(snapshot.nodes.getValue("dusk.font.$fontId"))
-                value = mapOf("fontFamily" to font.getValue("designFamily"), "fontSize" to px(text.getValue("fontSize")),
-                    "lineHeight" to px(text.getValue("lineHeight")), "letterSpacing" to px(text.getValue("letterSpacing")),
-                    "fontWeight" to canonicalDesignNumber(text.getValue("fontWeight") as Number))
-                description = "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=$fontId; " +
-                    if (fontId == "system-default") "SystemDefault design proxy=Roboto; runtime system font may differ" else "Named designFamily; runtime font is not serialized"
-            }
-            else -> {
-                path = "dusk.extension." + id.removePrefix("dusk."); type = "other"
-                value = when (node.type) {
-                    "duration" -> canonicalDesignNumber(fields(node).getValue("amount") as Number) + "ms"
-                    "spring" -> fields(node).let { "dampingRatio=" + canonicalDesignNumber(it.getValue("dampingRatio") as Number) + ";stiffness=" + canonicalDesignNumber(it.getValue("stiffness") as Number) }
-                    "cubicBezier" -> fields(node).let { map -> listOf("x1", "y1", "x2", "y2").joinToString(";") { key -> key + "=" + canonicalDesignNumber(map.getValue(key) as Number) } }
-                    "font" -> fields(node).let { font ->
-                        if (font["kind"] == "system-default") "kind=system-default;designFamily=Roboto"
-                        else "id=" + designQuote(font.getValue("id") as String) + ";designFamily=" + designQuote(font.getValue("designFamily") as String)
-                    }
-                    "boolean" -> if (node.value as Boolean) "true" else "false"
-                    "string" -> (node.value as String).lowercase(java.util.Locale.ROOT)
-                    "number" -> canonicalDesignNumber(node.value as Number)
-                    else -> throw IllegalArgumentException("$id 无法投影")
+            val fields = mapOf("type" to type, "value" to value, "description" to description)
+            require(destination.put(pieces.last(), fields) == null) { "$path 投影标识重复" }
+        }
+
+        fun extension(value: String) = leaf(
+            "dusk.extension." + id.removePrefix("dusk."), "other", value,
+            "dusk-extension: ${node.type.wireName}; semanticId=$id; no runtime behavior or Figma variable mapping",
+        )
+
+        when (node) {
+            is Rgba -> leaf(id, "color", node.hex,
+                "Dusk ${snapshot.skinId} ${if (snapshot.dark) "dark" else "light"}; sRGB RGBA")
+            is Dimension -> {
+                val type = when {
+                    id.startsWith("dusk.shape.") -> "borderRadius"
+                    id.startsWith("dusk.spacing.") -> "spacing"
+                    id.startsWith("dusk.density.") -> "sizing"
+                    else -> "dimension"
                 }
-                description = "dusk-extension: ${node.type}; semanticId=$id; no runtime behavior or Figma variable mapping"
+                val amount = canonicalDesignNumber(node.size.value)
+                leaf(id, type, "${amount}px", "Dusk ${amount}dp at designDensity=1; sourceUnit=dp")
             }
-        }
-        var destination = root
-        val pieces = path.split('.')
-        pieces.dropLast(1).forEach { piece ->
-            val existing = destination[piece]
-            if (existing == null) {
-                val next = linkedMapOf<String, Any>()
-                destination[piece] = next
-                destination = next
-            } else {
-                require(existing is LinkedHashMap<*, *> && "type" !in existing) { "$path 投影路径冲突" }
-                @Suppress("UNCHECKED_CAST")
-                destination = existing as LinkedHashMap<String, Any>
+            is Typography -> with(node.text) {
+                val value = mapOf(
+                    "fontFamily" to fontFamily.designName,
+                    "fontSize" to canonicalDesignNumber(fontSize.value) + "px",
+                    "lineHeight" to canonicalDesignNumber(lineHeight.value) + "px",
+                    "letterSpacing" to canonicalDesignNumber(letterSpacing.value) + "px",
+                    "fontWeight" to canonicalDesignNumber(fontWeight),
+                )
+                val description = "Dusk typography; sourceUnit=sp; designDensity=1; fontScale=1; fontId=${fontFamily.designId}; " +
+                    if (fontFamily == DuskFontToken.SystemDefault) "SystemDefault design proxy=Roboto; runtime system font may differ"
+                    else "Named designFamily; runtime font is not serialized"
+                leaf(id, "typography", value, description)
             }
+            is Duration -> extension(canonicalDesignNumber(node.millis) + "ms")
+            is Spring -> with(node.spring) {
+                extension("dampingRatio=${canonicalDesignNumber(dampingRatio)};stiffness=${canonicalDesignNumber(stiffness)}")
+            }
+            is Bezier -> with(node.curve) {
+                extension("x1=${canonicalDesignNumber(x1)};y1=${canonicalDesignNumber(y1)};" +
+                    "x2=${canonicalDesignNumber(x2)};y2=${canonicalDesignNumber(y2)}")
+            }
+            is Font -> extension(when (val font = node.family) {
+                DuskFontToken.SystemDefault -> "kind=system-default;designFamily=Roboto"
+                is DuskFontToken.Named -> "id=${designQuote(font.id)};designFamily=${designQuote(font.designFamily)}"
+            })
+            is Policy -> extension(node.enabled.toString())
+            is Base -> extension(node.color.name.lowercase(Locale.ROOT))
+            is Ratio -> extension(canonicalDesignNumber(node.amount))
         }
-        require(destination.put(pieces.last(), mapOf("type" to type, "value" to value, "description" to description)) == null) { "$path 投影标识重复" }
     }
     return canonicalDesignJson(root)
 }
-

@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lzq.dusk.ui.theme.*
+import com.lzq.dusk.ui.theme.export.DuskDesignToken.*
 import com.lzq.dusk.ui.token.*
 import java.util.Locale
 import java.util.TimeZone
@@ -87,10 +88,10 @@ class DuskThemeExportTest {
             assertTrue(snapshot.reducedMotion)
             assertTrue(snapshot.glassEnabled)
             val nodes = snapshot.nodes
-            assertEquals(designColor(runtime.colors.primary), nodes.getValue("dusk.color.primary").value)
+            assertEquals(Rgba(designColor(runtime.colors.primary)), nodes.getValue("dusk.color.primary"))
             val glass = resolveDuskGlassColors(DuskGlassMaterial.CLEAR, runtime.colors, high, skin.tokens.glass)
-            assertEquals(designColor(glass.fill), nodes.getValue("dusk.glass.resolved.clear.fill").value)
-            assertEquals(false, nodes.getValue("dusk.policy.effectsEnabled").value)
+            assertEquals(Rgba(designColor(glass.fill)), nodes.getValue("dusk.glass.resolved.clear.fill"))
+            assertEquals(Policy(false), nodes.getValue("dusk.policy.effectsEnabled"))
         }
     }
 
@@ -123,11 +124,14 @@ class DuskThemeExportTest {
         val nodes = snapshot.nodes.toList()
         assertThrows(IllegalArgumentException::class.java) { validateDesignNodes(nodes + nodes.first()) }
         assertThrows(IllegalArgumentException::class.java) { validateDesignNodes(nodes.drop(1)) }
-        assertThrows(IllegalArgumentException::class.java) { validateDesignNodes(nodes + ("dusk.unknown" to DuskDesignToken("number", 1))) }
+        assertThrows(IllegalArgumentException::class.java) { validateDesignNodes(nodes + ("dusk.unknown" to Ratio(1f))) }
         assertThrows(IllegalArgumentException::class.java) { canonicalDesignJson(mapOf("value" to Double.NaN)) }
         assertThrows(IllegalArgumentException::class.java) { canonicalDesignJson(mapOf("value" to Float.POSITIVE_INFINITY)) }
         assertThrows(IllegalArgumentException::class.java) { designColor(Color.Unspecified) }
-        val bad = nodes.map { (id, node) -> if (id == "dusk.typography.bodyLarge") id to node.copy(value = (node.value as Map<*, *>) + ("fontFamily" to "missing")) else id to node }
+        val missing = DuskFontToken.Named("missing", "Missing", FontFamily.Monospace)
+        val bad = nodes.map { (id, node) ->
+            id to if (id == "dusk.typography.bodyLarge") Typography(DuskTextToken(14.sp, 20.sp, fontFamily = missing)) else node
+        }
         assertThrows(IllegalArgumentException::class.java) { validateDesignNodes(bad) }
     }
 

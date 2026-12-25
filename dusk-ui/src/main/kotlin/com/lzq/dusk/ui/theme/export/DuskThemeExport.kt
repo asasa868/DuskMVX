@@ -12,16 +12,42 @@ package com.lzq.dusk.ui.theme.export
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import com.lzq.dusk.ui.theme.export.DuskDesignToken.*
 import com.lzq.dusk.ui.theme.*
 import com.lzq.dusk.ui.token.*
 import java.util.Collections
 
-internal data class DuskDesignToken(
-    val type: String,
-    val value: Any,
-    val sourceRole: String? = null,
-    val inheritedFields: List<String> = emptyList(),
-)
+internal enum class DesignType(val wireName: String) {
+    COLOR("color"), DIMENSION("dimension"), DURATION("duration"), NUMBER("number"), BOOLEAN("boolean"),
+    STRING("string"), SPRING("spring"), BEZIER("cubicBezier"), FONT("font"), TYPOGRAPHY("typography"),
+}
+
+/** 保留已校验的主题值，只在各自的导出边界展开字段与单位。 */
+internal sealed class DuskDesignToken(val type: DesignType) {
+    data class Rgba(val hex: String) : DuskDesignToken(DesignType.COLOR)
+    data class Dimension(val size: Dp) : DuskDesignToken(DesignType.DIMENSION)
+    data class Duration(val millis: Int) : DuskDesignToken(DesignType.DURATION)
+    data class Ratio(val amount: Float) : DuskDesignToken(DesignType.NUMBER)
+    data class Policy(val enabled: Boolean) : DuskDesignToken(DesignType.BOOLEAN)
+    data class Base(val color: DuskGlassBase) : DuskDesignToken(DesignType.STRING)
+    data class Spring(val spring: DuskSpringToken) : DuskDesignToken(DesignType.SPRING)
+    data class Bezier(val curve: DuskBezierToken) : DuskDesignToken(DesignType.BEZIER)
+    data class Font(val family: DuskFontToken) : DuskDesignToken(DesignType.FONT)
+    data class Typography(val text: DuskTextToken) : DuskDesignToken(DesignType.TYPOGRAPHY)
+}
+
+internal val DuskFontToken.designId: String
+    get() = when (this) {
+        DuskFontToken.SystemDefault -> "system-default"
+        is DuskFontToken.Named -> id
+    }
+
+internal val DuskFontToken.designName: String
+    get() = when (this) {
+        DuskFontToken.SystemDefault -> "Roboto"
+        is DuskFontToken.Named -> designFamily
+    }
 
 /**
  * 无系统依赖的不可变主题设计快照，只读元数据说明本次解析输入和实际应用状态。
@@ -106,63 +132,77 @@ object DuskThemeExport {
 }
 
 private fun designLeaf(node: DuskDesignToken): Map<String, Any> = buildMap {
-    put("type", node.type)
-    put("value", node.value)
-    if (node.inheritedFields.isNotEmpty()) put("extensions", mapOf("dusk" to mapOf("source" to mapOf(
-        "kind" to "inherited", "role" to requireNotNull(node.sourceRole), "fields" to node.inheritedFields.sorted(),
-    ))))
+    put("type", node.type.wireName)
+    put("value", when (node) {
+        is Rgba -> node.hex
+        is Dimension -> mapOf("amount" to node.size.value, "unit" to "dp")
+        is Duration -> mapOf("amount" to node.millis, "unit" to "ms")
+        is Ratio -> node.amount
+        is Policy -> node.enabled
+        is Base -> node.color.name
+        is Spring -> with(node.spring) { mapOf("dampingRatio" to dampingRatio, "stiffness" to stiffness) }
+        is Bezier -> with(node.curve) { mapOf("x1" to x1, "y1" to y1, "x2" to x2, "y2" to y2) }
+        is Font -> with(node.family) { mapOf(
+            "id" to designId, "designFamily" to designName,
+            "kind" to if (this is DuskFontToken.Named) "named" else "system-default",
+        ) }
+        is Typography -> with(node.text) { mapOf(
+            "fontSize" to fontSize.dimension(), "lineHeight" to lineHeight.dimension(),
+            "fontWeight" to fontWeight, "letterSpacing" to letterSpacing.dimension(), "fontFamily" to fontFamily.designId,
+        ) }
+    })
+    if (node is Typography && node.text.inheritedFields.isNotEmpty()) {
+        put("extensions", mapOf("dusk" to mapOf("source" to mapOf(
+            "kind" to "inherited", "role" to requireNotNull(node.text.sourceRole), "fields" to node.text.inheritedFields.sorted(),
+        ))))
+    }
 }
 
-internal fun dimension(value: Dp): Map<String, Any> = mapOf("amount" to value.value, "unit" to "dp")
+private fun TextUnit.dimension() = mapOf("amount" to value, "unit" to "sp")
 
 private fun designEntries(resolved: DuskResolvedTheme, enabled: Boolean): List<Pair<String, DuskDesignToken>> = buildList {
-    fun put(id: String, type: String, value: Any) { add("dusk.$id" to DuskDesignToken(type, value)) }
+    fun put(id: String, node: DuskDesignToken) { add("dusk.$id" to node) }
     val tokens = resolved.tokens
-    duskColorRoles(resolved.colors).forEach { (id, value) -> put("color.$id", "color", designColor(value)) }
+    duskColorRoles(resolved.colors).forEach { (id, value) -> put("color.$id", Rgba(designColor(value))) }
     with(tokens.shapes) { mapOf("extraSmall" to extraSmall, "small" to small, "medium" to medium, "large" to large, "extraLarge" to extraLarge) }
-        .forEach { (id, value) -> put("shape.$id", "dimension", dimension(value)) }
+        .forEach { (id, value) -> put("shape.$id", Dimension(value)) }
     with(tokens.spacing) { mapOf("none" to none, "xs" to xs, "sm" to sm, "md" to md, "lg" to lg, "xl" to xl, "xxl" to xxl, "xxxl" to xxxl) }
-        .forEach { (id, value) -> put("spacing.$id", "dimension", dimension(value)) }
+        .forEach { (id, value) -> put("spacing.$id", Dimension(value)) }
     with(tokens.density) { mapOf("compact" to compact, "regular" to regular, "touch" to touch, "row" to row, "page" to page, "panel" to panel) }
-        .forEach { (id, value) -> put("density.$id", "dimension", dimension(value)) }
+        .forEach { (id, value) -> put("density.$id", Dimension(value)) }
     val fonts = linkedMapOf<String, DuskFontToken>()
     tokens.typography.roles.forEach { (id, text) ->
-        val fontId = when (val font = text.fontFamily) { DuskFontToken.SystemDefault -> "system-default"; is DuskFontToken.Named -> font.id }
-        fonts[fontId] = text.fontFamily
-        add("dusk.typography.$id" to DuskDesignToken("typography", mapOf(
-            "fontSize" to mapOf("amount" to text.fontSize.value, "unit" to "sp"),
-            "lineHeight" to mapOf("amount" to text.lineHeight.value, "unit" to "sp"),
-            "fontWeight" to text.fontWeight, "letterSpacing" to mapOf("amount" to text.letterSpacing.value, "unit" to "sp"),
-            "fontFamily" to fontId,
-        ), text.sourceRole, text.inheritedFields))
+        fonts[text.fontFamily.designId] = text.fontFamily
+        put("typography.$id", Typography(text))
     }
-    fonts.forEach { (id, font) -> put("font.$id", "font", mapOf("id" to id,
-        "kind" to if (font is DuskFontToken.Named) "named" else "system-default",
-        "designFamily" to if (font is DuskFontToken.Named) font.designFamily else "Roboto")) }
+    fonts.forEach { (id, font) -> put("font.$id", Font(font)) }
     with(tokens.motion) {
-        mapOf("short" to shortMillis, "medium" to mediumMillis, "long" to longMillis).forEach { (id, value) -> put("motion.$id", "duration", mapOf("amount" to value, "unit" to "ms")) }
-        mapOf("press" to press, "travel" to travel, "grow" to grow, "settle" to settle).forEach { (id, value) -> put("motion.$id", "spring", mapOf("dampingRatio" to value.dampingRatio, "stiffness" to value.stiffness)) }
-        mapOf("standard" to standard, "emphasized" to emphasized).forEach { (id, value) -> put("motion.$id", "cubicBezier", mapOf("x1" to value.x1, "y1" to value.y1, "x2" to value.x2, "y2" to value.y2)) }
+        mapOf("short" to shortMillis, "medium" to mediumMillis, "long" to longMillis)
+            .forEach { (id, value) -> put("motion.$id", Duration(value)) }
+        mapOf("press" to press, "travel" to travel, "grow" to grow, "settle" to settle)
+            .forEach { (id, value) -> put("motion.$id", Spring(value)) }
+        mapOf("standard" to standard, "emphasized" to emphasized)
+            .forEach { (id, value) -> put("motion.$id", Bezier(value)) }
     }
     with(tokens.glass) {
         DuskGlassMaterial.entries.forEach { material ->
             val id = material.name.lowercase(java.util.Locale.ROOT)
             val base = material(material)
-            put("glass.material.$id.base", "string", base.base.name)
-            put("glass.material.$id.lightAlpha", "number", base.lightAlpha)
-            put("glass.material.$id.darkAlpha", "number", base.darkAlpha)
-            put("glass.material.$id.elevation", "dimension", dimension(base.elevation))
+            put("glass.material.$id.base", Base(base.base))
+            put("glass.material.$id.lightAlpha", Ratio(base.lightAlpha))
+            put("glass.material.$id.darkAlpha", Ratio(base.darkAlpha))
+            put("glass.material.$id.elevation", Dimension(base.elevation))
             val colors = resolveDuskGlassColors(material, resolved.colors, resolved.highContrast, this)
-            mapOf("fill" to colors.fill, "content" to colors.content, "rim" to colors.rim, "shade" to colors.shade).forEach { (role, color) -> put("glass.resolved.$id.$role", "color", designColor(color)) }
-            put("glass.resolved.$id.elevation", "dimension", dimension(colors.elevation))
+            mapOf("fill" to colors.fill, "content" to colors.content, "rim" to colors.rim, "shade" to colors.shade).forEach { (role, color) -> put("glass.resolved.$id.$role", Rgba(designColor(color))) }
+            put("glass.resolved.$id.elevation", Dimension(colors.elevation))
         }
         mapOf("rimLightAlpha" to rimLightAlpha, "rimDarkAlpha" to rimDarkAlpha, "rimHighContrastAlpha" to rimHighContrastAlpha,
             "shadeLightAlpha" to shadeLightAlpha, "shadeDarkAlpha" to shadeDarkAlpha, "highlightWhiteAlpha" to highlightWhiteAlpha,
-            "highlightBlackAlpha" to highlightBlackAlpha, "pressScale" to pressScale).forEach { (id, value) -> put("glass.config.$id", "number", value) }
-        put("glass.config.blurRadius", "dimension", dimension(blurRadius))
-        put("glass.config.edgeWidth", "dimension", dimension(edgeWidth))
+            "highlightBlackAlpha" to highlightBlackAlpha, "pressScale" to pressScale).forEach { (id, value) -> put("glass.config.$id", Ratio(value)) }
+        put("glass.config.blurRadius", Dimension(blurRadius))
+        put("glass.config.edgeWidth", Dimension(edgeWidth))
     }
     mapOf("effectsEnabled" to false, "scrolling" to false, "highContrast" to resolved.highContrast,
-        "reducedMotion" to resolved.reducedMotion, "glassEnabled" to enabled).forEach { (id, value) -> put("policy.$id", "boolean", value) }
+        "reducedMotion" to resolved.reducedMotion, "glassEnabled" to enabled).forEach { (id, value) -> put("policy.$id", Policy(value)) }
 }
 
