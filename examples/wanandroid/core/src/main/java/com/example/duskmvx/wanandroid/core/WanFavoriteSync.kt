@@ -14,6 +14,7 @@ package com.example.duskmvx.wanandroid.core
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import com.lzq.dusk.work.operation.DuskOperationRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -28,7 +29,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.jsonObject
 
 /**
  * 一次收藏变更，也是离线队列的持久化载荷。
@@ -246,18 +246,23 @@ interface FavoriteGateway {
 /** 把请求翻译为官方接口调用。 */
 class FavoriteSync(private val api: WanApi, private val ids: FavoriteCollectionIds) {
     /** 执行一次收藏变更，失败原样返回。 */
-    suspend fun execute(request: FavoriteRequest): Result<Unit> = runCatching {
+    suspend fun execute(request: FavoriteRequest): Result<Unit> = try {
         val session = ids.session()
         if (request.desired) collect(request, session) else uncollect(request)
+        Result.success(Unit)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
     }
 
     private suspend fun collect(request: FavoriteRequest, session: Long) {
         val internalId = request.internalArticleId()
         if (internalId != null) {
-            api.collect(internalId)
+            api.collect(internalId).wanValue()
         } else {
-            val raw = api.addCollection(request.title, request.author, request.link)
-            raw.asObjectOrNull()?.let { ids.save(request.identity, it.int("id"), session) }
+            val receipt = api.addCollection(request.title, request.author, request.link).wanValue()
+            ids.save(request.identity, receipt.id, session)
         }
     }
 
@@ -268,18 +273,16 @@ class FavoriteSync(private val api: WanApi, private val ids: FavoriteCollectionI
                 api.uncollect(request.articleId, request.originId.takeIf { it > 0 } ?: -1)
             internalId != null -> api.uncollectOrigin(internalId)
             else -> api.uncollect(externalCollectionId(request), -1)
-        }
+        }.wanValue()
     }
 
     /** 站外文章通过收藏夹真实编号取消，不能误用原文章编号。 */
     private suspend fun externalCollectionId(request: FavoriteRequest): Int {
         ids.id(request.identity)?.takeIf { it > 0 }?.let { return it }
         for (page in 0 until MAX_COLLECTION_PAGES) {
-            val data = api.collections(page).jsonObject
-            data.arrayOrNull("datas")?.firstOrNull { it.jsonObject.text("link") == request.link }?.jsonObject?.let { return it.int("id") }
-            // `over` 缺失或类型不符说明接口结构已变化，不能按未到底继续翻页。
-            val over = data.booleanOrNull("over") ?: throw WanFailure.Parse
-            if (over) throw WanFailure.Business(-1, "收藏记录已变化，请刷新收藏夹")
+            val data = api.collections(page).wanValue()
+            data.datas.firstOrNull { it.link == request.link }?.let { return it.id }
+            if (data.over) throw WanFailure.Business(-1, "收藏记录已变化，请刷新收藏夹")
         }
         throw WanFailure.Business(-1, "收藏夹分页超出上限，请稍后重试")
     }

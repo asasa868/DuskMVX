@@ -45,8 +45,9 @@ class WanReaderLifecycleTest {
     private fun api(calls: MutableList<Pair<String, List<Any?>>>): WanApi =
         fakeWanApi(calls) { name, _ ->
             when (name) {
-                "logout", "unreadCount" -> json("null")
-                else -> json("[]")
+                "logout" -> success(null)
+                "unreadCount" -> success(0)
+                else -> success(emptyList<Nothing>())
             }
         }
 

@@ -10,6 +10,7 @@
  */
 package com.example.duskmvx.wanandroid.core
 
+import com.lzq.dusk.network.http.DuskHttpResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,13 +35,11 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], manifest = Config.NONE)
 class WanTaskPolicyTest {
     private val calls = mutableListOf<Pair<String, List<Any?>>>()
-    private var respond: suspend (String, List<Any?>) -> kotlinx.serialization.json.JsonElement? = { name, _ ->
-        json(
-            when (name) {
-                "articles", "collections" -> """{"datas":[{"id":1,"title":"文章","link":"https://example.com/a"}],"over":true}"""
-                else -> "[]"
-            },
-        )
+    private var respond: suspend (String, List<Any?>) -> DuskHttpResult<*> = { name, _ ->
+        when (name) {
+            "articles", "collections" -> articlePage(true, Article(1, "文章", "https://example.com/a"))
+            else -> success(emptyList<Nothing>())
+        }
     }
 
     private fun check(work: suspend TestScope.() -> Unit) = runTest {
@@ -57,10 +56,10 @@ class WanTaskPolicyTest {
         val gate = CompletableDeferred<Unit>()
         respond = { name, args ->
             if (name == "articles" && args[0] == 0) {
-                json("""{"datas":[{"id":1,"title":"首页1"}],"over":false}""")
+                articlePage(false, Article(1, "首页1", ""))
             } else {
                 withContext(NonCancellable) { gate.await() }
-                json("""{"datas":[{"id":2,"title":"首页2"}],"over":true}""")
+                articlePage(true, Article(2, "首页2", ""))
             }
         }
         val model = testModel(calls) { name, args -> respond(name, args) }
@@ -74,7 +73,7 @@ class WanTaskPolicyTest {
         assertEquals("运行中的追加必须忽略重复请求", 1, calls.count { it.first == "articles" && it.second[0] == 1 })
         gate.complete(Unit)
         advanceUntilIdle()
-        assertEquals(listOf(1, 2), model.state.value.pages.getValue(key).items.map { it.int("id") })
+        assertEquals(listOf(1, 2), model.state.value.pages.getValue(key).items.map { (it as Article).id })
         assertFalse(model.state.value.pages.getValue(key).error != null)
     }
 
@@ -87,12 +86,12 @@ class WanTaskPolicyTest {
                 when (++round) {
                     1 -> withContext(NonCancellable) {
                         gate.await()
-                        json("""{"datas":[{"id":101,"title":"慢响应"}],"over":false}""")
+                        articlePage(false, Article(101, "慢响应", ""))
                     }
-                    else -> json("""{"datas":[{"id":202,"title":"快响应"}],"over":true}""")
+                    else -> articlePage(true, Article(202, "快响应", ""))
                 }
             } else {
-                json("[]")
+                success(emptyList<Nothing>())
             }
         }
         val model = testModel(calls) { name, args -> respond(name, args) }
@@ -104,7 +103,7 @@ class WanTaskPolicyTest {
         gate.complete(Unit)
         advanceUntilIdle()
         val page = model.state.value.pages.getValue(key)
-        assertEquals("迟到的旧响应不能覆盖最新结果", listOf(202), page.items.map { it.int("id") })
+        assertEquals("迟到的旧响应不能覆盖最新结果", listOf(202), page.items.map { (it as Article).id })
         assertTrue(page.over)
         assertFalse(page.loading)
         assertNull(page.error)
@@ -116,9 +115,9 @@ class WanTaskPolicyTest {
         respond = { name, _ ->
             if (name == "addCollection") {
                 withContext(NonCancellable) { gate.await() }
-                json("""{"id":1}""")
+                success(CollectionReceipt(1))
             } else {
-                json("[]")
+                success(emptyList<Nothing>())
             }
         }
         val model = testModel(calls) { name, args -> respond(name, args) }

@@ -11,14 +11,6 @@
 package com.example.duskmvx.wanandroid.core
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.net.URI
 
 /** 业务模型使用不可变副本，不把远端可变对象暴露给界面。 */
@@ -44,7 +36,7 @@ data class Article(
     val publishTime: Long = 0,
     val collectionEntry: Boolean = originId > 0,
     val linkOnly: Boolean = false,
-) {
+) : FeedRow {
     companion object {
         /** 链接条目没有文章编号，禁止用网站或轮播编号调用站内收藏。 */
         fun linkEntry(title: String, link: String, author: String = "") = Article(0, title, link, author, linkOnly = true)
@@ -75,79 +67,27 @@ class WanRepository(private val gateway: WanGateway) : ArticleRepository {
         get() = gateway.endpoints
 
     override suspend fun page(channel: Channel, page: Int, categoryId: Int?): ArticlePage {
-        val path = when (channel) {
-            Channel.HOME, Channel.TREE -> "article/list/$page/json" + (categoryId?.let { "?cid=$it" } ?: "")
-            Channel.PROJECT -> "project/list/${page + 1}/json?cid=${requireNotNull(categoryId)}"
-            Channel.QA -> "wenda/list/${page + 1}/json"
-            Channel.NAV -> "friend/json"
+        val data = when (channel) {
+            Channel.HOME, Channel.TREE -> endpoints.articles(page, categoryId)
+            Channel.PROJECT -> endpoints.projects(page + 1, requireNotNull(categoryId))
+            Channel.QA -> endpoints.questions(page + 1)
+            Channel.NAV -> {
+                val rows = endpoints.friends().wanValue().filter { safeWebUrl(it.link) }
+                    .map { Article.linkEntry(it.name, it.link).copy(category = "常用网站") }
+                return ArticlePage(rows, 1, true)
+            }
             Channel.FAVORITES -> error("本地收藏不访问服务器")
+        }.wanValue()
+        val items = data.datas.filter { safeWebUrl(it.link) }.map {
+            it.copy(author = it.author.ifBlank { it.shareUser }, category = it.chapterName)
         }
-        val data = gateway.required(endpoints.get(path))
-        if (channel == Channel.NAV) {
-            val rows = requireArray(data)
-            return ArticlePage(
-                rows.map { element ->
-                    val row = requireObject(element)
-                    Article.linkEntry(row.requiredString("name"), row.requiredString("link")).copy(category = "常用网站")
-                }.filter { safeWebUrl(it.link) },
-                1,
-                true,
-            )
-        }
-        return parsePage(data, page)
+        return ArticlePage(items, page + 1, data.over)
     }
 
     override suspend fun categories(channel: Channel): List<Category> {
-        val data = gateway.required(endpoints.get(if (channel == Channel.TREE) "tree/json" else "project/tree/json"))
-        requireArray(data)
-        fun parse(element: JsonElement): Category {
-            val row = requireObject(element)
-            return Category(
-                row.requiredInt("id"),
-                row.requiredString("name"),
-                row.get("children")?.let { children -> requireArray(children).map(::parse) }.orEmpty(),
-            )
-        }
-        return requireArray(data).map(::parse)
-    }
-
-    companion object {
-        /** 字段改变时报告可恢复错误，禁止以空列表掩盖结构损坏。 */
-        fun parsePage(data: JsonElement, requestedPage: Int): ArticlePage {
-            val root = requireObject(data)
-            val rows = root["datas"] ?: throw WanFailure.Parse
-            val array = requireArray(rows)
-            val over = root["over"]?.jsonPrimitive?.booleanOrNull ?: throw WanFailure.Parse
-            val items = array.map { element ->
-                val row = requireObject(element)
-                Article(
-                    row.requiredInt("id"),
-                    row.requiredString("title"),
-                    row.requiredString("link"),
-                    row.optionalString("author").ifBlank { row.optionalString("shareUser") },
-                    row.optionalString("chapterName"),
-                )
-            }.filter { safeWebUrl(it.link) }
-            return ArticlePage(items, requestedPage + 1, over)
-        }
-
-        private fun requireObject(value: JsonElement): JsonObject =
-            value as? JsonObject ?: throw WanFailure.Parse
-
-        private fun requireArray(value: JsonElement): JsonArray =
-            value as? JsonArray ?: throw WanFailure.Parse
-
-        private fun JsonObject.requiredString(key: String): String {
-            val primitive = get(key)?.jsonPrimitive ?: throw WanFailure.Parse
-            if (primitive.isString.not()) throw WanFailure.Parse
-            return primitive.content
-        }
-
-        private fun JsonObject.requiredInt(key: String): Int =
-            (get(key) as? kotlinx.serialization.json.JsonPrimitive)?.intOrNull ?: throw WanFailure.Parse
-
-        private fun JsonObject.optionalString(key: String): String =
-            (get(key) as? kotlinx.serialization.json.JsonPrimitive)?.takeUnless { it is kotlinx.serialization.json.JsonNull }?.content.orEmpty()
+        val result = if (channel == Channel.TREE) endpoints.tree() else endpoints.projectTree()
+        fun category(row: Chapter): Category = Category(row.id, row.name, row.children.map(::category))
+        return result.wanValue().map(::category)
     }
 }
 

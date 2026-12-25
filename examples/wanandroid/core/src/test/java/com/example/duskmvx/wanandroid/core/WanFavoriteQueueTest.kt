@@ -122,7 +122,10 @@ class WanFavoriteQueueTest {
     @Test
     fun externalCollectionLookupRejectsResponseWithoutOverField() = runTest {
         val calls = mutableListOf<Pair<String, List<Any?>>>()
-        val api = fakeWanApi(calls) { name, _ -> if (name == "collections") json("""{"datas":[]}""") else json("null") }
+        fun missingOver() = com.lzq.dusk.network.http.DuskHttpResults.parseEnvelope(
+            """{"code":0,"data":{"datas":[]}}""", PageBean.serializer(Article.serializer()),
+        )
+        val api = fakeWanApi(calls) { name, _ -> if (name == "collections") missingOver() else success(null) }
         val external = Article(0, "站外文章", "https://example.com/a", linkOnly = true)
         val result = FavoriteSync(api, FavoriteCollectionIds()).execute(favoriteRequestOf(external, USER_ID, desired = false))
 
@@ -134,7 +137,7 @@ class WanFavoriteQueueTest {
     @Test
     fun externalCollectionLookupStopsAtPageLimitWhenOverNeverArrives() = runTest {
         val calls = mutableListOf<Pair<String, List<Any?>>>()
-        val api = fakeWanApi(calls) { _, _ -> json("""{"datas":[],"over":false}""") }
+        val api = fakeWanApi(calls) { _, _ -> articlePage(false) }
         val external = Article(0, "站外文章", "https://example.com/a", linkOnly = true)
         val result = FavoriteSync(api, FavoriteCollectionIds()).execute(favoriteRequestOf(external, USER_ID, desired = false))
 
@@ -155,12 +158,12 @@ class WanFavoriteQueueTest {
         val api = fakeWanApi(calls) { name, args ->
             if (name == "collections") {
                 if (args.single() as Int == 0) {
-                    json("""{"datas":[{"id":1,"link":"https://example.com/other"}],"over":false}""")
+                    articlePage(false, Article(1, "", "https://example.com/other"))
                 } else {
-                    json("""{"datas":[{"id":568,"link":"$link"}],"over":true}""")
+                    articlePage(true, Article(568, "", link))
                 }
             } else {
-                json("null")
+                success(null)
             }
         }
         val external = Article(0, "站外文章", link, linkOnly = true)
@@ -173,7 +176,7 @@ class WanFavoriteQueueTest {
     @Test
     fun internalArticleCollectsAndCancelsByArticleId() = runTest {
         val calls = mutableListOf<Pair<String, List<Any?>>>()
-        val api = fakeWanApi(calls) { _, _ -> json("[]") }
+        val api = fakeWanApi(calls) { _, _ -> success(null) }
         val sync = FavoriteSync(api, FavoriteCollectionIds())
 
         assertTrue(sync.execute(favoriteRequestOf(article, USER_ID, desired = true)).isSuccess)
@@ -185,7 +188,7 @@ class WanFavoriteQueueTest {
     @Test
     fun externalArticleReusesReturnedCollectionIdWhenCancelled() = runTest {
         val calls = mutableListOf<Pair<String, List<Any?>>>()
-        val api = fakeWanApi(calls) { name, _ -> if (name == "addCollection") json("""{"id":567}""") else json("[]") }
+        val api = fakeWanApi(calls) { name, _ -> if (name == "addCollection") success(CollectionReceipt(567)) else success(null) }
         val ids = FavoriteCollectionIds()
         val sync = FavoriteSync(api, ids)
         val external = Article(0, "站外文章", "https://example.com/a", linkOnly = true)
@@ -200,13 +203,27 @@ class WanFavoriteQueueTest {
 
     @Test
     fun failedSyncReturnsFailureWithoutTouchingCollectionIds() = runTest {
-        val api = fakeWanApi(mutableListOf()) { name, _ -> if (name == "collect") throw IOException("离线") else json("[]") }
+        val api = fakeWanApi(mutableListOf()) { name, _ -> if (name == "collect") throw IOException("离线") else success(null) }
         val ids = FavoriteCollectionIds()
         val result = FavoriteSync(api, ids).execute(favoriteRequestOf(article, USER_ID, desired = true))
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IOException)
         assertNull(ids.id(articleIdentity(article)))
+    }
+
+    @Test
+    fun typedFailuresKeepTheirCategoryAndCancellationEscapesSync() = runTest {
+        val request = favoriteRequestOf(article, USER_ID, desired = true)
+        val cancelled = kotlinx.coroutines.CancellationException("取消收藏")
+        val api = fakeWanApi(mutableListOf()) { _, _ -> throw cancelled }
+        val error = runCatching { FavoriteSync(api, FavoriteCollectionIds()).execute(request) }.exceptionOrNull()
+        org.junit.Assert.assertSame(cancelled, error)
+        val timeout = fakeWanApi(mutableListOf()) { _, _ ->
+            com.lzq.dusk.network.http.DuskHttpResult.NetworkFailure(java.net.SocketTimeoutException())
+        }
+        val result = FavoriteSync(timeout, FavoriteCollectionIds()).execute(request)
+        org.junit.Assert.assertSame(WanFailure.Timeout, result.exceptionOrNull())
     }
 
     private companion object {

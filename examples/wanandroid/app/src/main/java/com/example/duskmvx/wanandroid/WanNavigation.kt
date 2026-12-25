@@ -189,7 +189,7 @@ fun ArticleRouteScreen(model: WanViewModel, id: Int, back: () -> Unit, navigator
     val home = state.pages[PageKey(Feed.HOME)]
     // 首页缓存保存的是原始 JSON 行，按公共模型解析后再匹配编号。
     val resolution = remember(id, history, home) {
-        resolveWanArticleRoute(id, history, home) { row -> runCatching { model.client.article(row) }.getOrNull() }
+        resolveWanArticleRoute(id, history, home)
     }
     LaunchedEffect(id, home?.started) {
         if (resolution is WanArticleRouteState.Loading && home?.started != true) model.enter(PageKey(Feed.HOME))

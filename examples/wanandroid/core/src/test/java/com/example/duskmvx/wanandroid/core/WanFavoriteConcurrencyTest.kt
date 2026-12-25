@@ -129,9 +129,9 @@ class WanFavoriteConcurrencyTest {
             when (name) {
                 "addCollection" -> {
                     gate.await()
-                    json("""{"id":567}""")
+                    success(CollectionReceipt(567))
                 }
-                else -> json("null")
+                else -> success(null)
             }
         }
         val ids = FavoriteCollectionIds(store, backgroundScope)

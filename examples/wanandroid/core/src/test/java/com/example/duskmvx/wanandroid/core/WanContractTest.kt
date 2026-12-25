@@ -13,11 +13,6 @@ package com.example.duskmvx.wanandroid.core
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.mockwebserver.MockResponse
@@ -28,7 +23,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import retrofit2.Call
+import com.lzq.dusk.network.http.DuskHttpResult
+import com.lzq.dusk.network.http.DuskNetwork
+import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
+import kotlinx.serialization.Serializable
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.http.Field
 import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
@@ -79,8 +81,13 @@ class WanContractTest {
 
     @Test
     fun everyOfficialEndpointUsesItsDeclaredMethodAndFormEncoding() {
-        val gateway = WanGateway.create("https://fixture.example.com/")
-        val endpoints = gateway.endpoints
+        val requests = java.util.concurrent.LinkedBlockingQueue<Request>()
+        val endpoints = DuskNetwork.builder().baseUrl("https://fixture.example.com/")
+            .addInterceptor { chain ->
+                requests.add(chain.request())
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(200).message("OK").body("""{"code":-7}""".toResponseBody()).build()
+            }.build().create(WanEndpoints::class)
         val methods = WanEndpoints::class.java.declaredMethods
             .filter { it.name != "get" && !it.isSynthetic && !it.name.contains('$') }
         val contracts = javaClass.getResourceAsStream("/endpoint-contracts.txt")!!.bufferedReader().useLines { lines ->
@@ -91,14 +98,20 @@ class WanContractTest {
         for (method in methods.sortedBy { it.name }) {
             val contract = contracts.getValue(method.name)
             val annotations = method.parameterAnnotations
-            val arguments = method.parameterTypes.mapIndexed<Class<*>, Any> { index, type ->
+            val arguments = method.parameterTypes.dropLast(1).mapIndexed<Class<*>, Any> { index, type ->
                 when {
                     annotations[index].any { it is Url } -> "https://fixture.example.com/extra"
                     type == Int::class.javaPrimitiveType || type == Int::class.javaObjectType -> 1
                     else -> "中文 空格&+="
                 }
             }.toTypedArray()
-            val request = (method.invoke(endpoints, *arguments) as Call<*>).request()
+            val result = runBlocking {
+                suspendCoroutineUninterceptedOrReturn<Any?> { continuation ->
+                    method.invoke(endpoints, *arguments, continuation)
+                }
+            }
+            assertEquals(method.name, DuskHttpResult.ApiFailure(-7, null, 200), result)
+            val request = requests.remove()
 
             val get = method.getAnnotation(GET::class.java)
             val post = method.getAnnotation(POST::class.java)
@@ -153,7 +166,7 @@ class WanContractTest {
             val api = api(server)
             for (code in listOf(-1001, -7)) {
                 server.enqueue(MockResponse().setBody("""{"data":null,"errorCode":$code,"errorMsg":"业务错误"}"""))
-                val error = runCatching { api.banners() }.exceptionOrNull()!!
+                val error = runCatching { api.banners().wanValue() }.exceptionOrNull()!!
                 val classified = wanFailure(error)
                 if (code == -1001) assertSame(WanFailure.LoginRequired, classified) else assertEquals(-7, (classified as WanFailure.Business).code)
             }
@@ -164,7 +177,7 @@ class WanContractTest {
     fun serverStatusIsReportedAsHttpFailureInsteadOfBusinessCode() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(503).setBody("维护中"))
-            val error = runCatching { api(server).banners() }.exceptionOrNull()!!
+            val error = runCatching { api(server).banners().wanValue() }.exceptionOrNull()!!
             assertEquals(503, (wanFailure(error) as WanFailure.Http).code)
         }
     }
@@ -247,49 +260,113 @@ class WanContractTest {
         }
     }
 
+    /** 独立读取原始夹具中的必填字段，检查每一项与服务返回值一致。 */
+    @Serializable
+    private data class FixtureRow(
+        val id: Int? = null,
+        val name: String? = null,
+        val cid: Int? = null,
+        val imagePath: String? = null,
+        val url: String? = null,
+        val groupName: String? = null,
+    )
+
+    private fun fixture(file: String): String = javaClass.getResourceAsStream("/fixtures/$file.json")!!
+        .bufferedReader().use { it.readText() }
+
     @Test
-    fun realSamplesDeserializeAllModelShapes() {
-        fixtureRows("banner_json.json").forEach { row ->
-            assertEquals(row.text("id").toInt(), WanJson.decodeFromJsonElement<Banner>(row).id)
-            assertTrue(row.text("title").isNotEmpty())
-            assertTrue(row.containsKey("imagePath") && row.containsKey("url"))
+    fun realSamplesDeserializeAllModelShapes() = runBlocking {
+        MockWebServer().use { server ->
+            val api = api(server)
+            suspend fun <T> rows(file: String, fetch: suspend () -> DuskHttpResult<List<T>>): List<Pair<FixtureRow, T>> {
+                val body = fixture(file)
+                val expected = requireNotNull(WanJson.decodeFromString<WanEnvelope<List<FixtureRow>>>(body).data)
+                server.enqueue(MockResponse().setBody(body))
+                val actual = fetch().wanValue()
+                assertEquals(file, expected.size, actual.size)
+                return expected.zip(actual)
+            }
+            rows("banner_json") { api.banners() }.forEach { (row, model) ->
+                assertEquals(row.id, model.id)
+                assertTrue(model.title.isNotEmpty())
+                assertNotNull(row.imagePath)
+                assertNotNull(row.url)
+                assertEquals(row.imagePath, model.imagePath)
+                assertEquals(row.url, model.url)
+            }
+            rows("tree_json") { api.tree() }.forEach { (row, model) ->
+                assertEquals(row.id, model.id)
+                assertTrue(model.name.isNotEmpty())
+                assertEquals(row.name, model.name)
+            }
+            rows("friend_json") { api.friends() }.forEach { (row, model) -> assertEquals(row.name, model.name) }
+            rows("hotkey_json") { api.hotkeys() }.forEach { (row, model) -> assertEquals(row.name, model.name) }
+            rows("navi_json") { api.navigation() }.forEach { (row, model) ->
+                assertEquals(row.cid, model.cid)
+                assertEquals(row.name, model.name)
+            }
+            rows("tools_list_json") { api.tools() }.forEach { (row, model) -> assertEquals(row.name, model.name) }
+            rows("wxarticle_chapters_json") { api.wxChapters() }.forEach { (row, model) -> assertEquals(row.id, model.id) }
+            rows("maven_pom_search_json_k_viewpager2") { api.mavenSearch("viewpager2") }.forEach { (row, model) ->
+                assertEquals(row.groupName, model.groupName)
+                assertTrue("构件版本必须保留结构", model.artifactMap.isNotEmpty())
+                assertTrue(model.versions().all { it.version.isNotBlank() })
+            }
+            server.enqueue(MockResponse().setBody(fixture("harmony_index_json")))
+            assertTrue(api.harmony().wanValue().links?.articleList.orEmpty().isNotEmpty())
+            server.enqueue(MockResponse().setBody(fixture("article_list_0_json")))
+            assertEquals(32075, api.articles(0).wanValue().datas.first().id)
+            server.enqueue(MockResponse().setBody(fixture("user_2_share_articles_1_json")))
+            assertTrue(api.shares(2, 1).wanValue().shareArticles.datas.isNotEmpty())
+            server.enqueue(MockResponse().setBody(fixture("wenda_comments_26578_json")))
+            assertEquals(2783, api.comments(26578).wanValue().datas.first().id)
         }
-        fixtureRows("tree_json.json").forEach { row ->
-            assertEquals(row.text("id").toInt(), WanJson.decodeFromJsonElement<Chapter>(row).id)
-            assertTrue(row.text("name").isNotEmpty())
-        }
-        fixtureRows("friend_json.json").forEach { row ->
-            assertEquals(row.text("name"), WanJson.decodeFromJsonElement<Friend>(row).name)
-        }
-        fixtureRows("hotkey_json.json").forEach { row ->
-            assertEquals(row.text("name"), WanJson.decodeFromJsonElement<HotKey>(row).name)
-        }
-        fixtureRows("navi_json.json").forEach { row ->
-            val model = WanJson.decodeFromJsonElement<NaviGroup>(row)
-            assertEquals(row.text("cid").toInt(), model.cid)
-            assertEquals(row.text("name"), model.name)
-        }
-        fixtureRows("tools_list_json.json").forEach { row ->
-            assertEquals(row.text("name"), WanJson.decodeFromJsonElement<Tool>(row).name)
-        }
-        fixtureRows("wxarticle_chapters_json.json").forEach { row ->
-            assertEquals(row.text("id").toInt(), WanJson.decodeFromJsonElement<WxChapter>(row).id)
-        }
-        fixtureRows("maven_pom_search_json_k_viewpager2.json").forEach { row ->
-            val model = WanJson.decodeFromJsonElement<MavenArtifact>(row)
-            assertEquals(row.text("groupName"), model.groupName)
-            assertTrue("构件版本必须保留结构", model.artifactMap.isNotEmpty())
-        }
-        val harmony = fixtureData("harmony_index_json.json")
-        assertTrue(WanJson.decodeFromJsonElement<Harmony>(harmony).links.articleList.orEmpty().isNotEmpty())
     }
 
-    private fun fixtureRoot(file: String): JsonObject = javaClass.getResourceAsStream("/fixtures/$file")!!
-        .bufferedReader().use { WanJson.parseToJsonElement(it.readText()).jsonObject }
+    @Test
+    fun publicFeedsDecodeThroughTheirActualServiceSignatures() = runBlocking {
+        MockWebServer().use { server ->
+            val client = WanClient(api(server), testStorage())
+            val fixtures = mapOf(
+                Feed.LATEST to "article_listproject_0_json",
+                Feed.TUTORIALS to "chapter_547_sublist_json",
+                Feed.RANKING to "coin_rank_1_json",
+                Feed.MAVEN to "maven_pom_package_json",
+                Feed.COLUMNS to "popular_column_json",
+                Feed.ROUTES to "popular_route_json",
+                Feed.PROJECTS to "project_list_1_json_cid_294",
+                Feed.PROJECT_TREE to "project_tree_json",
+                Feed.SQUARE to "user_article_list_0_json",
+                Feed.QA to "wenda_list_1_json",
+                Feed.WX to "wxarticle_list_408_1_json",
+                Feed.HARMONY to "harmony_index_json",
+                Feed.MAVEN_SEARCH to "maven_pom_search_json_k_viewpager2",
+            )
+            for ((feed, file) in fixtures) {
+                server.enqueue(MockResponse().setBody(fixture(file)))
+                val page = client.page(PageKey(feed, id = if (feed == Feed.WX) 408 else 294), feed.start)
+                assertTrue(file, page.items.isNotEmpty())
+                assertEquals(file, page.items.size, page.items.distinctBy(::rowIdentity).size)
+            }
+            server.enqueue(MockResponse().setBody(fixture("article_top_json")))
+            assertEquals(31994, client.api.top().wanValue().single().id)
+            server.enqueue(MockResponse().setBody(fixture("popular_wenda_json")))
+            assertEquals(3, client.api.popularQuestions().wanValue().size)
+        }
+    }
 
-    private fun fixtureData(file: String): JsonObject = fixtureRoot(file).getValue("data").jsonObject
-
-    private fun fixtureRows(file: String): List<JsonObject> = fixtureRoot(file).getValue("data").jsonArray.map { it.jsonObject }
+    @Test
+    fun optionalWritesAndDynamicDataHaveExplicitContracts() = runBlocking {
+        MockWebServer().use { server ->
+            val api = api(server)
+            server.enqueue(MockResponse().setBody("""{"errorCode":0,"data":null}"""))
+            assertNull(api.collect(1).wanValue())
+            server.enqueue(MockResponse().setBody("""{"errorCode":0,"data":42}"""))
+            assertEquals("42", api.get("dynamic").wanValue().toString())
+            server.enqueue(MockResponse().setBody("""{"errorCode":0,"data":[{"groupName":"g","artifactMap":{"a":["1"]}}]}"""))
+            assertEquals(MavenVersion("g", "a", "1"), api.mavenSearch("g").wanValue().single().versions().single())
+        }
+    }
 
     @Test
     fun feedPaginationStartsAtItsOfficialOriginAndHonorsOver() = runBlocking {

@@ -10,6 +10,7 @@
  */
 package com.example.duskmvx.wanandroid.core
 
+import com.lzq.dusk.network.http.DuskHttpResult
 import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -43,13 +43,11 @@ import java.io.IOException
 @Config(sdk = [34], manifest = Config.NONE)
 class WanPageListControllerTest {
     private val calls = mutableListOf<Pair<String, List<Any?>>>()
-    private var respond: suspend (String, List<Any?>) -> JsonElement? = { name, _ ->
-        json(
-            when (name) {
-                "articles", "search", "wxArticles", "questions", "square" -> """{"datas":[],"over":true}"""
-                else -> "[]"
-            },
-        )
+    private var respond: suspend (String, List<Any?>) -> DuskHttpResult<*> = { name, _ ->
+        when (name) {
+            "articles", "search", "wxArticles", "questions", "square" -> articlePage(true)
+            else -> success(emptyList<Nothing>())
+        }
     }
 
     private fun model(): WanViewModel = testModel(calls) { name, args -> respond(name, args) }
@@ -63,7 +61,7 @@ class WanPageListControllerTest {
         }
     }
 
-    private fun FeedState.ids(): List<Int> = items.map { it.int("id") }
+    private fun FeedState.ids(): List<Int> = items.map { (it as Article).id }
 
     @Test
     fun homeLatestRefreshDropsSlowSuccessAndSlowFailureFromStaleRequest() = check {
@@ -75,17 +73,17 @@ class WanPageListControllerTest {
                 when (++round) {
                     1 -> withContext(NonCancellable) {
                         slowSuccessGate.await()
-                        json("""{"datas":[{"id":101,"title":"慢响应A","link":"https://example.com/a"}],"over":false}""")
+                        articlePage(false, Article(101, "慢响应A", "https://example.com/a"))
                     }
-                    2 -> json("""{"datas":[{"id":202,"title":"快响应B","link":"https://example.com/b"}],"over":true}""")
+                    2 -> articlePage(true, Article(202, "快响应B", "https://example.com/b"))
                     3 -> withContext(NonCancellable) {
                         slowFailureGate.await()
                         throw WanFailure.LoginRequired
                     }
-                    else -> json("""{"datas":[{"id":303,"title":"最新C","link":"https://example.com/c","collect":true}],"over":false}""")
+                    else -> articlePage(false, Article(303, "最新C", "https://example.com/c", collect = true))
                 }
             } else {
-                json("[]")
+                success(emptyList<Nothing>())
             }
         }
         val model = model()
@@ -128,18 +126,18 @@ class WanPageListControllerTest {
                 "search" -> when (++searchRound) {
                     1 -> withContext(NonCancellable) {
                         searchGate.await()
-                        json("""{"datas":[{"id":1,"title":"旧搜索"}],"over":false}""")
+                        articlePage(false, Article(1, "旧搜索", ""))
                     }
-                    else -> json("""{"datas":[{"id":2,"title":"新搜索"}],"over":true}""")
+                    else -> articlePage(true, Article(2, "新搜索", ""))
                 }
                 "wxArticles" -> when (++wxRound) {
                     1 -> withContext(NonCancellable) {
                         wxGate.await()
-                        json("""{"datas":[{"id":10,"title":"旧公号"}],"over":false}""")
+                        articlePage(false, Article(10, "旧公号", ""))
                     }
-                    else -> json("""{"datas":[{"id":20,"title":"新公号"}],"over":false}""")
+                    else -> articlePage(false, Article(20, "新公号", ""))
                 }
-                else -> json("[]")
+                else -> success(emptyList<Nothing>())
             }
         }
         val model = model()
@@ -178,18 +176,18 @@ class WanPageListControllerTest {
                 if (page == 0) {
                     refreshRound++
                     if (refreshRound == 1) {
-                        json("""{"datas":[{"id":1,"title":"旧首屏"}],"over":false}""")
+                        articlePage(false, Article(1, "旧首屏", ""))
                     } else {
-                        json("""{"datas":[{"id":100,"title":"新首屏"}],"over":true}""")
+                        articlePage(true, Article(100, "新首屏", ""))
                     }
                 } else {
                     withContext(NonCancellable) {
                         appendGate.await()
-                        json("""{"datas":[{"id":999,"title":"迟到旧第二页"}],"over":false}""")
+                        articlePage(false, Article(999, "迟到旧第二页", ""))
                     }
                 }
             } else {
-                json("[]")
+                success(emptyList<Nothing>())
             }
         }
         val model = model()
@@ -219,21 +217,21 @@ class WanPageListControllerTest {
         respond = { name, args ->
             when (name) {
                 "articles" -> when (args[0] as Int) {
-                    0 -> json("""{"datas":[{"id":1,"title":"首页1"},{"id":1,"title":"首页重复1"}],"over":false}""")
-                    1 -> if (failArticles) throw IOException("网络波动") else json("""{"datas":[{"id":1,"title":"跨页重复1"},{"id":2,"title":"首页2"}],"over":false}""")
-                    else -> json("""{"datas":[],"over":true}""")
+                    0 -> articlePage(false, Article(1, "首页1", ""), Article(1, "首页重复1", ""))
+                    1 -> if (failArticles) throw IOException("网络波动") else articlePage(false, Article(1, "跨页重复1", ""), Article(2, "首页2", ""))
+                    else -> articlePage(true)
                 }
                 "search" -> when (args[0] as Int) {
-                    0 -> json("""{"datas":[{"id":11,"title":"搜索1"}],"over":false}""")
-                    1 -> if (failSearch) throw WanFailure.Timeout else json("""{"datas":[{"id":11,"title":"搜索重复1"},{"id":12,"title":"搜索2"}],"over":true}""")
-                    else -> json("""{"datas":[],"over":true}""")
+                    0 -> articlePage(false, Article(11, "搜索1", ""))
+                    1 -> if (failSearch) throw WanFailure.Timeout else articlePage(true, Article(11, "搜索重复1", ""), Article(12, "搜索2", ""))
+                    else -> articlePage(true)
                 }
                 "wxArticles" -> when (args[1] as Int) {
-                    1 -> json("""{"datas":[{"id":21,"title":"公号1"}],"over":false}""")
-                    2 -> if (failWx) throw IOException("超时") else json("""{"datas":[{"id":22,"title":"公号2"}],"over":true}""")
-                    else -> json("""{"datas":[],"over":true}""")
+                    1 -> articlePage(false, Article(21, "公号1", ""))
+                    2 -> if (failWx) throw IOException("超时") else articlePage(true, Article(22, "公号2", ""))
+                    else -> articlePage(true)
                 }
-                else -> json("[]")
+                else -> success(emptyList<Nothing>())
             }
         }
         val model = model()
@@ -292,9 +290,9 @@ class WanPageListControllerTest {
                 } else if (page == 1 && blockAppend) {
                     gate.await()
                 }
-                json("""{"datas":[{"id":${page + 1}}],"over":false}""")
+                articlePage(false, Article(page + 1, "", ""))
             } else {
-                json("[]")
+                success(emptyList<Nothing>())
             }
         }
         val model = model()
@@ -349,13 +347,13 @@ class WanPageListControllerTest {
                     childJobRef = currentCoroutineContext().job
                     withContext(NonCancellable) {
                         gate.await()
-                        json("""{"datas":[{"id":2}],"over":false}""")
+                        articlePage(false, Article(2, "", ""))
                     }
                 } else {
-                    json("""{"datas":[{"id":1}],"over":false}""")
+                    articlePage(false, Article(1, "", ""))
                 }
             } else {
-                json("[]")
+                success(emptyList<Nothing>())
             }
         }
         val model = model()
@@ -390,9 +388,9 @@ class WanPageListControllerTest {
     fun remainingFeedsUseUnifiedPagingWithTheirDeclaredOrigins() = check {
         respond = { name, args ->
             when (name) {
-                "wxArticles" -> json("""{"datas":[{"id":${300 + (args[1] as Int)}}],"over":false}""")
-                "questions" -> json("""{"datas":[{"id":${400 + (args[0] as Int)}}],"over":true}""")
-                else -> json("[]")
+                "wxArticles" -> articlePage(false, Article(300 + (args[1] as Int), "", ""))
+                "questions" -> articlePage(true, Article(400 + (args[0] as Int), "", ""))
+                else -> success(emptyList<Nothing>())
             }
         }
         val model = model()

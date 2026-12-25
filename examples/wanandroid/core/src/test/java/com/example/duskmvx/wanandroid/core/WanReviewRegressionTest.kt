@@ -10,6 +10,7 @@
  */
 package com.example.duskmvx.wanandroid.core
 
+import com.lzq.dusk.network.http.DuskHttpResult
 import com.lzq.dusk.testing.fakes.FakeKeyValueStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +27,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,18 +39,16 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], manifest = Config.NONE)
 class WanReviewRegressionTest {
     private val calls = mutableListOf<Pair<String, List<Any?>>>()
-    private var respond: suspend (String, List<Any?>) -> JsonElement? = { name, _ ->
-        json(
-            when (name) {
-                "userInfo" -> """{"userInfo":{"id":99,"collectIds":[7]}}"""
-                "coinInfo" -> """{"coinCount":123}"""
-                "unreadCount" -> "2"
-                "addCollection" -> """{"id":567}"""
-                "collections", "articles" -> """{"datas":[],"over":true}"""
-                "logout", "collect", "uncollect", "uncollectOrigin" -> "null"
-                else -> "[]"
-            },
-        )
+    private var respond: suspend (String, List<Any?>) -> DuskHttpResult<*> = { name, _ ->
+        when (name) {
+            "userInfo" -> success(UserInfo(userInfo = User(id = 99, collectIds = listOf(7))))
+            "coinInfo" -> success(CoinInfo(coinCount = 123))
+            "unreadCount" -> success(2)
+            "addCollection" -> success(CollectionReceipt(567))
+            "collections", "articles" -> articlePage(true)
+            "logout", "collect", "uncollect", "uncollectOrigin" -> success(null)
+            else -> success(emptyList<Nothing>())
+        }
     }
 
     private fun model(): WanViewModel = testModel(calls) { name, values -> respond(name, values) }
@@ -238,9 +236,9 @@ class WanReviewRegressionTest {
                 "articles" -> {
                     val page = args.first() as Int
                     if (page == 1 && fail) throw WanFailure.Timeout
-                    json("""{"datas":[{"id":${page + 1}}],"over":false}""")
+                    articlePage(false, Article(page + 1, "", ""))
                 }
-                else -> json("[]")
+                else -> success(emptyList<Nothing>())
             }
         }
         val model = model()
@@ -249,12 +247,12 @@ class WanReviewRegressionTest {
         advanceUntilIdle()
         model.append(key)
         advanceUntilIdle()
-        assertEquals(listOf(1), model.state.value.pages.getValue(key).items.map { it.int("id") })
+        assertEquals(listOf(1), model.state.value.pages.getValue(key).items.map { (it as Article).id })
         assertTrue(model.state.value.pages.getValue(key).retryAppend)
         fail = false
         model.retry(key)
         advanceUntilIdle()
-        assertEquals(listOf(1, 2), model.state.value.pages.getValue(key).items.map { it.int("id") })
+        assertEquals(listOf(1, 2), model.state.value.pages.getValue(key).items.map { (it as Article).id })
         assertEquals(listOf(0, 1, 1), calls.filter { it.first == "articles" }.map { it.second.first() })
     }
 

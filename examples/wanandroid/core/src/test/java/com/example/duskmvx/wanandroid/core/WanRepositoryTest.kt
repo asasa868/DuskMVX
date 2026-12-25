@@ -69,31 +69,50 @@ class WanRepositoryTest {
     }
 
     @Test
-    fun missingArticleListIsFailure() {
-        fails { WanRepository.parsePage(json("""{"over":false}"""), 0) }
+    fun missingArticleListIsFailure() = withResponse(envelope("""{"over":false}""")) { repository, _ ->
+        fails { runBlocking { repository.page(Channel.HOME, 0, null) } }
     }
 
     @Test
-    fun missingPaginationFlagIsFailure() {
-        fails { WanRepository.parsePage(json("""{"datas":[]}"""), 0) }
+    fun missingPaginationFlagIsFailure() = withResponse(envelope("""{"datas":[]}""")) { repository, _ ->
+        fails { runBlocking { repository.page(Channel.HOME, 0, null) } }
     }
 
     @Test
-    fun changedTitleTypeIsFailure() {
-        fails { WanRepository.parsePage(json(page(row.replace("\"标题\"", "null"))), 0) }
+    fun changedTitleTypeIsFailure() = withResponse(envelope(page(row.replace("\"标题\"", "null")))) { repository, _ ->
+        fails { runBlocking { repository.page(Channel.HOME, 0, null) } }
     }
 
     @Test
-    fun emptyLastPageRemainsSuccessful() {
-        val result = WanRepository.parsePage(json(page("", true)), 5)
+    fun malformedRequiredFieldsCannotBecomeEmptyRows() {
+        for (data in listOf(
+            page("""{"id":7,"title":"缺少链接"}"""),
+            page("""{"title":"缺少编号","link":"https://example.com"}"""),
+            page("""{"id":7,"title":123,"link":"https://example.com"}"""),
+            """{"datas":{},"over":true}""",
+            """{"datas":[],"over":1}""",
+        )) withResponse(envelope(data)) { repository, _ ->
+            fails { runBlocking { repository.page(Channel.HOME, 0, null) } }
+        }
+        withResponse(envelope("""[{"id":1,"children":[]}]""")) { repository, _ ->
+            fails { runBlocking { repository.categories(Channel.TREE) } }
+        }
+        withResponse(envelope("""[{"name":"无链接"}]""")) { repository, _ ->
+            fails { runBlocking { repository.page(Channel.NAV, 0, null) } }
+        }
+    }
+
+    @Test
+    fun emptyLastPageRemainsSuccessful() = withResponse(envelope(page("", true))) { repository, _ ->
+        val result = runBlocking { repository.page(Channel.HOME, 5, null) }
         assertTrue(result.items.isEmpty())
         assertTrue(result.over)
         assertEquals(6, result.nextPage)
     }
 
     @Test
-    fun unsafeArticleLinksAreExcluded() {
-        val result = WanRepository.parsePage(json(page(row.replace("https://example.com/a", "javascript:alert(1)"))), 0)
+    fun unsafeArticleLinksAreExcluded() = withResponse(envelope(page(row.replace("https://example.com/a", "javascript:alert(1)")))) { repository, _ ->
+        val result = runBlocking { repository.page(Channel.HOME, 0, null) }
         assertTrue(result.items.isEmpty())
     }
 

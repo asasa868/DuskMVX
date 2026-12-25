@@ -17,8 +17,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -64,12 +62,12 @@ fun AccountFeedScreen(model: WanViewModel, destination: FeedDestination, navigat
     var read by rememberSaveable {mutableStateOf(false)}
     var mavenQuery by rememberSaveable {mutableStateOf(original.query)}
     var mavenSearch by rememberSaveable {mutableStateOf(original.query)}
-    var form by remember {mutableStateOf<JsonObject?>(null)}
+    var form by remember {mutableStateOf(false)}
     var fab by remember {mutableStateOf(false)}
     val state by model.state.collectAsStateWithLifecycle()
     val user by model.storage.user.collectAsStateWithLifecycle()
     val canManage=user.id>0 && !state.loggingOut
-    LaunchedEffect(state.session,user.id) {form=null;fab=false}
+    LaunchedEffect(state.session,user.id) {form=false;fab=false}
     val key=if(original.feed==Feed.TODOS) original.copy(status=status.takeIf{it>=0},type=type.takeIf{it>0},priority=priority.takeIf{it>0},order=order) else if(original.feed==Feed.UNREAD && read)PageKey(Feed.READ)else if(original.feed==Feed.MAVEN_SEARCH)original.copy(query=mavenSearch)else original
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -89,27 +87,49 @@ fun AccountFeedScreen(model: WanViewModel, destination: FeedDestination, navigat
             FeedScreenV2(model,key,navigator,Modifier.weight(1f),cover=destination.cover,onScrolling={if(it)fab=false},onActive=onActive)
         }
         if(canManage && original.feed==Feed.TODOS) FloatingActionButtonMenu(fab,button={ToggleFloatingActionButton(fab,{fab=it},Modifier.testTag("todo-fab")){Icon(if(fab)Icons.Rounded.Close else Icons.Rounded.Add,"待办菜单")}},modifier=Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(bottom=16.dp)) {
-            FloatingActionButtonMenuItem({fab=false;form=JsonObject(emptyMap())},text={Text("新增待办")},icon={Icon(Icons.Rounded.Edit,null)},modifier=Modifier.testTag(WanTestTags.ADD))
+            FloatingActionButtonMenuItem({fab=false;form=true},text={Text("新增待办")},icon={Icon(Icons.Rounded.Edit,null)},modifier=Modifier.testTag(WanTestTags.ADD))
             FloatingActionButtonMenuItem({fab=false;status=0},text={Text("查看待完成")},icon={Icon(Icons.Rounded.Checklist,null)})
-        }else if(canManage && original.feed in setOf(Feed.COLLECTIONS,Feed.USER_TOOLS,Feed.SHARES)) FloatingActionButton({form=JsonObject(emptyMap())},Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(20.dp).testTag(WanTestTags.ADD)){Icon(Icons.Rounded.Add,"新增")}
+        }else if(canManage && original.feed in setOf(Feed.COLLECTIONS,Feed.USER_TOOLS,Feed.SHARES)) FloatingActionButton({form=true},Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(20.dp).testTag(WanTestTags.ADD)){Icon(Icons.Rounded.Add,"新增")}
     }
-    if(canManage)form?.let {MutationSheet(model,original.feed,it,{form=null},{model.refresh(key)})}
+    if(canManage && form) MutationSheet(model,original.feed,dismiss={form=false},saved={model.refresh(key)})
 }
 
 /** 可编辑条目共用滑动删除、显式操作和服务器撤销。 */
 @Composable
-fun ManagedEntry(model: WanViewModel, key: PageKey, row: JsonObject, navigator: WanNavigator, content: @Composable ()->Unit) {
+fun ManagedEntry(model: WanViewModel, key: PageKey, row: FeedRow, navigator: WanNavigator, content: @Composable ()->Unit) {
     var editing by remember {mutableStateOf(false)}
     val user by model.storage.user.collectAsStateWithLifecycle()
     val manageable=key.feed in setOf(Feed.COLLECTIONS,Feed.USER_TOOLS,Feed.TODOS) || (key.feed==Feed.SHARES && key.id==user.id)
     if(!manageable) {content();return}
-    val id=row.int("id")
-    fun remove(){
-        if(key.feed==Feed.COLLECTIONS) {model.favorite(model.client.collectionArticle(row));return}
+    val id = row.editId() ?: return content()
+    fun remove() {
+        if (key.feed == Feed.COLLECTIONS && row is Article) {
+            model.favorite(row)
+            return
+        }
         model.action {
-            when(key.feed){Feed.TODOS->model.client.api.deleteTodo(id);Feed.USER_TOOLS->model.client.api.deleteTool(id);else->model.client.api.deleteShare(id)}
+            val api = model.client.api
+            when (row) {
+                is Todo -> api.deleteTodo(id)
+                is Friend -> api.deleteTool(id)
+                is Article -> api.deleteShare(id)
+                else -> return@action
+            }.wanValue()
             model.refresh(key)
-            model.notice("已删除",undo={when(key.feed){Feed.TODOS->{val restored=model.client.api.addTodo(row.text("title"),row.text("content"),row.text("dateStr").ifBlank{LocalDate.now().toString()},row.int("type"),row.int("priority",1));currentCoroutineContext().ensureActive();if(row.int("status")==1)model.client.api.doneTodo(restored.jsonObject.int("id"),1)};Feed.USER_TOOLS->model.client.api.addTool(row.text("name"),row.text("link"));else->model.client.api.addShare(row.text("title"),row.text("link"))};currentCoroutineContext().ensureActive();model.refresh(key)})
+            model.notice("已删除", undo = {
+                when (row) {
+                    is Todo -> {
+                        val date = row.dateStr.ifBlank { LocalDate.now().toString() }
+                        val restored = api.addTodo(row.title, row.content, date, row.type, row.priority).wanValue()
+                        currentCoroutineContext().ensureActive()
+                        if (row.status == 1) api.doneTodo(restored.id, 1).wanValue()
+                    }
+                    is Friend -> api.addTool(row.name, row.link).wanValue()
+                    is Article -> api.addShare(row.title, row.link).wanValue()
+                }
+                currentCoroutineContext().ensureActive()
+                model.refresh(key)
+            })
         }
     }
     // Material3 1.5 的 onDismiss 在滑到停靠位后触发；回弹期间重组可能重启回调，用 dismissing 保证一次滑动只删除一次。
@@ -126,8 +146,8 @@ fun ManagedEntry(model: WanViewModel, key: PageKey, row: JsonObject, navigator: 
         Column {
             content()
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
-                if(key.feed==Feed.TODOS) TextButton({model.action{model.client.api.doneTodo(id,if(row.int("status")==0)1 else 0);model.refresh(key)}},Modifier.testTag(WanTestTags.DONE+id)){Text(if(row.int("status")==0)"完成" else "恢复")}
-                if(key.feed!=Feed.SHARES && (key.feed!=Feed.COLLECTIONS || row.int("originId",-1)==-1)) TextButton({editing=true},Modifier.testTag(WanTestTags.EDIT+id)){Text("编辑")}
+                if(row is Todo) TextButton({model.action{model.client.api.doneTodo(id,if(row.status==0)1 else 0).wanValue();model.refresh(key)}},Modifier.testTag(WanTestTags.DONE+id)){Text(if(row.status==0)"完成" else "恢复")}
+                if(key.feed!=Feed.SHARES && (key.feed!=Feed.COLLECTIONS || row is Article && row.originId == -1)) TextButton({editing=true},Modifier.testTag(WanTestTags.EDIT+id)){Text("编辑")}
                 TextButton(::remove,Modifier.testTag(WanTestTags.DELETE+id)){Text("删除")}
             }
         }
@@ -135,17 +155,27 @@ fun ManagedEntry(model: WanViewModel, key: PageKey, row: JsonObject, navigator: 
     if(editing) MutationSheet(model,key.feed,row,{editing=false},{model.refresh(key)})
 }
 
+private fun FeedRow.editId(): Int? = when (this) {
+    is Todo -> id
+    is Article -> id
+    is Friend -> id
+    else -> null
+}
+
 /** 所有写操作由用户提交触发，表单失败保持输入可重试。 */
 @Composable
-fun MutationSheet(model: WanViewModel, feed: Feed, row: JsonObject = JsonObject(emptyMap()), dismiss: ()->Unit, saved: ()->Unit = {}) {
-    val id=row.int("id")
-    var title by rememberSaveable {mutableStateOf(row.text("title").ifBlank{row.text("name")})}
-    var link by rememberSaveable {mutableStateOf(row.text("link"))}
-    var author by rememberSaveable {mutableStateOf(row.text("author"))}
-    var content by rememberSaveable {mutableStateOf(row.text("content"))}
-    var date by rememberSaveable {mutableStateOf(row.text("dateStr").ifBlank{LocalDate.now().toString()})}
-    var type by rememberSaveable {mutableIntStateOf(row.int("type",1))}
-    var priority by rememberSaveable {mutableIntStateOf(row.int("priority",1))}
+fun MutationSheet(model: WanViewModel, feed: Feed, row: FeedRow? = null, dismiss: ()->Unit, saved: ()->Unit = {}) {
+    val id = row?.editId() ?: 0
+    val todo = row as? Todo
+    val article = row as? Article
+    val friend = row as? Friend
+    var title by rememberSaveable { mutableStateOf(todo?.title ?: article?.title ?: friend?.name.orEmpty()) }
+    var link by rememberSaveable { mutableStateOf(article?.link ?: friend?.link.orEmpty()) }
+    var author by rememberSaveable { mutableStateOf(article?.author.orEmpty()) }
+    var content by rememberSaveable { mutableStateOf(todo?.content.orEmpty()) }
+    var date by rememberSaveable { mutableStateOf(todo?.dateStr.orEmpty().ifBlank { LocalDate.now().toString() }) }
+    var type by rememberSaveable { mutableIntStateOf(todo?.type ?: 1) }
+    var priority by rememberSaveable { mutableIntStateOf(todo?.priority ?: 1) }
     var error by remember {mutableStateOf("")}
     var pickDate by remember {mutableStateOf(false)}
     val state by model.state.collectAsStateWithLifecycle()
@@ -165,11 +195,11 @@ fun MutationSheet(model: WanViewModel, feed: Feed, row: JsonObject = JsonObject(
             error=when{title.isBlank()->"请填写标题或名称";feed!=Feed.TODOS && !safeWebUrl(link)->"请填写有效的网页链接";else->""}
             if(error.isBlank())model.action(onFailure={error=it}) {
                 when(feed) {
-                    Feed.TODOS->if(id>0)model.client.api.updateTodo(id,title,content,date,row.int("status"),type,priority)else model.client.api.addTodo(title,content,date,type,priority)
+                    Feed.TODOS->if(id>0)model.client.api.updateTodo(id,title,content,date,todo?.status ?: 0,type,priority)else model.client.api.addTodo(title,content,date,type,priority)
                     Feed.USER_TOOLS->if(id>0)model.client.api.updateTool(id,title,link)else model.client.api.addTool(title,link)
                     Feed.COLLECTIONS->if(id>0)model.client.api.updateCollection(id,title,author,link)else model.client.api.addCollection(title,author,link)
                     else->model.client.api.addShare(title,link)
-                }
+                }.wanValue()
                 saved();dismiss();model.notice("已保存")
             }
         },enabled=!state.actionRunning,modifier=Modifier.fillMaxWidth().testTag(WanTestTags.SUBMIT))
@@ -179,15 +209,29 @@ fun MutationSheet(model: WanViewModel, feed: Feed, row: JsonObject = JsonObject(
 
 /** 积分、消息、待办等结构化数据不会被误当成文章导航。 */
 @Composable
-fun AccountRow(model: WanViewModel, key: PageKey, row: JsonObject, navigator: WanNavigator, modifier: Modifier = Modifier) {
-    val title=remember(row){plainText(row.text("title"))}
-    val content=remember(row){plainText(row.text("content"))}
-    when(key.feed) {
-        Feed.TODOS->Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surface) {Column(Modifier.padding(DuskDensity.panel),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(title,style=MaterialTheme.typography.titleMedium);Text(content);Text(row.text("dateStr")+" · 类型 "+row.int("type")+" · 优先级 "+row.int("priority"),style=MaterialTheme.typography.labelMedium)}}
-        Feed.RANKING->MenuRow(row.text("username"),"积分 "+row.int("coinCount")+" · 排名 "+row.text("rank"),{navigator.feed(FeedDestination(PageKey(Feed.SHARES,id=row.int("userId")),row.text("username")))},modifier)
-        Feed.COINS->MenuRow(row.text("reason"),row.text("desc")+" · "+row.int("coinCount"),{},modifier)
-        Feed.UNREAD,Feed.READ->Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surface){Column(Modifier.padding(DuskDensity.panel),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(title,style=MaterialTheme.typography.titleMedium);Text(content);Text(row.text("niceDate"),style=MaterialTheme.typography.labelSmall)}}
-        Feed.USER_TOOLS->MenuRow(row.text("name"),row.text("link"),{navigator.article(ReaderDestination(model.client.toolArticle(row)))},modifier)
-        else->CatalogRow(model,key,row,navigator,modifier)
+fun AccountRow(model: WanViewModel, key: PageKey, row: FeedRow, navigator: WanNavigator, modifier: Modifier = Modifier) {
+    when (row) {
+        is Todo -> Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(DuskDensity.panel), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(plainText(row.title), style = MaterialTheme.typography.titleMedium)
+                Text(plainText(row.content))
+                Text(row.dateStr + " · 类型 " + row.type + " · 优先级 " + row.priority, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        is CoinInfo -> MenuRow(row.username.orEmpty(), "积分 " + row.coinCount + " · 排名 " + row.rank.orEmpty(), {
+            navigator.feed(FeedDestination(PageKey(Feed.SHARES, id = row.userId), row.username.orEmpty()))
+        }, modifier)
+        is CoinRecord -> MenuRow(row.reason.orEmpty(), row.desc.orEmpty() + " · " + row.coinCount, {}, modifier)
+        is Message -> Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(DuskDensity.panel), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(plainText(row.title.orEmpty()), style = MaterialTheme.typography.titleMedium)
+                Text(plainText(row.content.orEmpty()))
+                Text(row.niceDate.orEmpty(), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        is Friend if key.feed == Feed.USER_TOOLS -> MenuRow(row.name, row.link, {
+            navigator.article(ReaderDestination(row.readerArticle()))
+        }, modifier)
+        else -> CatalogRow(model, key, row, navigator, modifier)
     }
 }

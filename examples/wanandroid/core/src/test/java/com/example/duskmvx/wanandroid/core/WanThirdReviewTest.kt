@@ -10,6 +10,7 @@
  */
 package com.example.duskmvx.wanandroid.core
 
+import com.lzq.dusk.network.http.DuskHttpResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -19,8 +20,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,20 +33,18 @@ import java.io.IOException
 @Config(sdk = [34], manifest = Config.NONE)
 class WanThirdReviewTest {
     private val calls = mutableListOf<Pair<String, List<Any?>>>()
-    private var respond: suspend (String, List<Any?>) -> JsonElement? = { name, _ ->
-        json(
-            when (name) {
-                "login" -> """{"id":100,"collectIds":[]}"""
-                "userInfo" -> """{"userInfo":{"id":99,"collectIds":[7]}}"""
-                "coinInfo" -> "{}"
-                "unreadCount" -> "0"
-                "addCollection" -> """{"id":567}"""
-                "collections", "articles" -> """{"datas":[],"over":true}"""
-                "top" -> """[{"id":7,"title":"置顶","link":"https://wanandroid.com/blog/show/3956","collect":true}]"""
-                "collect", "uncollect", "uncollectOrigin", "logout" -> "null"
-                else -> "[]"
-            },
-        )
+    private var respond: suspend (String, List<Any?>) -> DuskHttpResult<*> = { name, _ ->
+        when (name) {
+            "login" -> success(User(id = 100, collectIds = listOf()))
+            "userInfo" -> success(UserInfo(userInfo = User(id = 99, collectIds = listOf(7))))
+            "coinInfo" -> success(CoinInfo())
+            "unreadCount" -> success(0)
+            "addCollection" -> success(CollectionReceipt(567))
+            "collections", "articles" -> articlePage(true)
+            "top" -> success(listOf(Article(7, "置顶", "https://wanandroid.com/blog/show/3956", collect = true)))
+            "collect", "uncollect", "uncollectOrigin", "logout" -> success(null)
+            else -> success(emptyList<Nothing>())
+        }
     }
 
     private fun model(): WanViewModel = testModel(calls) { name, values -> respond(name, values) }
@@ -68,7 +65,7 @@ class WanThirdReviewTest {
     @Test
     fun collectedOfficialLinkCancelsRecordAndUndoAddsLink() = check {
         val model = model()
-        val article = model.client.collectionArticle(json("""{"id":77,"originId":-1,"title":"轮播收藏","link":"https://www.wanandroid.com/blog/show/3352"}""").jsonObject)
+        val article = Article(77, "轮播收藏", "https://www.wanandroid.com/blog/show/3352", originId = -1).asCollection()
         model.favorite(article)
         advanceUntilIdle()
         assertEquals("uncollect" to listOf(77, -1), calls.last { it.first.startsWith("uncollect") })
@@ -82,7 +79,7 @@ class WanThirdReviewTest {
     @Test
     fun collectedArticleKeepsOriginIdForRecordCancellation() = check {
         val model = model()
-        val article = model.client.collectionArticle(json("""{"id":77,"originId":3956,"title":"文章收藏","link":"https://juejin.cn/post/a"}""").jsonObject)
+        val article = Article(77, "文章收藏", "https://juejin.cn/post/a", originId = 3956).asCollection()
         model.favorite(article)
         advanceUntilIdle()
         assertEquals("uncollect" to listOf(77, 3956), calls.last { it.first.startsWith("uncollect") })
@@ -94,7 +91,7 @@ class WanThirdReviewTest {
     @Test
     fun externalHostArticleUsesResponseArticleId() = check {
         val model = model()
-        val article = model.client.article(json("""{"id":32075,"title":"首页掘金文章","link":"https://juejin.cn/post/a"}""").jsonObject)
+        val article = Article(32075, "首页掘金文章", "https://juejin.cn/post/a")
         model.favorite(article)
         advanceUntilIdle()
         assertEquals("collect" to listOf(32075), calls.last())
@@ -129,7 +126,7 @@ class WanThirdReviewTest {
         advanceUntilIdle()
         val rows = model.state.value.pages.getValue(key).items
         assertEquals(3, rows.size)
-        assertEquals(entries.map { it.link }.toSet(), rows.map { model.client.article(it).link }.toSet())
+        assertEquals(entries.map { it.link }.toSet(), rows.map { (it as Article).link }.toSet())
         assertEquals(3, rows.map(::rowIdentity).toSet().size)
     }
 
@@ -142,13 +139,13 @@ class WanThirdReviewTest {
         val key = PageKey(Feed.HISTORY)
         model.enter(key)
         advanceUntilIdle()
-        assertEquals("第二次", model.client.article(model.state.value.pages.getValue(key).items.single()).title)
+        assertEquals("第二次", (model.state.value.pages.getValue(key).items.single() as Article).title)
     }
 
     @Test
     fun historyDoesNotConfuseCollectionRecordIdWithArticleId() = check {
         val model = model()
-        model.storage.rememberArticle(model.client.collectionArticle(json("""{"id":77,"originId":-1,"title":"收藏链接","link":"https://example.com/link"}""").jsonObject))
+        model.storage.rememberArticle(Article(77, "收藏链接", "https://example.com/link", originId = -1).asCollection())
         model.storage.rememberArticle(Article(77, "文章", "https://example.com/article"))
         val key = PageKey(Feed.HISTORY)
         model.enter(key)
@@ -195,7 +192,7 @@ class WanThirdReviewTest {
         val fallback = respond
         var selected = true
         respond = { name, args ->
-            if (name == "articles") json("""{"datas":[{"id":9,"title":"文章","link":"https://example.com/snapshot","collect":$selected}],"over":true}""") else fallback(name, args)
+            if (name == "articles") articlePage(true, Article(9, "文章", "https://example.com/snapshot", collect = selected)) else fallback(name, args)
         }
         val key = PageKey(Feed.ARTICLES)
         val article = Article(9, "文章", "https://example.com/snapshot")
@@ -215,7 +212,7 @@ class WanThirdReviewTest {
         var selected = true
         respond = { name, args ->
             when (name) {
-                "articles" -> json("""{"datas":[{"id":9,"title":"文章","link":"https://example.com/snapshot","collect":$selected}],"over":true}""")
+                "articles" -> articlePage(true, Article(9, "文章", "https://example.com/snapshot", collect = selected))
                 else -> fallback(name, args)
             }
         }
@@ -288,7 +285,7 @@ class WanThirdReviewTest {
         respond = { name, args ->
             when (name) {
                 "coinInfo" -> throw IOException("积分暂时不可用")
-                "unreadCount" -> json("3")
+                "unreadCount" -> success(3)
                 else -> fallback(name, args)
             }
         }
@@ -304,7 +301,7 @@ class WanThirdReviewTest {
         val fallback = respond
         respond = { name, args ->
             when (name) {
-                "coinInfo" -> json("""{"coinCount":123}""")
+                "coinInfo" -> success(CoinInfo(coinCount = 123))
                 "unreadCount" -> throw IOException("消息暂时不可用")
                 else -> fallback(name, args)
             }

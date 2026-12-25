@@ -12,7 +12,6 @@ package com.example.duskmvx.wanandroid
 
 import com.example.duskmvx.wanandroid.core.Article
 import com.example.duskmvx.wanandroid.core.FeedState
-import kotlinx.serialization.json.JsonObject
 
 /** 深链文章页的解析结果。 */
 sealed interface WanArticleRouteState {
@@ -35,18 +34,16 @@ sealed interface WanArticleRouteState {
  * @param id 深链中的文章编号。
  * @param history 当前浏览记录快照。
  * @param home 首页状态；尚未请求时为空。
- * @param parse 把首页原始行转换为文章摘要。
  */
 fun resolveWanArticleRoute(
     id: Int,
     history: List<Article>,
     home: FeedState?,
-    parse: (JsonObject) -> Article?,
 ): WanArticleRouteState {
     history.firstOrNull { it.id == id }?.let { return WanArticleRouteState.Found(it) }
     if (home != null) {
         home.items.forEach { row ->
-            val article = parse(row)
+            val article = row as? Article
             if (article != null && article.id == id) return WanArticleRouteState.Found(article)
         }
     }

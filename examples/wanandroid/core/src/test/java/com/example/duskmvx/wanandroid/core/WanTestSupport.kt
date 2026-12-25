@@ -16,16 +16,18 @@ import com.lzq.dusk.testing.fakes.FakeKeyValueStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlinx.serialization.json.JsonElement
+import com.lzq.dusk.network.http.DuskHttpResult
 import java.lang.reflect.Proxy
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 import kotlin.coroutines.startCoroutine
 
-/** 把文本解析为统一 JSON 树，失败直接抛出序列化异常。 */
-internal fun json(text: String): JsonElement = WanJson.parseToJsonElement(text)
+/** 把业务夹具装入与生产服务相同的结果。 */
+internal fun <T> success(value: T) = DuskHttpResult.Success(value)
+
+/** 分页夹具显式声明是否到达末页。 */
+internal fun articlePage(over: Boolean, vararg articles: Article) =
+    success(PageBean(datas = articles.toList(), over = over))
 
 /**
  * 构造可挂起的假接口。
@@ -35,24 +37,16 @@ internal fun json(text: String): JsonElement = WanJson.parseToJsonElement(text)
  */
 internal fun fakeWanApi(
     calls: MutableList<Pair<String, List<Any?>>>,
-    respond: suspend (String, List<Any?>) -> JsonElement?,
+    respond: suspend (String, List<Any?>) -> DuskHttpResult<*>,
 ): WanApi = Proxy.newProxyInstance(WanApi::class.java.classLoader, arrayOf(WanApi::class.java)) { _, method, args ->
     val values = args.orEmpty().dropLast(1)
     calls += method.name to values
     @Suppress("UNCHECKED_CAST")
-    val continuation = args!!.last() as Continuation<JsonElement?>
-    val work: suspend () -> JsonElement? = { respond(method.name, values) }
-    var outcome: Result<JsonElement?>? = null
-    var started = false
-    val completion = Continuation<JsonElement?>(continuation.context) { result ->
-        outcome = result
-        // 同步完成由调用点直接返回；已经返回挂起标记时再把结果交还调用方续体。
-        if (started) result.fold({ continuation.resume(it) }, { continuation.resumeWithException(it) })
-    }
-    work.startCoroutine(completion)
-    started = true
-    val value = outcome
-    if (value != null) value.getOrThrow() else COROUTINE_SUSPENDED
+    val continuation = args!!.last() as Continuation<DuskHttpResult<*>>
+    val work: suspend () -> DuskHttpResult<*> = { respond(method.name, values) }
+    // 异常经续体传回，避免动态代理将同步抛出的受检异常改包。
+    work.startCoroutine(continuation)
+    COROUTINE_SUSPENDED
 } as WanApi
 
 /** 内存存储装配的本地快照，落盘在非受限调度器上同步完成。 */
@@ -69,7 +63,7 @@ internal fun testCookies(
 internal fun testModel(
     calls: MutableList<Pair<String, List<Any?>>>,
     user: User = User(id = 99),
-    respond: suspend (String, List<Any?>) -> JsonElement?,
+    respond: suspend (String, List<Any?>) -> DuskHttpResult<*>,
 ): WanViewModel {
     val storage = testStorage().apply { saveUser(user) }
     return WanViewModel(WanClient(fakeWanApi(calls, respond), storage), testCookies())

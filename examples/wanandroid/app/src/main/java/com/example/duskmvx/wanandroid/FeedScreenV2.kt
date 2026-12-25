@@ -111,7 +111,7 @@ fun FeedScreenV2(model: WanViewModel, key: PageKey, navigator: WanNavigator, mod
     val list = rememberLazyListState()
     val searchableItems = remember(pageItems) { pageItems.map { it to plainText(it.toString()) } }
     val visibleItems = remember(searchableItems, filter) { searchableItems.filter { filter.isBlank() || it.second.contains(filter, true) }.map { it.first } }
-    val siblings = remember(pageItems, key.order) { if (key.order == 1) pageItems.map(model.client::article) else emptyList() }
+    val siblings = remember(pageItems, key.order) { if (key.order == 1) pageItems.filterIsInstance<Article>() else emptyList() }
     val empty = emptyContent(key.feed, filter.isNotBlank())
     var share by remember { mutableStateOf<Pair<Long, Int>?>(null) }
     var fab by remember { mutableStateOf(false) }
@@ -150,9 +150,9 @@ fun FeedScreenV2(model: WanViewModel, key: PageKey, navigator: WanNavigator, mod
             }
             if (pageItems.isNotEmpty() && pageError != null) item("error") { DuskFeedStatus(page, { model.retry(key) }, { model.cancel(key) }, empty = empty, emptyAction = { model.retry(key) }) }
             items(visibleItems, key = ::rowIdentity) { row ->
-                val article = remember(row, key.feed) { if (key.feed == Feed.COLLECTIONS) model.client.collectionArticle(row) else model.client.article(row) }
+                val article = row as? Article
                 ManagedEntry(model, key, row, navigator) {
-                    if (article.link.isNotBlank() && article.title.isNotBlank() && key.feed !in setOf(Feed.FRIENDS, Feed.TOOLS, Feed.USER_TOOLS)) {
+                    if (article != null && article.link.isNotBlank() && article.title.isNotBlank()) {
                         ArticleCard(article, { navigator.article(ReaderDestination(article, siblings)) }, { model.favorite(article) }, if(reduced) Modifier else Modifier.animateItem(), selected = model.isFavorite(article), noImages = settings.noImages,
                             onComment = if (key.feed == Feed.QA) {
                                 { comment = article.id }
@@ -164,7 +164,7 @@ fun FeedScreenV2(model: WanViewModel, key: PageKey, navigator: WanNavigator, mod
                             } else {
                                 null
                             },
-                            onCategory = { navigator.feed(FeedDestination(PageKey(Feed.ARTICLES, id = article.chapterId), article.category)) },
+                            onCategory = { navigator.feed(FeedDestination(PageKey(Feed.ARTICLES, id = article.chapterId), article.category.ifBlank { article.chapterName })) },
                             onAuthor = { navigator.feed(FeedDestination(if (article.userId > 0) PageKey(Feed.SHARES, id = article.userId) else PageKey(Feed.ARTICLES, query = article.author), article.author.ifBlank { article.shareUser })) })
                     } else {
                         AccountRow(model, key, row, navigator, if(reduced) Modifier else Modifier.animateItem())

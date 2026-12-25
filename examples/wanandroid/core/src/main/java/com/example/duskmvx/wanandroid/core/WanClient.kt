@@ -12,17 +12,6 @@ package com.example.duskmvx.wanandroid.core
 
 import com.lzq.dusk.core.util.DuskClock
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.encodeToJsonElement
-import kotlinx.serialization.json.longOrNull
 
 /** 各列表明确声明服务端页码起点，不对外暴露隐式偏移。 */
 @Serializable
@@ -60,7 +49,7 @@ data class PageKey(
 }
 
 /** 解包后的列表和附加摘要。 */
-data class FeedPage(val items: List<JsonObject>, val next: Int, val over: Boolean, val header: JsonObject? = null)
+data class FeedPage(val items: List<FeedRow>, val next: Int, val over: Boolean, val header: CoinInfo? = null)
 
 /**
  * 全部页面共用的请求入口。
@@ -86,105 +75,54 @@ class WanClient(
 
     /** 根据显式页面身份读取一页，所有分页终止以服务器标志为准。 */
     suspend fun page(key: PageKey, page: Int): FeedPage {
-        val raw: JsonElement = when (key.feed) {
-            Feed.HOME -> api.articles(page)
-            Feed.QA -> api.questions(page)
-            Feed.SQUARE -> api.square(page)
-            Feed.LATEST -> api.latestProjects(page)
-            Feed.TREE -> api.tree()
-            Feed.PROJECT_TREE -> api.projectTree()
-            Feed.TUTORIALS -> api.tutorials()
-            Feed.HARMONY -> api.harmony()
-            Feed.COLUMNS -> api.columns()
-            Feed.ROUTES -> api.routes()
-            Feed.WX_CHAPTERS -> api.wxChapters()
-            Feed.WX -> api.wxArticles(key.id, page, key.query.takeIf(String::isNotBlank))
-            Feed.NAV -> api.navigation()
-            Feed.FRIENDS -> api.friends()
-            Feed.TOOLS -> api.tools()
-            Feed.MAVEN -> api.mavenPackages()
-            Feed.MAVEN_SEARCH -> api.mavenSearch(key.query)
-            Feed.ARTICLES -> api.articles(page, key.id.takeIf { it > 0 }, key.query.takeIf(String::isNotBlank), key.order.takeIf { it > 0 })
-            Feed.PROJECTS -> api.projects(page, key.id)
-            Feed.SEARCH -> api.search(page, key.query)
-            Feed.COLLECTIONS -> api.collections(page)
-            Feed.USER_TOOLS -> api.userTools()
-            Feed.TODOS -> api.todos(page, key.status, key.type, key.priority, key.order.takeIf { it in 1..4 } ?: 4)
-            Feed.RANKING -> api.ranking(page)
-            Feed.COINS -> api.coins(page)
-            Feed.SHARES -> api.shares(key.id, page)
-            Feed.PRIVATE -> api.privateArticles(page)
-            Feed.UNREAD -> api.unread(page)
-            Feed.READ -> api.read(page)
-            Feed.HISTORY -> WanJson.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(Article.serializer()), storage.history())
-            Feed.COMMENTS -> api.comments(key.id)
-        }
-        if (key.feed == Feed.HARMONY) {
-            val root = raw.jsonObject
-            val sections = listOf("links" to "链接", "open_sources" to "开源项目", "tools" to "工具")
-                .mapNotNull { (field, name) ->
-                    root.objectOrNull(field)?.let { chapter -> JsonObject(chapter + ("section" to JsonPrimitive(name))) }
-                }
-            return FeedPage(sections, page + 1, true)
-        }
-        if (key.feed == Feed.MAVEN_SEARCH) {
-            val rows = raw.jsonArray.flatMap { group ->
-                val versions = group.jsonObject.objectOrNull("artifactMap") ?: return@flatMap emptyList()
-                versions.values.flatMap { value -> value.jsonArray.map { it.jsonObject } }
+        fun single(rows: List<FeedRow>) = FeedPage(rows, page + 1, true)
+        fun PageBean<out FeedRow>.asPage(header: CoinInfo? = null) =
+            FeedPage(datas, page + 1, key.feed == Feed.COMMENTS || over, header)
+
+        return when (key.feed) {
+            Feed.HOME -> api.articles(page).wanValue().asPage()
+            Feed.QA -> api.questions(page).wanValue().asPage()
+            Feed.SQUARE -> api.square(page).wanValue().asPage()
+            Feed.LATEST -> api.latestProjects(page).wanValue().asPage()
+            Feed.TREE -> single(api.tree().wanValue())
+            Feed.PROJECT_TREE -> single(api.projectTree().wanValue())
+            Feed.TUTORIALS -> single(api.tutorials().wanValue())
+            Feed.HARMONY -> api.harmony().wanValue().let { groups ->
+                single(listOfNotNull(
+                    groups.links?.let { HarmonySection("链接", it) },
+                    groups.openSources?.let { HarmonySection("开源项目", it) },
+                    groups.tools?.let { HarmonySection("工具", it) },
+                ))
             }
-            return FeedPage(rows, page + 1, true)
+            Feed.COLUMNS -> single(api.columns().wanValue())
+            Feed.ROUTES -> single(api.routes().wanValue())
+            Feed.WX_CHAPTERS -> single(api.wxChapters().wanValue())
+            Feed.WX -> api.wxArticles(key.id, page, key.query.takeIf(String::isNotBlank)).wanValue().asPage()
+            Feed.NAV -> single(api.navigation().wanValue())
+            Feed.FRIENDS -> single(api.friends().wanValue())
+            Feed.TOOLS -> single(api.tools().wanValue())
+            Feed.MAVEN -> single(api.mavenPackages().wanValue().map(::MavenPackage))
+            Feed.MAVEN_SEARCH -> single(api.mavenSearch(key.query).wanValue().flatMap(MavenArtifact::versions))
+            Feed.ARTICLES -> api.articles(page, key.id.takeIf { it > 0 }, key.query.takeIf(String::isNotBlank), key.order.takeIf { it > 0 }).wanValue().asPage()
+            Feed.PROJECTS -> api.projects(page, key.id).wanValue().asPage()
+            Feed.SEARCH -> api.search(page, key.query).wanValue().asPage()
+            Feed.COLLECTIONS -> api.collections(page).wanValue().let { FeedPage(it.datas.map(Article::asCollection), page + 1, it.over) }
+            Feed.USER_TOOLS -> single(api.userTools().wanValue())
+            Feed.TODOS -> api.todos(page, key.status, key.type, key.priority, key.order.takeIf { it in 1..4 } ?: 4).wanValue().asPage()
+            Feed.RANKING -> api.ranking(page).wanValue().asPage()
+            Feed.COINS -> api.coins(page).wanValue().asPage()
+            Feed.SHARES -> api.shares(key.id, page).wanValue().let { it.shareArticles.asPage(it.coinInfo) }
+            Feed.PRIVATE -> api.privateArticles(page).wanValue().let { it.shareArticles.asPage(it.coinInfo) }
+            Feed.UNREAD -> api.unread(page).wanValue().asPage()
+            Feed.READ -> api.read(page).wanValue().asPage()
+            Feed.HISTORY -> single(storage.history())
+            Feed.COMMENTS -> api.comments(key.id).wanValue().asPage()
         }
-        val nested = if (key.feed in setOf(Feed.SHARES, Feed.PRIVATE)) raw.jsonObject["shareArticles"] else raw
-        if (nested is JsonArray) {
-            return FeedPage(
-                nested.map { element ->
-                    element.asObjectOrNull() ?: JsonObject(mapOf("name" to JsonPrimitive(element.jsonPrimitive.content)))
-                },
-                page + 1,
-                true,
-            )
-        }
-        val obj = nested?.jsonObject ?: throw WanFailure.Parse
-        val rows = obj["datas"]
-        val over = obj.booleanOrNull("over")
-        if (rows !is JsonArray || over == null) throw WanFailure.Parse
-        val header = if (key.feed in setOf(Feed.SHARES, Feed.PRIVATE)) raw.jsonObject.objectOrNull("coinInfo") else null
-        return FeedPage(rows.map { it.jsonObject }, page + 1, key.feed == Feed.COMMENTS || over, header)
     }
-
-    /** 将阅读摘要从不可信字段规范化，空链接不会进入阅读器。 */
-    fun article(row: JsonObject): Article = Article(
-        id = row.int("id"),
-        title = row.text("title").ifBlank { row.text("name") },
-        link = row.text("link"),
-        author = row.text("author"),
-        category = row.text("chapterName"),
-        shareUser = row.text("shareUser"),
-        niceDate = row.text("niceDate"),
-        chapterName = row.text("chapterName"),
-        superChapterName = row.text("superChapterName"),
-        chapterId = row.int("chapterId"),
-        userId = row.int("userId"),
-        collect = row.bool("collect"),
-        fresh = row.bool("fresh"),
-        projectLink = row.text("projectLink"),
-        envelopePic = row.text("envelopePic"),
-        desc = row.text("desc"),
-        originId = row.int("originId", -1),
-        publishTime = (row["publishTime"] as? JsonPrimitive)?.takeUnless { it is kotlinx.serialization.json.JsonNull }?.longOrNull ?: 0,
-        collectionEntry = row.bool("collectionEntry") || row.int("originId", -1) > 0,
-        linkOnly = row.bool("linkOnly"),
-    )
-
-    /** 解析公开用户信息，忽略服务端可能回传的敏感字段。 */
-    fun user(raw: JsonElement): User = WanJson.decodeFromJsonElement(User.serializer(), raw)
-
-    /** 收藏网站阅读入口，集中维护链接摘要的转换。 */
-    fun toolArticle(row: JsonObject): Article = Article.linkEntry(row.text("name"), row.text("link"))
-
-    /** 收藏夹阅读入口，集中维护收藏记录摘要的转换。 */
-    fun collectionArticle(row: JsonObject): Article = article(row).copy(collect = true, collectionEntry = true)
-
-    /** 泛型模型读取用于页面摘要。 */
-    inline fun <reified T> decode(raw: JsonElement): T = WanJson.decodeFromJsonElement(kotlinx.serialization.serializer<T>(), raw)
 }
+
+/** 收藏夹编号标识收藏记录，阅读器收藏操作仍需区分原文章编号。 */
+fun Article.asCollection(): Article = copy(collect = true, collectionEntry = true)
+
+/** 站点编号不可作为站内文章编号。 */
+fun Friend.readerArticle(): Article = Article.linkEntry(name, link)

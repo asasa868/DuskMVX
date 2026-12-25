@@ -36,7 +36,7 @@ class AccountDeviceTest {
     @Test fun officialArticleCollectAndUncollectUseResponseId(){
         backend.internalArticles.set(true);login();compose.onNodeWithTag(WanTestTags.NAV+0).performClick()
         compose.onNodeWithContentDescription("更多").performClick();compose.onNodeWithTag(WanTestTags.REFRESH).performClick()
-        compose.waitUntilEvidence(15000){var official=false;scenario!!.withActivity{official=it.model.state.value.pages[PageKey(Feed.HOME)]?.items?.firstOrNull()?.text("link")?.startsWith("https://wanandroid.com/")==true};official}
+        compose.waitUntilEvidence(15000){var official=false;scenario!!.withActivity{official=(it.model.state.value.pages[PageKey(Feed.HOME)]?.items?.firstOrNull() as? Article)?.link?.startsWith("https://wanandroid.com/")==true};official}
         compose.onNodeWithTag(WanTestTags.LIST).performScrollToNode(hasTestTag(WanTestTags.ARTICLE+1))
         // 收藏按钮会切换状态，不能在等待请求时重复点击，否则响应后会再次取消收藏。
         compose.waitUntilEvidence(10000){compose.onAllNodes(hasTestTag(WanTestTags.FAVORITE+1) and isOff()).fetchSemanticsNodes().isNotEmpty()}

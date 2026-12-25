@@ -10,6 +10,7 @@
  */
 package com.example.duskmvx.wanandroid.core
 
+import com.lzq.dusk.network.http.DuskHttpResult
 import com.lzq.dusk.testing.fakes.FakeKeyValueStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +24,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
@@ -38,17 +38,15 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], manifest = Config.NONE)
 class WanFourthReviewTest {
     private val calls = mutableListOf<Pair<String, List<Any?>>>()
-    private var respond: suspend (String) -> JsonElement? = { name ->
-        json(
-            when (name) {
-                "login" -> """{"id":100,"collectIds":[]}"""
-                "userInfo" -> """{"userInfo":{"id":100,"collectIds":[]}}"""
-                "coinInfo" -> "{}"
-                "unreadCount" -> "0"
-                "square", "articles" -> """{"datas":[{"id":7,"title":"公开内容","link":"https://example.com/a"}],"over":true}"""
-                else -> "[]"
-            },
-        )
+    private var respond: suspend (String) -> DuskHttpResult<*> = { name ->
+        when (name) {
+            "login" -> success(User(id = 100, collectIds = listOf()))
+            "userInfo" -> success(UserInfo(userInfo = User(id = 100, collectIds = listOf())))
+            "coinInfo" -> success(CoinInfo())
+            "unreadCount" -> success(0)
+            "square", "articles" -> articlePage(true, Article(7, "公开内容", "https://example.com/a"))
+            else -> success(emptyList<Nothing>())
+        }
     }
 
     private fun model(user: User = User(id = 99)): WanViewModel = testModel(calls, user) { name, _ -> respond(name) }
@@ -137,7 +135,7 @@ class WanFourthReviewTest {
         assertFalse("未完成首载不应保留为空内容页", model.state.value.pages.containsKey(key))
         model.enter(key)
         advanceUntilIdle()
-        assertEquals("公开内容", model.state.value.pages.getValue(key).items.single().text("title"))
+        assertEquals("公开内容", (model.state.value.pages.getValue(key).items.single() as Article).title)
         assertEquals(2, calls.count { it.first == "square" })
         gate.complete(Unit)
     }
@@ -151,7 +149,7 @@ class WanFourthReviewTest {
         model.login("读者", "口令", null) {}
         advanceUntilIdle()
         assertEquals(1, calls.count { it.first == "square" })
-        assertEquals("公开内容", model.state.value.pages.getValue(key).items.single().text("title"))
+        assertEquals("公开内容", (model.state.value.pages.getValue(key).items.single() as Article).title)
         model.enter(key)
         advanceUntilIdle()
         assertEquals(2, calls.count { it.first == "square" })

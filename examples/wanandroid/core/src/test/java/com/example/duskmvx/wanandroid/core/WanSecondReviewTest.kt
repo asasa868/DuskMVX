@@ -10,6 +10,7 @@
  */
 package com.example.duskmvx.wanandroid.core
 
+import com.lzq.dusk.network.http.DuskHttpResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -20,8 +21,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,20 +35,18 @@ import java.io.InterruptedIOException
 @Config(sdk = [34], manifest = Config.NONE)
 class WanSecondReviewTest {
     private val calls = mutableListOf<Pair<String, List<Any?>>>()
-    private var respond: suspend (String, List<Any?>) -> JsonElement? = { name, _ ->
-        json(
-            when (name) {
-                "login" -> """{"id":100,"collectIds":[]}"""
-                "userInfo" -> """{"userInfo":{"id":99,"collectIds":[7]}}"""
-                "coinInfo" -> "{}"
-                "unreadCount" -> "0"
-                "addCollection" -> """{"id":567}"""
-                "collections", "articles" -> """{"datas":[],"over":true}"""
-                "top" -> """[{"id":7,"title":"置顶","link":"https://wanandroid.com/blog/show/3956","collect":true}]"""
-                "collect", "uncollect", "uncollectOrigin", "logout" -> "null"
-                else -> "[]"
-            },
-        )
+    private var respond: suspend (String, List<Any?>) -> DuskHttpResult<*> = { name, _ ->
+        when (name) {
+            "login" -> success(User(id = 100, collectIds = listOf()))
+            "userInfo" -> success(UserInfo(userInfo = User(id = 99, collectIds = listOf(7))))
+            "coinInfo" -> success(CoinInfo())
+            "unreadCount" -> success(0)
+            "addCollection" -> success(CollectionReceipt(567))
+            "collections", "articles" -> articlePage(true)
+            "top" -> success(listOf(Article(7, "置顶", "https://wanandroid.com/blog/show/3956", collect = true)))
+            "collect", "uncollect", "uncollectOrigin", "logout" -> success(null)
+            else -> success(emptyList<Nothing>())
+        }
     }
 
     private fun model(): WanViewModel = testModel(calls) { name, values -> respond(name, values) }
@@ -80,7 +77,7 @@ class WanSecondReviewTest {
     @Test
     fun savedWebsiteUsesExternalCollectionAndHistoryKeepsLinkIdentity() = check {
         val model = model()
-        val article = model.client.toolArticle(json("""{"id":6,"name":"网站","link":"https://www.wanandroid.com/navi"}""").jsonObject)
+        val article = Friend(6, "网站", "https://www.wanandroid.com/navi").readerArticle()
         model.storage.rememberArticle(article)
         val restored = model.storage.history().single()
         assertNull(internalArticleId(restored))
@@ -95,7 +92,7 @@ class WanSecondReviewTest {
     @Test
     fun actualArticleUsesResponseIdForCollectAndCancel() = check {
         val model = model()
-        val article = model.client.article(json("""{"id":32031,"title":"文章","link":"https://wanandroid.com/blog/show/3956"}""").jsonObject)
+        val article = Article(32031, "文章", "https://wanandroid.com/blog/show/3956")
         assertEquals(32031, internalArticleId(article))
         model.favorite(article)
         advanceUntilIdle()
@@ -169,7 +166,7 @@ class WanSecondReviewTest {
         respond = { name, args -> when (name) { "userInfo" -> throw WanFailure.LoginRequired; else -> fallback(name, args) } }
         model.account()
         advanceUntilIdle()
-        respond = { name, args -> if (name == "userInfo") json("""{"userInfo":{"id":100,"collectIds":[]}}""") else fallback(name, args) }
+        respond = { name, args -> if (name == "userInfo") success(UserInfo(userInfo = User(id = 100, collectIds = listOf()))) else fallback(name, args) }
         model.login("读者", "口令", null) {}
         advanceUntilIdle()
         assertEquals(100, model.storage.user.value.id)
@@ -279,7 +276,7 @@ class WanSecondReviewTest {
                         throw WanFailure.LoginRequired
                     }
                 }
-                name == "userInfo" -> json("""{"userInfo":{"id":100,"collectIds":[]}}""")
+                name == "userInfo" -> success(UserInfo(userInfo = User(id = 100, collectIds = listOf())))
                 else -> fallback(name, args)
             }
         }
@@ -306,8 +303,8 @@ class WanSecondReviewTest {
         val key = PageKey(Feed.HOME)
         respond = { name, args ->
             when (name) {
-                "articles" -> json("""{"datas":[{"id":7,"title":"公开文章","link":"https://wanandroid.com/a","collect":false}],"over":true}""")
-                "userInfo" -> json("""{"userInfo":{"id":100,"collectIds":[]}}""")
+                "articles" -> articlePage(true, Article(7, "公开文章", "https://wanandroid.com/a", collect = false))
+                "userInfo" -> success(UserInfo(userInfo = User(id = 100, collectIds = listOf())))
                 else -> fallback(name, args)
             }
         }
@@ -316,7 +313,7 @@ class WanSecondReviewTest {
         advanceUntilIdle()
         model.login("读者", "口令", null) {}
         advanceUntilIdle()
-        assertEquals("公开文章", model.state.value.pages[key]?.items?.single()?.text("title"))
+        assertEquals("公开文章", (model.state.value.pages[key]?.items?.single() as? Article)?.title)
         assertFalse(model.state.value.pages.getValue(key).started)
         assertFalse(model.state.value.pages.containsKey(PageKey(Feed.COLLECTIONS)))
         val before = calls.count { it.first == "articles" }

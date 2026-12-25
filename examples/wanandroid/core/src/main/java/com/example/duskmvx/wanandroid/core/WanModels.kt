@@ -15,6 +15,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
 import java.io.IOException
 import java.io.InterruptedIOException
 
@@ -61,13 +64,20 @@ fun <T> wanEnvelopeSerializer(dataSerializer: KSerializer<T>) = WanEnvelope.seri
 @Serializable
 data class PageBean<T>(
     val curPage: Int = 0,
-    val datas: List<T> = emptyList(),
+    val datas: List<T>,
     val offset: Int = 0,
-    val over: Boolean = true,
+    val over: Boolean,
     val pageCount: Int = 0,
     val size: Int = 0,
     val total: Int = 0,
 )
+
+/** 添加站外收藏后服务端分配的收藏记录编号。 */
+@Serializable
+data class CollectionReceipt(val id: Int)
+
+/** 异构页面只接收已解码的业务行，具体字段由各模型提供。 */
+sealed interface FeedRow
 
 /** 首页轮播摘要。 */
 @Serializable
@@ -93,19 +103,20 @@ data class HotKey(val id: Int = 0, val name: String = "", val link: String = "")
 @Serializable
 data class Friend(
     val id: Int = 0,
-    val name: String = "",
-    val link: String = "",
+    val name: String,
+    val link: String,
     val icon: String = "",
     val category: String = "",
-)
+    val desc: String? = null,
+) : FeedRow
 
 /** 体系、教程、专栏和路线共享的章节结构。 */
 @Serializable
 data class Chapter(
-    val id: Int = 0,
-    val name: String = "",
+    val id: Int,
+    val name: String,
     val parentChapterId: Int = 0,
-    val children: List<Chapter>? = emptyList(),
+    val children: List<Chapter> = emptyList(),
     val articleList: List<Article>? = emptyList(),
     val cover: String? = "",
     val desc: String? = "",
@@ -114,11 +125,11 @@ data class Chapter(
     val columnId: Int = 0,
     val subChapterId: Int = 0,
     val link: String? = "",
-)
+) : FeedRow
 
 /** 导航中的一组文章。 */
 @Serializable
-data class NaviGroup(val cid: Int = 0, val name: String = "", val articles: List<Article> = emptyList())
+data class NaviGroup(val cid: Int = 0, val name: String = "", val articles: List<Article> = emptyList()) : FeedRow
 
 /** 工具摘要。 */
 @Serializable
@@ -129,11 +140,11 @@ data class Tool(
     val icon: String? = "",
     val desc: String? = "",
     val isNew: Int = 0,
-)
+) : FeedRow
 
 /** 公众号目录。 */
 @Serializable
-data class WxChapter(val id: Int = 0, val name: String = "")
+data class WxChapter(val id: Int = 0, val name: String = "") : FeedRow
 
 /** 待办实体，保留筛选和恢复所需字段。 */
 @Serializable
@@ -147,8 +158,8 @@ data class Todo(
     val type: Int = 0,
     val priority: Int = 0,
     val userId: Int = 0,
-    val completeDate: Long = 0,
-)
+    val completeDate: Long? = 0,
+) : FeedRow
 
 /** 用户积分摘要。 */
 @Serializable
@@ -158,7 +169,7 @@ data class CoinInfo(
     val rank: String? = "",
     val userId: Int = 0,
     val username: String? = "",
-)
+) : FeedRow
 
 /** 积分变化记录。 */
 @Serializable
@@ -169,7 +180,7 @@ data class CoinRecord(
     val desc: String? = "",
     val userName: String? = "",
     val date: Long = 0,
-)
+) : FeedRow
 
 /** 用户公开信息，刻意不声明口令字段。 */
 @Serializable
@@ -194,7 +205,7 @@ data class UserInfo(val coinInfo: CoinInfo = CoinInfo(), val userInfo: User = Us
 
 /** 分享响应包含积分头部和文章分页。 */
 @Serializable
-data class SharePage(val coinInfo: CoinInfo = CoinInfo(), val shareArticles: PageBean<Article> = PageBean())
+data class SharePage(val coinInfo: CoinInfo = CoinInfo(), val shareArticles: PageBean<Article>)
 
 /** 站内消息。 */
 @Serializable
@@ -206,7 +217,7 @@ data class Message(
     val tagName: String? = "",
     val fullLink: String? = "",
     val userId: Int = 0,
-)
+) : FeedRow
 
 /** 问答评论支持递归回复。 */
 @Serializable
@@ -219,19 +230,40 @@ data class Comment(
     val zan: Int = 0,
     val replyComments: List<Comment>? = emptyList(),
     val rootCommentId: Int = 0,
-)
+) : FeedRow
 
 /** 鸿蒙首页中的三组章节。 */
 @Serializable
 data class Harmony(
-    val links: Chapter = Chapter(),
-    @SerialName("open_sources") val openSources: Chapter = Chapter(),
-    val tools: Chapter = Chapter(),
+    val links: Chapter? = null,
+    @SerialName("open_sources") val openSources: Chapter? = null,
+    val tools: Chapter? = null,
 )
 
-/** 构件结果保留原始版本结构，兼容字符串与对象两种版本条目。 */
+/** 同一章节可能属于多个分组，分组名参与行身份。 */
+data class HarmonySection(val name: String, val chapter: Chapter) : FeedRow
+
+/** 构件分类以包名作为搜索条件。 */
+data class MavenPackage(val name: String) : FeedRow
+
+/** 构件分组下的版本列表，映射键为构件名。 */
 @Serializable
 data class MavenArtifact(
     val groupName: String = "",
-    val artifactMap: Map<String, JsonElement> = emptyMap(),
-)
+    val artifactMap: Map<String, List<@Serializable(with = MavenVersionSerializer::class) MavenVersion>> = emptyMap(),
+) {
+    /** 纯版本字符串缺少坐标时，使用所在分组和构件名。 */
+    fun versions(): List<MavenVersion> = artifactMap.flatMap { (name, entries) ->
+        entries.map { it.copy(group = it.group.ifBlank { groupName }, artifact = it.artifact.ifBlank { name }) }
+    }
+}
+
+/** 可复制的构件坐标。 */
+@Serializable
+data class MavenVersion(val group: String = "", val artifact: String = "", val version: String) : FeedRow
+
+/** 服务端版本条目既可为字符串也可为对象，仅在序列化边界统一两种形式。 */
+private object MavenVersionSerializer : JsonTransformingSerializer<MavenVersion>(MavenVersion.serializer()) {
+    override fun transformDeserialize(element: JsonElement): JsonElement =
+        if (element is JsonPrimitive && element.isString) JsonObject(mapOf("version" to element)) else element
+}

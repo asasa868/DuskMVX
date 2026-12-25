@@ -29,9 +29,6 @@ import coil3.request.crossfade
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
 import com.lzq.dusk.core.plugin.builtin.DuskLog
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.lzq.dusk.ui.component.button.DuskIconButton
@@ -51,7 +48,7 @@ fun DiscoveryScreen(model: WanViewModel, section: Int, navigator: WanNavigator, 
     val tabs=remember(section,wx?.items){when(section) {
         0->listOf(Feed.HOME,Feed.QA,Feed.SQUARE,Feed.LATEST).map {it.title to PageKey(it)}
         1->listOf(Feed.TREE,Feed.PROJECT_TREE,Feed.TUTORIALS,Feed.HARMONY,Feed.COLUMNS,Feed.ROUTES).map {it.title to PageKey(it)}
-        2->wx?.items.orEmpty().map {plainText(it.text("name")) to PageKey(Feed.WX,id=it.int("id"))}
+        2->wx?.items.orEmpty().filterIsInstance<WxChapter>().map { plainText(it.name) to PageKey(Feed.WX,id=it.id) }
         else->listOf(Feed.NAV,Feed.FRIENDS,Feed.TOOLS,Feed.MAVEN).map {it.title to PageKey(it)}
     }}
     if(tabs.isEmpty()) {FeedStatus(wx?:FeedState(loading=true),{model.refresh(wxKey)},{model.cancel(wxKey)},empty=emptyContent(Feed.WX_CHAPTERS));return}
@@ -152,10 +149,11 @@ fun ProjectScreen(model: WanViewModel, navigator: WanNavigator, tick: Int, activ
     var id by rememberSaveable {mutableIntStateOf(0)}
     LaunchedEffect(Unit){model.enter(key)}
     LaunchedEffect(key,state.session){if(model.state.value.pages[key]==null)model.enter(key)}
-    if(page.items.isEmpty()) {FeedStatus(page,{model.refresh(key)},{model.cancel(key)},empty=emptyContent(Feed.PROJECT_TREE));return}
-    val selected=id.takeIf {value->page.items.any{it.int("id")==value}}?:page.items.first().int("id")
-    val categories=remember(page.items){page.items.map{it to plainText(it.text("name"))}}
-    Column {LazyRow(contentPadding=PaddingValues(horizontal=DuskDensity.page),horizontalArrangement=Arrangement.spacedBy(8.dp)) {items(categories){(row,title)->FilterChip(selected==row.int("id"),{id=row.int("id")},label={Text(title)},modifier=Modifier.heightIn(min=DuskDensity.touch))}};FeedScreenV2(model,PageKey(Feed.PROJECTS,id=selected),navigator,Modifier.weight(1f),scrollTick=tick,onActive=active)}
+    val chapters = remember(page.items) { page.items.filterIsInstance<Chapter>() }
+    if(chapters.isEmpty()) {FeedStatus(page,{model.refresh(key)},{model.cancel(key)},empty=emptyContent(Feed.PROJECT_TREE));return}
+    val selected=id.takeIf {value->chapters.any{it.id==value}}?:chapters.first().id
+    val categories=remember(page.items){chapters.map{it to plainText(it.name)}}
+    Column {LazyRow(contentPadding=PaddingValues(horizontal=DuskDensity.page),horizontalArrangement=Arrangement.spacedBy(8.dp)) {items(categories){(row,title)->FilterChip(selected==row.id,{id=row.id},label={Text(title)},modifier=Modifier.heightIn(min=DuskDensity.touch))}};FeedScreenV2(model,PageKey(Feed.PROJECTS,id=selected),navigator,Modifier.weight(1f),scrollTick=tick,onActive=active)}
 }
 
 /** 全屏搜索保存历史，公众号内搜索使用该公众号自己的接口。 */
@@ -185,30 +183,72 @@ fun SearchScreen(model: WanViewModel, navigator: WanNavigator, back: ()->Unit, w
 
 /** 不同目录类型保留其真实操作，站外链接有复制与浏览器入口。 */
 @Composable
-fun CatalogRow(model: WanViewModel, key: PageKey, row: JsonObject, navigator: WanNavigator, modifier: Modifier = Modifier) {
+fun CatalogRow(model: WanViewModel, key: PageKey, row: FeedRow, navigator: WanNavigator, modifier: Modifier = Modifier) {
     val context=LocalContext.current
     val settings by model.storage.settings.collectAsStateWithLifecycle()
-    val name=remember(row){plainText(row.text("name").ifBlank{row.text("title").ifBlank{row.text("section")}})}
-    val description=remember(row){plainText(row.text("desc").ifBlank{row.text("lisense").ifBlank{row.text("category")}})}
-    fun open(id:Int=row.int("id"),order:Int=0,cover:String=""){navigator.feed(FeedDestination(PageKey(Feed.ARTICLES,id=id,order=order),name,cover))}
-    when(key.feed) {
-        Feed.TREE->{val children=remember(row){(row["children"] as? JsonArray)?.map{it.jsonObject.let{item->item to plainText(item.text("name"))}}.orEmpty()};ExpandGroup(name,modifier){ChipFlow(children.map{(item,title)->title to {navigator.feed(FeedDestination(PageKey(Feed.ARTICLES,id=item.int("id")),title))}})}}
-        Feed.NAV->{val articles=remember(row){(row["articles"] as? JsonArray)?.map{model.client.article(it.jsonObject).let{article->article to plainText(article.title)}}.orEmpty()};ExpandGroup(name,modifier){ChipFlow(articles.map{(article,title)->title to {navigator.article(ReaderDestination(article))}})}}
-        Feed.HARMONY->{val articles=remember(row){(row["articleList"] as? JsonArray)?.map{model.client.article(it.jsonObject).let{article->article to plainText(article.title)}}.orEmpty()};ExpandGroup(row.text("section"),modifier){articles.forEach{(article,title)->MenuRow(title,"",{navigator.article(ReaderDestination(article))})};TextButton({open()}){Text("更多$name")}}}
-        Feed.TUTORIALS,Feed.COLUMNS,Feed.ROUTES->{
-            val cover=row.text("cover")
-            Column(modifier) {if(cover.isNotBlank()) {val settings by model.storage.settings.collectAsStateWithLifecycle();if(!settings.noImages) RouteCover(cover,Modifier.fillMaxWidth().height(144.dp))};MenuRow(name,description,{open(row.int("subChapterId").takeIf{it>0}?:row.int("id"),if(key.feed==Feed.TUTORIALS)1 else 0,cover)})}
+    fun open(id: Int, name: String, order: Int = 0, cover: String = "") {
+        navigator.feed(FeedDestination(PageKey(Feed.ARTICLES, id = id, order = order), name, cover))
+    }
+    when (row) {
+        is Chapter if key.feed == Feed.TREE -> ExpandGroup(plainText(row.name), modifier) {
+            ChipFlow(row.children.map { child ->
+                val title = plainText(child.name)
+                title to { open(child.id, title) }
+            })
         }
-        Feed.FRIENDS,Feed.TOOLS->{val detail=remember(row){plainText(row.text("desc").ifBlank{row.text("category")})};Column(modifier) {MenuRow(name,detail,{openBrowser(context,row.text("link"),model)},leading={if(!settings.noImages && row.text("icon").isNotBlank()) AsyncImage(row.text("icon"),null,Modifier.size(32.dp)) else Icon(Icons.AutoMirrored.Rounded.OpenInNew,null)});TextButton({copyText(context,row.text("link"));model.notice("链接已复制")}){Text("复制链接")}}}
-        Feed.MAVEN->MenuRow(name,"查看构件与版本",{navigator.feed(FeedDestination(PageKey(Feed.MAVEN_SEARCH,query=name),name))},modifier)
-        Feed.WX_CHAPTERS->MenuRow(name,"查看公众号文章",{navigator.feed(FeedDestination(PageKey(Feed.WX,id=row.int("id")),name))},modifier)
-        Feed.MAVEN_SEARCH->{val coordinate=listOf(row.text("group"),row.text("artifact"),row.text("version")).joinToString(":");MenuRow(coordinate,"点击复制依赖坐标",{copyText(context,coordinate);model.notice("依赖坐标已复制")},modifier)}
-        Feed.COMMENTS->{
-            val content=remember(row){plainText(row.text("content"))}
-            val replies=remember(row){(row["replyComments"] as? JsonArray)?.map{reply->reply.jsonObject.text("userName")+"："+plainText(reply.jsonObject.text("content"))}.orEmpty()}
-            Column(modifier.padding(12.dp)) {Text(row.text("userName"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelLarge);Text(content);replies.forEach{reply->Text(reply,Modifier.padding(start=16.dp,top=8.dp),style=MaterialTheme.typography.bodyMedium)}}
+        is Chapter -> {
+            val cover = row.cover.orEmpty()
+            val name = plainText(row.name)
+            val description = plainText(row.desc.orEmpty().ifBlank { row.lisense.orEmpty() })
+            Column(modifier) {
+                if (cover.isNotBlank() && !settings.noImages) RouteCover(cover, Modifier.fillMaxWidth().height(144.dp))
+                MenuRow(name, description, {
+                    open(row.subChapterId.takeIf { it > 0 } ?: row.id, name, if (key.feed == Feed.TUTORIALS) 1 else 0, cover)
+                })
+            }
         }
-        else->MenuRow(name,description,{open()},modifier)
+        is NaviGroup -> ExpandGroup(plainText(row.name), modifier) {
+            ChipFlow(row.articles.map { article -> plainText(article.title) to { navigator.article(ReaderDestination(article)) } })
+        }
+        is HarmonySection -> ExpandGroup(row.name, modifier) {
+            val name = plainText(row.chapter.name.ifBlank { row.name })
+            row.chapter.articleList.orEmpty().forEach { article ->
+                MenuRow(plainText(article.title), "", { navigator.article(ReaderDestination(article)) })
+            }
+            TextButton({ open(row.chapter.id, name) }) { Text("更多$name") }
+        }
+        is Friend, is Tool -> {
+            val site = when (row) {
+                is Friend -> Tool(row.id, row.name, row.link, row.icon, row.desc.orEmpty().ifBlank { row.category })
+                else -> row as Tool
+            }
+            Column(modifier) {
+                MenuRow(plainText(site.name), plainText(site.desc.orEmpty()), { openBrowser(context, site.link, model) }, leading = {
+                    if (!settings.noImages && !site.icon.isNullOrBlank()) AsyncImage(site.icon, null, Modifier.size(32.dp))
+                    else Icon(Icons.AutoMirrored.Rounded.OpenInNew, null)
+                })
+                TextButton({ copyText(context, site.link); model.notice("链接已复制") }) { Text("复制链接") }
+            }
+        }
+        is MavenPackage -> MenuRow(row.name, "查看构件与版本", {
+            navigator.feed(FeedDestination(PageKey(Feed.MAVEN_SEARCH, query = row.name), row.name))
+        }, modifier)
+        is WxChapter -> MenuRow(plainText(row.name), "查看公众号文章", {
+            navigator.feed(FeedDestination(PageKey(Feed.WX, id = row.id), plainText(row.name)))
+        }, modifier)
+        is MavenVersion -> {
+            val coordinate = listOf(row.group, row.artifact, row.version).joinToString(":")
+            MenuRow(coordinate, "点击复制依赖坐标", { copyText(context, coordinate); model.notice("依赖坐标已复制") }, modifier)
+        }
+        is Comment -> Column(modifier.padding(12.dp)) {
+            Text(row.userName.orEmpty(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text(plainText(row.content.orEmpty()))
+            row.replyComments.orEmpty().forEach { reply ->
+                Text(reply.userName.orEmpty() + "：" + plainText(reply.content.orEmpty()), Modifier.padding(start = 16.dp, top = 8.dp), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        is Article -> MenuRow(plainText(row.title), plainText(row.desc), { open(row.id, row.title) }, modifier)
+        else -> Unit
     }
 }
 

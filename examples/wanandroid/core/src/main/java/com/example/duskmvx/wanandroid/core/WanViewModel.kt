@@ -24,15 +24,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.int
 
 /** 每个页面保存独立四态和版本，重试失败分页不会跳页。 */
 data class FeedState(
-    val items: List<JsonObject> = emptyList(),
+    val items: List<FeedRow> = emptyList(),
     val started: Boolean = false,
     val loading: Boolean = false,
     val appending: Boolean = false,
@@ -41,7 +36,7 @@ data class FeedState(
     val over: Boolean = false,
     val revision: Long = 0,
     val retryAppend: Boolean = false,
-    val header: JsonObject? = null,
+    val header: CoinInfo? = null,
     val cancelled: Boolean = false,
 )
 
@@ -230,11 +225,11 @@ class WanViewModel(
                 DuskLog.e("首页附加内容", wanFailure(error).message.orEmpty())
             }) {
                 if (name == "banners") {
-                    val value = client.decode<List<Banner>>(client.api.banners())
+                    val value = client.api.banners().wanValue()
                     updateState { if (session == sessionRevision) it.copy(banners = value) else it }
                 } else {
-                    val raw = if (name == "top") client.api.top() else client.api.popularQuestions()
-                    val value = raw.jsonArray.map { client.article(it.jsonObject) }
+                    val result = if (name == "top") client.api.top() else client.api.popularQuestions()
+                    val value = result.wanValue()
                     updateState { old ->
                         if (session != sessionRevision) {
                             old
@@ -257,7 +252,7 @@ class WanViewModel(
             if (session == sessionRevision) hotkeysStarted = false
             DuskLog.e("热门搜索", wanFailure(error).message.orEmpty())
         }) {
-            val values = client.decode<List<HotKey>>(client.api.hotkeys())
+            val values = client.api.hotkeys().wanValue()
             updateState { if (session == sessionRevision) it.copy(hotkeys = values) else it }
         }
     }
@@ -274,12 +269,12 @@ class WanViewModel(
                 DuskLog.e("用户信息读取失败", wanFailure(error).message.orEmpty())
             }
         }) {
-            val info = client.decode<UserInfo>(client.api.userInfo())
+            val info = client.api.userInfo().wanValue()
             if (session != sessionRevision) return@launchTask
             storage.saveUser(info.userInfo)
             updateState { if (session != sessionRevision) it else it.copy(collected = info.userInfo.collectIds.orEmpty().toSet()) }
             try {
-                val coin = client.decode<CoinInfo>(client.api.coinInfo())
+                val coin = client.api.coinInfo().wanValue()
                 updateState { if (session != sessionRevision) it else it.copy(coin = coin) }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -288,7 +283,7 @@ class WanViewModel(
             }
             if (session != sessionRevision) return@launchTask
             try {
-                val unread = client.api.unreadCount().jsonPrimitive.int
+                val unread = client.api.unreadCount().wanValue()
                 updateState { if (session != sessionRevision) it else it.copy(unread = unread) }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -319,10 +314,14 @@ class WanViewModel(
     fun login(username: String, password: String, repeated: String?, onFailure: (String) -> Unit = {}, onSuccess: () -> Unit) = action(onFailure) {
         require(username.isNotBlank() && password.isNotBlank()) { "请填写用户名和密码" }
         if (repeated != null) require(password == repeated) { "两次密码不一致" }
-        val raw = if (repeated == null) client.api.login(username.trim(), password) else client.api.register(username.trim(), password, repeated)
+        val user = if (repeated == null) {
+            client.api.login(username.trim(), password)
+        } else {
+            client.api.register(username.trim(), password, repeated)
+        }.wanValue()
         val pendingAction = afterLogin
         resetSessionState(cancelAction = false)
-        storage.saveUser(client.user(raw))
+        storage.saveUser(user)
         onSuccess()
         account()
         pendingAction?.invoke()
@@ -339,7 +338,7 @@ class WanViewModel(
         updateState { it.copy(loggingOut = true) }
         action {
             try {
-                client.api.logout()
+                client.api.logout().wanValue()
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 DuskLog.e("服务器退出未确认，本机会话已结束", error.javaClass.simpleName)
@@ -606,17 +605,17 @@ class WanViewModel(
         storage.saveUser(User())
     }
 
-    private fun favoriteLinks(key: PageKey, rows: List<JsonObject>): Map<String, Boolean> =
+    private fun favoriteLinks(key: PageKey, rows: List<FeedRow>): Map<String, Boolean> =
         if (key.feed == Feed.HISTORY || storage.user.value.id == 0) {
             emptyMap()
         } else {
-            rows.filter { it.text("link").isNotBlank() }.associate { it.text("link") to (key.feed == Feed.COLLECTIONS || it.bool("collect")) }
+            rows.filterIsInstance<Article>().filter { it.link.isNotBlank() }.associate { it.link to it.collect }
         }
 
-    private fun replaceFavoriteLinks(before: Map<String, Boolean>, key: PageKey, rows: List<JsonObject>): Map<String, Boolean> =
+    private fun replaceFavoriteLinks(before: Map<String, Boolean>, key: PageKey, rows: List<FeedRow>): Map<String, Boolean> =
         before + favoriteLinks(key, rows)
 
-    private fun rowKey(row: JsonObject) = rowIdentity(row)
+    private fun rowKey(row: FeedRow) = rowIdentity(row)
 
     override fun onCleared() {
         // 取消未启动的任务会同步触发完成回调，回调会改写 handles，必须先取快照再取消。
@@ -657,8 +656,22 @@ class WanViewModel(
 }
 
 /** 章节分段属于条目身份，不能因共享章节编号丢掉不同分组。 */
-fun rowIdentity(row: JsonObject): String {
-    row.text("section").takeIf { it.isNotBlank() }?.let { return it + ":" + row.text("id") }
-    val articleId = if (row.bool("collectionEntry")) row.int("originId", -1) else row.int("id")
-    return if (articleId > 0 && !row.bool("linkOnly")) "article:$articleId" else row.text("link").ifBlank { row.toString() }
+fun rowIdentity(row: FeedRow): String = when (row) {
+    is HarmonySection -> "${row.name}:${row.chapter.id}"
+    is Article -> {
+        val id = if (row.collectionEntry) row.originId else row.id
+        if (id > 0 && !row.linkOnly) "article:$id" else row.link.ifBlank { row.toString() }
+    }
+    is Chapter -> "chapter:${row.id}"
+    is WxChapter -> "wx:${row.id}"
+    is NaviGroup -> "nav:${row.cid}"
+    is CoinInfo -> "user:${row.userId}"
+    is Friend -> "friend:${row.id}:${row.link}"
+    is Tool -> "tool:${row.id}:${row.link}"
+    is Todo -> "todo:${row.id}"
+    is CoinRecord -> "coin:${row.id}"
+    is Message -> "message:${row.id}"
+    is Comment -> "comment:${row.id}"
+    is MavenPackage -> row.name
+    is MavenVersion -> "${row.group}:${row.artifact}:${row.version}"
 }

@@ -66,7 +66,7 @@ class InteractionDeviceTest {
         compose.onNodeWithTag(WanTestTags.NAV+1).performClick();compose.onNodeWithTag(WanTestTags.TAB+"1-5").performScrollTo().performClick();compose.onNodeWithTag(WanTestTags.TAB+"1-5").assertIsSelected()
         compose.waitUntilEvidence(10000){backend.paths.any{it.startsWith("/popular/route/json")}}
         compose.waitUntilEvidence(10000){var ready=false;scenario!!.withActivity{ready=it.model.state.value.pages[PageKey(Feed.ROUTES)]?.items?.isNotEmpty()==true};ready};capture("T10-route-before")
-        scenario!!.withActivity{assertTrue(it.model.state.value.pages[PageKey(Feed.ROUTES)]!!.items.first().text("cover").isNotBlank())}
+        scenario!!.withActivity{assertTrue((it.model.state.value.pages[PageKey(Feed.ROUTES)]!!.items.first() as Chapter).cover.orEmpty().isNotBlank())}
         compose.onNodeWithTag("route-cover",useUnmergedTree=true).assertIsDisplayed()
         compose.onNodeWithText("移动开发").performClick();compose.onNodeWithTag("route-cover",useUnmergedTree=true).assertIsDisplayed();capture("T10-route-detail")
         compose.onNodeWithTag(WanTestTags.BACK).performClick();compose.onNodeWithTag(WanTestTags.TAB+"1-5").assertIsSelected();capture("T10-route-return")
