@@ -1,10 +1,12 @@
 # Changelog
 
-当前公开版本为 [2.11.1](https://github.com/asasa868/DuskMVX/releases/tag/2.11.1)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+当前公开版本为 [2.11.2](https://github.com/asasa868/DuskMVX/releases/tag/2.11.2)，可从 JitPack 获取。Maven Central 渠道仍未核验。
 
 ## 2.11.2 — 2026-12-24
 
-2.11.2 为 2.11.1 的编译告警清理版本，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.1 兼容；当前公开版本仍为 2.11.1，发布 2.11.2 后切换。
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.2) 于 2026-12-25T02:59:13Z（北京时间 2026-12-25 10:59）完成，非草稿、非预发布。标签 `2.11.2` 指向 `ed3b92525f99cbddc13c367a493b155c375132f7`。[受控发布工作流 51705656964](https://github.com/asasa868/DuskMVX/actions/runs/51705656964) 的 candidate-linux 首次因 Maven Central 返回 HTTP 429 失败。重跑失败作业后，candidate-linux、ui-consumers-windows、starter、candidate 与 release 均成功。2335 项测试零失败、零错误、零跳过（主库 1892、dusk-ui 154、buildSrc 19、候选消费者 16、Android 17 示例设备回归 120、UI 夹具 52、运行观测宿主 82）。JIT 与 Baseline Profile 两项启动基准中位数分别为 1647.88 / 1623.63 ms，均低于 3400 / 3200 ms 预算。`release` 环境经人工审批后完成标签创建、JitPack 校验与发布，归档 8 个附件。发布后以同标签和完整提交运行 `release_gate.py jitpack`，7 个公开制品 URL、聚合依赖与构建状态门禁通过（退出码 0）。
+
+2.11.2 为 2.11.1 的编译告警清理版本，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.1 兼容。
 
 ### 构建与清理
 

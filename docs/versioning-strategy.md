@@ -4,9 +4,10 @@
 
 ## 已核实的基线
 
-- 2.5 起同一版本线发布两个制品：主库 `:dusk`（JitPack `com.github.asasa868.DuskMVX:dusk:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk:<版本>`，命名空间 `com.lzq.dusk`）与可选 UI 制品 `:dusk-ui`（JitPack `com.github.asasa868.DuskMVX:ui:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk-ui:<版本>`，命名空间 `com.lzq.dusk.ui`）；2.4 及以前只有 `:dusk` 单制品。JitPack 的 2.5.0、2.6.0、2.7.0、2.8.0、2.9.0、2.10.0、2.11.0 和 2.11.1 正式标签、聚合入口及两个模块均已核验，Maven Central 的上传、解析与产物字节尚未核验。
+- 2.5 起同一版本线发布两个制品：主库 `:dusk`（JitPack `com.github.asasa868.DuskMVX:dusk:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk:<版本>`，命名空间 `com.lzq.dusk`）与可选 UI 制品 `:dusk-ui`（JitPack `com.github.asasa868.DuskMVX:ui:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk-ui:<版本>`，命名空间 `com.lzq.dusk.ui`）；2.4 及以前只有 `:dusk` 单制品。JitPack 的 2.5.0、2.6.0、2.7.0、2.8.0、2.9.0、2.10.0、2.11.0、2.11.1 和 2.11.2 正式标签、聚合入口及两个模块均已核验，Maven Central 的上传、解析与产物字节尚未核验。
 - JitPack 多模块仓库的仓库级坐标 `com.github.asasa868:DuskMVX:<版本>` 自 2.5 起是聚合 POM（本体为 265 字节空 jar，依赖 `dusk` 与 `ui` 两个模块）；纯坐标声明实测可编译运行，但会连带引入 UI 制品，只依赖主库时应改用模块坐标 `com.github.asasa868.DuskMVX:dusk:<版本>`（实测：空 jar + 两个 AAR 上类路径，16 个消费用例通过）。
-- 当前公开版本为 [2.11.1](release.md#2111--2026-12-24)，暮光阅读示例默认使用同版 JitPack 聚合入口。
+- 当前公开版本为 [2.11.2](release.md#2112--2026-12-25)，暮光阅读示例默认使用同版 JitPack 聚合入口。
+- 2.11.2 已发布并完成标签与 JitPack 核验。此版本清理了 2.11.1 的编译告警，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.1 兼容。记录见[发布手册](release.md#2112--2026-12-25)。
 - 2.11.1 已发布并完成标签与公开渠道核验：2.11.0 的缺陷修复与行为收紧，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.0 兼容；沿用 `:dusk` 与 `:dusk-ui` 双制品，不新增模块或坐标。记录见[发布手册](release.md#2111--2026-12-24)。
 - 2.11.0 已发布并完成标签与公开渠道核验：A 线新增主库运行观测面板，B 线新增整套皮肤、结构令牌与导出、固定预览；沿用 `:dusk` 与 `:dusk-ui` 双制品，不新增模块或坐标，不升大版本，SDUI 顺延 2.12。升级方法见[2.10 → 2.11 升级指南](dusk-2.11-upgrade-from-2.10.zh-CN.md)，文档入口见 [dusk-ui 文档](ui/README.md)、[暮光阅读示范](showcase/wanandroid/README.md)与[运行观测](dusk-2.11-runtime-observation.zh-CN.md)。
 - 2.10.0 已发布并完成标签与公开渠道核验：界面库公开面调整包含阅读业务模块移除、默认组件改为 Compose Foundation 自绘、玻璃主题改为显式 opt-in；主库门面与聚合入口不变。升级方法见[2.9 → 2.10 迁移指南](dusk-2.10-upgrade-from-2.9.zh-CN.md)，文档入口见 [dusk-ui 文档](ui/README.md)与[暮光阅读示范](showcase/wanandroid/README.md)。
@@ -16,7 +17,7 @@
 
 ## 2.11 范围与后续路线
 
-2.11.1 已发布，PUBLISH_VERSION 与示例默认坐标均为 2.11.1；沿用 :dusk 与 :dusk-ui 双制品，不新增模块/坐标或升大版本。
+2.11.2 已发布，PUBLISH_VERSION 与示例默认坐标均为 2.11.2；沿用 :dusk 与 :dusk-ui 双制品，不新增模块/坐标或升大版本。
 
 - A 线：主库[运行观测](dusk-2.11-runtime-observation.zh-CN.md)，新增面板及 Room 最近行排序元数据登记；只读、会话遮罩、复用已有来源，Release ABI 保留且零激活。
 - B 线：[整套皮肤](ui/theme.md)、[结构令牌/双格式导出](ui/tokens.md)、[固定预览](ui/preview.md)与独立非阅读 studio 消费夹具；旧入口、旧 data class 构造器与默认行为保留，无 BCV 例外。私有视觉细节不变成任意可配置承诺。

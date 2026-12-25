@@ -2,7 +2,7 @@
 
 `examples/wanandroid` 是 DuskMVX 仓库内的示例应用与消费者工程，不是发布用的业务库。它演示如何把 `dusk-ui` 的通用组件、暮光品牌主题、显式玻璃组件主题、阅读业务内部模块和视觉回归宿主组合成一个可运行的 Android 应用。
 
-> **版本口径**：示例的 `examples/wanandroid/gradle.properties` 默认公开坐标为 `com.github.asasa868:DuskMVX:2.11.1`（2026-12-24 已发布）。2.11.1 为 2.11.0 的缺陷修复与行为收紧版本，公开 API 未变；2.11.0 对 2.10.0 为兼容新增（整套皮肤、令牌导出、固定预览与运行观测面板），示例 96 张视觉基线保持不变。联调当前工作树时在命令后加 `-PduskPublicCoordinate=`，复合构建会把依赖替换为仓库内 `:dusk` 和 `:dusk-ui`。
+> **版本口径**：示例的 `examples/wanandroid/gradle.properties` 默认公开坐标为 `com.github.asasa868:DuskMVX:2.11.2`（2026-12-25 已发布）。2.11.2 清理了 2.11.1 的编译告警。2.11.1 为 2.11.0 的缺陷修复与行为收紧版本，公开 API 未变；2.11.0 对 2.10.0 为兼容新增（整套皮肤、令牌导出、固定预览与运行观测面板），示例 96 张视觉基线保持不变。联调当前工作树时在命令后加 `-PduskPublicCoordinate=`，复合构建会把依赖替换为仓库内 `:dusk` 和 `:dusk-ui`。
 
 ## 工程结构
 
@@ -58,7 +58,7 @@ bash gradlew -p examples/wanandroid -PduskPublicCoordinate= \
   :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
 ```
 
-使用默认 2.11.1 公开坐标时去掉 `-PduskPublicCoordinate=`，并先运行：
+使用默认 2.11.2 公开坐标时去掉 `-PduskPublicCoordinate=`，并先运行：
 
 ```bash
 bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate --no-daemon --stacktrace

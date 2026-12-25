@@ -2,7 +2,7 @@
 
 > 版本兼容与演进规则见[版本演进策略](versioning-strategy.md)。
 
-DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.11.1` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
+DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.11.2` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
 
 | 写法 | 坐标 | 实际内容 |
 |---|---|---|
@@ -249,6 +249,39 @@ python3 scripts/release_gate.py central \
 发布后 `release_gate.py jitpack` 通过，两个 AAR 与两个源码包均与发布附件逐字节一致。聚合入口 `com.github.asasa868:DuskMVX:2.6.0` 直接依赖同版双模块，配套 JAR 仅含清单，大小 265 字节。UI 以 `compile` 范围依赖同版主库。映射主库坐标并按字段核对排除项后，两个 POM 的 51 和 6 项依赖均与发布附件相符。两个模块的 `.module` 与 `-ksp.jar` 均返回 HTTP 404。
 
 [升级演练](../scripts/fixtures/consumer-2.6/verify.sh) 使用公开 JitPack 仓库通过 2.4 旧宿主与 2.5 聚合、双模块两种接入方式的验证。暮光阅读默认使用公开聚合入口，联调与回退见[升级指南](dusk-2.6-upgrade-from-2.5.zh-CN.md)。
+
+### 2.11.2 — 2026-12-25
+
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.2) 于 2026-12-25T02:59:13Z（北京时间 2026-12-25 10:59）完成，非草稿、非预发布。标签 `2.11.2` 指向 `ed3b92525f99cbddc13c367a493b155c375132f7`。`release` 环境经人工审批后完成标签创建、JitPack 校验与发布，归档 8 个附件。
+
+[受控发布工作流 51705656964](https://github.com/asasa868/DuskMVX/actions/runs/51705656964) 于 2026-12-25T01:58:20Z 创建，02:59:27Z 结束，共 1 小时 1 分 7 秒。attempt 1 的 candidate-linux 下载 Robolectric `nativeruntime-dist-compat-1.0.20.jar` 时遇到 Maven Central 限流（HTTP 429）而失败。执行 `gh run rerun --failed` 后，attempt 2 于 02:09:44Z 开始，耗时 49 分 43 秒，全部作业最终成功。以下时间均为 UTC。
+
+| 作业 | 成功轮次 | 开始 → 结束 | 耗时 |
+| --- | --- | --- | --- |
+| ui-consumers-windows | 沿用 attempt 1 | 01:58:25 → 02:06:16 | 7 分 51 秒 |
+| starter | 沿用 attempt 1 | 01:58:29 → 02:09:23 | 10 分 54 秒 |
+| candidate-linux | attempt 2 | 02:09:52 → 02:54:12 | 44 分 20 秒 |
+| candidate | attempt 2 | 02:54:34 → 02:54:45 | 11 秒 |
+| release | attempt 2 | 02:55:19 → 02:59:27 | 4 分 8 秒 |
+
+2335 项测试零失败、零错误、零跳过。主库 1892 项（Debug 1027、Release 865）、dusk-ui 154 项、buildSrc 19 项、候选消费者 16 项、Android 17 示例设备回归 120 项、UI 夹具 52 项（core Linux 8 / Windows 8、studio Linux 20 / Windows 16）、运行观测宿主 82 项（Debug 80、Release 2）。合规检查覆盖 228 项依赖，公告零命中，权限来源 7 项。`check_ui_boundaries`、`doc_snippets` 与 `check_translations` 均通过。
+
+JIT 与 Baseline Profile 两项启动基准的中位数分别为 1647.881198 / 1623.625271 ms（预算 3400 / 3200 ms），峰值 RSS 分别为 72232.0 / 73360.0 KB（预算均为 98304 KB）。性能门禁记录的实际字节数与预算为 `mainAarBytes` 1757225 / 1800000、`uiAarBytes` 862293 / 950000、`releaseApkBytes` 6892483 / 7500000。
+
+发布后以同标签和完整提交运行 `release_gate.py jitpack`，7 个公开制品 URL、聚合依赖与构建状态门禁通过（退出码 0）。JitPack 构建记录为 `status=ok`、`commit=ed3b92525f99cbddc13c367a493b155c375132f7`、`version=2.11.2`、`modules=[dusk, ui]`。四个公开 AAR 和源码包均与 Release 对应附件逐字节相等。
+
+| JitPack 模块 | 公开文件 | Release 附件 | 字节数 | SHA-256 |
+| --- | --- | --- | ---: | --- |
+| `com.github.asasa868.DuskMVX:dusk:2.11.2` | `dusk-2.11.2.aar` | `Dusk-2.11.2.aar` | 1757225 | `fec7bf5afaccb6b28e03fabddc891c918e5c897b537bba6592aa0642d65a709e` |
+| `com.github.asasa868.DuskMVX:dusk:2.11.2` | `dusk-2.11.2-sources.jar` | `Dusk-2.11.2-sources.jar` | 427057 | `b74f3278294d260d23590713a730b3a8d98fefc5885a8397c394984f79106cbe` |
+| `com.github.asasa868.DuskMVX:ui:2.11.2` | `ui-2.11.2.aar` | `Dusk-ui-2.11.2.aar` | 862293 | `77a35ff1cb79f46c958efee7f56532bda9806d6d78408d2a0725628d7bb49ed4` |
+| `com.github.asasa868.DuskMVX:ui:2.11.2` | `ui-2.11.2-sources.jar` | `Dusk-ui-2.11.2-sources.jar` | 139451 | `2ccea1932b4cf6d039935d0c987564f2f103275854dd24fac940e96ca6003ae9` |
+
+聚合入口 `com.github.asasa868:DuskMVX:2.11.2` 的 POM 为 791 字节（SHA-256 `f6f0e5873fb8e93df26f041d0380943da9ff438d3f310b9ae30ba596a00d7c17`），仅直接依赖同版 `dusk` 和 `ui` 两个 AAR。配套 JAR 为 265 字节（SHA-256 `90a8959518e736404865285321be805734de07212bc5b3651706501aaccb112d`），仅含 `META-INF/MANIFEST.MF`。
+
+主库与 UI 的 JitPack POM 分别为 11231 / 2588 字节，Release POM 分别为 11580 / 2938 字节。将 `io.github.asasa868:Dusk` 映射到 `com.github.asasa868.DuskMVX:dusk` 后，51 / 6 项直接依赖、各 1 项依赖管理及排除项全部一致。主库在 `tink-android` 上排除 `com.google.code.gson:gson`，UI 无排除项，以 `compile` 范围依赖同版主库。JitPack 两模块的 `.module` 与 `-ksp.jar` 均返回 HTTP 404。Release 附件保留 Maven 形态的 `.module`，分别为 15961 / 5079 字节。
+
+2.11.2 为 2.11.1 的编译告警清理版本，公开 API 与 `dusk/api/dusk.api` 未变。暮光阅读示例默认坐标已切至 `com.github.asasa868:DuskMVX:2.11.2`。Windows 构建机未传 `-PduskPublicCoordinate=`，`:core:verifyPublishedCoordinate` 确认 10 个运行时类路径的聚合入口、主库和 UI 均解析到 2.11.2，`:app:compileDebugKotlin` 与 `:core:compileDebugKotlin` 编译通过。源码联调仍使用 `-PduskPublicCoordinate=`。2.4、2.6、2.7 外部消费夹具未在 2.11.2 重新运行，兼容性沿用 2.11.0、2.11.1 已有结论。
 
 ### 2.11.1 — 2026-12-24
 

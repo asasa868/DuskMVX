@@ -1,6 +1,6 @@
 # 从 2.10 升级到 2.11
 
-2.11.0 已于 2026-12-24 正式发布，当前公开版本为 2.11.1（2.11.0 的缺陷修复与行为收紧，公开 API 未变）；公开坐标 `com.github.asasa868:DuskMVX:2.11.1` 已核验，`examples/wanandroid` 默认公开坐标已切到 2.11.1。仓库内源码联调仍可使用复合构建（`-PduskPublicCoordinate=`）。
+2.11.0 已于 2026-12-24 正式发布，当前公开版本为 2.11.2（2.11.1 的编译告警清理，公开 API 未变）。公开坐标 `com.github.asasa868:DuskMVX:2.11.2` 已核验，`examples/wanandroid` 默认公开坐标已切到 2.11.2。仓库内源码联调仍可使用复合构建（`-PduskPublicCoordinate=`）。
 
 ## 兼容性与范围
 
@@ -66,3 +66,5 @@ DuskRuntimePanel 的启用层级是 Debug 变体、Core.debug、DebugConfig.enab
 在同一候选检查双库测试/Lint/ABI/边界、双格式导出/golden、core 16 项、studio 36 项/16 图、独立主库宿主及 Release 零激活；精确命令与双平台证据见[验证](ui/verification.md)和[操作](dusk-2.11-operations.zh-CN.md)。发布时已把示例默认坐标切换为 2.11.0，2.11.1 回填时切到 2.11.1，不用 ABI 基线更新掩盖旧签名变化。
 
 2.11.0 已随发布候选 51383614172 完成合流后库测试、Lint、ABI、包边界、双平台 UI 证据、示例设备回归与启动基准验证，并完成真实远端 CI/release 发布。未做旧 AAR 预编译消费者替换运行；Tokens Studio 插件导入、真机 GPU 模糊、长时功耗、部分目录竞态/取消/异常专项未验。schema 2 会拒绝旧缺证候选，必须当前 run/SHA 重产两平台证据。2.11.1 已随发布候选 51569179521 与受控发布工作流完成同范围验证并发布，公开 API 与 `dusk/api/dusk.api` 未变。
+
+2.11.2 已通过受控发布工作流 51705656964，公开 API 与 `dusk/api/dusk.api` 未变。回填后，暮光阅读示例默认使用 2.11.2 聚合坐标，详见[发布记录](release.md#2112--2026-12-25)。
