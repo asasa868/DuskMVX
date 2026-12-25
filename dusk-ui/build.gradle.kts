@@ -107,7 +107,6 @@ dependencies {
     // 组件行为只能在组合中验证；以下依赖只进入测试与 debug 变体，不改变发布 POM。
     testImplementation(libs.robolectric)
     testImplementation(libs.ui.test.junit4)
-    testImplementation(libs.ui.test.manifest)
     debugImplementation(libs.ui.test.manifest)
 }
 
