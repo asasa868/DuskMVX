@@ -12,6 +12,7 @@ package com.lzq.dusk.network.transfer
 
 import android.content.ContentResolver
 import android.net.Uri
+import com.lzq.dusk.core.util.writeDownloadFile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -21,8 +22,6 @@ import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.OkHttpClient
@@ -35,8 +34,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.util.concurrent.atomic.AtomicLong
 import com.lzq.dusk.network.http.DuskHttpStatusException
 import com.lzq.dusk.network.http.DuskNetwork
@@ -75,28 +72,19 @@ class DuskFileTransfer(
      * 下载到本地文件。
      *
      * 目标文件在完整下载前不会被写入，`.part` 临时文件在取消或失败时删除。
+     * 同一目标的并发请求各自写入，最后一次成功替换的完整文件保留在目标路径。
      */
     fun download(request: Request, target: File): Flow<DuskTransferProgress> = downloadFlow(request) { call, emit ->
-        val part = File(target.absoluteFile.parentFile, target.name + PART_SUFFIX)
-        // 同一目标的临时文件必须串行写入：并发下载各写各的偏移会互相截断并把半成品发布为目标。
-        val lock = partLocks.computeIfAbsent(part.absolutePath) { Mutex() }
-        lock.withLock {
-            try {
-                target.absoluteFile.parentFile?.mkdirs()
-                part.outputStream().use { output ->
-                    streamBody(call) { total, transferred, buffer, read ->
-                        output.write(buffer, 0, read)
-                        output.flush()
-                        emit(DuskTransferProgress(transferred, total, false))
-                    }
+        val size = writeDownloadFile(target) { part ->
+            part.outputStream().use { output ->
+                streamBody(call) { total, transferred, buffer, read ->
+                    output.write(buffer, 0, read)
+                    output.flush()
+                    emit(DuskTransferProgress(transferred, total, false))
                 }
-                moveAtomically(part, target)
-                val size = target.length()
-                emit(DuskTransferProgress(size, size, true))
-            } finally {
-                if (part.exists()) part.delete()
             }
         }
+        emit(DuskTransferProgress(size, size, true))
     }
 
     /**
@@ -246,25 +234,8 @@ class DuskFileTransfer(
         }
     }
 
-    /** 优先原子替换，文件系统不支持时退化为普通替换。 */
-    private fun moveAtomically(source: File, target: File) {
-        val sourcePath = source.toPath()
-        val targetPath = target.toPath()
-        try {
-            Files.move(sourcePath, targetPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-            Files.move(sourcePath, targetPath, StandardCopyOption.REPLACE_EXISTING)
-        }
-    }
-
     private companion object {
-        /** 下载临时文件后缀。 */
-        const val PART_SUFFIX: String = ".part"
-
         /** 单次读写缓冲区大小。 */
         const val BUFFER_SIZE: Int = 8 * 1024
-
-        /** 同一目标 `.part` 文件写锁，进程内共享；条目只与下载路径数量同阶，不主动回收。 */
-        val partLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
     }
 }

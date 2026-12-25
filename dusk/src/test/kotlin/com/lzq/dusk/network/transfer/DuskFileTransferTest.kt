@@ -112,6 +112,7 @@ class DuskFileTransferTest {
 
         assertEquals("hello world", target.readText())
         assertFalse(File(directory, "result.txt.part").exists())
+        assertEquals(listOf(target), directory.listFiles()!!.toList())
         assertEquals(DuskTransferProgress(11L, 11L, true), progress.last())
         assertTrue(progress.any { !it.done && it.bytesTransferred > 0L })
     }
@@ -138,6 +139,7 @@ class DuskFileTransferTest {
         }
         assertFalse("取消后必须删除临时文件", File(directory, "partial.bin.part").exists())
         assertFalse("取消后不得发布目标文件", target.exists())
+        assertTrue(directory.listFiles()!!.isEmpty())
     }
 
     @Test
@@ -156,7 +158,7 @@ class DuskFileTransferTest {
     @Test
     fun concurrentDownloadsToSameTargetDoNotInterleave() = runBlocking {
         val slowBody = "S".repeat(128 * 1024)
-        val fastBody = "F".repeat(128 * 1024)
+        val fastBody = "F".repeat(96 * 1024)
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
                 "/slow" -> MockResponse().setBody(slowBody).throttleBody(8 * 1024, 10, TimeUnit.MILLISECONDS)
@@ -168,8 +170,7 @@ class DuskFileTransferTest {
         val target = File(directory, "result.bin")
         val transfer = DuskFileTransfer(client)
 
-        // 慢速下载先开始，快速下载稍后加入：两路若同时写同一个 .part，各块的最后写入者会交错，
-        // 最终内容既不是慢速全文也不是快速全文；串行化后目标只能是其中一路的完整内容。
+        // 两路的长度和内容都不同，用于核对最终文件和各自的完成进度。
         val jobs = mutableListOf<Deferred<List<DuskTransferProgress>>>()
         jobs += async(Dispatchers.IO) {
             transfer.download(Request.Builder().url(server.url("/slow")).build(), target).toList()
@@ -184,6 +185,9 @@ class DuskFileTransferTest {
         assertTrue("并发下载同一目标后必须是其中一路的完整内容", content == slowBody || content == fastBody)
         assertTrue("两路都必须完整结束", jobs.all { it.await().last().done })
         assertFalse("完成后不得残留临时文件", File(directory, "result.bin.part").exists())
+        assertEquals(listOf(target), directory.listFiles()!!.toList())
+        assertEquals(slowBody.length.toLong(), jobs[0].await().last().bytesTransferred)
+        assertEquals(fastBody.length.toLong(), jobs[1].await().last().bytesTransferred)
     }
 
     @Test

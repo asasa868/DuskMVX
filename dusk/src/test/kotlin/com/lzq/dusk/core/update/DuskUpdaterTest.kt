@@ -17,6 +17,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.testing.fakes.FakeDuskClock
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,6 +38,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 
 /** 记录调用参数的假下载器，可控制写入内容与进度序列。 */
@@ -168,6 +171,115 @@ class DuskUpdaterTest {
 
         assertTrue("取消后必须清空暂存文件", isEmptyDirectory())
         assertNull("取消不应记录下载时间", updater.lastDownloadAtMillis())
+    }
+
+    @Test
+    fun concurrentUpdatersPublishSameTargetIndependently() = runTest {
+        val body = "same-update".toByteArray()
+        val update = info(body)
+        val firstPart = CompletableDeferred<File>()
+        val resume = CompletableDeferred<Unit>()
+        val first = updater(downloader = RecordingDownloader(body) { part ->
+            firstPart.complete(part)
+            resume.await()
+        })
+        val secondPart = CompletableDeferred<File>()
+        val second = updater(downloader = RecordingDownloader(body) { secondPart.complete(it) })
+
+        val pending = async { first.download(update) }
+        val part = firstPart.await()
+        assertEquals(0, fileCount { it.name.endsWith(".apk") })
+        val published = second.download(update)
+        assertTrue(part != secondPart.await())
+        assertEquals(directory, part.parentFile)
+        assertEquals(body.toList(), part.readBytes().toList())
+        assertEquals(body.toList(), published.readBytes().toList())
+        assertNull(first.lastDownloadAtMillis())
+        resume.complete(Unit)
+
+        assertEquals(published, pending.await())
+        assertEquals(body.toList(), published.readBytes().toList())
+        assertEquals(listOf(published), directory.listFiles()!!.toList())
+        assertEquals(1_000L, first.lastDownloadAtMillis())
+        assertEquals(1_000L, second.lastDownloadAtMillis())
+    }
+
+    @Test
+    fun cancellationAndFailuresKeepOtherPartAndPublishedFile() = runTest {
+        val body = "verified".toByteArray()
+        val update = info(body)
+        val published = updater(downloader = RecordingDownloader(body)).download(update)
+        val survivorPart = CompletableDeferred<File>()
+        val resume = CompletableDeferred<Unit>()
+        val survivor = updater(downloader = RecordingDownloader(body) {
+            survivorPart.complete(it)
+            resume.await()
+        })
+        val pending = async { survivor.download(update) }
+        val part = survivorPart.await()
+        val cancelledPart = CompletableDeferred<File>()
+        val cancelled = updater(downloader = RecordingDownloader(byteArrayOf(1)) {
+            cancelledPart.complete(it)
+            awaitCancellation()
+        })
+        val job = launch { cancelled.download(update) }
+        val abandoned = cancelledPart.await()
+        assertTrue(abandoned != part && abandoned.isFile && part.isFile)
+        job.cancelAndJoin()
+        assertTrue(job.isCancelled)
+        assertFalse(abandoned.exists())
+        assertNull(cancelled.lastDownloadAtMillis())
+
+        val failing = updater(downloader = RecordingDownloader(body) { throw IOException("下载中断") })
+        val failed = runCatching { failing.download(update) }.exceptionOrNull()
+        assertEquals(DuskUpdateError.DOWNLOAD_FAILED, (failed as DuskUpdateException).reason)
+        assertTrue(failed.cause is IOException)
+        assertNull(failing.lastDownloadAtMillis())
+        val corrupt = updater(downloader = RecordingDownloader(ByteArray(body.size)))
+        val mismatch = runCatching { corrupt.download(update) }.exceptionOrNull()
+        assertEquals(DuskUpdateError.VERIFICATION_FAILED, (mismatch as DuskUpdateException).reason)
+        assertNull(corrupt.lastDownloadAtMillis())
+        assertEquals(setOf(part, published), directory.listFiles()!!.toSet())
+        assertEquals(body.toList(), part.readBytes().toList())
+        assertEquals(body.toList(), published.readBytes().toList())
+
+        resume.complete(Unit)
+        assertEquals(published, pending.await())
+        assertEquals(listOf(published), directory.listFiles()!!.toList())
+    }
+
+    @Test
+    fun differentTargetsCanFinishWhileOneDownloadIsPaused() = runTest {
+        val body = "parallel".toByteArray()
+        val started = CompletableDeferred<Unit>()
+        val paused = updater(downloader = RecordingDownloader(body) {
+            started.complete(Unit)
+            awaitCancellation()
+        })
+        val job = launch { paused.download(info(body)) }
+        started.await()
+        val other = updater(downloader = RecordingDownloader(body)).download(info(body, versionCode = 43L))
+        assertTrue(job.isActive)
+        job.cancelAndJoin()
+        assertEquals(body.toList(), other.readBytes().toList())
+        assertEquals(listOf(other), directory.listFiles()!!.toList())
+    }
+
+    @Test
+    fun failedPublishCleansOnlyItsPartAndDoesNotRecordDownload() = runTest {
+        val body = "publish".toByteArray()
+        val update = info(body)
+        val target = File(directory, "dusk-42-${update.sha256.take(12)}.apk")
+        assertTrue(target.mkdirs())
+        val marker = File(target, "marker").apply { writeText("keep") }
+        val updater = updater(downloader = RecordingDownloader(body))
+
+        val failure = runCatching { updater.download(update) }.exceptionOrNull()
+
+        assertEquals(DuskUpdateError.DOWNLOAD_FAILED, (failure as DuskUpdateException).reason)
+        assertNull(updater.lastDownloadAtMillis())
+        assertEquals("keep", marker.readText())
+        assertEquals(listOf(target), directory.listFiles()!!.toList())
     }
 
     @Test

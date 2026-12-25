@@ -21,12 +21,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.util.DuskClock
+import com.lzq.dusk.core.util.writeDownloadFile
 
 /** 安装包内的应用元信息，用于安装前核对包名与版本号。 */
 internal data class DuskArchiveInfo(val packageName: String, val versionCode: Long)
@@ -149,7 +147,7 @@ class DuskUpdater internal constructor(
     /**
      * 下载并校验安装包。
      *
-     * 流程为：写入同目录 `.part` 暂存文件 → 核对大小（[DuskUpdateInfo.sizeBytes] 非空时）
+     * 流程为：写入同目录独占的 `.part` 暂存文件 → 核对大小（[DuskUpdateInfo.sizeBytes] 非空时）
      * → 计算 SHA-256 → 原子改名为正式安装包。任一步失败都会删除暂存文件并抛出异常，
      * 成功后再调用 [install] 即可触发安装，无需再次传入更新信息。
      *
@@ -164,10 +162,7 @@ class DuskUpdater internal constructor(
         onProgress: (downloaded: Long, total: Long?) -> Unit = { _, _ -> },
     ): File {
         validateInfo(info)
-        ensureDirectory()
         val finalFile = File(directory, fileNameOf(info))
-        val partFile = File(directory, finalFile.name + PART_SUFFIX)
-        partFile.delete()
 
         // 下载器不保证进度严格递增，这里统一平滑，避免宿主进度条回退。
         var highest = -1L
@@ -179,51 +174,25 @@ class DuskUpdater internal constructor(
         }
 
         try {
-            downloader.download(info.apkUrl, partFile, monotonic)
-        } catch (cancelled: CancellationException) {
-            partFile.delete()
-            throw cancelled
-        } catch (error: Throwable) {
-            partFile.delete()
-            throw error.asDownloadFailure()
-        }
-
-        info.sizeBytes?.let { expected ->
-            val actualSize = partFile.length()
-            if (actualSize != expected) {
-                partFile.delete()
-                throw DuskUpdateException(
-                    DuskUpdateError.VERIFICATION_FAILED,
-                    "安装包大小不匹配：期望 $expected 字节，实际 $actualSize 字节",
-                )
+            writeDownloadFile(finalFile) { part ->
+                downloader.download(info.apkUrl, part, monotonic)
+                withContext(Dispatchers.IO) {
+                    info.sizeBytes?.let { expected ->
+                        val actual = part.length()
+                        if (actual != expected) {
+                            throw DuskUpdateException(
+                                DuskUpdateError.VERIFICATION_FAILED,
+                                "安装包大小不匹配：期望 $expected 字节，实际 $actual 字节",
+                            )
+                        }
+                    }
+                    verifyFileChecksum(part, info, deleteOnMismatch = false)
+                }
             }
-        }
-
-        val actualSha = try {
-            withContext(Dispatchers.IO) { checksum(partFile) }
         } catch (cancelled: CancellationException) {
-            partFile.delete()
             throw cancelled
         } catch (error: Throwable) {
-            partFile.delete()
-            throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "计算安装包 SHA-256 失败", error)
-        }
-        if (!actualSha.equals(info.sha256.trim(), ignoreCase = true)) {
-            partFile.delete()
-            throw DuskUpdateException(
-                DuskUpdateError.VERIFICATION_FAILED,
-                "安装包 SHA-256 不匹配：期望 ${info.sha256}，实际 $actualSha",
-            )
-        }
-
-        try {
-            atomicMove(partFile, finalFile)
-        } catch (cancelled: CancellationException) {
-            partFile.delete()
-            throw cancelled
-        } catch (error: Throwable) {
-            partFile.delete()
-            throw DuskUpdateException(DuskUpdateError.DOWNLOAD_FAILED, "安装包落盘失败：${finalFile.absolutePath}", error)
+            throw error.asDownloadFailure()
         }
 
         synchronized(recordLock) { installRecords[finalFile.absolutePath] = info }
@@ -264,7 +233,7 @@ class DuskUpdater internal constructor(
     fun install(file: File, info: DuskUpdateInfo) {
         // 显式传入的信息同样不可信：负版本号、非 https 地址、非法摘要都不得进入安装阶段。
         validateInfo(info)
-        verifyFileChecksum(file, info)
+        verifyFileChecksum(file, info, deleteOnMismatch = true)
         verifyArchive(file, info)
         val uri = try {
             contentUriFor(file)
@@ -315,8 +284,8 @@ class DuskUpdater internal constructor(
         }
     }
 
-    /** 重算文件摘要并与更新信息比对，不一致时删除文件并抛出异常。 */
-    private fun verifyFileChecksum(file: File, info: DuskUpdateInfo) {
+    /** 安装时删除摘要不符的文件，下载时由暂存文件的拥有者统一清理。 */
+    private fun verifyFileChecksum(file: File, info: DuskUpdateInfo, deleteOnMismatch: Boolean) {
         if (!file.isFile) {
             throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "安装包不存在：${file.absolutePath}")
         }
@@ -328,7 +297,7 @@ class DuskUpdater internal constructor(
             throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "计算安装包 SHA-256 失败", error)
         }
         if (!actual.equals(info.sha256.trim(), ignoreCase = true)) {
-            file.delete()
+            if (deleteOnMismatch) file.delete()
             throw DuskUpdateException(
                 DuskUpdateError.VERIFICATION_FAILED,
                 "安装包 SHA-256 不匹配：期望 ${info.sha256}，实际 $actual",
@@ -368,14 +337,6 @@ class DuskUpdater internal constructor(
         }
     }
 
-    /** 确保暂存目录存在且可写，失败时抛出下载失败。 */
-    private fun ensureDirectory() {
-        if (directory.isDirectory) return
-        if (!directory.mkdirs() && !directory.isDirectory) {
-            throw DuskUpdateException(DuskUpdateError.DOWNLOAD_FAILED, "无法创建更新目录：${directory.absolutePath}")
-        }
-    }
-
     /** 生成稳定的安装包文件名：版本号 + 摘要前缀，避免同名覆盖不同内容。 */
     private fun fileNameOf(info: DuskUpdateInfo): String =
         "dusk-${info.versionCode}-${info.sha256.trim().lowercase().take(FILE_HASH_PREFIX_LENGTH)}.apk"
@@ -388,20 +349,6 @@ class DuskUpdater internal constructor(
             DuskUpdateException(DuskUpdateError.DOWNLOAD_FAILED, "下载安装包失败：${message ?: javaClass.simpleName}", this)
         }
 
-    /** 优先使用原子改名，文件系统不支持时退化为普通替换。 */
-    private fun atomicMove(source: File, target: File) {
-        try {
-            Files.move(
-                source.toPath(),
-                target.toPath(),
-                StandardCopyOption.ATOMIC_MOVE,
-                StandardCopyOption.REPLACE_EXISTING,
-            )
-        } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        }
-    }
-
     companion object {
         /** 安装包 MIME 类型。 */
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
@@ -411,9 +358,6 @@ class DuskUpdater internal constructor(
 
         /** FileProvider authority 后缀，前缀为宿主 applicationId。 */
         private const val AUTHORITY_SUFFIX = ".dusk.update"
-
-        /** 暂存文件后缀。 */
-        private const val PART_SUFFIX = ".part"
 
         /** 只接受 https 下载地址。 */
         private const val HTTPS_PREFIX = "https://"
