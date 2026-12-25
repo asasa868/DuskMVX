@@ -100,7 +100,7 @@ class DuskFileTransfer(
         tempDir: File,
     ): Flow<DuskTransferProgress> = downloadFlow(request) { call, emit ->
         tempDir.mkdirs()
-        val temp = File.createTempFile("dusk-download-", ".part", tempDir)
+        val temp = File.createTempFile("dusk-download-", PART_SUFFIX, tempDir)
         try {
             temp.outputStream().use { output ->
                 streamBody(call) { total, transferred, buffer, read ->
@@ -235,6 +235,9 @@ class DuskFileTransfer(
     }
 
     private companion object {
+        /** 下载临时文件后缀。 */
+        const val PART_SUFFIX: String = ".part"
+
         /** 单次读写缓冲区大小。 */
         const val BUFFER_SIZE: Int = 8 * 1024
     }
