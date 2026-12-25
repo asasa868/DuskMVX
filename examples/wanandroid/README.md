@@ -1,5 +1,7 @@
 # 暮光阅读（DuskMVX 2.11.2）
 
+> **当前工作树请加 `-PduskPublicCoordinate=` 使用仓库源码。** 下方默认公开坐标 2.11.2 未包含强类型 Retrofit 适配器，不能运行新版网络示例。
+
 示例默认从 JitPack 获取 2.11.2 的主库与界面库（2.11.1 的编译告警清理版本，公开 API 未变）。升级见[2.10 → 2.11 升级指南](../../docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)，更早版本见[2.9 → 2.10 迁移指南](../../docs/dusk-2.10-upgrade-from-2.9.zh-CN.md)。
 
 ```properties
@@ -23,7 +25,7 @@ duskPublicCoordinate=com.github.asasa868:DuskMVX:2.11.2
 | 我的 | 登录注册、持久会话、积分与排行榜、未读和已读消息、站内与站外收藏、收藏网站、分享、私密文章、待办 |
 | 通用 | 最近一百条浏览摘要、设置、版本与许可 |
 
-53 个接口集中在 `core/.../WanEndpoints.kt`，由 `WanEndpointApi` 把 Retrofit 声明出的请求交给 `DuskNetwork` 执行；业务失败统一收敛为 `WanFailure`。登录失效引导重新登录；收藏、网站、分享与待办提供真实服务端操作，删除支持撤销。测试账号只存放在仓外启动参数，应用仅持久保存登录会话与用户摘要。
+`WanEndpoints.kt` 中的 53 个固定端点和 1 个动态只读入口均为挂起方法，直接返回 [`DuskHttpResult<T>`](../../docs/integration.md#retrofit-返回-duskhttpresultt)。仅 `get(path)` 的业务类型由动态路径决定，保留 `JsonElement`。构件版本的字符串和对象形式在序列化时统一为 `MavenVersion`。业务层通过 `wanValue()` 将失败映射为 `WanFailure`。登录失效引导重新登录；收藏、网站、分享与待办提供真实服务端操作，删除支持撤销。测试账号只存放在仓外启动参数，应用仅持久保存登录会话与用户摘要。
 
 原文阅读使用 `com.lzq.dusk.webview`：安全策略、加载/错误回调、字号与图片开关均由框架托管，系统返回优先返回网页历史。界面为 Material 3 Expressive 主题、两套配色、动态取色、浅深色与自动夜间时段；紧凑窗口用底栏，宽屏的体系、公众号与导航使用双栏。
 
@@ -44,7 +46,7 @@ duskPublicCoordinate=com.github.asasa868:DuskMVX:2.11.2
 
 ```bash
 # 在仓库根执行
-bash gradlew -p examples/wanandroid \
+bash gradlew -p examples/wanandroid -PduskPublicCoordinate= \
   :core:verifyPublishedCoordinate :core:testDebugUnitTest \
   :ui-modules:testDebugUnitTest \
   :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest

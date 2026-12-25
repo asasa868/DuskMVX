@@ -84,6 +84,28 @@ dependencies {
 | 时钟与调度 | `DuskClock`、`SystemDuskClock`、`DuskDispatchers` | 时钟可注入，测试不需要 sleep |
 | 测试 | `DuskTestHarness`、`FakeKeyValueStore`、`FakeNetworkMonitor`、`FakePermissionRequester`、`FakeDuskClock`、`DuskEventRecorder` | 按用例隔离全局状态，提示 / 弹窗 / 加载态可直接断言 |
 
+## Retrofit 返回 `DuskHttpResult<T>`
+
+此能力随当前仓库源码提供，已发布的 2.11.2 尚未包含适配器。运行[暮光阅读](../examples/wanandroid/)时使用 `bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :core:testDebugUnitTest`。
+
+1. 在 `NetworkPlugin` 或 `DuskNetwork.builder()` 中设置基础地址、`envelopeFields` 和 `successCodes`。默认信封为 `code/message/data`，默认成功码为 0 或 200。玩安卓使用 `errorCode/errorMsg/data`，只接受 0。
+2. 在 Kotlin 接口里声明 `@GET("banner/json") suspend fun banners(): DuskHttpResult<List<Banner>>`。用 `network.create(WanEndpoints::class)` 创建服务，调用 `api.banners()` 后按结果分支处理。参见[端点声明](../examples/wanandroid/core/src/main/java/com/example/duskmvx/wanandroid/core/WanEndpoints.kt)和[错误映射](../examples/wanandroid/core/src/main/java/com/example/duskmvx/wanandroid/core/WanGateway.kt)。无需手工构造请求或二次解码。
+3. 对无回传的写操作，声明 `DuskHttpResult<Unit?>` 并启用 `allowNullData`。仅当两者同时满足时，成功信封内的数据为空或缺失才返回 `Success(null)`。未启用时或业务类型非空时按 `ApiFailure` 处理。完全没有信封的 204、205 仍是 `SerializationFailure`。
+
+| 情况 | 处理方式 |
+| --- | --- |
+| 2xx、业务码成功且数据可解码 | `Success.value` 为声明的业务类型，使用与 `DuskNetwork.execute` 相同的默认序列化配置，忽略未知字段。 |
+| 业务码失败 | `ApiFailure` 保留业务码、提示和实际状态，错误载荷不会按成功类型解码。 |
+| 非 2xx | `ApiFailure` 优先读取信封中的码和提示，缺少时分别回退到状态码和默认提示。 |
+| 2xx 信封损坏、缺业务码或必填模型字段、类型错误 | `SerializationFailure` 的 `rawBody` 最多保留 512 个字符。此限制只针对诊断片段，普通响应仍会整体读取。 |
+| 连接或读写异常 | `NetworkFailure` 带原始 `IOException`。协程取消会取消底层调用并继续传播，不交给业务失败处理器。 |
+
+默认 Retrofit 复用同一请求工厂、熔断状态、调试地址覆盖与客户端配置。分类与 `DuskNetwork.execute` 共用实现，失败由 `NetworkConfig.errorHandler` 统一观察。挂起方法通过 Retrofit 异步执行，解码在回调线程完成。手工 `execute(request, serializer)` 使用配置的阻塞调度器，仍适合需显式指定序列化器的场合。
+
+普通方法也可声明 `Call<DuskHttpResult<T>>`。`execute()` 或 `enqueue` 的外层响应以成功方式交付分类结果，HTTP 失败查看内层 `ApiFailure.statusCode`，回调直接在底层回调线程执行。原有 `Call<T>` 和直接返回 `T` 的挂起方法继续使用原转换器。自定义 `retrofitFactory` 由宿主完全控制，不会自动注册此适配器。
+
+业务类型应有可解析的序列化器，例如 `@Serializable` 模型、`List<Banner>`、`PageBean<Article>` 和 `JsonElement`。适配器用 `kotlin-reflect` 读取 Kotlin 方法的类型和嵌套可空标记，每个方法缓存序列化器。请保留接口、泛型签名、Kotlin 元数据及模型序列化器的混淆规则，避免星投影、未绑定类型参数或缺少序列化器的模型。无法解析的声明会在调用时抛出异常。启用裁剪的宿主还需用实际安装包回归接口调用。
+
 ## 已验证与未验证的边界
 
 已验证：
