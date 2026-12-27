@@ -1,9 +1,6 @@
-import java.util.jar.JarEntry
 import java.util.jar.JarFile
 import org.gradle.api.publish.tasks.GenerateModuleMetadata
 import java.util.zip.ZipFile
-import java.util.zip.ZipInputStream
-import java.io.ByteArrayInputStream
 
 buildscript {
     repositories {
@@ -211,20 +208,15 @@ abstract class DuskUiAbiExtract : DefaultTask() {
         val out = outputJar.get().asFile
         out.parentFile.mkdirs()
         ZipFile(aarFile).use { zip ->
-            val entries = zip.entries().asSequence()
-                .filter { it.name == "classes.jar" && !it.isDirectory }.toList()
-            if (entries.size != 1) throw GradleException("AAR 必须包含唯一 classes.jar，实际 ${entries.size}")
-            zip.getInputStream(entries[0]).use { input -> out.outputStream().use { input.copyTo(it) } }
+            val entry = ReleaseArtifactContract.classesJar(zip.entries().asSequence()) { throw GradleException(it) }
+            zip.getInputStream(entry).use { input -> out.outputStream().use { input.copyTo(it) } }
         }
         if (out.length() == 0L) throw GradleException("classes.jar 为空")
         JarFile(out).use { jar ->
-            var classes = 0
-            val entries = jar.entries()
-            while (entries.hasMoreElements()) {
-                val entry = entries.nextElement()
-                if (!entry.isDirectory && entry.name.endsWith(".class") && !entry.name.startsWith("META-INF/")) classes++
+            val hasClasses = ReleaseArtifactContract.UI.hasClasses(jar.entries().asSequence()) { entry ->
+                jar.getInputStream(entry).use { it.readBytes() }
             }
-            if (classes == 0) throw GradleException("classes.jar 不含 .class")
+            if (!hasClasses) throw GradleException("classes.jar 不含 .class")
         }
     }
 }
@@ -344,68 +336,17 @@ val verifyCandidate = tasks.register("verifyCandidate") {
         val candidate = layout.buildDirectory.dir("candidate-repository").get().asFile
         val sentinel = providers.gradleProperty("credentialSentinel").orElse("SENTINEL_DUSKMVX_13_9f82c").get()
         val files = candidate.walkTopDown().filter { it.isFile }.toList()
-        val requiredSuffixes = if (jitpack) {
-            check(files.none { it.extension == "module" }) { "渠道候选不得包含模块元数据" }
-            listOf(".aar", ".pom", "-sources.jar")
-        } else {
-            listOf(".aar", ".pom", ".module", "-sources.jar")
-        }
-        val coordinatePath = uiGroupId.replace('.', '/') + "/$mavenArtifactId/$publishVersion/"
-        requiredSuffixes.forEach { suffix ->
-            val expected = candidate.resolve(coordinatePath + "$mavenArtifactId-$publishVersion$suffix")
-            check(expected.isFile && expected.length() > 0L) { "候选产物缺失或为空：$expected" }
-        }
-        check(files.none { it.name.endsWith("-ksp.jar") }) { "候选仓库不得包含处理器制品" }
-        check(files.count { it.extension == "aar" } == 1) { "候选仓库必须仅含唯一 UI 制品" }
-        fun checkBytes(bytes: ByteArray, label: String) {
-            check(!bytes.toString(Charsets.ISO_8859_1).contains(sentinel)) { "候选产物包含敏感哨兵：$label" }
-            if (label.endsWith(".jar") || label.endsWith(".aar") || label.endsWith(".zip")) {
-                ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-                    while (true) {
-                        val entry = zip.nextEntry ?: break
-                        if (!entry.isDirectory) checkBytes(zip.readBytes(), label + ":" + entry.name)
-                    }
-                }
-            }
-        }
-        files.forEach { checkBytes(it.readBytes(), it.name) }
-        val pomFile = files.single { it.extension == "pom" }
-        val document = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        }.newDocumentBuilder().parse(pomFile)
-        val root = document.documentElement
-        fun directValue(name: String): String = (0 until root.childNodes.length).map { root.childNodes.item(it) }
-            .single { it.nodeName == name }.textContent.trim()
-        check(directValue("groupId") == uiGroupId && directValue("artifactId") == mavenArtifactId && directValue("version") == publishVersion) { "候选坐标不一致" }
-        check(listOf("licenses", "developers", "email", "scm").all { document.getElementsByTagName(it).length > 0 }) { "发布元数据不完整" }
-        val blacklist = listOf(
-            "rxjava", "rxandroid", "eventbus", "multidex", "gson", "appcompat", "fragment",
-            "viewbinding", "auto-service", "symbol-processing-api", "junit", "kotlinx-coroutines-test",
-            "robolectric", "mockwebserver", "hilt-android", "ui-tooling", "material-icons-extended",
-            "firebase", "jpush", "umeng", "sensorsdata", "bugly", "mmkv", "coil", "glide",
-            "media3", "camera",
+        val checked = ReleaseArtifactContract.UI.checkCandidate(
+            candidate, files.associateWith { it.length() }, uiGroupId, mavenArtifactId, publishVersion,
+            jitpack, sentinel, mainModule = "$mavenGroupId:$mavenMainArtifactId", readBytes = File::readBytes,
         )
-        val dependencies = document.getElementsByTagName("dependency")
-        val dependencyCoordinates = (0 until dependencies.length).map { index ->
-            val dependency = dependencies.item(index)
-            val fields = (0 until dependency.childNodes.length).map { dependency.childNodes.item(it) }
-            listOf("groupId", "artifactId", "version").joinToString(":") { field ->
-                fields.singleOrNull { it.nodeName == field }?.textContent?.trim().orEmpty()
-            }
-        }
-        // UI 制品的 POM 必须把主库依赖固定为同一个发布坐标，JitPack 上的模块坐标由构建参数决定。
+        val dependencyCoordinates = checked.dependencies
         val mainCoordinate = "$mavenGroupId:$mavenMainArtifactId:$publishVersion"
-        val mainDependencies = dependencyCoordinates.filter {
-            it.substringBeforeLast(':') == "$mavenGroupId:$mavenMainArtifactId"
-        }
-        check(mainDependencies == listOf(mainCoordinate)) { "UI POM 对主库依赖坐标必须恰好是 $mainCoordinate，实际 $dependencyCoordinates" }
-        val leaks = dependencyCoordinates.filter { dependency -> blacklist.any { dependency.contains(it, ignoreCase = true) } }
-        check(leaks.isEmpty()) { "发布依赖命中黑名单：$leaks" }
         val report = layout.buildDirectory.file("reports/candidate-validation.txt").get().asFile
         report.parentFile.mkdirs()
         report.writeText(
             "坐标=$uiGroupId:$mavenArtifactId:$publishVersion\n主库依赖=$mainCoordinate\n文件数=${files.size}\n" +
-                "依赖数=${dependencies.length}\n唯一制品、哨兵、发布元数据、主库依赖与依赖黑名单通过\n" +
+                "依赖数=${dependencyCoordinates.size}\n唯一制品、哨兵、发布元数据、主库依赖与依赖黑名单通过\n" +
                 dependencyCoordinates.joinToString("\n") + "\n",
         )
     }

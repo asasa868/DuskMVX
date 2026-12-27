@@ -1,9 +1,6 @@
-import java.util.jar.JarEntry
 import java.util.jar.JarFile
 import org.gradle.api.publish.tasks.GenerateModuleMetadata
 import java.util.zip.ZipFile
-import java.util.zip.ZipInputStream
-import java.io.ByteArrayInputStream
 
 buildscript {
     repositories {
@@ -338,48 +335,16 @@ abstract class DuskAbiExtract : DefaultTask() {
         if (!aarFile.isFile || aarFile.length() == 0L) throw GradleException("ABI AAR 缺失或为空：$aarFile")
         val out = outputJar.get().asFile
         out.parentFile.mkdirs()
-        val temp = out
-        run {
-            ZipFile(aarFile).use { zip ->
-                val entries = zip.entries().asSequence()
-                    .filter { it.name == "classes.jar" && !it.isDirectory }.toList()
-                if (entries.size != 1) throw GradleException("AAR 必须包含唯一 classes.jar，实际 ${entries.size}")
-                zip.getInputStream(entries[0]).use { input -> temp.outputStream().use { input.copyTo(it) } }
+        ZipFile(aarFile).use { zip ->
+            val entry = ReleaseArtifactContract.classesJar(zip.entries().asSequence()) { throw GradleException(it) }
+            zip.getInputStream(entry).use { input -> out.outputStream().use { input.copyTo(it) } }
+        }
+        if (out.length() == 0L) throw GradleException("classes.jar 为空")
+        JarFile(out).use { jar ->
+            val hasClasses = ReleaseArtifactContract.MAIN.hasClasses(jar.entries().asSequence()) { entry ->
+                jar.getInputStream(entry).use { it.readBytes() }
             }
-            if (temp.length() == 0L) throw GradleException("classes.jar 为空")
-            JarFile(temp).use { jar ->
-                var classes = 0
-                val entries = jar.entries()
-                while (entries.hasMoreElements()) {
-                    val entry = entries.nextElement()
-                    check(listOf("debug/export/", "debug/flags/", "debug/observe/",
-                        "telemetry/jank/DebugPerformance", "telemetry/jank/RuntimePerformance",
-                        "telemetry/jank/PerformanceSample", "storage/plugin/RuntimeLocalDataSnapshot",
-                        "storage/plugin/RuntimeDatabaseSnapshot", "storage/plugin/RuntimeTableSnapshot",
-                        "storage/plugin/RuntimeStore", "storage/plugin/LocalDataLoadState",
-                        "storage/plugin/LocalDataFailure").none { entry.name.startsWith("com/lzq/dusk/" + it) }) {
-                        "发布制品包含调试实现：" + entry.name
-                    }
-                    if (!entry.isDirectory) jar.getInputStream(entry).use { input ->
-                        val code = input.readBytes().toString(Charsets.ISO_8859_1)
-                        if (entry.name.startsWith("com/lzq/dusk/debug/panel/DuskRuntimePanelKt") ||
-                            entry.name.startsWith("com/lzq/dusk/storage/plugin/RuntimeLocalData")) {
-                            check(listOf("com/lzq/dusk/debug/DuskDebug", "com/lzq/dusk/debug/plugin/DebugRuntime",
-                                "com/lzq/dusk/debug/observe/", "androidx/compose/material", "androidx/compose/foundation/",
-                                "androidx/compose/ui/node/", "androidx/compose/ui/platform/", "android/view/",
-                                "android/app/", "java/io/", "java/nio/file/", "java/lang/Thread",
-                                "java/util/concurrent/", "kotlinx/coroutines/", "android/os/Handler",
-                                "androidx/room/", "androidx/datastore/", "android/database/", "okhttp3/",
-                                "java/net/", "java/lang/reflect/").none(code::contains)) {
-                                "发布观测空入口引用运行能力：" + entry.name
-                            }
-                        }
-                    }
-                    if (!entry.isDirectory && entry.name.endsWith(".class") && !entry.name.startsWith("META-INF/")) classes++
-                }
-                if (classes == 0) throw GradleException("classes.jar 不含 .class")
-            }
-
+            if (!hasClasses) throw GradleException("classes.jar 不含 .class")
         }
     }
 }
@@ -536,54 +501,12 @@ val verifyCandidate = tasks.register("verifyCandidate") {
         val candidate = layout.buildDirectory.dir("candidate-repository").get().asFile
         val sentinel = providers.gradleProperty("credentialSentinel").orElse("SENTINEL_DUSKMVX_13_9f82c").get()
         val files = candidate.walkTopDown().filter { it.isFile }.toList()
-        val requiredSuffixes = if (jitpack) {
-            check(files.none { it.extension == "module" }) { "渠道候选不得包含模块元数据" }
-            listOf(".aar", ".pom", "-sources.jar")
-        } else {
-            listOf(".aar", ".pom", ".module", "-sources.jar")
-        }
-        val coordinatePath = mavenGroupId.replace('.', '/') + "/$mavenArtifactId/$publishVersion/"
-        requiredSuffixes.forEach { suffix ->
-            val expected = candidate.resolve(coordinatePath + "$mavenArtifactId-$publishVersion$suffix")
-            check(expected.isFile && expected.length() > 0L) { "候选产物缺失或为空：$expected" }
-        }
-        check(files.none { it.name.endsWith("-ksp.jar") }) { "候选仓库不得包含旧处理器制品" }
-        check(files.count { it.extension == "aar" } == 1) { "候选仓库必须仅含唯一库制品" }
-        fun checkBytes(bytes: ByteArray, label: String) {
-            check(!bytes.toString(Charsets.ISO_8859_1).contains(sentinel)) { "候选产物包含敏感哨兵：$label" }
-            if (label.endsWith(".jar") || label.endsWith(".aar") || label.endsWith(".zip")) {
-                ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-                    while (true) {
-                        val entry = zip.nextEntry ?: break
-                        if (!entry.isDirectory) checkBytes(zip.readBytes(), label + ":" + entry.name)
-                    }
-                }
-            }
-        }
-        files.forEach { checkBytes(it.readBytes(), it.name) }
-        val pomFile = files.single { it.extension == "pom" }
-        val document = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        }.newDocumentBuilder().parse(pomFile)
-        val root = document.documentElement
-        fun directValue(name: String): String = (0 until root.childNodes.length).map { root.childNodes.item(it) }
-            .single { it.nodeName == name }.textContent.trim()
-        check(directValue("groupId") == mavenGroupId && directValue("artifactId") == mavenArtifactId && directValue("version") == publishVersion) { "候选坐标不一致" }
-        check(listOf("licenses", "developers", "email", "scm").all { document.getElementsByTagName(it).length > 0 }) { "发布元数据不完整" }
-        val blacklist = listOf("rxjava", "rxandroid", "eventbus", "multidex", "gson", "appcompat", "fragment", "viewbinding", "auto-service", "symbol-processing-api", "junit", "kotlinx-coroutines-test", "robolectric", "mockwebserver", "hilt-android", "ui-tooling", "material-icons-extended", "firebase", "jpush", "umeng", "sensorsdata", "bugly", "mmkv", "coil", "glide")
-        val dependencies = document.getElementsByTagName("dependency")
-        val dependencyCoordinates = (0 until dependencies.length).map { index ->
-            val dependency = dependencies.item(index)
-            val fields = (0 until dependency.childNodes.length).map { dependency.childNodes.item(it) }
-            listOf("groupId", "artifactId", "version").joinToString(":") { field ->
-                fields.singleOrNull { it.nodeName == field }?.textContent?.trim().orEmpty()
-            }
-        }
-        check(dependencyCoordinates.none { it.substringBeforeLast(':') in setOf(
-            "com.github.asasa868.DuskMVX:ui", "io.github.asasa868:Dusk-ui",
-        ) }) { "主库不得反向依赖界面库" }
-        val leaks = dependencyCoordinates.filter { dependency -> blacklist.any { dependency.contains(it, ignoreCase = true) } }
-        check(leaks.isEmpty()) { "发布依赖命中黑名单：$leaks" }
+        val checked = ReleaseArtifactContract.MAIN.checkCandidate(
+            candidate, files.associateWith { it.length() }, mavenGroupId, mavenArtifactId, publishVersion,
+            jitpack, sentinel, readBytes = File::readBytes,
+        )
+        val dependencyCoordinates = checked.dependencies
+        val requiredSuffixes = checked.requiredSuffixes
         val runtimeCoordinates = configurations.getByName("releaseRuntimeClasspath").resolvedConfiguration.resolvedArtifacts.map {
             it.moduleVersion.id.toString()
         }.sorted()
@@ -592,7 +515,7 @@ val verifyCandidate = tasks.register("verifyCandidate") {
         val authTransitiveAllowlist = listOf("androidx.fragment:", "androidx.appcompat:")
         val hasBiometric = runtimeCoordinates.any { it.startsWith("androidx.biometric:biometric") }
         val runtimeLeaks = runtimeCoordinates.filter { dependency ->
-            val blacklisted = blacklist.any { dependency.contains(it, ignoreCase = true) }
+            val blacklisted = ReleaseArtifactContract.MAIN.isBlacklisted(dependency)
             blacklisted && !(hasBiometric && authTransitiveAllowlist.any { dependency.startsWith(it) })
         }
         check(runtimeLeaks.isEmpty()) { "传递运行依赖命中黑名单：$runtimeLeaks" }
@@ -609,7 +532,7 @@ val verifyCandidate = tasks.register("verifyCandidate") {
         }
         val report = layout.buildDirectory.file("reports/candidate-validation.txt").get().asFile
         report.parentFile.mkdirs()
-        val mainReport = "坐标=$mavenGroupId:$mavenArtifactId:$publishVersion\n文件数=${files.size}\n依赖数=${dependencies.length}\n主库制品、哨兵、发布元数据、消费者规则、依赖黑名单与接口基线通过\n" + dependencyCoordinates.joinToString("\n") + "\n实际运行依赖：\n" + runtimeCoordinates.joinToString("\n")
+        val mainReport = "坐标=$mavenGroupId:$mavenArtifactId:$publishVersion\n文件数=${files.size}\n依赖数=${dependencyCoordinates.size}\n主库制品、哨兵、发布元数据、消费者规则、依赖黑名单与接口基线通过\n" + dependencyCoordinates.joinToString("\n") + "\n实际运行依赖：\n" + runtimeCoordinates.joinToString("\n")
         val uiReport = uiBuild.file("reports/candidate-validation.txt").get().asFile.readText()
         val coordinates = CandidateCoordinateContract.validate(mainReport, uiReport, publishVersion)
         if (jitpack) {
