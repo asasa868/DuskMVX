@@ -126,6 +126,39 @@ internal val ImageAnalysis.installedAnalyzer: ImageAnalysis.Analyzer?
 internal val CameraXDuskCameraEngine.boundImageAnalysis: ImageAnalysis?
     get() = privateEngineField("imageAnalysis") as ImageAnalysis?
 
+/** 内核的录像状态机。 */
+internal val CameraXDuskCameraEngine.recordingSession: RecordingSession
+    get() = privateEngineField("recording") as RecordingSession
+
+/**
+ * 内核的开录入口，对应已绑定的录像用例；未绑定或已停止、释放时为空。
+ * 单元测试拿不到 CameraX 的 Recording，把它换成测试提供的入口即可驱动真实的 startRecording / stopRecording。
+ */
+internal var CameraXDuskCameraEngine.boundRecordingStarter: RecordingStarter?
+    get() = privateEngineField("boundRecordingStarter") as RecordingStarter?
+    set(value) {
+        CameraXDuskCameraEngine::class.java.getDeclaredField("boundRecordingStarter").apply { isAccessible = true }.set(this, value)
+    }
+
+/** 可计数的录像句柄替身：终结事件由用例手动送达，这里只记录内核下达的停止与关闭。 */
+internal class FakeRecordingHandle : RecordingHandle {
+    /** 收到的正常停止请求数。 */
+    var stopCount: Int = 0
+        private set
+
+    /** 收到的立即关闭次数。 */
+    var closeCount: Int = 0
+        private set
+
+    override fun stop() {
+        stopCount++
+    }
+
+    override fun close() {
+        closeCount++
+    }
+}
+
 /** 把内核的 Preview 用例替换为测试提供的实例，模拟相机绑定后的状态。 */
 internal var CameraXDuskCameraEngine.boundPreview: Preview?
     get() = privateEngineField("preview") as Preview?

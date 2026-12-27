@@ -45,7 +45,6 @@ import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
-import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
@@ -71,7 +70,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -107,15 +105,18 @@ internal class CameraXDuskCameraEngine(
     private var boundLens: DuskLens? = null
     private var flash: DuskFlashMode = DuskFlashMode.OFF
     private var zoom: Float = DEFAULT_ZOOM_RATIO
-    private var activeRecording: Recording? = null
-    @Volatile
-    private var recordingActive: Boolean = false
-    private var pendingVideo: CompletableDeferred<DuskCapturedVideo>? = null
-    // 当前这段录像的等待句柄，用作终结事件的归属标记：只被下一段录像、stop 或 release 改写，
-    // 不随 stopRecording 返回或取消而清空，迟到的旧终结事件因此不会误改新录像的状态。
-    private var trackedRecording: CompletableDeferred<DuskCapturedVideo>? = null
-    private var pendingLensRebind: Boolean = false
-    private var pendingAnalyzerRebind: Boolean = false
+    // 录像状态机：在办录像、它的完成凭据以及录像期间被延后的重绑请求都登记在这里。
+    // 录像结束后的收尾由结果驱动：成功才补做延后的重绑，失败只向监听器回报。
+    private val recording = RecordingSession(
+        host = object : RecordingSession.Host {
+            override fun onRecordingFinished(rebindLens: Boolean, rebindAnalyzer: Boolean, failure: DuskCameraException?) {
+                if (rebindLens && boundLens != lens || rebindAnalyzer) rebindSafely()
+                failure?.let { listener?.onError(DuskCameraError.RECORDING_FAILED, it) }
+            }
+        },
+    )
+    // 已绑定用例上的开录入口，随 VideoCapture 一起登记；没有绑定就没有可开录的录像用例。
+    private var boundRecordingStarter: RecordingStarter? = null
     private var targetRotation: Int = Surface.ROTATION_0
     private var attachListener: View.OnAttachStateChangeListener? = null
     private var layoutListener: View.OnLayoutChangeListener? = null
@@ -171,39 +172,21 @@ internal class CameraXDuskCameraEngine(
             provider = cameraProvider
             this@CameraXDuskCameraEngine.lifecycleOwner = lifecycleOwner
             this@CameraXDuskCameraEngine.lens = lens
-            pendingLensRebind = false
-            pendingAnalyzerRebind = false
+            recording.clearRebindRequests()
             bindUseCases()
         }
     }
 
     override suspend fun stop() {
-        withContext(Dispatchers.Main.immediate) {
-            recordingActive = false
-            pendingLensRebind = false
-            pendingAnalyzerRebind = false
-            val _ = runCatching { activeRecording?.close() }
-            trackedRecording = null
-            activeRecording = null
-            pendingVideo?.cancel()
-            pendingVideo = null
-            camera?.cameraInfo?.zoomState?.removeObserver(zoomObserver)
-            bindings.release()
-            preview = null
-            surfacedPreviewView = null
-            imageCapture = null
-            videoCapture = null
-            camera = null
-            boundLens = null
-        }
+        withContext(Dispatchers.Main.immediate) { terminate(released = false) }
     }
 
     override fun setLens(lens: DuskLens) {
         if (this.lens == lens && boundLens == lens) return
         this.lens = lens
-        if (recordingActive) {
-            // 录像期间重绑会解绑正在录制的 VideoCapture，延后到录像结束再应用。
-            pendingLensRebind = true
+        if (recording.isRecording) {
+            // 录像期间重绑会解绑正在录制的 VideoCapture，延后到录像结束、由结果决定是否补做。
+            recording.requestLensRebind()
             return
         }
         runOnMain {
@@ -276,165 +259,132 @@ internal class CameraXDuskCameraEngine(
     }
 
     override fun startRecording() {
-        val capture = videoCapture
+        val startRecording = boundRecordingStarter
             ?: throw DuskCameraException(DuskCameraError.RECORDING_FAILED, "相机尚未就绪，无法录像")
-        val deferred = CompletableDeferred<DuskCapturedVideo>()
+        recording.start(startRecording::start)
+    }
+
+    /**
+     * 用已绑定的录像用例开录，并把 CameraX 的事件送回所属凭据。
+     *
+     * 进度与终结回调都带着开录时签发的凭据回来：进度只上报仍属于当前录像的，终结交给 [handleFinalized] 按凭据处理。
+     * `prepareRecording`、音频启用或 `start` 抛出的异常原样交给状态机回滚后再抛给调用方。
+     *
+     * @param capture 已绑定到相机的录像用例。
+     * @param ticket 状态机为本段录像签发的凭据。
+     * @return 交给状态机保管的录像句柄。
+     */
+    private fun launchRecording(capture: VideoCapture<Recorder>, ticket: RecordingSession.Ticket): RecordingHandle {
         val output = videoOutput()
         val legacyFile = (output as? VideoOutput.LegacyFileOutput)?.file
-        activeRecording = beginRecording(deferred) {
-            val pending = when (output) {
-                is VideoOutput.MediaStoreOutput -> capture.output.prepareRecording(context, output.options)
-                is VideoOutput.LegacyFileOutput -> capture.output.prepareRecording(context, output.options)
+        val pending = when (output) {
+            is VideoOutput.MediaStoreOutput -> capture.output.prepareRecording(context, output.options)
+            is VideoOutput.LegacyFileOutput -> capture.output.prepareRecording(context, output.options)
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            pending.withAudioEnabled()
+        }
+        val started = pending.start(mainExecutor) { event ->
+            when (event) {
+                is VideoRecordEvent.Status ->
+                    handleRecordingStatus(ticket, event.recordingStats.recordedDurationNanos / NANOS_PER_MILLI)
+
+                is VideoRecordEvent.Finalize -> handleFinalized(ticket, event, legacyFile)
             }
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                pending.withAudioEnabled()
-            }
-            pending.start(mainExecutor) { event ->
-                when (event) {
-                    is VideoRecordEvent.Status -> listener?.onRecordingProgress(event.recordingStats.recordedDurationNanos / NANOS_PER_MILLI)
-                    is VideoRecordEvent.Finalize -> handleFinalized(
-                        deferred = deferred,
-                        failed = event.hasError(),
-                        error = event.error,
-                        outputUri = event.outputResults.outputUri,
-                        legacyFile = legacyFile,
-                    )
-                }
-            }
+        }
+        return object : RecordingHandle {
+            override fun stop() = started.stop()
+
+            override fun close() = started.close()
         }
     }
 
     /**
-     * 执行录像启动流程，并在 `prepareRecording`、音频启用或 `start` 抛异常时清理未完成的等待状态。
+     * 上报录像进度。只上报仍属于当前录像的事件：已终止的旧录像迟到的进度不得改写新录像的已录时长。
      *
-     * 清理后 [stopRecording] 不会拿到陈旧的 deferred 永久挂起，调用方可以直接重试。
+     * @param ticket 开录时签发的凭据。
+     * @param elapsedMs CameraX 给出的已录时长，单位毫秒。
      */
-    internal fun beginRecording(
-        deferred: CompletableDeferred<DuskCapturedVideo>,
-        start: () -> Recording,
-    ): Recording {
-        pendingVideo = deferred
-        recordingActive = true
-        trackedRecording = deferred
-        return try {
-            start()
-        } catch (error: Throwable) {
-            recordingActive = false
-            pendingLensRebind = false
-            pendingAnalyzerRebind = false
-            if (pendingVideo === deferred) pendingVideo = null
-            deferred.cancel()
-            throw error
-        }
+    internal fun handleRecordingStatus(ticket: RecordingSession.Ticket, elapsedMs: Long) {
+        if (recording.isCurrent(ticket)) listener?.onRecordingProgress(elapsedMs)
+    }
+
+    private fun handleFinalized(ticket: RecordingSession.Ticket, event: VideoRecordEvent.Finalize, legacyFile: File?) {
+        handleFinalized(
+            ticket = ticket,
+            failed = event.hasError(),
+            error = event.error,
+            outputUri = event.outputResults.outputUri,
+            legacyFile = legacyFile,
+        )
     }
 
     /**
-     * 处理录像终结事件，并收尾录像期间被延后的镜头/分析用例重绑。
+     * 处理录像终结事件：换算输出地址后交给状态机，由状态机决定等待方拿到什么，以及录像期间被延后的重绑如何处置。
      *
-     * 只处理当前登记在办的录像：相机停止后或下一段录像开始后才送达的旧事件直接忽略，
-     * 避免把新录像误标为已结束。完成等待会让 [stopRecording] 的调用方同步恢复，
-     * 期间若已经开始下一段录像，同样不再收尾，挂起的重绑留到新录像结束后再生效。
+     * 状态机只认仍是当前录像的凭据：相机停止、释放之后才送达的旧事件，以及重复送达的事件都在那里被丢弃，
+     * 不会让等待方拿到别的录像的结果，也不会回报过期失败。
      *
-     * @param deferred 录像开始时创建的等待句柄。
+     * @param ticket 开录时签发的凭据。
      * @param failed CameraX 是否以错误终结本次录像。
      * @param error CameraX 给出的错误码，未失败时无意义。
      * @param outputUri CameraX 给出的输出地址。
      * @param legacyFile 低版本回退文件，转成 content:// 地址后优先使用。
      */
     internal fun handleFinalized(
-        deferred: CompletableDeferred<DuskCapturedVideo>,
+        ticket: RecordingSession.Ticket,
         failed: Boolean,
         error: Int,
         outputUri: Uri,
         legacyFile: File?,
     ) {
-        if (trackedRecording !== deferred) return
-        activeRecording = null
         // 低版本回退文件转 content:// 可能因路径配置失败，此时退回系统给的输出地址。
         val legacyUri = legacyFile?.let {
             runCatching { FileProvider.getUriForFile(context, fileProviderAuthority, it) }.getOrNull()
         }
-        val uri = if (failed) null else legacyUri ?: outputUri
-        handleVideoFinalize(deferred, uri, if (failed) error else null)
-        if (trackedRecording === deferred) handleRecordingFinished(success = !failed && uri != null)
-    }
-
-    /**
-     * 录像终结后应用录像期间被延后的镜头/分析用例重绑。
-     *
-     * 只有录像正常结束才重绑；录像失败时保留当前绑定，避免错误态被二次重绑失败覆盖。
-     */
-    internal fun handleRecordingFinished(success: Boolean) {
-        recordingActive = false
-        if (!success) {
-            pendingLensRebind = false
-            pendingAnalyzerRebind = false
-            return
-        }
-        val needLensRebind = pendingLensRebind && boundLens != lens
-        val needAnalyzerRebind = pendingAnalyzerRebind
-        pendingLensRebind = false
-        pendingAnalyzerRebind = false
-        if ((needLensRebind || needAnalyzerRebind) && camera != null) rebindSafely()
-    }
-
-    /**
-     * 处理录像终结事件。
-     *
-     * 成功时把产物交付给等待方；失败时除了让 [stopRecording] 抛出异常，还必须
-     * 通过 [DuskCameraEngine.Listener.onError] 通知状态机，否则界面会一直停在录像中。
-     * 同一次终结只处理一次：重复事件不会再完成或通知。失败回报只作用于当前这段录像：
-     * 交付结果会让调用方同步恢复，期间若已经开始下一段录像或停止相机，就不再回报。
-     */
-    internal fun handleVideoFinalize(
-        deferred: CompletableDeferred<DuskCapturedVideo>,
-        uri: Uri?,
-        errorCode: Int?,
-    ) {
-        if (errorCode != null || uri == null) {
-            val failure = DuskCameraException(
-                DuskCameraError.RECORDING_FAILED,
-                if (errorCode != null) "录像失败，错误码 $errorCode" else "录像结果缺少保存地址",
-            )
-            if (deferred.completeExceptionally(failure)) {
-                // 完成等待会让调用方同步恢复，期间可能已经开始下一段录像或停止相机：
-                // 只有这段录像仍是当前录像时才回报失败，避免覆盖之后新开录像的状态。
-                if (trackedRecording === deferred) {
-                    pendingVideo = null
-                    listener?.onError(DuskCameraError.RECORDING_FAILED, failure)
-                }
+        val result = when {
+            failed -> RecordingSession.Result.Failed("录像失败，错误码 $error")
+            else -> {
+                val uri = legacyUri ?: outputUri
+                // 没有输出地址说明文件没有写成，不能把空地址当作一段可播放的录像交给调用方。
+                if (uri == Uri.EMPTY) RecordingSession.Result.Failed("录像结果缺少保存地址")
+                else RecordingSession.Result.Saved(DuskCapturedVideo(uri))
             }
-            return
         }
-        deferred.complete(DuskCapturedVideo(uri))
+        recording.finish(ticket, result)
     }
 
+    /**
+     * 结束录像并等待它写成文件。
+     *
+     * 等待句柄归状态机所有：等待方返回或被取消都不清空它，录像一直可以等到真正的终结事件，
+     * 终结之后才提示没有进行中的录像。
+     *
+     * @throws DuskCameraException 当前没有进行中的录像，或录像以失败终结。
+     * @throws kotlinx.coroutines.CancellationException 等待期间录像被相机 stop 或 release 终止。
+     */
     override suspend fun stopRecording(): DuskCapturedVideo {
-        val deferred = pendingVideo
+        val ticket = recording.active
             ?: throw DuskCameraException(DuskCameraError.RECORDING_FAILED, "当前没有进行中的录像")
-        activeRecording?.stop()
-        return try {
-            deferred.await()
-        } finally {
-            pendingVideo = null
-        }
+        ticket.handle?.stop()
+        return ticket.result.await()
     }
 
     override fun setFrameAnalyzer(analyzer: DuskFrameAnalyzer?) {
         this.analyzer = analyzer
-        if (recordingActive) {
+        if (recording.isRecording) {
             // 录像期间不解绑/重绑用例，只原地切换或清空已绑定的分析器。
             val boundAnalysis = imageAnalysis
             when {
                 analyzer == null -> {
                     boundAnalysis?.clearAnalyzer()
                     imageAnalysis = null
-                    pendingAnalyzerRebind = boundAnalysis != null
+                    recording.requestAnalyzerRebind(boundAnalysis != null)
                 }
                 boundAnalysis != null -> {
                     runOnMain { boundAnalysis.setAnalyzer(analysisExecutor, analyzerAdapter(analyzer)) }
                 }
-                else -> pendingAnalyzerRebind = true
+                else -> recording.requestAnalyzerRebind()
             }
             return
         }
@@ -448,30 +398,43 @@ internal class CameraXDuskCameraEngine(
     }
 
     override fun release() {
-        recordingActive = false
-        pendingLensRebind = false
-        pendingAnalyzerRebind = false
-        val _ = runCatching { activeRecording?.close() }
-        trackedRecording = null
-        activeRecording = null
-        pendingVideo?.cancel()
-        pendingVideo = null
-        imageAnalysis?.clearAnalyzer()
-        imageAnalysis = null
-        analyzer = null
-        failedAnalyzers.clear()
+        terminate(released = true)
+    }
+
+    /**
+     * stop 与 release 共用的终止步骤。
+     *
+     * 在办录像一律立即终止，之后迟到的终结事件由状态机按凭据丢弃。解绑只摘除本引擎登记的用例。
+     * 分析用例归内核所有，两种终止都会解除它对分析器与执行器的订阅后丢弃，重启时按宿主登记重建；
+     * 区别只在宿主登记的资源：相机 stop 时保留取景控件与已注册的帧分析器，release 时一并丢弃，
+     * 并且只关闭内核自己创建的分析执行器，宿主自带的执行器不归内核处置。
+     *
+     * @param released 是否为释放终态；释放之后内核不可复用。
+     */
+    private fun terminate(released: Boolean) {
+        recording.abort(released = released)
+        if (released) {
+            detachPreviewListeners()
+            previewView = null
+            preview?.setSurfaceProvider(null)
+        }
+        boundRecordingStarter = null
         camera?.cameraInfo?.zoomState?.removeObserver(zoomObserver)
         bindings.release()
-        detachPreviewListeners()
-        previewView = null
-        preview?.setSurfaceProvider(null)
-        surfacedPreviewView = null
-        camera = null
+        // 先解绑再清空订阅：已绑定的分析用例被清空分析器会让 CameraX 刷新一次用例，紧接着的解绑已经涵盖这次变化。
+        imageAnalysis?.clearAnalyzer()
+        imageAnalysis = null
+        if (released) {
+            analyzer = null
+            failedAnalyzers.clear()
+        }
         preview = null
+        surfacedPreviewView = null
         imageCapture = null
         videoCapture = null
+        camera = null
         boundLens = null
-        if (ownsAnalysisExecutor) (analysisExecutor as? java.util.concurrent.ExecutorService)?.shutdown()
+        if (released && ownsAnalysisExecutor) (analysisExecutor as? java.util.concurrent.ExecutorService)?.shutdown()
     }
 
     /** 绑定（或重新绑定）全部用例；调用方保证在主线程。 */
@@ -518,8 +481,9 @@ internal class CameraXDuskCameraEngine(
         videoCapture = videoUseCase
         camera = bound
         boundLens = lens
-        pendingLensRebind = false
-        pendingAnalyzerRebind = false
+        // 用例已整体重绑，录像期间被延后的请求随之生效。
+        recording.clearRebindRequests()
+        boundRecordingStarter = RecordingStarter { ticket -> launchRecording(videoUseCase, ticket) }
         captureUseCase.flashMode = flash.toCameraX()
         bound.cameraInfo.zoomState.observe(owner, zoomObserver)
         val _ = runCatching { bound.cameraControl.setZoomRatio(zoom.coerceIn(minZoomRatio, maxZoomRatio)) }

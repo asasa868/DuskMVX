@@ -7,6 +7,8 @@
  *
  * 录像失败终结时除了让 stopRecording 抛出异常，还必须通过监听器把错误回报给状态机；
  * 同一次终结只处理一次，成功路径不产生错误通知，失败回调也不会覆盖之后新开的录像。
+ * 录像由 [RecordingSession] 状态机处理，这里沿内核的开录入口驱动真实的 startRecording 与 stopRecording，
+ * 覆盖旧录像的迟到回调、快速停启、相机 stop / release 之后的收尾与输出地址的有效性。
  * 另外覆盖分析器异常的非致命处理，以及取景控件重复绑定不重建相机会话。
  */
 package com.lzq.dusk.camera.capture
@@ -31,13 +33,21 @@ import com.lzq.dusk.core.plugin.builtin.LogLevel
 import com.lzq.dusk.core.plugin.builtin.LoggingConfig
 import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
 import com.lzq.dusk.support.TestPluginContext
+import java.io.File
 import java.util.concurrent.Executor
-import kotlinx.coroutines.CompletableDeferred
+import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -51,6 +61,7 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(RobolectricTestRunner::class)
 class CameraXDuskCameraEngineTest {
     private val errors = mutableListOf<DuskCameraError>()
+    private val progress = mutableListOf<Long>()
     private val savedUri = Uri.parse("content://dusk/video.mp4")
     private val context = ApplicationProvider.getApplicationContext<Application>()
 
@@ -73,7 +84,9 @@ class CameraXDuskCameraEngineTest {
 
                 override fun onZoomChanged(ratio: Float) = Unit
 
-                override fun onRecordingProgress(elapsedMs: Long) = Unit
+                override fun onRecordingProgress(elapsedMs: Long) {
+                    progress += elapsedMs
+                }
             },
         )
     }
@@ -99,41 +112,70 @@ class CameraXDuskCameraEngineTest {
 
     @Test
     fun finalizeErrorReportsOnceAndFailsPendingRecording() {
-        val deferred = CompletableDeferred<DuskCapturedVideo>()
-        markRecording(deferred)
+        val ticket = startFakeRecording()
 
-        engine.handleVideoFinalize(deferred, uri = null, errorCode = 7)
+        engine.handleFinalized(
+            ticket = ticket,
+            failed = true,
+            error = 7,
+            outputUri = Uri.EMPTY,
+            legacyFile = null,
+        )
 
-        val failure = runCatching { deferred.getCompleted() }.exceptionOrNull()
+        val failure = runCatching { ticket.result.getCompleted() }.exceptionOrNull()
         assertTrue("录像失败必须让等待方收到异常", failure is DuskCameraException)
         assertEquals(DuskCameraError.RECORDING_FAILED, (failure as DuskCameraException).error)
         assertEquals("错误必须回报给状态机，界面才能离开录像中", listOf(DuskCameraError.RECORDING_FAILED), errors)
 
-        engine.handleVideoFinalize(deferred, uri = null, errorCode = 7)
+        engine.handleFinalized(
+            ticket = ticket,
+            failed = true,
+            error = 7,
+            outputUri = Uri.EMPTY,
+            legacyFile = null,
+        )
         assertEquals("同一次终结只能通知一次", 1, errors.size)
     }
 
     @Test
     fun finalizeSuccessDeliversVideoWithoutError() {
-        val deferred = CompletableDeferred<DuskCapturedVideo>()
+        val ticket = startFakeRecording()
         val uri = Uri.parse("content://dusk/video.mp4")
 
-        engine.handleVideoFinalize(deferred, uri = uri, errorCode = null)
+        engine.handleFinalized(
+            ticket = ticket,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = uri,
+            legacyFile = null,
+        )
 
-        assertEquals(uri, deferred.getCompleted().uri)
+        assertEquals(uri, ticket.result.getCompleted().uri)
         assertTrue("成功路径不得回报错误", errors.isEmpty())
     }
 
     @Test
     fun repeatedSuccessFinalizeDoesNotChangeResult() {
-        val deferred = CompletableDeferred<DuskCapturedVideo>()
+        val ticket = startFakeRecording()
         val first = Uri.parse("content://dusk/first.mp4")
         val second = Uri.parse("content://dusk/second.mp4")
 
-        engine.handleVideoFinalize(deferred, uri = first, errorCode = null)
-        engine.handleVideoFinalize(deferred, uri = second, errorCode = null)
+        engine.handleFinalized(
+            ticket = ticket,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = first,
+            legacyFile = null,
+        )
+        engine.handleFinalized(
+            ticket = ticket,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = second,
+            legacyFile = null,
+        )
 
-        assertEquals(first, deferred.getCompleted().uri)
+        assertEquals(first, ticket.result.getCompleted().uri)
         assertTrue(errors.isEmpty())
     }
 
@@ -233,13 +275,13 @@ class CameraXDuskCameraEngineTest {
         engine.boundPreview = previewUseCase
         val view = PreviewView(context)
         engine.attachPreview(view)
-        engine.setPrivateField("recordingActive", true)
+        startFakeRecording()
 
         // 录像期间界面重组：取景控件与 Preview 用例都没有变化。
         engine.attachPreview(view)
 
         assertEquals("录像期间仅重组界面不得再次设置 SurfaceProvider", 1, notifications.active)
-        assertEquals(true, engine.privateField("recordingActive"))
+        assertEquals(true, engine.recordingSession.isRecording)
     }
 
     @Test
@@ -314,152 +356,174 @@ class CameraXDuskCameraEngineTest {
 
     @Test
     fun setLensDuringRecordingDefersRebindUntilRecordingFinishes() {
-        engine.setPrivateField("recordingActive", true)
+        val ticket = startFakeRecording()
 
         engine.setLens(DuskLens.FRONT)
 
         assertEquals(DuskLens.FRONT, engine.privateField("lens"))
-        assertEquals("录像期间切镜头只能标记待重绑", true, engine.privateField("pendingLensRebind"))
+        assertEquals("录像期间切镜头只能标记待重绑", true, engine.recordingSession.pendingLensRebind)
 
-        engine.handleRecordingFinished(success = true)
+        engine.handleFinalized(
+            ticket = ticket,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = savedUri,
+            legacyFile = null,
+        )
 
-        assertEquals(false, engine.privateField("pendingLensRebind"))
+        assertEquals(false, engine.recordingSession.pendingLensRebind)
     }
 
     @Test
     fun setFrameAnalyzerDuringRecordingDefersRebindAndCancelsWhenCleared() {
-        engine.setPrivateField("recordingActive", true)
+        startFakeRecording()
         val analyzer = DuskFrameAnalyzer { }
 
         engine.setFrameAnalyzer(analyzer)
         assertSame(analyzer, engine.privateField("analyzer"))
-        assertEquals("录像中新增分析用例必须延后绑定", true, engine.privateField("pendingAnalyzerRebind"))
+        assertEquals("录像中新增分析用例必须延后绑定", true, engine.recordingSession.pendingAnalyzerRebind)
 
         engine.setFrameAnalyzer(null)
         assertNull(engine.privateField("analyzer"))
-        assertEquals("录像中没有已绑定分析用例时取消无需重绑", false, engine.privateField("pendingAnalyzerRebind"))
+        assertEquals("录像中没有已绑定分析用例时取消无需重绑", false, engine.recordingSession.pendingAnalyzerRebind)
     }
 
     @Test
     fun failedRecordingDropsDeferredRebinds() {
-        engine.setPrivateField("recordingActive", true)
-        engine.setLens(DuskLens.FRONT)
-
-        engine.handleRecordingFinished(success = false)
-
-        assertEquals(false, engine.privateField("pendingLensRebind"))
-    }
-
-    @Test
-    fun prepareFailureCleansPendingRecordingAndCancelsDeferred() = runBlocking {
-        val deferred = CompletableDeferred<DuskCapturedVideo>()
-
-        val error = runCatching {
-            engine.beginRecording(deferred) { throw IllegalStateException("prepareRecording 失败") }
-        }.exceptionOrNull()
-
-        assertTrue(error is IllegalStateException)
-        assertTrue("启动失败后必须取消未完成的 deferred", deferred.isCancelled)
-        val stopError = runCatching { engine.stopRecording() }.exceptionOrNull()
-        assertTrue("失败清理后不得残留可等待的录像", stopError is DuskCameraException)
-        assertEquals(DuskCameraError.RECORDING_FAILED, (stopError as DuskCameraException).error)
-    }
-
-    @Test
-    fun staleFinalizeDoesNotFinishRecordingStartedLater() {
-        val stale = CompletableDeferred<DuskCapturedVideo>()
-        val current = CompletableDeferred<DuskCapturedVideo>()
-        markRecording(current)
+        val ticket = startFakeRecording()
         engine.setLens(DuskLens.FRONT)
 
         engine.handleFinalized(
-            deferred = stale,
-            failed = false,
-            error = VideoRecordEvent.Finalize.ERROR_NONE,
-            outputUri = savedUri,
-            legacyFile = null,
-        )
-
-        assertEquals("迟到的旧终结事件不得结束新开始的录像", true, engine.privateField("recordingActive"))
-        assertEquals("新录像期间挂起的切镜头不得被旧事件丢弃", true, engine.privateField("pendingLensRebind"))
-        assertSame("旧事件不得改写新录像的等待", current, engine.privateField("pendingVideo"))
-        assertTrue("旧事件不得替别的录像完成等待", !stale.isCompleted)
-        assertTrue(errors.isEmpty())
-    }
-
-    @Test
-    fun finalizeLeavesRecordingStartedByCallerUntouched() {
-        val finishing = CompletableDeferred<DuskCapturedVideo>()
-        val restarted = CompletableDeferred<DuskCapturedVideo>()
-        markRecording(finishing)
-        // 等待方在 complete 内同步恢复（主线程立即调度下 stopRecording 就是如此）：
-        // 一恢复就开始下一段录像，并在新录像里切换镜头。
-        finishing.invokeOnCompletion {
-            markRecording(restarted)
-            engine.setLens(DuskLens.FRONT)
-        }
-
-        engine.handleFinalized(
-            deferred = finishing,
-            failed = false,
-            error = VideoRecordEvent.Finalize.ERROR_NONE,
-            outputUri = savedUri,
-            legacyFile = null,
-        )
-
-        assertEquals("调用方已开始新录像时旧录像不得再做收尾", true, engine.privateField("recordingActive"))
-        assertEquals("新录像期间挂起的切镜头不得被旧录像的收尾丢弃", true, engine.privateField("pendingLensRebind"))
-        assertTrue(errors.isEmpty())
-    }
-
-    @Test
-    fun finalizeStillEndsRecordingWhenCallerStoppedWaiting() {
-        val finishing = CompletableDeferred<DuskCapturedVideo>()
-        markRecording(finishing)
-        // 调用方取消等待时，stopRecording 的 finally 会清空等待句柄。
-        engine.setPrivateField("pendingVideo", null)
-
-        engine.handleFinalized(
-            deferred = finishing,
-            failed = false,
-            error = VideoRecordEvent.Finalize.ERROR_NONE,
-            outputUri = savedUri,
-            legacyFile = null,
-        )
-
-        assertEquals("等待方已取消也必须结束录像状态，否则之后的切镜头会一直被延后", false, engine.privateField("recordingActive"))
-        assertTrue(errors.isEmpty())
-    }
-
-    @Test
-    fun failedFinalizeDoesNotReportErrorOverRecordingRestartedByCaller() {
-        val finishing = CompletableDeferred<DuskCapturedVideo>()
-        val restarted = CompletableDeferred<DuskCapturedVideo>()
-        markRecording(finishing)
-        // 调用方在 completeExceptionally 内同步恢复：拿到失败后立刻开始下一段录像。
-        finishing.invokeOnCompletion { cause -> if (cause != null) markRecording(restarted) }
-
-        engine.handleFinalized(
-            deferred = finishing,
+            ticket = ticket,
             failed = true,
             error = VideoRecordEvent.Finalize.ERROR_UNKNOWN,
             outputUri = Uri.EMPTY,
             legacyFile = null,
         )
 
-        assertSame(restarted, engine.privateField("pendingVideo"))
-        assertEquals(true, engine.privateField("recordingActive"))
+        assertEquals(false, engine.recordingSession.pendingLensRebind)
+    }
+
+    @Test
+    fun prepareFailureCleansPendingRecordingAndCancelsDeferred() = runBlocking {
+        var issued: RecordingSession.Ticket? = null
+
+        val error = runCatching {
+            startFakeRecording { ticket ->
+                issued = ticket
+                throw IllegalStateException("prepareRecording 失败")
+            }
+        }.exceptionOrNull()
+        val ticket = checkNotNull(issued)
+
+        assertTrue(error is IllegalStateException)
+        assertTrue("启动失败后必须取消未完成的 deferred", ticket.result.isCancelled)
+        assertEquals(false, engine.recordingSession.isRecording)
+        val stopError = runCatching { engine.stopRecording() }.exceptionOrNull()
+        assertTrue("失败清理后不得残留可等待的录像", stopError is DuskCameraException)
+        assertEquals(DuskCameraError.RECORDING_FAILED, (stopError as DuskCameraException).error)
+
+        // 清理之后调用方可以直接重试，新录像拿到新的凭据。
+        val retried = startFakeRecording()
+        assertNotSame(ticket, retried)
+        assertEquals(true, engine.recordingSession.isRecording)
+    }
+
+    @Test
+    fun staleFinalizeDoesNotFinishRecordingStartedLater() {
+        val stale = startFakeRecording()
+        runBlocking { engine.stop() }
+        val current = startFakeRecording()
+        engine.setLens(DuskLens.FRONT)
+
+        engine.handleFinalized(
+            ticket = stale,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = savedUri,
+            legacyFile = null,
+        )
+
+        assertEquals("迟到的旧终结事件不得结束新开始的录像", true, engine.recordingSession.isRecording)
+        assertEquals("新录像期间挂起的切镜头不得被旧事件丢弃", true, engine.recordingSession.pendingLensRebind)
+        assertSame("旧事件不得改写新录像的等待", current, engine.recordingSession.active)
+        assertTrue("旧事件不得替别的录像完成等待", stale.result.isCancelled)
+        assertTrue(errors.isEmpty())
+    }
+
+    @Test
+    fun finalizeLeavesRecordingStartedByCallerUntouched() {
+        val finishing = startFakeRecording()
+        // 等待方在 complete 内同步恢复（主线程立即调度下 stopRecording 就是如此）：
+        // 一恢复就开始下一段录像，并在新录像里切换镜头。
+        finishing.result.invokeOnCompletion {
+            startFakeRecording()
+            engine.setLens(DuskLens.FRONT)
+        }
+
+        engine.handleFinalized(
+            ticket = finishing,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = savedUri,
+            legacyFile = null,
+        )
+
+        assertEquals("调用方已开始新录像时旧录像不得再做收尾", true, engine.recordingSession.isRecording)
+        assertEquals("新录像期间挂起的切镜头不得被旧录像的收尾丢弃", true, engine.recordingSession.pendingLensRebind)
+        assertTrue(errors.isEmpty())
+    }
+
+    @Test
+    fun finalizeStillEndsRecordingWhenCallerStoppedWaiting() {
+        val finishing = startFakeRecording()
+        // 调用方取消等待后离开，录像仍在收尾：之后送达的终结事件必须照常结束录像。
+        runBlocking {
+            val waiter = recordingWaiter()
+            assertTrue("前提：等待方已挂起", waiter.isActive)
+            waiter.cancelAndJoin()
+        }
+        assertTrue("前提：等待方取消后录像仍在收尾", engine.recordingSession.isRecording)
+
+        engine.handleFinalized(
+            ticket = finishing,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = savedUri,
+            legacyFile = null,
+        )
+
+        assertEquals("等待方已取消也必须结束录像状态，否则之后的切镜头会一直被延后", false, engine.recordingSession.isRecording)
+        assertTrue(errors.isEmpty())
+    }
+
+    @Test
+    fun failedFinalizeDoesNotReportErrorOverRecordingRestartedByCaller() {
+        val finishing = startFakeRecording()
+        var restarted: RecordingSession.Ticket? = null
+        // 调用方在 completeExceptionally 内同步恢复：拿到失败后立刻开始下一段录像。
+        finishing.result.invokeOnCompletion { cause -> if (cause != null) restarted = startFakeRecording() }
+
+        engine.handleFinalized(
+            ticket = finishing,
+            failed = true,
+            error = VideoRecordEvent.Finalize.ERROR_UNKNOWN,
+            outputUri = Uri.EMPTY,
+            legacyFile = null,
+        )
+
+        assertSame(restarted, engine.recordingSession.active)
+        assertEquals(true, engine.recordingSession.isRecording)
         assertTrue("新录像开始后不得再回报上一段录像的失败", errors.isEmpty())
     }
 
     @Test
     fun failedFinalizeDoesNotReportErrorAfterCallerStoppedCamera() {
-        val finishing = CompletableDeferred<DuskCapturedVideo>()
-        markRecording(finishing)
-        finishing.invokeOnCompletion { cause -> if (cause != null) runBlocking { engine.stop() } }
+        val finishing = startFakeRecording()
+        finishing.result.invokeOnCompletion { cause -> if (cause != null) runBlocking { engine.stop() } }
 
         engine.handleFinalized(
-            deferred = finishing,
+            ticket = finishing,
             failed = true,
             error = VideoRecordEvent.Finalize.ERROR_UNKNOWN,
             outputUri = Uri.EMPTY,
@@ -467,7 +531,7 @@ class CameraXDuskCameraEngineTest {
         )
 
         assertTrue("相机已被调用方停止，不再回报上一段录像的失败", errors.isEmpty())
-        assertEquals(false, engine.privateField("recordingActive"))
+        assertEquals(false, engine.recordingSession.isRecording)
     }
 
     @Test
@@ -501,14 +565,14 @@ class CameraXDuskCameraEngineTest {
         val analyzer = DuskFrameAnalyzer { throw IllegalStateException("分析失败") }
         engine.setFrameAnalyzer(analyzer)
         val adapter = requireNotNull(engine.boundImageAnalysis?.installedAnalyzer)
-        engine.setPrivateField("recordingActive", true)
-        engine.setPrivateField("pendingLensRebind", true)
+        startFakeRecording()
+        engine.setLens(DuskLens.FRONT)
 
         adapter.analyze(FakeImageProxy())
 
-        assertEquals("录像状态不得被分析器异常改写", true, engine.privateField("recordingActive"))
-        assertEquals("录像中已挂起的切镜头标记不受影响", true, engine.privateField("pendingLensRebind"))
-        assertEquals("摘除分析器不得安排用例重绑", false, engine.privateField("pendingAnalyzerRebind"))
+        assertEquals("录像状态不得被分析器异常改写", true, engine.recordingSession.isRecording)
+        assertEquals("录像中已挂起的切镜头标记不受影响", true, engine.recordingSession.pendingLensRebind)
+        assertEquals("摘除分析器不得安排用例重绑", false, engine.recordingSession.pendingAnalyzerRebind)
         assertTrue(errors.isEmpty())
     }
 
@@ -551,17 +615,343 @@ class CameraXDuskCameraEngineTest {
         assertTrue(errors.isEmpty())
     }
 
-    /** 把引擎置为“某段录像进行中”：单元测试拿不到 CameraX 的 Recording，只能直接写入内部状态。 */
-    private fun markRecording(deferred: CompletableDeferred<DuskCapturedVideo>) {
-        engine.setPrivateField("trackedRecording", deferred)
-        engine.setPrivateField("pendingVideo", deferred)
-        engine.setPrivateField("recordingActive", true)
+    @Test
+    fun stopRecordingWaiterLeavesRecordingStartedOnResumeUntouched() = runBlocking<Unit> {
+        val first = startFakeRecording()
+        val secondUri = Uri.parse("content://dusk/second.mp4")
+        val firstWaiter = recordingWaiter()
+        assertTrue("前提：等待方已挂起等待第一段录像", firstWaiter.isActive)
+        // 等待方在 complete 内同步恢复，拿到结果后立刻开始第二段录像。
+        var second: RecordingSession.Ticket? = null
+        first.result.invokeOnCompletion { second = startFakeRecording() }
+
+        engine.handleFinalized(
+            ticket = first,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = savedUri,
+            legacyFile = null,
+        )
+
+        assertEquals(savedUri, firstWaiter.await().uri)
+        assertSame("等待方恢复后已开始第二段录像", second, engine.recordingSession.active)
+        val secondWaiter = recordingWaiter()
+        assertTrue("第一段录像的等待方返回后不得清掉第二段录像的等待", secondWaiter.isActive)
+        engine.handleFinalized(
+            ticket = checkNotNull(second),
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = secondUri,
+            legacyFile = null,
+        )
+        assertEquals(secondUri, secondWaiter.await().uri)
     }
+
+    @Test
+    fun stopDropsAnalysisUseCaseAndKeepsRegisteredAnalyzer() {
+        val analyzer = DuskFrameAnalyzer { }
+        engine.setFrameAnalyzer(analyzer)
+        assertNotNull("前提：分析用例已创建", engine.boundImageAnalysis)
+
+        runBlocking { engine.stop() }
+
+        assertNull("停止后不得继续持有带订阅的分析用例", engine.boundImageAnalysis)
+        assertSame("已注册的帧分析器必须保留，重启时据此重建", analyzer, engine.privateField("analyzer"))
+    }
+
+    @Test
+    fun rejectedStartLeavesInFlightRecordingUntouched() {
+        val inFlight = startFakeRecording()
+
+        val error = runCatching { startFakeRecording() }.exceptionOrNull()
+
+        assertTrue(error is DuskCameraException)
+        assertEquals(DuskCameraError.RECORDING_FAILED, (error as DuskCameraException).error)
+        assertTrue("被拒绝的开录不得结束仍在进行的录像", engine.recordingSession.isRecording)
+        assertSame("被拒绝的开录不得顶替在办录像", inFlight, engine.recordingSession.active)
+        val video = runBlocking {
+            val waiter = recordingWaiter()
+            assertTrue("在办录像的等待不得丢失", waiter.isActive)
+            engine.handleFinalized(
+                ticket = inFlight,
+                failed = false,
+                error = VideoRecordEvent.Finalize.ERROR_NONE,
+                outputUri = savedUri,
+                legacyFile = null,
+            )
+            waiter.await()
+        }
+        assertEquals("被拒绝的开录之后，在办录像仍能正常结束", savedUri, video.uri)
+    }
+
+    @Test
+    fun lateCallbacksOfStoppedRecordingDoNotTouchRestartedRecording() = runBlocking<Unit> {
+        val stoppedHandle = FakeRecordingHandle()
+        val stopped = startFakeRecording { stoppedHandle }
+        engine.stop()
+        assertEquals("停止相机必须立即关闭在办录像", 1, stoppedHandle.closeCount)
+
+        val restarted = startFakeRecording()
+        val waiter = recordingWaiter()
+        assertTrue("前提：新录像的等待方已挂起", waiter.isActive)
+        engine.setLens(DuskLens.FRONT)
+
+        // 旧录像的终结与进度事件在相机重启之后才送达，成功与失败各来一次。
+        engine.handleRecordingStatus(ticket = stopped, elapsedMs = 900L)
+        engine.handleFinalized(
+            ticket = stopped,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = Uri.parse("content://dusk/old.mp4"),
+            legacyFile = null,
+        )
+        engine.handleFinalized(
+            ticket = stopped,
+            failed = true,
+            error = VideoRecordEvent.Finalize.ERROR_UNKNOWN,
+            outputUri = Uri.EMPTY,
+            legacyFile = null,
+        )
+
+        assertTrue("旧录像的迟到回调不得结束新录像", engine.recordingSession.isRecording)
+        assertSame(restarted, engine.recordingSession.active)
+        assertTrue("新录像期间挂起的切镜头不得被旧事件丢弃", engine.recordingSession.pendingLensRebind)
+        assertTrue("旧事件不得替别的录像完成等待", waiter.isActive)
+        assertTrue("旧录像的迟到进度不得上报", progress.isEmpty())
+        assertTrue("旧录像的迟到失败不得回报", errors.isEmpty())
+
+        engine.handleRecordingStatus(ticket = restarted, elapsedMs = 300L)
+        engine.handleFinalized(
+            ticket = restarted,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = savedUri,
+            legacyFile = null,
+        )
+        assertEquals(savedUri, waiter.await().uri)
+        assertEquals(listOf(300L), progress)
+    }
+
+    @Test
+    fun lateFailureOfStoppedRecordingIsNotReported() = runBlocking<Unit> {
+        val stopped = startFakeRecording()
+        engine.stop()
+
+        engine.handleFinalized(
+            ticket = stopped,
+            failed = true,
+            error = VideoRecordEvent.Finalize.ERROR_SOURCE_INACTIVE,
+            outputUri = Uri.EMPTY,
+            legacyFile = null,
+        )
+
+        assertTrue("相机已停止，旧录像的迟到失败不得回报", errors.isEmpty())
+        assertEquals(false, engine.recordingSession.isRecording)
+        val stopError = runCatching { engine.stopRecording() }.exceptionOrNull()
+        assertTrue("相机停止后没有可等待的录像", stopError is DuskCameraException)
+        assertEquals(DuskCameraError.RECORDING_FAILED, (stopError as DuskCameraException).error)
+    }
+
+    @Test
+    fun finalizeAndProgressAfterReleaseNeverReachListener() = runBlocking<Unit> {
+        val handle = FakeRecordingHandle()
+        val ticket = startFakeRecording { handle }
+        val waiter = recordingWaiter()
+        assertTrue("前提：等待方已挂起", waiter.isActive)
+
+        engine.release()
+
+        assertEquals("释放必须立即关闭在办录像", 1, handle.closeCount)
+        // 等待方的恢复排在本协程的事件循环里，等它跑完再核对它收到的是取消。
+        waiter.join()
+        assertTrue("等待方必须收到取消", waiter.isCancelled)
+
+        engine.handleRecordingStatus(ticket = ticket, elapsedMs = 500L)
+        engine.handleFinalized(
+            ticket = ticket,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = savedUri,
+            legacyFile = null,
+        )
+        engine.handleFinalized(
+            ticket = ticket,
+            failed = true,
+            error = VideoRecordEvent.Finalize.ERROR_UNKNOWN,
+            outputUri = Uri.EMPTY,
+            legacyFile = null,
+        )
+
+        assertTrue("释放后不得再上报录像进度", progress.isEmpty())
+        assertTrue("释放后迟到的终结事件不得回报错误", errors.isEmpty())
+        val restartError = runCatching { engine.startRecording() }.exceptionOrNull()
+        assertTrue("释放后不能开录", restartError is DuskCameraException)
+        assertEquals(DuskCameraError.RECORDING_FAILED, (restartError as DuskCameraException).error)
+        val stopError = runCatching { engine.stopRecording() }.exceptionOrNull()
+        assertTrue("释放后没有可等待的录像", stopError is DuskCameraException)
+    }
+
+    @Test
+    fun stoppedCameraAcceptsNewRecordingWithFreshTicket() = runBlocking<Unit> {
+        val first = startFakeRecording()
+        engine.stop()
+        assertTrue("相机停止后旧录像的等待已被取消", first.result.isCancelled)
+
+        // 相机重新启动并绑定用例之后，开录入口再次就位。
+        val second = startFakeRecording()
+
+        assertNotSame("重启后的录像必须持有新的凭据", first, second)
+        assertEquals(true, engine.recordingSession.isRecording)
+        val waiter = recordingWaiter()
+        assertTrue("前提：等待方已挂起", waiter.isActive)
+        engine.handleFinalized(
+            ticket = second,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = savedUri,
+            legacyFile = null,
+        )
+        assertEquals(savedUri, waiter.await().uri)
+        assertEquals("录像结束后回到空闲", false, engine.recordingSession.isRecording)
+    }
+
+    @Test
+    fun quickStopAndRestartGivesEachRecordingItsOwnResult() = runBlocking<Unit> {
+        val secondUri = Uri.parse("content://dusk/second.mp4")
+        val first = startFakeRecording()
+        val firstWaiter = recordingWaiter()
+        assertTrue("前提：第一段录像的等待方已挂起", firstWaiter.isActive)
+        engine.handleFinalized(
+            ticket = first,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = savedUri,
+            legacyFile = null,
+        )
+
+        assertEquals(savedUri, firstWaiter.await().uri)
+        // 拿到结果后立刻开始下一段录像，此时旧录像的重复终结事件才到。
+        val second = startFakeRecording()
+        val secondWaiter = recordingWaiter()
+        assertTrue("前提：第二段录像的等待方已挂起", secondWaiter.isActive)
+        engine.handleFinalized(
+            ticket = first,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = Uri.parse("content://dusk/duplicate.mp4"),
+            legacyFile = null,
+        )
+        engine.handleFinalized(
+            ticket = first,
+            failed = true,
+            error = VideoRecordEvent.Finalize.ERROR_UNKNOWN,
+            outputUri = Uri.EMPTY,
+            legacyFile = null,
+        )
+
+        assertTrue("旧录像的重复终结不得改写新录像", engine.recordingSession.isRecording)
+        assertSame(second, engine.recordingSession.active)
+        assertTrue("旧录像的重复终结不得替新录像完成等待", secondWaiter.isActive)
+        assertTrue("旧录像的重复终结不得回报错误", errors.isEmpty())
+
+        engine.handleFinalized(
+            ticket = second,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = secondUri,
+            legacyFile = null,
+        )
+        assertEquals(secondUri, secondWaiter.await().uri)
+    }
+
+    @Test
+    fun releaseClosesOnlyEngineOwnedAnalysisExecutor() {
+        val owned = CameraXDuskCameraEngine(
+            context = context,
+            options = DuskCameraOptions(photoQuality = 95, videoQuality = DuskVideoQuality.HD, analyzerExecutor = null),
+        )
+        val ownedExecutor = owned.privateField("analysisExecutor") as java.util.concurrent.ExecutorService
+        val hostExecutor = Executors.newSingleThreadExecutor()
+        val borrowed = CameraXDuskCameraEngine(
+            context = context,
+            options = DuskCameraOptions(photoQuality = 95, videoQuality = DuskVideoQuality.HD, analyzerExecutor = hostExecutor),
+        )
+        try {
+            runBlocking { owned.stop() }
+
+            assertFalse("相机停止只是解绑，内核自己的执行器要留给重启", ownedExecutor.isShutdown)
+
+            borrowed.release()
+
+            assertFalse("宿主自带的执行器不归内核处置", hostExecutor.isShutdown)
+            owned.release()
+            assertTrue("释放时必须关闭内核自己创建的执行器", ownedExecutor.isShutdown)
+        } finally {
+            hostExecutor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun finalizeWithoutOutputFailsInsteadOfDeliveringEmptyUri() {
+        val ticket = startFakeRecording()
+
+        engine.handleFinalized(
+            ticket = ticket,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = Uri.EMPTY,
+            legacyFile = null,
+        )
+
+        val failure = runCatching { ticket.result.getCompleted() }.exceptionOrNull()
+        assertTrue("没有输出地址的录像不得当作成功", failure is DuskCameraException)
+        assertEquals(DuskCameraError.RECORDING_FAILED, (failure as DuskCameraException).error)
+        assertEquals("录像结果缺少保存地址", failure.message)
+        assertEquals("录像失败必须回报给状态机", listOf(DuskCameraError.RECORDING_FAILED), errors)
+        assertEquals(false, engine.recordingSession.isRecording)
+    }
+
+    @Test
+    fun legacyFileOutsideProviderRootsFallsBackToCameraXOutputUri() {
+        val ticket = startFakeRecording()
+        // 回退文件不在 FileProvider 登记的目录里，转不成 content:// 地址。
+        val legacyFile = File(context.cacheDir, "outside/Dusk_outside.mp4")
+
+        engine.handleFinalized(
+            ticket = ticket,
+            failed = false,
+            error = VideoRecordEvent.Finalize.ERROR_NONE,
+            outputUri = savedUri,
+            legacyFile = legacyFile,
+        )
+
+        assertEquals("回退文件转不成 content:// 时必须退回 CameraX 给出的地址", savedUri, ticket.result.getCompleted().uri)
+        assertTrue(errors.isEmpty())
+    }
+
+    /**
+     * 让内核经开录入口开始一段假录像，返回状态机签发的凭据。
+     *
+     * 单元测试没有真实相机，录像用例不会绑定，这里直接登记开录入口；终结事件由用例手动送达。
+     *
+     * @param launch 假的开录动作，默认交出一个可计数的句柄；抛异常即模拟 CameraX 拒绝开录或启动失败。
+     */
+    private fun startFakeRecording(
+        launch: (RecordingSession.Ticket) -> RecordingHandle = { FakeRecordingHandle() },
+    ): RecordingSession.Ticket {
+        var issued: RecordingSession.Ticket? = null
+        engine.boundRecordingStarter = RecordingStarter { ticket ->
+            issued = ticket
+            launch(ticket)
+        }
+        engine.startRecording()
+        return checkNotNull(issued) { "状态机没有为这段录像签发凭据" }
+    }
+
+    /** 挂起一个等待结束录像的调用方：立刻执行到挂起点，之后由用例送达终结事件再唤醒。 */
+    private fun CoroutineScope.recordingWaiter(): Deferred<DuskCapturedVideo> =
+        async(start = CoroutineStart.UNDISPATCHED) { engine.stopRecording() }
 
     private fun CameraXDuskCameraEngine.privateField(name: String): Any? =
         CameraXDuskCameraEngine::class.java.getDeclaredField(name).apply { isAccessible = true }.get(this)
-
-    private fun CameraXDuskCameraEngine.setPrivateField(name: String, value: Any?) {
-        CameraXDuskCameraEngine::class.java.getDeclaredField(name).apply { isAccessible = true }.set(this, value)
-    }
 }
