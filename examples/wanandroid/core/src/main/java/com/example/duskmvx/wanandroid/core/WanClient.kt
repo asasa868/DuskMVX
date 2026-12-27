@@ -80,12 +80,12 @@ class WanClient(
             FeedPage(datas, page + 1, key.feed == Feed.COMMENTS || over, header)
 
         return when (key.feed) {
-            Feed.HOME -> api.articles(page).wanValue().asPage()
-            Feed.QA -> api.questions(page).wanValue().asPage()
+            Feed.HOME, Feed.QA, Feed.ARTICLES, Feed.PROJECTS -> api.loadArticlePage(key, page).let {
+                FeedPage(it.items, it.nextPage, it.over)
+            }
             Feed.SQUARE -> api.square(page).wanValue().asPage()
             Feed.LATEST -> api.latestProjects(page).wanValue().asPage()
-            Feed.TREE -> single(api.tree().wanValue())
-            Feed.PROJECT_TREE -> single(api.projectTree().wanValue())
+            Feed.TREE, Feed.PROJECT_TREE -> single(api.loadChapters(project = key.feed == Feed.PROJECT_TREE))
             Feed.TUTORIALS -> single(api.tutorials().wanValue())
             Feed.HARMONY -> api.harmony().wanValue().let { groups ->
                 single(listOfNotNull(
@@ -99,12 +99,10 @@ class WanClient(
             Feed.WX_CHAPTERS -> single(api.wxChapters().wanValue())
             Feed.WX -> api.wxArticles(key.id, page, key.query.takeIf(String::isNotBlank)).wanValue().asPage()
             Feed.NAV -> single(api.navigation().wanValue())
-            Feed.FRIENDS -> single(api.friends().wanValue())
+            Feed.FRIENDS -> single(api.loadFriends())
             Feed.TOOLS -> single(api.tools().wanValue())
             Feed.MAVEN -> single(api.mavenPackages().wanValue().map(::MavenPackage))
             Feed.MAVEN_SEARCH -> single(api.mavenSearch(key.query).wanValue().flatMap(MavenArtifact::versions))
-            Feed.ARTICLES -> api.articles(page, key.id.takeIf { it > 0 }, key.query.takeIf(String::isNotBlank), key.order.takeIf { it > 0 }).wanValue().asPage()
-            Feed.PROJECTS -> api.projects(page, key.id).wanValue().asPage()
             Feed.SEARCH -> api.search(page, key.query).wanValue().asPage()
             Feed.COLLECTIONS -> api.collections(page).wanValue().let { FeedPage(it.datas.map(Article::asCollection), page + 1, it.over) }
             Feed.USER_TOOLS -> single(api.userTools().wanValue())

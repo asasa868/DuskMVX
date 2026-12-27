@@ -39,6 +39,27 @@ class WanRepositoryTest {
     }
 
     @Test
+    fun shortProjectPageRetriesExpiredSecondPageWithoutSkippingItsWireCursor() {
+        MockWebServer().use { server ->
+            val base = server.url("/").toString()
+            val client = WanClient(WanEndpointApi(WanGateway.create(base)), testStorage(), base)
+            val key = PageKey(Feed.PROJECTS, id = 294)
+            server.enqueue(MockResponse().setBody(envelope(page())))
+            server.enqueue(MockResponse().setBody("""{"data":null,"errorCode":-1001,"errorMsg":"会话过期"}"""))
+            server.enqueue(MockResponse().setBody(envelope(page("", true))))
+            val first = runBlocking { client.page(key, key.feed.start) }
+            assertEquals(1, first.items.size)
+            assertFalse(first.over)
+            assertEquals(2, first.next)
+            fails(WanFailure.LoginRequired::class.java) { runBlocking { client.page(key, first.next) } }
+            assertEquals(FeedPage(emptyList(), 3, true), runBlocking { client.page(key, first.next) })
+            for (number in listOf(1, 2, 2)) {
+                assertEquals("/project/list/$number/json?cid=294", server.takeRequest().path)
+            }
+        }
+    }
+
+    @Test
     fun successEnvelopeUnwrapsArticleAndAdvancesPage() = withResponse(envelope(page())) { repository, server ->
         val result = runBlocking { repository.page(Channel.HOME, 0, null) }
         assertEquals(7, result.items.single().id)

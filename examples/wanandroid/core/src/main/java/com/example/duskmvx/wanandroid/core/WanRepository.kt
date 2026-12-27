@@ -67,27 +67,29 @@ class WanRepository(private val gateway: WanGateway) : ArticleRepository {
         get() = gateway.endpoints
 
     override suspend fun page(channel: Channel, page: Int, categoryId: Int?): ArticlePage {
-        val data = when (channel) {
-            Channel.HOME, Channel.TREE -> endpoints.articles(page, categoryId)
-            Channel.PROJECT -> endpoints.projects(page + 1, requireNotNull(categoryId))
-            Channel.QA -> endpoints.questions(page + 1)
+        val key = when (channel) {
+            Channel.HOME, Channel.TREE -> PageKey(Feed.ARTICLES)
+            Channel.PROJECT -> PageKey(Feed.PROJECTS, id = requireNotNull(categoryId))
+            Channel.QA -> PageKey(Feed.QA)
             Channel.NAV -> {
-                val rows = endpoints.friends().wanValue().filter { safeWebUrl(it.link) }
-                    .map { Article.linkEntry(it.name, it.link).copy(category = "常用网站") }
+                val rows = endpoints.loadFriends().filter { safeWebUrl(it.link) }
+                    .map { it.readerArticle().copy(category = "常用网站") }
                 return ArticlePage(rows, 1, true)
             }
             Channel.FAVORITES -> error("本地收藏不访问服务器")
-        }.wanValue()
-        val items = data.datas.filter { safeWebUrl(it.link) }.map {
-            it.copy(author = it.author.ifBlank { it.shareUser }, category = it.chapterName)
         }
-        return ArticlePage(items, page + 1, data.over)
+        // 旧入口接受从零开始的页码，也保留调用方显式传入的零值分类。
+        val data = endpoints.loadArticlePage(key, page + key.feed.start, categoryId)
+        val items = data.items.mapNotNull {
+            if (!safeWebUrl(it.link)) null else it.copy(author = it.author.ifBlank { it.shareUser }, category = it.chapterName)
+        }
+        return data.copy(items = items, nextPage = data.nextPage - key.feed.start)
     }
 
     override suspend fun categories(channel: Channel): List<Category> {
-        val result = if (channel == Channel.TREE) endpoints.tree() else endpoints.projectTree()
+        val result = endpoints.loadChapters(project = channel != Channel.TREE)
         fun category(row: Chapter): Category = Category(row.id, row.name, row.children.map(::category))
-        return result.wanValue().map(::category)
+        return result.map(::category)
     }
 }
 
