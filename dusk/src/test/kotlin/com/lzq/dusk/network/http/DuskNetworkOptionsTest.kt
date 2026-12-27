@@ -65,6 +65,20 @@ class DuskNetworkOptionsTest {
     }
 
     @Test
+    fun builderAndPluginValidateAtFreezeTimeAndCanRecoverAfterFailure() {
+        val codes = mutableSetOf<Int>()
+        val builder = DuskNetwork.builder().successCodes(codes)
+        val config = NetworkPlugin.createConfig().apply { successCodes = codes }
+
+        assertThrows(IllegalArgumentException::class.java) { builder.build() }
+        assertThrows(IllegalArgumentException::class.java) { config.snapshot() }
+
+        codes += 201
+        assertEquals(setOf(201), builder.build().configuration.successCodes)
+        assertEquals(setOf(201), config.snapshot().successCodes)
+    }
+
+    @Test
     fun emptySuccessCodesAreRejected() {
         assertThrows(IllegalArgumentException::class.java) {
             DuskNetworkOptions(successCodes = emptySet())

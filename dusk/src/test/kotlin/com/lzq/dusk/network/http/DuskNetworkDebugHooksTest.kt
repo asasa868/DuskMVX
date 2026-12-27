@@ -11,6 +11,7 @@
 package com.lzq.dusk.network.http
 
 import com.lzq.dusk.network.failover.DuskFailoverPolicy
+import java.net.ConnectException
 import java.net.ServerSocket
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
@@ -22,6 +23,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -181,6 +184,35 @@ class DuskNetworkDebugHooksTest {
         } finally {
             overrideServer.shutdown()
         }
+    }
+
+    @Test
+    fun failedDebugOverrideSkipsReplayAndLeavesSharedPrimaryAvailable() {
+        val attempts = mutableListOf<String>()
+        val network = DuskNetwork.builder()
+            .baseUrl("https://main.example.com/")
+            .failover(DuskFailoverPolicy(listOf("https://backup.example.com/")))
+            .addInterceptor { chain ->
+                attempts += chain.request().url.host
+                throw ConnectException()
+            }
+            .build()
+        val request = Request.Builder().url("https://main.example.com/items").build()
+        val factory = network.retrofit.callFactory()
+        val derived = network.instrumentCallFactory(network.client.newBuilder().build())
+        assertSame(network.effectiveCallFactory, factory)
+
+        DuskNetworkDebugHooks.baseUrlOverride = "https://debug.example.com/"
+        for (calls in listOf(factory, derived)) {
+            assertThrows(ConnectException::class.java) { calls.newCall(request).execute().close() }
+        }
+        assertEquals(listOf("debug.example.com", "debug.example.com"), attempts)
+
+        attempts.clear()
+        DuskNetworkDebugHooks.baseUrlOverride = null
+        assertThrows(ConnectException::class.java) { factory.newCall(request).execute().close() }
+        assertThrows(ConnectException::class.java) { derived.newCall(request).execute().close() }
+        assertEquals(listOf("main.example.com", "backup.example.com", "backup.example.com"), attempts)
     }
 
     @Test

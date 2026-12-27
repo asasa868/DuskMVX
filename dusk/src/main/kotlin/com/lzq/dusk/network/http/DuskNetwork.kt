@@ -59,10 +59,7 @@ class DuskNetwork internal constructor(
      * 保证调试环境切换绝对优先。未登记覆盖时行为与原实现一致。
      */
     private val callFactoryLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        val policy = options.failover
-        val primary: okhttp3.Call.Factory =
-            if (policy != null) DuskFailoverCallFactory(client, policy, requireNotNull(failoverStateLazy.value)) else client
-        DuskDebugBaseUrlCallFactory(primary, client, options.baseUrl)
+        instrumentCallFactory(client)
     }
 
     private val callFactory: okhttp3.Call.Factory
@@ -182,20 +179,7 @@ class DuskNetwork internal constructor(
     )
 
     /** 以当前配置创建新的构建器，便于派生不同 BaseUrl 的客户端。 */
-    fun newBuilder(): Builder = Builder().apply {
-        baseUrl(options.baseUrl)
-        timeouts(options.timeouts)
-        logLevel(options.logLevel)
-        options.clientProvider?.let { withClient(it) }
-        options.cookieJar?.let { cookieJar(it) }
-        options.failover?.let { failover(it) }
-        options.interceptors.forEach { addInterceptor(it) }
-        options.retrofitFactory?.let { retrofitFactory(it) }
-        ioDispatcher(options.ioDispatcher)
-        envelopeFields(options.envelopeFields)
-        successCodes(options.successCodes)
-        allowNullData(options.allowNullData)
-    }
+    fun newBuilder(): Builder = Builder(options)
 
     private fun buildClient(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(options.timeouts.connect)
@@ -230,41 +214,33 @@ class DuskNetwork internal constructor(
     }
 
     /** 组合式构建器。 */
-    class Builder {
-        private var baseUrl: String = ""
-        private var timeouts: DuskNetworkTimeouts = DuskNetworkTimeouts()
-        private var logLevel: DuskNetworkLogLevel = DuskNetworkLogLevel.NONE
-        private var clientProvider: (() -> OkHttpClient)? = null
-        private var cookieJar: CookieJar? = null
-        private var failover: DuskFailoverPolicy? = null
-        private val interceptors = mutableListOf<okhttp3.Interceptor>()
-        private var retrofitFactory: ((OkHttpClient, String) -> Retrofit)? = null
-        private var ioDispatcher = kotlinx.coroutines.Dispatchers.IO
-        private var envelopeFields = DuskEnvelopeFields()
-        private var successCodes: Set<Int> = DuskHttpResults.DEFAULT_SUCCESS_CODES
-        private var allowNullData = false
+    class Builder internal constructor(options: DuskNetworkOptions?) {
+        /** 创建独立构建器，不读取插件登记的配置。 */
+        constructor() : this(null)
+
+        private val config = NetworkConfig(options)
 
         /** 设置 Retrofit 基础地址。 */
-        fun baseUrl(url: String): Builder = apply { baseUrl = url }
+        fun baseUrl(url: String): Builder = apply { config.baseUrl = url }
 
         /** 设置超时集合。 */
-        fun timeouts(value: DuskNetworkTimeouts): Builder = apply { timeouts = value }
+        fun timeouts(value: DuskNetworkTimeouts): Builder = apply { config.timeouts = value }
 
         /** 设置日志级别。 */
-        fun logLevel(value: DuskNetworkLogLevel): Builder = apply { logLevel = value }
+        fun logLevel(value: DuskNetworkLogLevel): Builder = apply { config.logLevel = value }
 
         /**
          * 直接复用宿主客户端实例，认证、请求头与代理全部继承。
          *
          * 此路径不会改写宿主客户端的 CookieJar，[cookieJar] 需由宿主自行配置。
          */
-        fun withClient(client: OkHttpClient): Builder = apply { clientProvider = { client } }
+        fun withClient(client: OkHttpClient): Builder = apply { config.clientProvider = { client } }
 
         /** 延迟复用宿主客户端，首次发请求时才调用工厂。 */
-        fun withClient(provider: () -> OkHttpClient): Builder = apply { clientProvider = provider }
+        fun withClient(provider: () -> OkHttpClient): Builder = apply { config.clientProvider = provider }
 
         /** 设置持久化 Cookie 容器，只作用于框架自建客户端。 */
-        fun cookieJar(value: CookieJar): Builder = apply { cookieJar = value }
+        fun cookieJar(value: CookieJar): Builder = apply { config.cookieJar = value }
 
         /**
          * 设置域名容灾策略。
@@ -274,10 +250,10 @@ class DuskNetwork internal constructor(
          * 仅 [retrofitFactory] 自定义工厂例外，需宿主自行接入。Cookie 按真实请求地址匹配，
          * 主备域名不同时不会互相携带 Cookie，需要会话的接口应由宿主显式携带会话请求头。
          */
-        fun failover(value: DuskFailoverPolicy): Builder = apply { failover = value }
+        fun failover(value: DuskFailoverPolicy): Builder = apply { config.failover = value }
 
         /** 追加一个拦截器。 */
-        fun addInterceptor(interceptor: okhttp3.Interceptor): Builder = apply { interceptors += interceptor }
+        fun addInterceptor(interceptor: okhttp3.Interceptor): Builder = apply { config.interceptors.add(interceptor) }
 
         /**
          * 自定义 Retrofit 创建方式。
@@ -288,38 +264,26 @@ class DuskNetwork internal constructor(
          * Cookie、超时、日志与抓包等默认 OkHttp 配置同样不会应用，网络策略由宿主自行负责；
          * 更新下载等非 Retrofit 通道不经过本工厂。
          */
-        fun retrofitFactory(factory: (OkHttpClient, String) -> Retrofit): Builder = apply { retrofitFactory = factory }
+        fun retrofitFactory(factory: (OkHttpClient, String) -> Retrofit): Builder = apply {
+            config.retrofitFactory = factory
+        }
 
         /** 指定阻塞网络读写使用的调度器。 */
-        fun ioDispatcher(dispatcher: kotlinx.coroutines.CoroutineDispatcher): Builder = apply { ioDispatcher = dispatcher }
+        fun ioDispatcher(dispatcher: kotlinx.coroutines.CoroutineDispatcher): Builder = apply {
+            config.ioDispatcher = dispatcher
+        }
 
         /** 声明响应信封字段名，默认 `code` / `message` / `data`。 */
-        fun envelopeFields(value: DuskEnvelopeFields): Builder = apply { envelopeFields = value }
+        fun envelopeFields(value: DuskEnvelopeFields): Builder = apply { config.envelopeFields = value }
 
         /** 声明视为成功的业务码集合。 */
-        fun successCodes(value: Set<Int>): Builder = apply { successCodes = value }
+        fun successCodes(value: Set<Int>): Builder = apply { config.successCodes = value }
 
         /** 声明成功业务码下是否允许业务数据为空。 */
-        fun allowNullData(value: Boolean): Builder = apply { allowNullData = value }
+        fun allowNullData(value: Boolean): Builder = apply { config.allowNullData = value }
 
         /** 冻结配置并创建客户端包装，此步骤不实例化 `OkHttpClient`。 */
-        fun build(): DuskNetwork {
-            val frozen = DuskNetworkOptions(
-                baseUrl = baseUrl,
-                timeouts = timeouts,
-                logLevel = logLevel,
-                clientProvider = clientProvider,
-                interceptors = interceptors.toList(),
-                retrofitFactory = retrofitFactory,
-                ioDispatcher = ioDispatcher,
-                envelopeFields = envelopeFields,
-                successCodes = successCodes,
-                allowNullData = allowNullData,
-            )
-            frozen.cookieJar = cookieJar
-            frozen.failover = failover
-            return DuskNetwork(frozen)
-        }
+        fun build(): DuskNetwork = DuskNetwork(config.snapshot())
     }
 
     companion object {
