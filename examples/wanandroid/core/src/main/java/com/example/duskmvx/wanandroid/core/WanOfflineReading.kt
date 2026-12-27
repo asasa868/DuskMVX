@@ -12,9 +12,9 @@
 package com.example.duskmvx.wanandroid.core
 
 import com.lzq.dusk.core.state.OfflineCache
-import com.lzq.dusk.core.state.OfflineCacheEntry
 import com.lzq.dusk.core.state.OfflineFirstResource
 import com.lzq.dusk.core.state.OfflineStrategy
+import com.lzq.dusk.core.state.RetryPolicy
 import com.lzq.dusk.core.util.DuskClock
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +50,7 @@ class HttpArticleContentSource(private val clientProvider: () -> OkHttpClient) :
         val request = Request.Builder().url(url).get().build()
         clientProvider().newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw WanFailure.Http(response.code)
-            response.body.string().orEmpty().ifBlank { throw WanFailure.Parse }
+            response.body.readBoundedArticle()
         }
     }
 }
@@ -63,36 +63,15 @@ class HttpArticleContentSource(private val clientProvider: () -> OkHttpClient) :
  * @param store 宿主键值存储。
  * @param article 当前文章。
  */
-class WanArticleCache(
-    private val store: KeyValueStore,
-    private val article: Article,
-) : OfflineCache<CachedArticle> {
-    private val key = CACHE_KEY_PREFIX + Integer.toHexString(article.link.hashCode())
-
-    override suspend fun read(): OfflineCacheEntry<CachedArticle>? {
-        val raw = store.read(key) ?: return null
-        val cached = runCatching { WanJson.decodeFromString(CachedArticle.serializer(), raw) }.getOrNull() ?: return null
-        if (cached.link != article.link || cached.html.isBlank()) return null
-        return OfflineCacheEntry(cached, cached.storedAtMillis)
-    }
-
-    override suspend fun write(data: CachedArticle, storedAtMillis: Long) {
-        store.write(key, WanJson.encodeToString(CachedArticle.serializer(), data.copy(storedAtMillis = storedAtMillis)))
-    }
-
-    private companion object {
-        /** 正文缓存键前缀。 */
-        const val CACHE_KEY_PREFIX = "reader:"
-    }
-}
+class WanArticleCache(store: KeyValueStore, article: Article) :
+    OfflineCache<CachedArticle> by WanArticleCachePolicy(store, article)
 
 /**
  * 正文读取器。
  *
  * 同一链接复用同一个 [OfflineFirstResource]，重复进入阅读页不会重复发起请求；
  * 进程内资源表按访问顺序保留有界数量，超过上限时淘汰最久未使用的整页正文资源，
- * 避免连续阅读多篇文章后 HTML 永久驻留内存；缓存有效期 24 小时，时间来源由宿主注入，
- * 测试可直接推进虚拟时钟。
+ * 避免连续阅读多篇文章后正文永久驻留内存。缓存新鲜期为 24 小时，正文仍可在保留期内离线回退。
  *
  * @param store 宿主键值存储。
  * @param content 正文网络来源。
@@ -101,7 +80,7 @@ class WanArticleCache(
  */
 class WanArticleReader(
     private val store: KeyValueStore,
-    private val content: ArticleContentSource,
+    content: ArticleContentSource,
     private val clock: DuskClock,
     private val maxResources: Int = DEFAULT_MAX_RESOURCES,
 ) {
@@ -110,6 +89,7 @@ class WanArticleReader(
     }
 
     private val resourceLock = Any()
+    private val boundedContent = BoundedArticleContentSource(content)
 
     // 访问顺序表：命中会移动到队尾，插入超过上限时淘汰队首的最久未使用资源。
     private val resources = object : LinkedHashMap<String, OfflineFirstResource<CachedArticle>>(16, 0.75f, true) {
@@ -122,14 +102,17 @@ class WanArticleReader(
         synchronized(resourceLock) {
             resources.getOrPut(article.link + "|" + strategy.name) {
                 OfflineFirstResource(
-                    cache = WanArticleCache(store, article),
+                    cache = WanArticleCachePolicy(store, article, clock),
                     fetcher = {
-                        val html = content.fetch(article.link)
+                        val html = boundedContent.fetch(article.link)
                         CachedArticle(link = article.link, title = article.title, html = html)
                     },
                     strategy = strategy,
                     ttlMillis = ARTICLE_TTL_MILLIS,
                     clock = clock,
+                    retryPolicy = RetryPolicy { error ->
+                        error !is WanFailure.Business || error.code != WAN_ARTICLE_TOO_LARGE_CODE
+                    },
                 )
             }
         }
