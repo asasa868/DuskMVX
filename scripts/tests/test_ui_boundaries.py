@@ -94,6 +94,77 @@ class UiBoundaryTest(RecycledTestCase):
         self.assertIn("UI 边界检查通过", stdout)
         self.assertEqual("", stderr)
 
+    def test_new_reverse_references_fail_for_every_import_form_and_qualified_call(self):
+        for reference in (
+            "import com.lzq.dusk.network.http.NetworkPlugin",
+            "import com.lzq.dusk.network.http.NetworkPlugin as Client",
+            "import com.lzq.dusk.network.http.*",
+            "fun create() = com.lzq.dusk.network.http.DuskNetworkRuntime.network()",
+            "val type = com.lzq.dusk.`network` /* 间隔 */ .http.NetworkPlugin",
+            'val message = "${com.lzq.dusk.network.http.DuskNetworkRuntime.network()}"',
+        ):
+            with self.subTest(reference=reference):
+                self.write("dusk/src/main/kotlin/Probe.kt", "package com.lzq.dusk.core.di\n" + reference)
+                self.assert_violation("dusk/src/main/kotlin/Probe.kt:2 core → network")
+
+    def test_matching_prefixes_comments_strings_and_test_sources_do_not_create_edges(self):
+        self.write("dusk/src/main/kotlin/Probe.kt", '''package com.lzq.dusk.core.di
+            import com.lzq.dusk.core.plugin.*
+            // import com.lzq.dusk.debug.plugin.*
+            /* 外层 /* 内层 */ com.lzq.dusk.camera.X */
+            val url = "https://com.lzq.dusk.network.http"
+            val raw = """com.lzq.dusk.debug.X()"""
+            val escaped = "\\"com.lzq.dusk.storage.Type"
+            val ok = other.com.lzq.dusk.network.Type()
+            val similar = com.lzq.dusky.debug.X()
+        ''')
+        self.write("dusk/src/test/kotlin/Test.kt", "package com.lzq.dusk.core\nimport com.lzq.dusk.debug.*")
+        self.assertEqual([], boundaries.check(self.root))
+
+    def test_java_static_import_and_forbidden_external_calls_fail(self):
+        self.write("dusk/src/release/java/Probe.java", "package com.lzq.dusk.storage;\n"
+                   "import static com.lzq.dusk.debug.plugin.DebugRuntime.enabled;\n"
+                   "class Probe { Object client = new okhttp3.OkHttpClient(); }")
+        self.assert_violation("Probe.java:2 storage → debug")
+        self.assert_violation("Probe.java:3 storage → okhttp3")
+
+    def test_debug_debt_is_not_shared_with_other_files_symbols_or_variants(self):
+        path = "kotlin/com/lzq/dusk/storage/plugin/RuntimeLocalData.kt"
+        source = "package com.lzq.dusk.storage.plugin\nimport com.lzq.dusk.debug.plugin.DebugRuntime\n"
+        self.write("dusk/src/debug/" + path, source)
+        self.assertEqual([], boundaries.check(self.root))
+        for variant in ("main", "release"):
+            self.write(f"dusk/src/{variant}/" + path, source)
+            self.assert_violation(f"dusk/src/{variant}/{path}:2 storage → debug")
+        self.write("dusk/src/debug/Extra.kt", source)
+        self.assert_violation("debug/Extra.kt:2 storage → debug")
+        self.write("dusk/src/debug/" + path, source + "val extra = com.lzq.dusk.debug.plugin.DebugPlugin")
+        self.assert_violation("RuntimeLocalData.kt:3 storage → debug")
+
+    def test_telemetry_and_theme_debts_do_not_allow_new_calls(self):
+        self.write("dusk/src/debug/kotlin/com/lzq/dusk/telemetry/jank/DebugPerformance.kt",
+                   "package com.lzq.dusk.telemetry.jank\nimport com.lzq.dusk.debug.observe.PerformanceAlertKind")
+        self.write("dusk-ui/src/main/kotlin/com/lzq/dusk/ui/token/DuskGlass.kt",
+                   "package com.lzq.dusk.ui.token\nimport com.lzq.dusk.ui.theme.duskContrast")
+        self.assertEqual([], boundaries.check(self.root))
+        self.write("dusk/src/debug/Probe.kt", "package com.lzq.dusk.telemetry\nimport com.lzq.dusk.debug.*")
+        self.write("dusk-ui/src/main/Probe.kt", "package com.lzq.dusk.ui.token\n"
+                   "val c = com.lzq.dusk.ui.theme.duskContrast()")
+        self.assert_violation("telemetry → debug")
+        self.assert_violation("ui.token → ui.theme")
+
+    def test_forward_edges_pass_and_cross_module_back_edges_fail(self):
+        self.write("dusk/src/debug/Forward.kt", "package com.lzq.dusk.debug.observe\n"
+                   "import com.lzq.dusk.storage.plugin.*\nimport com.lzq.dusk.telemetry.jank.DebugPerformance")
+        self.write("dusk-ui/src/main/Forward.kt", "package com.lzq.dusk.ui.theme\n"
+                   "import com.lzq.dusk.ui.token.*\nimport com.lzq.dusk.core.ui.*")
+        self.assertEqual([], boundaries.check(self.root))
+        self.write("dusk/src/main/Reverse.kt", "package com.lzq.dusk\nimport com.lzq.dusk.ui.component.*")
+        self.write("dusk-ui/src/main/Reverse.kt", "package com.lzq.dusk.ui.theme\n"
+                   "val page = com.lzq.dusk.ui.page.Example()")
+        self.assert_violation("root → ui.component")
+        self.assert_violation("ui.theme → ui.page")
+
     def test_reading_business_package_and_type_fail(self):
         self.write(
             "dusk-ui/src/test/kotlin/com/lzq/dusk/ui/BusinessTest.kt",

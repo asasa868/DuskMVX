@@ -9,6 +9,11 @@ from pathlib import Path
 import re
 import sys
 
+if __package__:
+    from . import dependency_boundaries
+else:
+    import dependency_boundaries
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_SUFFIXES = {".kt", ".java"}
@@ -131,18 +136,46 @@ UI_MODULES_PUBLISH_PATTERN = re.compile(
 )
 
 
-def strip_comments_and_strings(text, strip_strings=False):
+def strip_comments_and_strings(text, strip_strings=False, keep_expressions=False):
     """移除注释，并按需用空格替换字符串，保留换行以维持行号。"""
     output = list(text)
     length = len(text)
 
     def blank(start, end):
-        for index in range(start, end):
+        for index in range(start, min(end, length)):
             if output[index] != "\n":
                 output[index] = " "
 
     index = 0
+    expressions = []
+    quote = None
     while index < length:
+        if quote:
+            if text.startswith(quote, index):
+                index += len(quote)
+                if strip_strings:
+                    blank(start, index)
+                quote = None
+            elif len(quote) == 1 and text[index] == "\\":
+                index += 2
+            elif keep_expressions and quote != "'" and text.startswith("${", index):
+                # 字面量内的模板表达式是可执行代码，花括号可再嵌套字符串与表达式。
+                expressions.append((quote, 1))
+                index += 2
+                blank(start, index)
+                quote = None
+            else:
+                index += 1
+            continue
+        if expressions and text[index] in "{}":
+            outer, depth = expressions.pop()
+            depth += 1 if text[index] == "{" else -1
+            if depth:
+                expressions.append((outer, depth))
+            else:
+                quote, start = outer, index
+            index += 1
+            continue
         if text.startswith("//", index):
             end = index + 2
             while end < length and text[end] != "\n":
@@ -165,32 +198,14 @@ def strip_comments_and_strings(text, strip_strings=False):
             blank(index, end)
             index = end
             continue
-        if text.startswith('"""', index):
-            end = index + 3
-            while end < length and not text.startswith('"""', end):
-                end += 1
-            if end < length:
-                end += 3
-            if strip_strings:
-                blank(index, end)
-            index = end
-            continue
         if text[index] in ('"', "'"):
-            quote = text[index]
-            end = index + 1
-            while end < length:
-                if text[end] == "\\":
-                    end += 2
-                    continue
-                if text[end] == quote:
-                    end += 1
-                    break
-                end += 1
-            if strip_strings:
-                blank(index, end)
-            index = end
+            start = index
+            quote = '"""' if text.startswith('"""', index) else text[index]
+            index += len(quote)
             continue
         index += 1
+    if quote and strip_strings:
+        blank(start, length)
     return "".join(output)
 
 
@@ -503,6 +518,13 @@ def check(root=ROOT):
     check_example_ui_modules(root, violations, seen)
     check_publish_boundaries(root, violations, seen)
     check_ui_consumer_builds(root, violations, seen)
+    for directory in ("dusk/src/main", "dusk/src/debug", "dusk/src/release", "dusk-ui/src/main"):
+        for path in sorted((root / directory).rglob("*")):
+            if path.suffix not in SOURCE_SUFFIXES or not path.is_file():
+                continue
+            code = strip_comments_and_strings(path.read_text(encoding="utf-8"), strip_strings=True,
+                                              keep_expressions=path.suffix == ".kt")
+            violations.extend(dependency_boundaries.violations(path.relative_to(root).as_posix(), code))
     return violations
 
 
@@ -517,7 +539,7 @@ def main(arguments=None):
         for violation in violations:
             print(f"- {violation}", file=sys.stderr)
         return 1
-    print("UI 边界检查通过：dusk-ui 无业务/示例/Material3 控件回归，发布模块与 ui-modules 边界保持收口")
+    print("UI 边界检查通过，已核对主库 main、debug、release 与组件库 main 的依赖方向及发布边界")
     return 0
 
 
