@@ -250,8 +250,10 @@ internal fun SavedReaderScreen(model: WanViewModel, value: String, back: () -> U
 internal fun ReaderRouteScreen(model: WanViewModel, reference: ReaderReference, back: () -> Unit, navigator: WanNavigator) {
     val state by model.state.collectAsStateWithLifecycle()
     val history by model.storage.historyEntries.collectAsStateWithLifecycle()
+    // 阅读页打开即登记阅读会话，进程重建后据此回到这篇文章与位置。
+    val session = remember(model.storage, reference) { ReaderSessionRecorder(model.storage, reference) }
     ReaderRouteContent(reference, state.pages[reference.pageKey], history, model::enter, { model.refresh(it) }, back) {
-        ReaderScreenV2(model, it, back, navigator)
+        ReaderScreenV2(model, it, back, navigator, session)
     }
 }
 

@@ -6,12 +6,15 @@
  * @description: 本地存储
  *
  * 2.0 用 DataStore 承载设置、历史与搜索；加密会话容器已迁到框架的 `DuskCookieJar`，
+ * 未结束的阅读会话也保存在这里，进程重建后据此回到原文章，
  * 读写都走 `KeyValueStore` 契约，单元测试可直接注入内存实现，不再依赖 SharedPreferences。
  */
 package com.example.duskmvx.wanandroid.core
 
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
+import com.lzq.dusk.storage.keyvalue.remove
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -54,7 +57,10 @@ class WanStorage(
     private val historyFlow = kotlinx.coroutines.flow.MutableStateFlow<List<Article>>(emptyList())
     private val searchesFlow = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
     private val userFlow = kotlinx.coroutines.flow.MutableStateFlow(User())
+    private val sessionFlow = kotlinx.coroutines.flow.MutableStateFlow<ReadingSession?>(null)
     private val writer = WanSerialWriter(scope)
+    // 持久化存储里是否留有阅读会话；没有时清除不必再写一次磁盘。
+    private var sessionOnDisk = false
 
     /** 界面设置。 */
     val settings = settingsFlow.asStateFlow()
@@ -65,12 +71,34 @@ class WanStorage(
     /** 浏览记录。 */
     val historyEntries = historyFlow.asStateFlow()
 
+    /** 未结束的阅读会话：启动时随其他快照恢复，没有时为空。 */
+    val readingSession: StateFlow<ReadingSession?> = sessionFlow.asStateFlow()
+
     /** 从持久化存储恢复全部快照，应用启动时调用一次。 */
     suspend fun hydrate() {
         keyValueStore.restore(KEY_SETTINGS)?.let { settingsFlow.value = it }
         keyValueStore.restore(KEY_USER)?.let { userFlow.value = it }
         keyValueStore.restore(KEY_HISTORY)?.let { historyFlow.value = it.filter { article -> safeWebUrl(article.link) }.map(::normalizeIdentity) }
         keyValueStore.restore(KEY_SEARCHES)?.let { searchesFlow.value = it }
+        keyValueStore.restore(KEY_READING_SESSION)?.takeIf { it.isRestorable }?.let { session ->
+            sessionFlow.value = session
+            sessionOnDisk = true
+        }
+    }
+
+    /** 保存未结束的阅读会话：内存立即生效，随后按写入顺序落盘。 */
+    fun saveReadingSession(session: ReadingSession) {
+        sessionFlow.value = session
+        sessionOnDisk = true
+        writer.submit(keyValueStore, KEY_READING_SESSION, session)
+    }
+
+    /** 清除阅读会话：内存立即生效，持久化存储里留有记录时才移除。 */
+    fun clearReadingSession() {
+        sessionFlow.value = null
+        if (!sessionOnDisk) return
+        sessionOnDisk = false
+        writer.submit { keyValueStore.remove(KEY_READING_SESSION) }
     }
 
     /** 等待挂起的写入完成。 */
@@ -153,6 +181,7 @@ class WanStorage(
         val KEY_USER = wanKey("user", User.serializer())
         val KEY_HISTORY = wanKey("history", ListSerializer(Article.serializer()))
         val KEY_SEARCHES = wanKey("searches", ListSerializer(String.serializer()))
+        val KEY_READING_SESSION = wanKey("reading-session", ReadingSession.serializer())
     }
 }
 

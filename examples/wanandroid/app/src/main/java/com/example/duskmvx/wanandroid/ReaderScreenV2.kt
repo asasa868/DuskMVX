@@ -8,6 +8,7 @@
  *
  * 加载策略、离线回退与收藏同步沿用 2.4.0 的 ReaderScreen；顶栏返回仍由宿主页面提供（测试标签 back），
  * 其余操作、菜单、字号弹窗与加载/错误反馈全部换成 dusk-ui 组件。原页面保留以便对照与回退。
+ * 传入 [ReaderSessionRecorder] 的阅读入口会记录当前文章与阅读位置，进程被杀后重新启动时回到原处。
  */
 package com.example.duskmvx.wanandroid
 
@@ -52,7 +53,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** 同一阅读器用于全屏路由和宽屏详情栏，离开时框架自动停止加载并销毁网页。 */
 @Composable
-fun ReaderScreenV2(model: WanViewModel, destination: ReaderDestination, back: () -> Unit, navigator: WanNavigator) {
+internal fun ReaderScreenV2(
+    model: WanViewModel,
+    destination: ReaderDestination,
+    back: () -> Unit,
+    navigator: WanNavigator,
+    session: ReaderSessionRecorder? = null,
+) {
     var article by rememberSaveable(destination.article.link) { mutableStateOf(WanJson.encodeToString(Article.serializer(), destination.article)) }
     val current = remember(article) { runCatching { WanJson.decodeFromString(Article.serializer(), article) }.getOrDefault(destination.article) }
     val title = remember(current.title) { plainText(current.title) }
@@ -69,6 +76,8 @@ fun ReaderScreenV2(model: WanViewModel, destination: ReaderDestination, back: ()
     val cached = cachedState.data
     // 设备离线或本次刷新失败且存在缓存时才回退到缓存正文，在线路径保持原有 URL 加载。
     val offlineFallback = readerOfflineFallback(offlineEnabled, online, cached, cachedState)
+    // 阅读位置：跟随正文网页的滚动保存进度，进程重建后据此回到原位置。
+    val position = rememberReaderPosition(session, current)
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     var zoom by remember { mutableStateOf(false) }
@@ -91,9 +100,9 @@ fun ReaderScreenV2(model: WanViewModel, destination: ReaderDestination, back: ()
         })
         if (pending != null) ReaderFavoriteSyncBanner(pending) { model.retryFavorite(current) }
         if (offlineFallback && cached != null) {
-            CachedArticleBodyV2(cached, settings.textZoom, Modifier.weight(1f), noImages = settings.noImages)
+            CachedArticleBodyV2(cached, settings.textZoom, Modifier.weight(1f), noImages = settings.noImages, position = position)
         } else {
-            WebArticleV2(current.link, settings.textZoom, Modifier.weight(1f), noImages = settings.noImages, onWeb = { web = it })
+            WebArticleV2(current.link, settings.textZoom, Modifier.weight(1f), noImages = settings.noImages, onWeb = { web = it }, position = position)
         }
         if (destination.siblings.isNotEmpty()) {
             val index = destination.siblings.indexOfFirst { it.id == current.id && it.link == current.link }
@@ -129,7 +138,14 @@ fun ReaderScreenV2(model: WanViewModel, destination: ReaderDestination, back: ()
  * SSL 错误一律取消，渲染进程退出时由框架重建；示例只负责加载状态与重试入口。
  */
 @Composable
-fun WebArticleV2(url: String, zoom: Int, modifier: Modifier = Modifier, noImages: Boolean = false, onWeb: (WebView?) -> Unit = {}) {
+internal fun WebArticleV2(
+    url: String,
+    zoom: Int,
+    modifier: Modifier = Modifier,
+    noImages: Boolean = false,
+    onWeb: (WebView?) -> Unit = {},
+    position: ReadingPosition? = null,
+) {
     var generation by remember(url) { mutableIntStateOf(0) }
     var error by remember(url, generation) { mutableStateOf(if (safeWebUrl(url)) "" else "无效的原文地址") }
     var loading by remember(url, generation) { mutableStateOf(safeWebUrl(url)) }
@@ -153,17 +169,25 @@ fun WebArticleV2(url: String, zoom: Int, modifier: Modifier = Modifier, noImages
         } else key(url, generation) {
             var currentView by remember { mutableStateOf<WebView?>(null) }
             val currentOnWeb by rememberUpdatedState(onWeb)
+            // 读者是否正按着正文网页：网页据此区分读者的滚动与它自己的位移。
+            val touching = remember { mutableStateOf(false) }
             SideEffect { currentOnWeb(currentView) }
             DisposableEffect(Unit) { onDispose { currentOnWeb(null) } }
             DuskSafeWebView(
                 url = url,
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f).trackReaderTouch(touching),
                 policy = policy,
                 settings = DuskWebViewSettings(textZoom = zoom, loadsImagesAutomatically = !noImages, blockNetworkImage = noImages),
-                onWebViewCreated = { created -> currentView = created },
+                onWebViewCreated = { created ->
+                    currentView = created
+                    position?.attach(WebViewReadingViewport(created, touching::value))
+                },
                 // 仅在无错误态时标记加载，避免错误回调后的页面开始事件清空错误态；错误态仅随地址或重算代数重置。
                 onPageStarted = { if (error.isBlank()) loading = true },
-                onPageFinished = { loading = false },
+                onPageFinished = {
+                    loading = false
+                    position?.pageReady()
+                },
                 onPageError = { message -> loading = false; error = message },
                 onRenderProcessGone = { error = "原文渲染进程退出，请重试" },
             )
@@ -176,9 +200,16 @@ fun WebArticleV2(url: String, zoom: Int, modifier: Modifier = Modifier, noImages
  *
  * 与在线阅读共用同一套安全设置与字号开关，只是数据来自本地缓存而不是网络；
  * 离开组合时摘掉客户端并销毁网页，避免离线页在后台继续加载。
+ * 传入 [position] 时同样跟随滚动并在装载后恢复到已保存的位置。
  */
 @Composable
-fun CachedArticleBodyV2(cached: CachedArticle, zoom: Int, modifier: Modifier = Modifier, noImages: Boolean = false) {
+internal fun CachedArticleBodyV2(
+    cached: CachedArticle,
+    zoom: Int,
+    modifier: Modifier = Modifier,
+    noImages: Boolean = false,
+    position: ReadingPosition? = null,
+) {
     val policy = remember { DuskWebViewPolicy(timeoutSeconds = 60) }
     val settings = remember(zoom, noImages) {
         DuskWebViewSettings(textZoom = zoom, loadsImagesAutomatically = !noImages, blockNetworkImage = noImages)
@@ -193,12 +224,17 @@ fun CachedArticleBodyV2(cached: CachedArticle, zoom: Int, modifier: Modifier = M
         // 链接或正文变化时重建网页并销毁旧实例，避免 AndroidView 复用上一篇文章的 HTML。
         key(cachedArticleContentKey(cached)) {
             val created = remember { mutableStateOf<WebView?>(null) }
+            // 读者是否正按着正文网页：网页据此区分读者的滚动与它自己的位移。
+            val touching = remember { mutableStateOf(false) }
             AndroidView(
-                modifier = Modifier.fillMaxWidth().weight(1f).testTag(WanTestTags.READER_OFFLINE),
+                modifier = Modifier.fillMaxWidth().weight(1f).testTag(WanTestTags.READER_OFFLINE).trackReaderTouch(touching),
                 factory = { context ->
                     DuskWebViews.create(context, policy = policy, settings = settings).also { view ->
                         created.value = view
+                        // 离线正文来自本地，装载指令同步生效，这里直接视为页面就绪；恢复位置按间隔重复施加。
+                        position?.attach(WebViewReadingViewport(view, touching::value))
                         view.loadDataWithBaseURL(cached.link, cached.html, "text/html", "utf-8", null)
+                        position?.pageReady()
                     }
                 },
                 update = { view -> DuskWebViews.applySettings(view, settings) },

@@ -82,7 +82,10 @@ fun WanApp(
     onDeepLinkHandled: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val nav = rememberDuskNavController(MainRoute)
+    // 进程重建后框架没有交还返回栈时，用持久化的阅读会话直接回到原文章；深链启动以深链为准。
+    val nav = rememberDuskNavController(*rememberReaderRestore(model.storage, deepLink != null).toTypedArray())
+    // 阅读页离开返回栈或页面被结束后清除阅读会话，之后的冷启动回到首页。
+    ReaderSessionLifetime(model.storage, nav.stack)
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val login = rememberWanLogin(model.pendingEffects, model::acknowledgeEffect)
