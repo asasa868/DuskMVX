@@ -145,6 +145,41 @@ class DuskDITest {
     }
 
     @Test
+    fun newerOwnerReplacesSameTaggedBindingAndKeepsItAfterOlderOwnerDies() {
+        val older = TestLifecycleOwner().apply { registry.currentState = Lifecycle.State.CREATED }
+        val newer = TestLifecycleOwner().apply { registry.currentState = Lifecycle.State.CREATED }
+        val closed = AtomicInteger()
+        val first = AutoCloseable { closed.incrementAndGet() }
+        val second = AutoCloseable { closed.incrementAndGet() }
+        di.putScoped(older, AutoCloseable::class, first, "shared")
+        di.putScoped(older, AutoCloseable::class, first, "old")
+        di.lazyPutScoped(newer, AutoCloseable::class, "shared") { second }
+        assertSame(second, di.find(AutoCloseable::class, "shared"))
+
+        older.registry.currentState = Lifecycle.State.DESTROYED
+        di.putScoped(older, AutoCloseable::class, first, "shared")
+        assertNull(di.findOrNull(AutoCloseable::class, "old"))
+        assertSame(second, di.find(AutoCloseable::class, "shared"))
+
+        newer.registry.currentState = Lifecycle.State.DESTROYED
+        assertNull(di.findOrNull(AutoCloseable::class, "shared"))
+        assertEquals("清理绑定不代替宿主关闭资源", 0, closed.get())
+    }
+
+    @Test
+    fun destroyingOverridingOwnerDoesNotRestorePreviousBinding() {
+        val older = TestLifecycleOwner().apply { registry.currentState = Lifecycle.State.CREATED }
+        val newer = TestLifecycleOwner().apply { registry.currentState = Lifecycle.State.CREATED }
+        di.putScoped(older, Sample::class, Sample("旧"), "shared")
+        di.factoryScoped(newer, Sample::class, "shared") { Sample("新") }
+        assertEquals("新", di.find(Sample::class, "shared").name)
+
+        newer.registry.currentState = Lifecycle.State.DESTROYED
+        assertNull(di.findOrNull(Sample::class, "shared"))
+        older.registry.currentState = Lifecycle.State.DESTROYED
+    }
+
+    @Test
     fun clearScopeOnlyRemovesThatScope() {
         val owner = TestLifecycleOwner()
         owner.registry.currentState = Lifecycle.State.CREATED

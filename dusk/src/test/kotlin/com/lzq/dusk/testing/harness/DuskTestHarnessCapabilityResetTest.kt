@@ -24,14 +24,18 @@ import com.lzq.dusk.core.plugin.InitStage
 import com.lzq.dusk.core.plugin.builtin.CorePlugin
 import com.lzq.dusk.debug.plugin.DebugRuntime
 import com.lzq.dusk.media.config.DuskMediaRuntime
+import com.lzq.dusk.navigation.config.DuskNavigationRuntime
+import com.lzq.dusk.network.http.DuskNetworkRuntime
 import com.lzq.dusk.push.adapter.DuskPushChannelAdapter
 import com.lzq.dusk.push.event.DuskPushMessage
 import com.lzq.dusk.push.plugin.PushPlugin
 import com.lzq.dusk.push.plugin.PushRuntime
+import com.lzq.dusk.storage.plugin.DuskStorageRuntime
 import com.lzq.dusk.telemetry.event.DuskAnalyticsSink
 import com.lzq.dusk.telemetry.jank.DEBUG_TOOLS
 import com.lzq.dusk.telemetry.plugin.TelemetryPlugin
 import com.lzq.dusk.telemetry.plugin.TelemetryRuntime
+import com.lzq.dusk.webview.core.DuskWebViewRuntime
 import com.lzq.dusk.work.plugin.WorkPlugin
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
 import kotlinx.coroutines.CancellationException
@@ -41,6 +45,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
@@ -54,9 +59,11 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class DuskTestHarnessCapabilityResetTest {
     private lateinit var application: Application
+    private var previousHandler: Thread.UncaughtExceptionHandler? = null
 
     @Before
     fun setUp() {
+        previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         DuskContainer.reset()
         DuskCameraRuntime.reset()
         DuskMediaRuntime.reset()
@@ -65,10 +72,103 @@ class DuskTestHarnessCapabilityResetTest {
 
     @After
     fun tearDown() {
+        Thread.setDefaultUncaughtExceptionHandler(previousHandler)
+        DuskNetworkRuntime.reset()
+        DuskStorageRuntime.reset()
+        DuskWebViewRuntime.reset()
+        DuskNavigationRuntime.reset()
         DuskContainer.reset()
         DuskCameraRuntime.reset()
         DuskMediaRuntime.reset()
         DuskCapabilityResetRegistry.resetAll()
+    }
+
+    @Test
+    fun optOutPreservesBothDirectAndRegisteredCapabilitiesUntilNextDefaultHarness() {
+        val harness = DuskTestHarness(resetCapabilityRuntimes = false)
+        try {
+            val snapshot = DuskMVX.initialize(application)
+            assertEquals(snapshot, harness.snapshot())
+            harness.container().di.put(String::class, "旧绑定")
+            val registered = DuskCapabilityResetRegistry.size
+            assertTrue(registered > 0)
+            fun assertRetained() {
+                assertFalse(DuskMVX.snapshot().isInitialized)
+                assertNull(DuskContainer.current().di.findOrNull(String::class))
+                assertTrue(DuskNetworkRuntime.isInstalled)
+                assertTrue(DuskStorageRuntime.isInstalled)
+                assertTrue(DuskWebViewRuntime.isInstalled)
+                assertTrue(DuskNavigationRuntime.isInstalled)
+                assertTrue(DuskCameraRuntime.isInstalled)
+                assertEquals(registered, DuskCapabilityResetRegistry.size)
+            }
+            harness.reset()
+            assertRetained()
+            harness.close()
+            assertRetained()
+        } finally {
+            harness.close()
+        }
+
+        val next = DuskTestHarness()
+        try {
+            assertFalse(DuskNetworkRuntime.isInstalled)
+            assertFalse(DuskStorageRuntime.isInstalled)
+            assertFalse(DuskWebViewRuntime.isInstalled)
+            assertFalse(DuskNavigationRuntime.isInstalled)
+            assertFalse(DuskCameraRuntime.isInstalled)
+            assertReleased()
+        } finally {
+            next.close()
+        }
+    }
+
+    @Test
+    fun closeDropsLazyNetworkEvenWithoutPluginOrResetRegistration() {
+        val harness = DuskTestHarness()
+        val network = DuskNetworkRuntime.network()
+        try {
+            assertFalse(DuskNetworkRuntime.isInstalled)
+            assertEquals(0, DuskNetworkRuntime.clientInitializations)
+            assertSame(network.client, DuskNetworkRuntime.network().client)
+            assertEquals(1, DuskNetworkRuntime.clientInitializations)
+            assertEquals(0, DuskCapabilityResetRegistry.size)
+        } finally {
+            harness.close()
+        }
+
+        assertEquals(0, DuskNetworkRuntime.clientInitializations)
+        assertNotSame(network, DuskNetworkRuntime.network())
+    }
+
+    @Test
+    fun failingResetOnCloseStillReleasesLaterPluginsAndDoesNotPoisonNextCase() {
+        val harness = DuskTestHarness()
+        val failure = IllegalStateException("清理失败")
+        try {
+            DuskCapabilityResetRegistry.register(Any()) { throw failure }
+            DuskMVX.initialize(application)
+            DuskMVX.activateDeferred()
+            assertTrue(DuskCameraRuntime.isInstalled)
+            assertTrue(DuskWorkRuntime.isInstalled)
+            assertNotNull(PushRuntime.client())
+
+            assertSame(failure, assertThrows(IllegalStateException::class.java) { harness.close() })
+            assertFalse(DuskMVX.snapshot().isInitialized)
+            assertFalse(DuskNetworkRuntime.isInstalled)
+            assertFalse(DuskCameraRuntime.isInstalled)
+            assertFalse(DuskMediaRuntime.isInstalled)
+            assertReleased()
+        } finally {
+            harness.close()
+        }
+        val next = DuskTestHarness()
+        try {
+            assertTrue(DuskMVX.initialize(application).isInitialized)
+            assertTrue(DuskCameraRuntime.isInstalled)
+        } finally {
+            next.close()
+        }
     }
 
     @Test

@@ -31,6 +31,9 @@ import org.junit.Test
 import com.lzq.dusk.testing.fakes.FakeKeyValueStore
 import com.lzq.dusk.testing.fakes.FakeNetworkMonitor
 import com.lzq.dusk.testing.fakes.FakePermissionRequester
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @Serializable
 data object HarnessHome : DuskRoute
@@ -40,6 +43,36 @@ class DuskTestHarnessTest {
     fun tearDown() {
         DuskNavigationRuntime.reset()
         DuskContainer.reset()
+    }
+
+    @Test
+    fun concurrentLateWritesToClosedCaseStayOutOfNewHarness() {
+        // 全局基座按用例交接，旧用例已捕获的引用仍可能在后台收到迟到的写入。
+        val first = DuskTestHarness()
+        val old = first.container()
+        first.close()
+        val next = DuskTestHarness()
+        val executor = Executors.newFixedThreadPool(2)
+        val barrier = CyclicBarrier(2)
+        try {
+            val writes = listOf(old to "旧", next.container() to "新").map { (container, value) ->
+                executor.submit {
+                    barrier.await(10, TimeUnit.SECONDS)
+                    container.di.put(String::class, value, "shared")
+                    container.overlayController.showSnackbar(value)
+                    barrier.await(10, TimeUnit.SECONDS)
+                    assertEquals(value, container.di.find(String::class, "shared"))
+                }
+            }
+            writes.forEach { it.get(30, TimeUnit.SECONDS) }
+            assertTrue(first.snackbars.snapshot().isEmpty())
+            assertEquals(listOf("新"), next.snackbars.snapshot().map { it.message })
+            assertEquals("新", next.container().di.find(String::class, "shared"))
+        } finally {
+            executor.shutdownNow()
+            next.close()
+            assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS))
+        }
     }
 
     @Test
