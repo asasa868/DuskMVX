@@ -42,12 +42,6 @@ DEBUG = "dusk/src/debug/kotlin/com/lzq/dusk/"
 UI = "dusk-ui/src/main/kotlin/com/lzq/dusk/ui/"
 # 各项仅容许原文件中一次现有引用。清偿后随对应工作包移除，不能扩大到同包或其他变体。
 DEBT = {
-    # 第五工作包由主库调试观测维护者拆分存储开关和遥测快照。
-    DEBUG + "storage/plugin/RuntimeLocalData.kt": {"debug.plugin.DebugRuntime"},
-    DEBUG + "telemetry/jank/DebugPerformance.kt": {
-        "debug.observe.PerformanceAlertKind", "debug.observe.PerformanceAlertSnapshot",
-        "debug.observe.PerformanceBucketSnapshot",
-    },
     # 第六工作包由主题维护者下移对比度计算，验证局部主题覆盖后再移除兼容桥。
     UI + "token/DuskGlass.kt": {"ui.theme.duskContrast"},
     UI + "token/DuskTokenSet.kt": {"ui.theme.LocalDuskResolvedTheme", "ui.theme.LocalDuskThemeOptions"},

@@ -128,12 +128,13 @@ class UiBoundaryTest(RecycledTestCase):
         self.assert_violation("Probe.java:2 storage → debug")
         self.assert_violation("Probe.java:3 storage → okhttp3")
 
-    def test_debug_debt_is_not_shared_with_other_files_symbols_or_variants(self):
+    def test_removed_storage_debt_is_rejected_in_every_variant(self):
         path = "kotlin/com/lzq/dusk/storage/plugin/RuntimeLocalData.kt"
-        source = "package com.lzq.dusk.storage.plugin\nimport com.lzq.dusk.debug.plugin.DebugRuntime\n"
-        self.write("dusk/src/debug/" + path, source)
+        package = "package com.lzq.dusk.storage.plugin\n"
+        self.write("dusk/src/debug/" + path, package + "internal object RuntimeLocalData")
         self.assertEqual([], boundaries.check(self.root))
-        for variant in ("main", "release"):
+        source = package + "import com.lzq.dusk.debug.plugin.DebugRuntime\n"
+        for variant in ("main", "debug", "release"):
             self.write(f"dusk/src/{variant}/" + path, source)
             self.assert_violation(f"dusk/src/{variant}/{path}:2 storage → debug")
         self.write("dusk/src/debug/Extra.kt", source)
@@ -141,16 +142,21 @@ class UiBoundaryTest(RecycledTestCase):
         self.write("dusk/src/debug/" + path, source + "val extra = com.lzq.dusk.debug.plugin.DebugPlugin")
         self.assert_violation("RuntimeLocalData.kt:3 storage → debug")
 
-    def test_telemetry_and_theme_debts_do_not_allow_new_calls(self):
-        self.write("dusk/src/debug/kotlin/com/lzq/dusk/telemetry/jank/DebugPerformance.kt",
-                   "package com.lzq.dusk.telemetry.jank\nimport com.lzq.dusk.debug.observe.PerformanceAlertKind")
+    def test_removed_telemetry_debts_are_rejected_and_theme_debt_remains_scoped(self):
+        path = "dusk/src/debug/kotlin/com/lzq/dusk/telemetry/jank/DebugPerformance.kt"
+        package = "package com.lzq.dusk.telemetry.jank\n"
+        self.write(path, package + "internal object DebugPerformance")
         self.write("dusk-ui/src/main/kotlin/com/lzq/dusk/ui/token/DuskGlass.kt",
                    "package com.lzq.dusk.ui.token\nimport com.lzq.dusk.ui.theme.duskContrast")
         self.assertEqual([], boundaries.check(self.root))
+        for symbol in ("PerformanceAlertKind", "PerformanceAlertSnapshot", "PerformanceBucketSnapshot"):
+            with self.subTest(symbol=symbol):
+                self.write(path, package + f"import com.lzq.dusk.debug.observe.{symbol}")
+                self.assert_violation("DebugPerformance.kt:2 telemetry → debug")
         self.write("dusk/src/debug/Probe.kt", "package com.lzq.dusk.telemetry\nimport com.lzq.dusk.debug.*")
         self.write("dusk-ui/src/main/Probe.kt", "package com.lzq.dusk.ui.token\n"
                    "val c = com.lzq.dusk.ui.theme.duskContrast()")
-        self.assert_violation("telemetry → debug")
+        self.assert_violation("debug/Probe.kt:2 telemetry → debug")
         self.assert_violation("ui.token → ui.theme")
 
     def test_forward_edges_pass_and_cross_module_back_edges_fail(self):
