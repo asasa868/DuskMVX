@@ -31,6 +31,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.OutputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -131,6 +132,65 @@ class DuskDownloadWorkerTest {
     }
 
     @Test
+    fun downloadRetryBudgetRetainsPartUntilRetriesAreExhausted() = runBlocking {
+        DuskWorkRuntime.install(WorkConfig().apply {
+            progressNotificationEnabled = false
+            maxDownloadRetries = 1
+        }.snapshot(), application)
+        repeat(2) { server.enqueue(MockResponse().setResponseCode(503)) }
+        val url = server.url("/resume.bin").toString()
+        val target = Uri.fromFile(File(temporaryFolder.newFolder("resume"), "result.bin"))
+        val part = seedPartFile(url, target)
+
+        assertTrue(worker(url, target, attempt = 0).doWork() is ListenableWorker.Result.Retry)
+        assertEquals("半截内容", part.readText())
+        val exhausted = worker(url, target, attempt = 1).doWork()
+
+        assertTrue(exhausted is ListenableWorker.Result.Failure)
+        assertTrue(exhausted.outputData.getString("dusk_work_error").orEmpty().contains("503"))
+        assertFalse(part.exists())
+    }
+
+    @Test
+    fun finalDownloadFailureRedactsUrlBeforeTruncatingAndRemovesPartFile() = runBlocking {
+        val url = "https://test-user:test-pass@example.com/file.bin?token=test-token#test-fragment"
+        val safeMessage = "下载失败：https://example.com/file.bin " + "甲".repeat(520)
+        val target = Uri.fromFile(File(temporaryFolder.newFolder("redaction"), "result.bin"))
+        val part = seedPartFile(url, target)
+        DuskWorkRuntime.install(WorkConfig().apply {
+            progressNotificationEnabled = false
+            maxDownloadRetries = 0
+            clientProvider = { throw IOException("$url " + "甲".repeat(520)) }
+        }.snapshot(), application)
+
+        val result = worker(url, target, attempt = 0).doWork()
+
+        assertTrue(result is ListenableWorker.Result.Failure)
+        assertEquals(safeMessage.take(512), result.outputData.getString(DuskDownloadWorker.ERROR_KEY))
+        assertFalse(part.exists())
+    }
+
+    @Test
+    fun downloadCancellationPropagatesAndRemovesPartFileWithRetriesRemaining() = runBlocking {
+        val cancellation = CancellationException("主动取消")
+        val url = "https://example.com/cancel.bin"
+        val target = Uri.fromFile(File(temporaryFolder.newFolder("cancel"), "result.bin"))
+        val part = seedPartFile(url, target)
+        DuskWorkRuntime.install(WorkConfig().apply {
+            progressNotificationEnabled = false
+            maxDownloadRetries = 1
+            clientProvider = { throw cancellation }
+        }.snapshot(), application)
+
+        val thrown = runCatching { worker(url, target, attempt = 0).doWork() }.exceptionOrNull()
+
+        assertTrue(thrown is CancellationException)
+        assertEquals(cancellation.message, thrown?.message)
+        assertTrue(thrown === cancellation || thrown?.cause === cancellation)
+        assertFalse(part.exists())
+    }
+
+    @Test
     fun retriesWhenRuntimeNotYetInitialized() = runBlocking {
         DuskWorkRuntime.reset()
         val target = File(temporaryFolder.newFolder("not-init"), "result.bin")
@@ -138,6 +198,8 @@ class DuskDownloadWorkerTest {
         val result = worker("https://example.com/a.bin", Uri.fromFile(target), attempt = 0).doWork()
 
         assertTrue("尚未初始化时应重试而不是永久消费队列", result is ListenableWorker.Result.Retry)
+        val beforeLimit = worker("https://example.com/a.bin", Uri.fromFile(target), attempt = 9).doWork()
+        assertTrue(beforeLimit is ListenableWorker.Result.Retry)
         assertFalse(target.exists())
     }
 
@@ -348,6 +410,11 @@ class DuskDownloadWorkerTest {
     /** 按 Worker 的入参语义推导 .part 文件，供清理断言使用。 */
     private fun partFileOf(url: String, target: Uri, headers: Map<String, String> = emptyMap(), sha256: String? = null): File =
         DuskDownloadEngine.partFile(application, url, headers, target.toString(), sha256)
+
+    private fun seedPartFile(url: String, target: Uri): File = partFileOf(url, target).apply {
+        parentFile?.mkdirs()
+        writeText("半截内容")
+    }
 
     /** 用测试构造器直接驱动 Worker，避免依赖真实调度。 */
     private fun worker(url: String, target: Uri, attempt: Int): DuskDownloadWorker =

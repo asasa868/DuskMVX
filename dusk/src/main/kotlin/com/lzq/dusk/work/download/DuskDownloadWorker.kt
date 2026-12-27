@@ -19,9 +19,10 @@ import androidx.work.WorkerParameters
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.work.notification.DuskWorkNotifications
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
-import com.lzq.dusk.work.runtime.NOT_INSTALLED_MESSAGE
-import com.lzq.dusk.work.runtime.NOT_INITIALIZED_RETRY_LIMIT
+import com.lzq.dusk.work.runtime.DuskWorkerNotReadyPolicy
 import com.lzq.dusk.work.runtime.TAG_LOG
+import com.lzq.dusk.work.runtime.WORK_ERROR_KEY
+import com.lzq.dusk.work.runtime.failureData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -39,15 +40,7 @@ class DuskDownloadWorker(
 
     override suspend fun doWork(): Result {
         val options = DuskWorkRuntime.options()
-        if (options == null) {
-            // 配置显式关闭是永久状态；进程重建后宿主尚未完成初始化则先重试，避免消费已持久化队列，
-            // 重试到上限仍不可用说明插件确实不会安装，转为失败避免无限重试。
-            return if (DuskWorkRuntime.isDisabled || runAttemptCount >= NOT_INITIALIZED_RETRY_LIMIT) {
-                Result.failure(failureData(NOT_INSTALLED_MESSAGE))
-            } else {
-                Result.retry()
-            }
-        }
+            ?: return DuskWorkerNotReadyPolicy.result(DuskWorkRuntime.isDisabled, runAttemptCount)
         val url = inputData.getString(INPUT_URL)
             ?: return Result.failure(failureData("缺少下载地址"))
         val target = inputData.getString(INPUT_TARGET)?.let(Uri::parse)
@@ -161,11 +154,6 @@ class DuskDownloadWorker(
             .apply { if (total != null && total >= 0L) putLong(TOTAL_KEY, total) }
             .build()
 
-    /** 构造失败数据，异常信息截断到 `Data` 可承载的长度。 */
-    private fun failureData(message: String?): Data = Data.Builder()
-        .putString(ERROR_KEY, message?.take(MAX_ERROR_LENGTH) ?: "未知错误")
-        .build()
-
     /** 计算百分比，总量未知时返回 [UNKNOWN_PERCENT]。 */
     private fun percentOf(downloaded: Long, total: Long?): Int {
         if (total == null || total <= 0L) return UNKNOWN_PERCENT
@@ -206,7 +194,7 @@ class DuskDownloadWorker(
         const val TOTAL_KEY: String = "dusk_work_total"
 
         /** 失败原因数据键。 */
-        const val ERROR_KEY: String = "dusk_work_error"
+        const val ERROR_KEY: String = WORK_ERROR_KEY
 
         /** 入队参数键：下载地址。 */
         internal const val INPUT_URL: String = "dusk_work_input_url"
@@ -234,9 +222,6 @@ class DuskDownloadWorker(
 
         /** 未知进度标记。 */
         private const val UNKNOWN_PERCENT: Int = -1
-
-        /** 失败信息最大长度。 */
-        private const val MAX_ERROR_LENGTH: Int = 512
     }
 }
 

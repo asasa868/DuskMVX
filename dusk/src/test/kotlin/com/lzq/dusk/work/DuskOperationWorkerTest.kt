@@ -19,6 +19,7 @@ import com.lzq.dusk.work.operation.DuskOperationWorker
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
 import com.lzq.dusk.work.runtime.WorkConfig
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -109,12 +110,57 @@ class DuskOperationWorkerTest {
     }
 
     @Test
+    fun oneTotalAttemptFailsOnFirstExecutionAndPreservesBusinessErrorText() = runBlocking {
+        DuskWorkRuntime.install(WorkConfig().apply { operationMaxAttempts = 1 }.snapshot(), application)
+        val expected = "业务地址 https://example.com/a?ref=42 " + "甲".repeat(512)
+        DuskWorkRuntime.registerHandler("favorite", DuskOperationHandler {
+            Result.failure(IllegalStateException(expected))
+        })
+
+        val result = worker("favorite", "{}", attempt = 0).doWork()
+
+        assertTrue(result is ListenableWorker.Result.Failure)
+        assertEquals(expected.take(512), result.outputData.getString(DuskOperationWorker.ERROR_KEY))
+    }
+
+    @Test
+    fun missingHandlerIdFailsImmediatelyWithItsOwnMessage() = runBlocking {
+        val result = TestListenableWorkerBuilder<DuskOperationWorker>(application).build().doWork()
+
+        assertTrue(result is ListenableWorker.Result.Failure)
+        assertEquals("缺少处理器标识", result.outputData.getString(DuskOperationWorker.ERROR_KEY))
+    }
+
+    @Test
+    fun thrownCancellationEscapesWorkerInsteadOfBecomingRetry() = runBlocking {
+        val cancellation = CancellationException("主动取消")
+        DuskWorkRuntime.registerHandler("favorite", DuskOperationHandler { throw cancellation })
+
+        val error = runCatching { worker("favorite", "{}").doWork() }.exceptionOrNull()
+
+        assertEquals(cancellation, error)
+    }
+
+    @Test
+    fun boxedCancellationUsesBusinessFailureRetryPolicy() = runBlocking {
+        DuskWorkRuntime.registerHandler(
+            "favorite",
+            DuskOperationHandler { Result.failure(CancellationException("装箱取消")) },
+        )
+
+        val result = worker("favorite", "{}").doWork()
+
+        assertTrue("装箱取消属于处理器返回的业务失败，应按旧重试策略处理", result is ListenableWorker.Result.Retry)
+    }
+
+    @Test
     fun retriesWhenRuntimeNotYetInitialized() = runBlocking {
         DuskWorkRuntime.reset()
 
         val result = worker("favorite", "{}").doWork()
 
         assertTrue("尚未初始化时应重试而不是永久失败", result is ListenableWorker.Result.Retry)
+        assertTrue(worker("favorite", "{}", attempt = 9).doWork() is ListenableWorker.Result.Retry)
     }
 
     @Test

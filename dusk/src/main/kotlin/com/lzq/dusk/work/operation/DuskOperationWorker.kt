@@ -12,11 +12,11 @@ package com.lzq.dusk.work.operation
 
 import android.content.Context
 import androidx.work.CoroutineWorker
-import androidx.work.Data
 import androidx.work.WorkerParameters
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
-import com.lzq.dusk.work.runtime.NOT_INSTALLED_MESSAGE
-import com.lzq.dusk.work.runtime.NOT_INITIALIZED_RETRY_LIMIT
+import com.lzq.dusk.work.runtime.DuskWorkerNotReadyPolicy
+import com.lzq.dusk.work.runtime.WORK_ERROR_KEY
+import com.lzq.dusk.work.runtime.failureData
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -31,15 +31,7 @@ class DuskOperationWorker(
 
     override suspend fun doWork(): Result {
         val options = DuskWorkRuntime.options()
-        if (options == null) {
-            // 配置显式关闭是永久状态；进程重建后宿主尚未完成初始化时先重试，避免消费已持久化队列，
-            // 重试到上限仍不可用说明插件确实不会安装，转为失败避免无限重试。
-            return if (DuskWorkRuntime.isDisabled || runAttemptCount >= NOT_INITIALIZED_RETRY_LIMIT) {
-                Result.failure(failureData(NOT_INSTALLED_MESSAGE))
-            } else {
-                Result.retry()
-            }
-        }
+            ?: return DuskWorkerNotReadyPolicy.result(DuskWorkRuntime.isDisabled, runAttemptCount)
         val handlerId = inputData.getString(INPUT_HANDLER)
             ?: return Result.failure(failureData("缺少处理器标识"))
         val handler = DuskWorkRuntime.handler(handlerId)
@@ -62,22 +54,14 @@ class DuskOperationWorker(
         }
     }
 
-    /** 构造失败数据，异常信息截断到 `Data` 可承载的长度。 */
-    private fun failureData(message: String?): Data = Data.Builder()
-        .putString(ERROR_KEY, message?.take(MAX_ERROR_LENGTH) ?: "未知错误")
-        .build()
-
     companion object {
         /** 失败原因数据键。 */
-        const val ERROR_KEY: String = "dusk_work_error"
+        const val ERROR_KEY: String = WORK_ERROR_KEY
 
         /** 入队参数键：处理器标识。 */
         internal const val INPUT_HANDLER: String = "dusk_work_input_handler"
 
         /** 入队参数键：操作载荷。 */
         internal const val INPUT_PAYLOAD: String = "dusk_work_input_payload"
-
-        /** 失败信息最大长度。 */
-        private const val MAX_ERROR_LENGTH: Int = 512
     }
 }
