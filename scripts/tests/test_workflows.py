@@ -23,6 +23,9 @@ REQUIRED_CHECKS = (
     "scripts/check_visual_baselines.py",
     ":app:starterCheck",
     ":ui-modules:testDebugUnitTest",
+    ":dusk-ui:testReleaseUnitTest",
+    ":dusk-ui:exportDesignTokens",
+    ":dusk-ui:checkDesignTokens",
     # 界面库候选由主库任务依赖触发，两个工作流都必须显式执行主库入口。
     ":dusk:verifyCandidate",
 )
@@ -44,6 +47,21 @@ class WorkflowContractTest(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, ci)
                 self.assertIn(marker, release)
+
+    def test_wanandroid_checks_source_and_public_consumption_separately(self):
+        required = {":core:verifyPublishedCoordinate", ":core:testDebugUnitTest",
+                    ":app:testDebugUnitTest", ":ui-modules:testDebugUnitTest"}
+        for name in ("ci.yml", "release.yml"):
+            with self.subTest(workflow=name):
+                lines = read(name).replace("\\\n", " ").splitlines()
+                commands = [line.strip().removeprefix("run: ").replace("${{ matrix.consumer }}", "wanandroid").split()
+                            for line in lines if ":core:verifyPublishedCoordinate" in line.split()]
+                for args in commands:
+                    self.assertEqual(["bash", "gradlew", "-p", "examples/wanandroid"], args[:4])
+                source, = [args for args in commands if "-PduskPublicCoordinate=" in args]
+                self.assertTrue(required.issubset(source), required.difference(source))
+                public = [args for args in commands if not any(arg.startswith("-PduskPublicCoordinate") for arg in args)]
+                self.assertEqual(1, len(public))
 
     def test_candidate_waits_for_linux_windows_and_starter_jobs(self):
         release = read("release.yml")

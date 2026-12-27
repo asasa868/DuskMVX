@@ -61,10 +61,11 @@ jobs:
             --tests '*UiStudioThemeContractTest' --tests '*UiStudioPreviewTest' --tests '*UiStudioInteractionTest' --tests '*UiStudioTokenExportTest' --no-daemon --stacktrace
           python3 scripts/ui_fixture_evidence.py --fixture studio --platform linux --commit "$GITHUB_SHA" \
             --module scripts/fixtures/consumer-ui-studio --output candidate-evidence/reports/consumer-ui-studio/linux
-      - name: 验证独立主库运行观测宿主与发布零激活
+      - name: 验证双库发行单测、设计令牌及主库运行观测与发布零激活
         run: |
           set -euo pipefail
-          bash gradlew :dusk:testReleaseUnitTest :dusk:duskApiCheck --no-daemon --stacktrace
+          bash gradlew :dusk:testReleaseUnitTest :dusk:duskApiCheck :dusk-ui:testReleaseUnitTest \
+            :dusk-ui:exportDesignTokens :dusk-ui:checkDesignTokens --no-daemon --stacktrace
           bash gradlew -p scripts/fixtures/consumer-runtime-observe assembleDebug assembleRelease --no-daemon --stacktrace
           mkdir -p scripts/fixtures/consumer-runtime-observe/build/reports
           for variant in debug release; do
@@ -85,6 +86,9 @@ jobs:
             scripts/fixtures/consumer-ui-studio/build/test-results/
             scripts/fixtures/consumer-ui-studio/build/outputs/ui-studio-tokens/
             scripts/fixtures/consumer-runtime-observe/build/reports/
+            dusk-ui/build/test-results/testReleaseUnitTest/
+            dusk-ui/build/reports/design-tokens/
+            dusk-ui/build/outputs/design-tokens/
             dusk/build/test-results/testReleaseUnitTest/
           if-no-files-found: error
       - name: 复核发布依赖、许可证、公告及权限清单
@@ -92,11 +96,15 @@ jobs:
           bash gradlew -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs --no-daemon --stacktrace
           python3 scripts/check_page_alignment.py
           python3 scripts/compliance.py
-      - name: 暮光阅读示例 Debug、R8 与单测
+      - name: 独立核验暮光阅读默认公开坐标
+        run: bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate --stacktrace
+      - name: 核验双库源码依赖并运行暮光阅读示例 Debug、R8 与单测
         run: |
           set -euo pipefail
           # 候选必须验证当前提交源码：清空公开坐标走仓库内复合构建，避免消费 gradle.properties 回填的已发布归档。
-          bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate :core:testDebugUnitTest :ui-modules:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug -PduskPublicCoordinate= --stacktrace
+          bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :core:verifyPublishedCoordinate \
+            :core:testDebugUnitTest :app:testDebugUnitTest :ui-modules:testDebugUnitTest \
+            :app:assembleDebug :app:assembleRelease :app:lintDebug --stacktrace
       - name: 核对四个模式的 96 张视觉基线
         run: python3 scripts/check_visual_baselines.py
       - name: 开启模拟器硬件加速
@@ -122,6 +130,9 @@ jobs:
         with:
           name: wanandroid-device-test-results
           path: |
+            examples/wanandroid/core/build/reports/identity/
+            examples/wanandroid/core/build/test-results/testDebugUnitTest/
+            examples/wanandroid/app/build/test-results/testDebugUnitTest/
             examples/wanandroid/app/build/outputs/androidTest-results/connected/
             examples/wanandroid/app/build/reports/androidTests/connected/
             examples/wanandroid/benchmark/build/outputs/androidTest-results/

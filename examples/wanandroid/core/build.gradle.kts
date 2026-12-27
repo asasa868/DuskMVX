@@ -1,3 +1,6 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -61,7 +64,7 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter-api:5.13.4")
 }
 /**
- * 依赖身份校验：本地复合构建必须解析到 :dusk 工程，公开模式必须解析到公开坐标。
+ * 本地模式核对仓库内主库和界面库的工程身份，公开模式核对归档坐标。
  * 复合模式不得解析到任何已发布的 Dusk 归档；公开模式下解析到的主库模块必须恰好是
  * 开关指定的那一条（含版本），其它版本（包括 1.x）都算失败。
  */
@@ -69,6 +72,12 @@ tasks.register("verifyPublishedCoordinate") {
     doLast {
         val reports = layout.buildDirectory.dir("reports/identity").get().asFile.apply { mkdirs() }
         val localMode = duskPublicCoordinate.isBlank()
+        val sourceModules = if (localMode) setOf(":core", ":app", ":ui-modules") else emptySet()
+        val sourceBuild = if (localMode) {
+            val repository = rootDir.resolve("../..").canonicalFile
+            val included = gradle.includedBuilds.single { it.projectDir.canonicalFile == repository }
+            ":${included.name}"
+        } else null
         // 只校验真正声明了 Dusk 单坐标的模块：示例工程里的 hilt-demo 等模块刻意不依赖 Dusk，
         // 没有可校验的依赖身份；工程依赖（app -> core）要递归跟进，避免漏检间接使用者。
         fun usesDusk(project: org.gradle.api.Project, seen: MutableSet<String> = mutableSetOf()): Boolean {
@@ -84,19 +93,24 @@ tasks.register("verifyPublishedCoordinate") {
                 .filterIsInstance<org.gradle.api.artifacts.ProjectDependency>()
                 .any { dependency -> usesDusk(rootProject.project(dependency.path), seen) }
         }
-        rootProject.subprojects.filter(::usesDusk).forEach { module ->
+        rootProject.subprojects.filter { it.path in sourceModules || usesDusk(it) }.forEach { module ->
             // com.android.test 模块（benchmark）只有基准变体的运行时配置，不存在 debug/release；
             // 按实际存在的主变体 RuntimeClasspath 逐个校验，既不漏检也不假设配置名。
             val runtimeClasspaths = module.configurations.names
                 .filter { it.endsWith("RuntimeClasspath") && !it.contains("AndroidTest") && !it.contains("UnitTest") }
-                .sorted()
+                .sorted().toMutableList()
             check(runtimeClasspaths.isNotEmpty()) {
                 "模块 ${module.name} 没有任何主变体 RuntimeClasspath 配置，无法校验依赖身份"
+            }
+            if (module.path in sourceModules) {
+                check("debugRuntimeClasspath" in runtimeClasspaths) { "${module.path} 缺少调试运行时配置" }
+                runtimeClasspaths += "debugUnitTestRuntimeClasspath"
             }
             runtimeClasspaths.forEach { name ->
                 // allComponents 对未解析的依赖不抛错，只会少一个组件，所以两种模式都要自己断言解析结果。
                 val components = module.configurations.getByName(name).incoming.resolutionResult.allComponents
                 val publishedArchives = components
+                    .filter { it.id is ModuleComponentIdentifier }
                     .mapNotNull { it.moduleVersion }
                     .filter { "${it.group}:${it.name}" in publishedFamily }
                     .map { it.toString() }
@@ -105,10 +119,15 @@ tasks.register("verifyPublishedCoordinate") {
                     check(publishedArchives.isEmpty()) {
                         "复合模式解析到了已发布的归档 ${publishedArchives.joinToString(", ")}：${module.name}/$name"
                     }
-                    check(components.any { component ->
-                        component.id is org.gradle.api.artifacts.component.ProjectComponentIdentifier &&
-                            component.id.displayName.contains("dusk", true)
-                    }) { "本地模式未解析到 :dusk 复合构建：${module.name}/$name" }
+                    // 基准和配方仅使用主库，参与单测的三个模块必须同时解析到两库。
+                    val projects = components.mapNotNull { it.id as? ProjectComponentIdentifier }
+                    val required = if (module.path in sourceModules) listOf(":dusk", ":dusk-ui") else listOf(":dusk")
+                    required.forEach { path ->
+                        val id = projects.singleOrNull { it.projectPath == path }
+                        check(id != null && id.build.buildPath == sourceBuild) {
+                            "${module.path}/$name 应解析到 $sourceBuild$path，实际为 $projects"
+                        }
+                    }
                 } else {
                     // 仓库级坐标是聚合 POM：主库与 UI 以模块坐标作为传递依赖进入类路径，属于预期；
                     // 模块坐标则只应出现它自己。
@@ -125,7 +144,11 @@ tasks.register("verifyPublishedCoordinate") {
                             "实际为 ${publishedArchives.joinToString(", ").ifEmpty { "空，说明该依赖未解析或被排除" }}：${module.name}/$name"
                     }
                 }
-                val ids = components.mapNotNull { it.moduleVersion?.toString() }.sorted()
+                val ids = components.mapNotNull { component ->
+                    val id = component.id
+                    if (localMode && id is ProjectComponentIdentifier) "project=${id.build.buildPath}|${id.projectPath}"
+                    else component.moduleVersion?.toString()
+                }.sorted()
                 reports.resolve("${module.name}-$name.txt").writeText(ids.joinToString("\n"))
             }
         }

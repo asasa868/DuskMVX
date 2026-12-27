@@ -29,8 +29,12 @@ bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease \
   :dusk:verifyPackageBoundaries :dusk:duskApiCheck \
   :dusk-ui:testDebugUnitTest :dusk-ui:lintDebug :dusk-ui:assembleRelease \
   :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck :buildSrc:test
-bash gradlew -p examples/wanandroid \
-  :core:verifyPublishedCoordinate :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+bash gradlew :dusk:testReleaseUnitTest :dusk-ui:testReleaseUnitTest \
+  :dusk-ui:exportDesignTokens :dusk-ui:checkDesignTokens
+bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate
+bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :core:verifyPublishedCoordinate \
+  :core:testDebugUnitTest :app:testDebugUnitTest :ui-modules:testDebugUnitTest \
+  :app:assembleDebug :app:assembleRelease :app:lintDebug
 python3 scripts/check_ui_boundaries.py
 python3 -m unittest discover -s scripts/tests -p 'test_*.py'
 python3 scripts/doc_snippets.py --check
@@ -251,6 +255,14 @@ python3 scripts/release_gate.py central \
 发布后 `release_gate.py jitpack` 通过，两个 AAR 与两个源码包均与发布附件逐字节一致。聚合入口 `com.github.asasa868:DuskMVX:2.6.0` 直接依赖同版双模块，配套 JAR 仅含清单，大小 265 字节。UI 以 `compile` 范围依赖同版主库。映射主库坐标并按字段核对排除项后，两个 POM 的 51 和 6 项依赖均与发布附件相符。两个模块的 `.module` 与 `-ksp.jar` 均返回 HTTP 404。
 
 [升级演练](../scripts/fixtures/consumer-2.6/verify.sh) 使用公开 JitPack 仓库通过 2.4 旧宿主与 2.5 聚合、双模块两种接入方式的验证。暮光阅读默认使用公开聚合入口，联调与回退见[升级指南](dusk-2.6-upgrade-from-2.5.zh-CN.md)。
+
+### 2.11.4 — 发布前记录
+
+本次拟发布[方案 A 内部重构](../CHANGELOG.md#2114--待发布)，双库公开 API/ABI 与 2.11.3 一致。根版本及[合规快照](dusk-2.11-compliance.json)已更新至 2.11.4。示例默认坐标保留 2.11.3，待 2.11.4 正式发布且 JitPack 聚合入口和双模块验证通过后再切换。
+
+发布前分别运行上面的公开坐标与复合构建命令。源码模式须在 `core`、`app` 和 `ui-modules` 的主变体与 Debug 单测运行时类路径上同时解析到仓库内 `:dusk`、`:dusk-ui` 工程。身份报告位于 `examples/wanandroid/core/build/reports/identity/`。设计令牌的四套配置、八份 JSON 和清单须通过基线校验。
+
+正式发布后回填标签与完整提交、工作流及审批记录、测试与性能结果、附件摘要和渠道复核结果。
 
 ### 2.11.3 — 2026-12-25
 

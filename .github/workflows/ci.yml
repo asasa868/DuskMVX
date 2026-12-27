@@ -47,10 +47,11 @@ jobs:
             --tests '*UiStudioThemeContractTest' --tests '*UiStudioPreviewTest' --tests '*UiStudioInteractionTest' --tests '*UiStudioTokenExportTest' --no-daemon --stacktrace
           python3 scripts/ui_fixture_evidence.py --fixture studio --platform linux --commit "$GITHUB_SHA" \
             --module scripts/fixtures/consumer-ui-studio --output candidate-evidence/reports/consumer-ui-studio/linux
-      - name: 验证独立主库运行观测宿主与发布零激活
+      - name: 验证双库发行单测、设计令牌及主库运行观测与发布零激活
         run: |
           set -euo pipefail
-          bash gradlew :dusk:testReleaseUnitTest :dusk:duskApiCheck --no-daemon --stacktrace
+          bash gradlew :dusk:testReleaseUnitTest :dusk:duskApiCheck :dusk-ui:testReleaseUnitTest \
+            :dusk-ui:exportDesignTokens :dusk-ui:checkDesignTokens --no-daemon --stacktrace
           bash gradlew -p scripts/fixtures/consumer-runtime-observe assembleDebug assembleRelease --no-daemon --stacktrace
           mkdir -p scripts/fixtures/consumer-runtime-observe/build/reports
           for variant in debug release; do
@@ -71,6 +72,9 @@ jobs:
             scripts/fixtures/consumer-ui-studio/build/test-results/
             scripts/fixtures/consumer-ui-studio/build/outputs/ui-studio-tokens/
             scripts/fixtures/consumer-runtime-observe/build/reports/
+            dusk-ui/build/test-results/testReleaseUnitTest/
+            dusk-ui/build/reports/design-tokens/
+            dusk-ui/build/outputs/design-tokens/
           if-no-files-found: error
       - name: 复核发布依赖、许可证、公告及权限清单
         run: |
@@ -186,9 +190,11 @@ jobs:
         run: |
           bash gradlew -p examples/${{ matrix.consumer }} :core:verifyPublishedCoordinate :core:testDebugUnitTest :ui-modules:compileDebugKotlin :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
 
-      - name: 编译仓库内媒体配方及设备用例并运行业务与视觉单测
+      - name: 核验双库源码依赖，编译设备用例并运行业务与视觉单测
         run: |
-          bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin :ui-modules:testDebugUnitTest --no-daemon --stacktrace
+          bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :core:verifyPublishedCoordinate \
+            :core:testDebugUnitTest :app:testDebugUnitTest :ui-modules:testDebugUnitTest \
+            :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin --no-daemon --stacktrace
 
       - name: 核对四个模式的 96 张视觉基线
         run: python3 scripts/check_visual_baselines.py
@@ -199,6 +205,9 @@ jobs:
         with:
           name: ui-modules-visual
           path: |
+            examples/wanandroid/core/build/reports/identity/
+            examples/wanandroid/core/build/test-results/testDebugUnitTest/
+            examples/wanandroid/app/build/test-results/testDebugUnitTest/
             examples/wanandroid/ui-modules/build/test-results/testDebugUnitTest/
             examples/wanandroid/ui-modules/build/test-results/roborazzi/
             examples/wanandroid/ui-modules/build/reports/tests/testDebugUnitTest/
