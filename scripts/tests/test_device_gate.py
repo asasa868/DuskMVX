@@ -139,6 +139,16 @@ class DeviceGateTest(unittest.TestCase):
         self.assertEqual("sample", suite.find("testcase").get("name"))
         self.assertEqual(["1", "0", "0", "0"], [suite.get(k) for k in ("tests", "failures", "errors", "skipped")])
 
+    def test_permission_timeout_includes_window_and_button_in_xml_and_console(self):
+        case = gate.PERMISSIONS[0]
+        owner, method = case.split("#")
+        detail = "系统权限弹窗按钮未出现：可见窗口和权限节点：[com.google.android.permissioncontroller, 文本=不允许]"
+        raw = (record(method, 1) + "INSTRUMENTATION_STATUS: stack=" + detail + "\n" + record(method, -2))
+        suite, problems = gate.report(method, raw.replace("ExampleTest", owner), {case}, 0)
+        self.assertEqual("1", suite.get("failures"))
+        self.assertEqual(detail, suite.find("testcase/failure").get("message"))
+        self.assertIn(detail, "\n".join(problems))
+
     def test_failure_error_ignored_and_assumption_are_fatal(self):
         for code, key in ((-1, "errors"), (-2, "failures"), (-3, "skipped"), (-4, "skipped"), (9, "errors")):
             with self.subTest(code=code):

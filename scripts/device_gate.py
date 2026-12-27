@@ -157,8 +157,11 @@ def report(name, raw, expected, exit_code):
                 node = ET.SubElement(suite, "testcase", classname=cls, name=test)
                 if code != "0":
                     kind = {"-2": "failure", "-3": "skipped", "-4": "skipped"}.get(code, "error")
-                    ET.SubElement(node, kind, message=fields.get("stack", "状态码 " + code))
-                    problems.append(case + " " + kind)
+                    message = fields.get("stack", "状态码 " + code)
+                    ET.SubElement(node, kind, message=message)
+                    # 权限弹窗稍后会被卸载流程关闭，直接保留当时的窗口与节点诊断。
+                    detail = " " + message if case in PERMISSIONS else ""
+                    problems.append(case + " " + kind + detail)
             fields = {}
     for label, actual in (("开始", started), ("结束", finished)):
         if Counter(actual) != Counter(expected):

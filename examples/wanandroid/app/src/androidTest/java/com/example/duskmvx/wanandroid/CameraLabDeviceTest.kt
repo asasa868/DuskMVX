@@ -67,6 +67,39 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicInteger
 
+/** 权限窗口的包名与按钮资源所属包可能不同，先按完整资源名识别，再核对整段文案。 */
+internal enum class CameraPermissionButton(val id: String, vararg labels: String) {
+    ALLOW("permission_allow_button", "allow", "允许"),
+    FOREGROUND("permission_allow_foreground_only_button", "while using the app", "仅在使用该应用时允许", "使用应用时允许"),
+    ONCE("permission_allow_one_time_button", "only this time", "仅本次", "仅这一次"),
+    DENY("permission_deny_button", "deny", "don't allow", "拒绝", "不允许"),
+    DENY_ALWAYS("permission_deny_and_dont_ask_again_button", "deny & don't ask again", "拒绝且不再询问");
+
+    private val resource = Regex("""(?:[a-zA-Z0-9_.]+:id/)?$id""")
+    private val names = labels.toSet()
+
+    companion object {
+        fun identify(id: String?, text: CharSequence?, description: CharSequence?): CameraPermissionButton? {
+            if (id != null) entries.firstOrNull { it.resource.matches(id) }?.let { return it }
+            for (label in listOfNotNull(text, description)) {
+                val name = label.toString().trim().lowercase().replace('’', '\'')
+                entries.firstOrNull { name in it.names }?.let { return it }
+            }
+            return null
+        }
+    }
+}
+
+/** 单向镜头只能沿用原方向，双向镜头从后置切到前置。 */
+internal fun recordingLenses(available: Set<DuskLens>): Pair<DuskLens, DuskLens> {
+    val initial = when {
+        DuskLens.BACK in available -> DuskLens.BACK
+        DuskLens.FRONT in available -> DuskLens.FRONT
+        else -> throw AssertionError("未检测到可用于录像的前置或后置镜头")
+    }
+    return initial to if (DuskLens.FRONT in available) DuskLens.FRONT else initial
+}
+
 @RunWith(AndroidJUnit4::class)
 class CameraLabDeviceTest {
     @get:Rule(order = 0) val guard = DeviceGuardRule()
@@ -191,52 +224,86 @@ class CameraLabDeviceTest {
             null
         }
 
+    private val allowButtons = listOf(CameraPermissionButton.ALLOW, CameraPermissionButton.FOREGROUND, CameraPermissionButton.ONCE)
+    private val denyButtons = listOf(CameraPermissionButton.DENY, CameraPermissionButton.DENY_ALWAYS)
+
     /**
      * 等系统权限弹窗上的按钮出现并点击它。
      *
      * 直接向界面自动化查询，不等待界面空闲：真机上弹窗出现后界面未必进入空闲态，
      * 等空闲会把等待时限耗光，弹窗明明在前台却报找不到。查到之后按屏幕坐标点击，和真实触摸一致。
      */
-    private fun permissionButton(vararg resourceIds: String) {
+    private fun permissionButton(buttons: List<CameraPermissionButton>) {
         val bounds = Rect()
-        val button = awaitPermissionButton(*resourceIds)
+        val button = awaitPermissionButton(buttons)
         button.getBoundsInScreen(bounds)
-        assertTrue("权限按钮必须可见：" + resourceIds.joinToString(), !bounds.isEmpty)
-        device.click(bounds.centerX(), bounds.centerY())
+        assertTrue("权限按钮必须可见：$buttons", !bounds.isEmpty)
+        assertTrue("点击权限按钮失败：$buttons", device.click(bounds.centerX(), bounds.centerY()))
     }
 
-    private fun awaitPermissionButton(vararg resourceIds: String): AccessibilityNodeInfo {
-        val automation = reportViewIds(instrumentation.uiAutomation)
+    private fun awaitPermissionButton(buttons: List<CameraPermissionButton>): AccessibilityNodeInfo {
+        val automation = instrumentation.uiAutomation
         await(10000, "界面自动化连接就绪") { automation.serviceInfo != null }
+        reportViewIds(automation)
         val deadline = SystemClock.elapsedRealtime() + 10000
+        val visible = mutableListOf<String>()
         while (SystemClock.elapsedRealtime() < deadline) {
             // 界面自动化连上之后窗口列表不会随窗口变化自动刷新，后出现的系统弹窗因此查不到；
             // 重设一次服务信息会清掉客户端缓存，随后的查询才向系统取最新窗口。
             automation.serviceInfo = checkNotNull(automation.serviceInfo)
+            visible.clear()
             val roots = (listOfNotNull(automation.rootInActiveWindow) + automation.windows.mapNotNull { it.root }).distinct()
-            // 按资源名全称交给系统查找：弹窗包名取自窗口根节点，不写死权限控制器的包名。
-            roots.firstNotNullOfOrNull { root ->
-                val owner = root.packageName?.toString() ?: return@firstNotNullOfOrNull null
-                resourceIds.firstNotNullOfOrNull { root.findAccessibilityNodeInfosByViewId("$owner:id/$it")?.firstOrNull() }
-            }?.let { return it }
+            val matches = mutableMapOf<CameraPermissionButton, AccessibilityNodeInfo>()
+            for (root in roots) {
+                val owner = root.packageName?.toString().orEmpty()
+                visible.add("$owner(窗口=${root.windowId})")
+                collectPermissionButtons(root, null, matches, visible)
+            }
+            // 同屏有多个选项时优先常规授权或拒绝，避免误选仅本次或永久拒绝。
+            buttons.firstNotNullOfOrNull { matches[it] }?.let { return it }
             SystemClock.sleep(200)
         }
-        val visible = automation.windows.joinToString { "${it.root?.packageName ?: "?"}(type=${it.type})" }
-        throw AssertionError("系统权限弹窗按钮未出现：" + resourceIds.joinToString() + "；界面自动化可见窗口：$visible")
+        throw AssertionError("系统权限弹窗按钮未出现：${buttons.joinToString { it.id }}；可见窗口和权限节点：$visible")
+    }
+
+    private fun collectPermissionButtons(
+        node: AccessibilityNodeInfo,
+        parentButton: AccessibilityNodeInfo?,
+        matches: MutableMap<CameraPermissionButton, AccessibilityNodeInfo>,
+        visible: MutableList<String>,
+    ) {
+        // 部分弹窗将文案放在子节点，点击动作在外层容器上。
+        val target = if (node.isClickable) node else parentButton
+        // 遍历每个窗口，但只采集权限控制器和旧版安装器的节点，避免误点应用内同名文案。
+        val owner = node.packageName?.toString().orEmpty()
+        if (node.isVisibleToUser && (owner.endsWith(".permissioncontroller") || owner.endsWith(".packageinstaller"))) {
+            val id = node.viewIdResourceName
+            if (id != null || node.text != null || node.contentDescription != null || node.isClickable) {
+                val detail = "$id(文本=${node.text},描述=${node.contentDescription},可点=${node.isClickable},启用=${node.isEnabled})"
+                visible.add(detail.replace('\n', ' '))
+            }
+            val button = CameraPermissionButton.identify(id, node.text, node.contentDescription)
+            if (button != null && node.isEnabled && target != null && target.isEnabled && target.isVisibleToUser) {
+                matches.putIfAbsent(button, target)
+            }
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            collectPermissionButtons(child, target, matches, visible)
+        }
     }
 
     /** 让界面自动化上报控件资源名并取到全部窗口，按资源名查找依赖这两项能力。 */
-    private fun reportViewIds(automation: UiAutomation): UiAutomation {
-        val info = automation.serviceInfo ?: return automation
+    private fun reportViewIds(automation: UiAutomation) {
+        val info = checkNotNull(automation.serviceInfo)
         val required = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-        if (info.flags and required == required) return automation
+        if (info.flags and required == required) return
         info.flags = info.flags or required
         automation.serviceInfo = info
-        return automation
     }
 
-    private fun allowPermission() = permissionButton("permission_allow_button", "permission_allow_foreground_only_button")
-    private fun denyPermission() = permissionButton("permission_deny_button", "permission_deny_and_dont_ask_again_button")
+    private fun allowPermission() = permissionButton(allowButtons)
+    private fun denyPermission() = permissionButton(denyButtons)
 
     /** CameraX 的绑定/解绑与 LiveData 观察者必须在主线程，设备用例统一经主线程访问。 */
     private fun <T> onMain(block: () -> T): T {
@@ -269,11 +336,11 @@ class CameraLabDeviceTest {
         if (this::scenario.isInitialized) closeScenario(compose, scenario)
     }
 
-    private fun startCamera(): DuskCamera {
+    private fun startCamera(lens: DuskLens = DuskLens.BACK): DuskCamera {
         grantCameraPermissions()
         val created = onMain { Dusk.camera().createCamera() }
         camera = created
-        runBlocking { created.start(activity, DuskLens.BACK) }
+        runBlocking { created.start(activity, lens) }
         await(30000, "相机进入 READY") { stateOf(created) is DuskCameraState.Ready }
         return created
     }
@@ -305,12 +372,15 @@ class CameraLabDeviceTest {
         assertTrue("录像应能解析出不少于 $minDurationMs 毫秒的时长，实际 $duration", duration != null && duration >= minDurationMs)
     }
 
-    /** 设备是否有前置摄像头；模拟器的虚拟相机同样具备前后两个方向。 */
-    private fun hasFrontCamera(): Boolean {
-        val manager = context.getSystemService(CameraManager::class.java) ?: return false
-        return manager.cameraIdList.any { id ->
-            manager.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
-        }
+    private fun availableLenses(): Set<DuskLens> {
+        val manager = checkNotNull(context.getSystemService(CameraManager::class.java))
+        return manager.cameraIdList.mapNotNull { id ->
+            when (manager.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING)) {
+                CameraCharacteristics.LENS_FACING_BACK -> DuskLens.BACK
+                CameraCharacteristics.LENS_FACING_FRONT -> DuskLens.FRONT
+                else -> null
+            }
+        }.toSet()
     }
 
     @Test
@@ -443,7 +513,7 @@ class CameraLabDeviceTest {
         requirePermission(Manifest.permission.CAMERA, granted = false)
         enterCameraLab()
         // 各版本权限控制器的「允许」按钮资源名不同，任一出现即说明相机权限弹窗已经显示。
-        awaitPermissionButton("permission_allow_button", "permission_allow_foreground_only_button", "permission_allow_one_time_button")
+        awaitPermissionButton(allowButtons)
         device.pressBack()
         device.pressBack()
         awaitNoNode(hasTestTag(WanTestTags.CAMERA_STATE))
@@ -532,14 +602,16 @@ class CameraLabDeviceTest {
 
     @Test
     fun lensSwitchDuringRecordingTakesEffectAfterRecording() {
-        assertTrue("需要同时具备前后摄像头才能验证录像中切镜头", hasFrontCamera())
-        val current = startCamera()
+        val (initial, target) = recordingLenses(availableLenses())
+        val current = startCamera(initial)
+        assertEquals("录像前镜头方向", initial, (stateOf(current) as DuskCameraState.Ready).lens)
         onMain { current.startRecording() }
         awaitRecordingProgress(current, settledRecordingMs)
 
-        // 切镜头被延后到录像结束：录像不中断，也不会因此进入错误态。
-        onMain { current.setLens(DuskLens.FRONT) }
-        SystemClock.sleep(1500L)
+        // 单摄重复选择当前镜头，双摄请求延迟切换，两种情况都必须继续录制。
+        val before = (stateOf(current) as DuskCameraState.Recording).elapsedMs
+        onMain { current.setLens(target) }
+        awaitRecordingProgress(current, before + 1000L)
         val recording = stateOf(current)
         assertTrue(
             "录像中切镜头不得打断录像，实际 $recording",
@@ -547,12 +619,12 @@ class CameraLabDeviceTest {
         )
         assertVideoFile(runBlocking { current.stopRecording() }.uri, 2000L)
 
-        // 录像成功后补做切镜头：重绑完成并稳定之后仍应就绪，而不是被重绑失败改写成错误。
-        await(30000, "录像结束后补做切镜头") {
-            (stateOf(current) as? DuskCameraState.Ready)?.lens == DuskLens.FRONT
+        // 等待重绑完成并核对稳定状态，单摄必须仍是原方向。
+        await(30000, "录像结束后镜头应为 $target") {
+            (stateOf(current) as? DuskCameraState.Ready)?.lens == target
         }
         SystemClock.sleep(1500L)
         val ready = stateOf(current)
-        assertTrue("补做切镜头之后应保持就绪，实际 $ready", ready is DuskCameraState.Ready && ready.lens == DuskLens.FRONT)
+        assertTrue("录像结束后应保持 $target 就绪，实际 $ready", ready is DuskCameraState.Ready && ready.lens == target)
     }
 }
