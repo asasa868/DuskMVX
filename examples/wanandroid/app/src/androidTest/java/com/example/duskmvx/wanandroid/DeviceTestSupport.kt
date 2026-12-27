@@ -6,9 +6,12 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
@@ -100,6 +103,10 @@ internal fun ComposeTestRule.waitUntilEvidence(timeoutMillis:Long=1000,descripti
         throw enriched
     }
 }
+
+/** 以提示条的关闭语义和图标按钮定位，避免系统语言改变关闭文案。 */
+internal val snackbarCloseButton = hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)) and
+    hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)
 
 /** 登录与注册共用同一个提交按钮，任一请求到达受控服务即算一次提交。 */
 internal fun MockWanServer.loginAttempts()=paths.count{it.startsWith("/user/login")||it.startsWith("/user/register")}

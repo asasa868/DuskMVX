@@ -76,11 +76,12 @@ class InteractionDeviceTest {
         val wifiEnabled=(wifi.toIntOrNull()?:0)!=0;val dataEnabled=(data.toIntOrNull()?:0)!=0
         val wifiConnectedBefore=runCatching{device.executeShellCommand("dumpsys connectivity")}.getOrDefault("").lineSequence().any{it.contains("NetworkAgentInfo{")&&it.contains("Transports: WIFI")}
         val deferMobileData=wifiEnabled && dataEnabled && wifiConnectedBefore
+        // 新系统有专用命令，无需探测提权程序。部分真机执行不存在的程序时输出管道不会关闭。
+        val rooted = android.os.Build.VERSION.SDK_INT < 30 && device.executeShellCommand("su 0 id").contains("uid=0")
         try {
             awaitSystemConnectivity(true)
             // API 26 上普通 shell 广播飞行模式会打崩 system_server；有 root 时按系统设置加广播，
             // 新系统用连通性命令，取不到 root 才退回直接关射频。
-            val rooted=device.executeShellCommand("su 0 id").contains("uid=0")
             if(android.os.Build.VERSION.SDK_INT>=30) {
                 device.executeShellCommand("cmd connectivity airplane-mode enable")
                 // 部分模拟器在飞行模式生效后几毫秒内就用虚拟网卡重新验证网络，离线窗口短到轮询抓不到；
@@ -98,7 +99,6 @@ class InteractionDeviceTest {
         }finally {
             // 飞行模式恢复时若移动数据先就绪，无线接管主网三十秒后会触发移动网滞留回收回调，干扰后续用例网络状态；这里先确保无线就绪再恢复移动数据。
             if(deferMobileData) device.executeShellCommand("svc data disable")
-            val rooted=device.executeShellCommand("su 0 id").contains("uid=0")
             if(android.os.Build.VERSION.SDK_INT>=30) device.executeShellCommand("cmd connectivity airplane-mode disable")
             else if(rooted) {
                 device.executeShellCommand("su 0 settings put global airplane_mode_on 0")

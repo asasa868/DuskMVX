@@ -49,7 +49,7 @@ class ThirdReviewDeviceTest {
         compose.onNodeWithContentDescription("收藏文章").performClick()
         compose.waitUntilEvidence(10000){backend.collectionRows.size==1};val id=backend.collectionRows.single()["id"] as Int
         compose.waitUntilEvidence(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()}
-        compose.onNodeWithContentDescription("Dismiss").performClick()
+        compose.onNode(snackbarCloseButton).performClick()
         repeat(4){if(compose.onAllNodesWithTag(WanTestTags.READER).fetchSemanticsNodes().isNotEmpty()){compose.onNodeWithTag(WanTestTags.BACK).performClick();compose.mainClock.advanceTimeBy(1000);compose.waitForIdle()}}
         compose.waitUntilEvidence(10000){compose.onAllNodesWithTag(WanTestTags.READER).fetchSemanticsNodes().isEmpty()}
         menu(Feed.COLLECTIONS)
@@ -98,7 +98,7 @@ class ThirdReviewDeviceTest {
         compose.waitUntilEvidence(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()}
         scenario.withActivity{it.model.notice("正在提交");it.model.action{throw WanFailure.Business(-1,"提交失败，请检查内容")}}
         compose.waitUntilEvidence(5000){compose.onAllNodesWithText("提交失败，请检查内容").fetchSemanticsNodes().isNotEmpty()}
-        captures("failure-interrupts-undo");compose.onNodeWithContentDescription("Dismiss").performClick()
+        captures("failure-interrupts-undo");compose.onNode(snackbarCloseButton).performClick()
         compose.waitUntilEvidence(5000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.todoRows.size==1}
         assertEquals("会话恢复待办",backend.todoRows.single()["title"])
@@ -132,7 +132,7 @@ class ThirdReviewDeviceTest {
         val device=UiDevice.getInstance(instrumentation);device.pressBack();compose.waitForIdle()
         if(compose.onAllNodesWithTag(WanTestTags.SUBMIT).fetchSemanticsNodes().isNotEmpty()){device.pressBack();compose.waitForIdle()}
         compose.waitUntilEvidence(5000){compose.onAllNodesWithTag(WanTestTags.SUBMIT).fetchSemanticsNodes().isEmpty()}
-        compose.onNodeWithContentDescription("Dismiss").performClick()
+        compose.onNode(snackbarCloseButton).performClick()
         compose.waitUntilEvidence(5000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()}
         backend.failures.clear();compose.onNodeWithText("撤销").performClick()
         compose.waitUntilEvidence(10000){backend.todoRows.size==2}

@@ -73,17 +73,19 @@ class Navigation3DeviceTest {
     }
 
     @Test fun wideScreenShowsListAndDetailTogether() {
-        // 把逻辑窗口加宽到 600dp 断点以上，分栏策略在同屏放下列表与详情；等配置切换后再建页。
-        // 建页后再加宽：配置变化会重建页面并按新宽度重新决定是否分栏。
+        // 首页始终独占阅读页，订阅列表在扩展宽度下才会同时展示列表与详情。
         launch()
         awaitFeedLoaded()
         widenWindow()
-        compose.waitUntilEvidence(20000) { compose.onAllNodesWithTag(WanTestTags.LIST).fetchSemanticsNodes().isNotEmpty() }
-        openFirstArticle()
+        compose.awaitTag(WanTestTags.NAV + 2, 20000)
+        compose.onNodeWithTag(WanTestTags.NAV + 2).performClick()
+        compose.awaitTag(WanTestTags.WIDE, 20000)
+        compose.awaitTag(WanTestTags.ARTICLE + 21, 20000)
+        compose.onNodeWithTag(WanTestTags.ARTICLE + 21).performClick()
         compose.waitUntilEvidence(25000) { compose.onAllNodesWithTag(WanTestTags.READER).fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntilEvidence(25000) { compose.onAllNodesWithText("原文加载完成").fetchSemanticsNodes().isNotEmpty() }
         capture("M5-wide-two-pane")
-        // 双栏：列表与详情同时可见，且列表仍是可交互的首页。
+        // 双栏：列表与详情同时可见，且列表仍是可交互的订阅页。
         compose.waitUntilEvidence(15000) { compose.onAllNodesWithTag(WanTestTags.LIST).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(WanTestTags.LIST).assertIsDisplayed()
         compose.onNodeWithTag(WanTestTags.READER).assertIsDisplayed()
@@ -160,28 +162,11 @@ class Navigation3DeviceTest {
         compose.waitForIdle()
     }
 
-    /**
-     * 把窗口加宽到 600dp 断点以上。
-     *
-     * 优先旋转屏幕；部分系统版本上旋转不生效，再依次退回改逻辑尺寸与密度。
-     */
+    /** 横屏手机仍可能低于双栏断点，按实际逻辑宽度确认。 */
     private fun widenWindow() {
-        device.setOrientationLeft()
-        if (awaitLandscape(20_000)) return
-        device.executeShellCommand("wm size 3200x1600")
+        device.executeShellCommand("wm size 1400x1000")
         device.executeShellCommand("wm density 160")
-        if (awaitWidthAtLeast(600, 10_000)) return
-        throw AssertionError("窗口宽度仍未达到分栏断点")
-    }
-
-    /** 以显示自身的宽高判断旋转是否真的生效。 */
-    private fun awaitLandscape(timeoutMs: Long): Boolean {
-        val deadline = SystemClock.elapsedRealtime() + timeoutMs
-        while (SystemClock.elapsedRealtime() < deadline) {
-            if (device.displayWidth > device.displayHeight) return true
-            SystemClock.sleep(200)
-        }
-        return false
+        check(awaitWidthAtLeast(840, 10_000)) { "窗口宽度仍未达到分栏断点" }
     }
 
     private fun awaitWidthAtLeast(dp: Int, timeoutMs: Long): Boolean {
@@ -193,11 +178,10 @@ class Navigation3DeviceTest {
         return false
     }
 
-    /** 收尾恢复尺寸、密度与旋转，并等系统配置真正退回窄窗口。 */
+    /** 收尾恢复尺寸与密度，并等系统配置真正退回窄窗口。 */
     private fun resetWindow() = runCatching {
         device.executeShellCommand("wm size reset")
         device.executeShellCommand("wm density reset")
-        device.unfreezeRotation()
         val deadline = SystemClock.elapsedRealtime() + 5_000
         while (SystemClock.elapsedRealtime() < deadline) {
             if (instrumentation.targetContext.resources.configuration.screenWidthDp < 600) return@runCatching

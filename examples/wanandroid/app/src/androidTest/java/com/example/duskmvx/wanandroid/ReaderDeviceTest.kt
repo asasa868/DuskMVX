@@ -82,8 +82,10 @@ class ReaderDeviceTest {
     @Test fun wideWindowShowsRailAndDetailPaneAndRestoresDevice(){
         val device=UiDevice.getInstance(instrumentation)
         try {
-            // 只降密度（864dp 宽）进入 Expanded：不动 wm size，避免尺寸覆盖让后续用例收尾卡在 STOPPING。
-            device.executeShellCommand("wm density 200");settleDisplay(device,"Override density")
+            // 根据实际屏宽计算密度，保证小屏真机也越过双栏断点。
+            val density = (device.displayWidth * 160 / 960).coerceAtLeast(72)
+            device.executeShellCommand("wm density $density")
+            compose.waitUntilEvidence(15000, "等系统下发双栏配置") { app.resources.configuration.screenWidthDp >= 840 }
             launch();ready();compose.onNodeWithTag(WanTestTags.NAV+1).performClick()
             compose.waitUntilEvidence(10000){compose.onAllNodesWithTag(WanTestTags.WIDE).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithTag(WanTestTags.WIDE).assertIsDisplayed();compose.onNodeWithTag(WanTestTags.NAV+1).assertIsSelected()
@@ -91,7 +93,7 @@ class ReaderDeviceTest {
         }finally{
             // 先恢复密度并等配置下发，再结束页面；否则紧接的用例收尾会卡在 STOPPING。
             try {
-                device.executeShellCommand("wm density reset");settleDisplay(device,"Override density")
+                device.executeShellCommand("wm density reset");settleDisplay(device)
             } finally {
                 try { closeScenario(compose,scenario) } finally { scenario=null }
             }
@@ -99,11 +101,11 @@ class ReaderDeviceTest {
     }
 
     /** 等显示参数真正下发：`wm ... reset` 返回后配置变更仍在异步传播，过渡期建页会停在暂停态。 */
-    private fun settleDisplay(device:UiDevice,appliedKey:String){
+    private fun settleDisplay(device:UiDevice){
         val deadline=android.os.SystemClock.elapsedRealtime()+15000
         while(android.os.SystemClock.elapsedRealtime()<deadline){
-            val current=device.executeShellCommand(if(appliedKey=="Override density")"wm density" else "wm size")
-            if(!current.contains(appliedKey))break
+            val current=device.executeShellCommand("wm density")
+            if(!current.contains("Override density"))break
             android.os.SystemClock.sleep(200)
         }
         device.waitForIdle()

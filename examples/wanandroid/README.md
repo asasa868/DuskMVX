@@ -54,7 +54,13 @@ bash gradlew -p examples/wanandroid -PduskPublicCoordinate= \
 
 公开 AAR 关闭调试面板，即使示例使用 Debug 构建也不会显示面板。验证 Room 表格展示和抓包入口时，须使用本地 Debug 库。在仓库根运行 `bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :app:testDebugUnitTest`，设备回归也要加同一参数。调试入口页默认展示「运行观测」页签，可切换到「调试面板」页签。
 
-调试包接受启动参数 `wan_base_url`，用回环受控服务验证失败、分页与账号操作；发布包忽略该参数，并开启 R8 压缩。设备测试通过 `WanTestTags` 定位；真实账号用例从仪器参数读取 `wan_username` 与 `wan_password`，缺少凭据时报告跳过，不计为通过。
+调试包接受启动参数 `wan_base_url`，用回环受控服务验证失败、分页与账号操作。发布包忽略该参数，并开启 R8 压缩。设备测试通过 `WanTestTags` 定位。
+
+在仓库根用专用空白模拟器运行 `bash scripts/ci_device_tests.sh -PduskPublicCoordinate=`。脚本构建并安装源码版应用与测试包，主机在进程外重置相机和录音权限，四条弹窗用例分别启动，主轮排除这四条及 `LiveNetworkDeviceTest`。每轮原始日志和 XML 写入 `app/build/outputs/androidTest-results/connected/`，报告目录须为新目录。所有用例按 `scripts/device_tests.txt` 逐名核对，增删或重命名时同步评审清单。缺失、重复、额外、失败、错误、跳过或进程中断均阻断发布。
+
+在未安装示例和测试包的专用 OPPO 真机上，从仓库根运行 `ANDROID_SERIAL=<设备序列号> python3 scripts/device_gate.py <新报告目录> <同一构建的应用模块构建目录>/outputs/apk --oppo-prefix <本次专用文件名前缀>`。脚本自动确认示例安装和首次通知提示。每条权限用例都从全新安装的双包开始，主轮沿用最后一组双包，结束后自动卸载。请核对网络、显示、字号和卸载结果，记录 `/data/local/tmp/` 下保留的两个安装包。
+
+真实网络冒烟独立指定 `com.example.duskmvx.wanandroid.LiveNetworkDeviceTest`，用专用账号安全注入仪器参数 `wan_username` 和 `wan_password`，避免凭据进入日志。缺少凭据时该用例会失败，未执行不能计作通过。
 
 `core` 单元测试覆盖 53 个接口契约、信封解析、存储迁移、会话过期、分页并发、进程恢复与 2.0 配方；`app/src/androidTest` 覆盖五个一级页、阅读器、账号、设置、交互、浅深色与宽屏布局。
 

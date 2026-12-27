@@ -94,10 +94,10 @@ class GalleryDeviceTest {
 
         // 四态示例：切到空态与错误态，文案由宿注入。
         galleryScrollTo(hasText("脚手架"))
-        compose.onNodeWithText("空").performClick()
-        compose.onNodeWithText("空态示例").assertIsDisplayed()
-        compose.onNodeWithText("错误").performClick()
-        compose.onNodeWithText("示例错误").assertIsDisplayed()
+        compose.onNodeWithText("空").performScrollTo().performClick()
+        compose.onNodeWithText("空态示例").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("错误").performScrollTo().performClick()
+        compose.onNodeWithText("示例错误").performScrollTo().assertIsDisplayed()
 
         // 弹窗与确认框能打开并关闭。
         galleryScrollTo(hasText("弹窗"))
@@ -179,8 +179,8 @@ class GalleryDeviceTest {
     @Test fun gallerySurvivesFontExtremesAndRtl() {
         val font = device.executeShellCommand("settings get system font_scale").trim()
         try {
-            device.executeShellCommand("settings put system font_scale 0.85")
             var page = scenario!!.withActivity(5000, "读取当前页面") { it }
+            device.executeShellCommand("settings put system font_scale 0.85")
             awaitRecreated(page, "字号 0.85 后页面重建")
             openGallery()
             capture("m4-gallery-font085")
@@ -189,8 +189,8 @@ class GalleryDeviceTest {
             capture("m4-gallery-font085-templates")
             compose.onAllNodesWithContentDescription("返回").onFirst().performClick()
 
-            device.executeShellCommand("settings put system font_scale 2.0")
             page = scenario!!.withActivity(5000, "读取当前页面") { it }
+            device.executeShellCommand("settings put system font_scale 2.0")
             awaitRecreated(page, "字号 2.0 后页面重建")
             openGallery()
             capture("m4-gallery-font200")
