@@ -13,18 +13,17 @@ package com.lzq.dusk.network.stream
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
+import com.lzq.dusk.network.DuskCallCancellation
 import com.lzq.dusk.network.http.DuskHttpStatusException
 import com.lzq.dusk.network.http.DuskNetwork
 import com.lzq.dusk.network.http.DuskNetworkTimeoutException
@@ -53,13 +52,7 @@ class DuskSseClient(
     fun events(request: Request): Flow<DuskSseEvent> = channelFlow {
         // 经网络统一调用工厂发起请求，与普通接口一样享受容灾切换与调试 Base URL 覆盖。
         val call = network.effectiveCallFactory.newCall(request)
-        val watchdog = launch {
-            try {
-                awaitCancellation()
-            } finally {
-                call.cancel()
-            }
-        }
+        val registration = DuskCallCancellation().register(call)
         try {
             withContext(ioDispatcher) {
                 call.execute().use { current ->
@@ -79,7 +72,7 @@ class DuskSseClient(
             // 收集方取消后主动关闭 socket 会抛出读写异常，这不是业务失败。
             if (currentCoroutineContext().isActive) throw closed
         } finally {
-            watchdog.cancel()
+            registration.detach()
             call.cancel()
         }
     }

@@ -13,6 +13,7 @@ package com.lzq.dusk.work.download
 
 import android.content.Context
 import com.lzq.dusk.core.plugin.builtin.DuskLog
+import com.lzq.dusk.network.DuskCallCancellation
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 import com.lzq.dusk.work.runtime.DuskWorkException
 import com.lzq.dusk.work.runtime.TAG_LOG
@@ -23,13 +24,10 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -118,7 +116,7 @@ internal class DuskDownloadEngine(
             val request = buildRequest(url, headers, attemptExisting)
             val call = callFactory().newCall(request)
             // 协程一开始取消就断开连接，唤醒阻塞在 execute 或 read 上的线程。
-            val cancelWatch = cancelOnCancellation(call)
+            val cancelWatch = DuskCallCancellation().register(call)
             val restart = try {
                 call.execute().use { response ->
                     when (val code = response.code) {
@@ -178,7 +176,7 @@ internal class DuskDownloadEngine(
                     }
                 }
             } finally {
-                cancelWatch.close()
+                cancelWatch.detach()
             }
             if (!restart) return
             attemptExisting = 0L
@@ -356,26 +354,6 @@ internal class DuskDownloadEngine(
     }
 }
 
-/** 下载取消回调的登记凭据：关闭即解除回调并结束子任务。 */
-private class CancelWatch(private val watch: Job, private val handle: DisposableHandle) {
-    /** 先解除取消回调再结束子任务，之后协程取消不再影响已结束的请求。 */
-    fun close() {
-        handle.dispose()
-        watch.cancel()
-    }
-}
-
-/**
- * 当前协程被取消时立即取消 [call]。
- *
- * 不能直接在当前协程的任务上 `invokeOnCompletion`：该回调只在任务终态触发，
- * 而任务要等阻塞中的 `execute` 或 `read` 返回才会进入终态，回调几乎永远不会在需要时执行。
- * 这里改为挂一个子任务：父任务一开始取消，子任务立刻完成并触发回调，断开连接唤醒阻塞线程。
- */
-private suspend fun cancelOnCancellation(call: Call): CancelWatch {
-    val watch = Job(currentCoroutineContext().job)
-    return CancelWatch(watch, watch.invokeOnCompletion { call.cancel() })
-}
 
 /** 删除 `.part` 临时文件，存在但删除失败时记录日志便于定位残留问题。 */
 internal fun deletePartFile(file: File, reason: String): Boolean {

@@ -15,13 +15,11 @@ import android.net.Uri
 import com.lzq.dusk.core.util.writeDownloadFile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.OkHttpClient
@@ -35,6 +33,7 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicLong
+import com.lzq.dusk.network.DuskCallCancellation
 import com.lzq.dusk.network.http.DuskHttpStatusException
 import com.lzq.dusk.network.http.DuskNetwork
 import com.lzq.dusk.network.http.DuskNetworkTimeoutException
@@ -156,13 +155,7 @@ class DuskFileTransfer(
         }
         val uploadRequest = request.newBuilder().method(request.method, progressBody).build()
         val call = callFactory.newCall(uploadRequest)
-        val watchdog = launch {
-            try {
-                awaitCancellation()
-            } finally {
-                call.cancel()
-            }
-        }
+        val registration = DuskCallCancellation().register(call)
         try {
             withContext(ioDispatcher) {
                 call.execute().use { response ->
@@ -179,7 +172,7 @@ class DuskFileTransfer(
         } catch (closed: IOException) {
             if (currentCoroutineContext().isActive) throw closed
         } finally {
-            watchdog.cancel()
+            registration.detach()
             call.cancel()
         }
     }
@@ -189,13 +182,7 @@ class DuskFileTransfer(
         block: suspend ProducerScope<DuskTransferProgress>.(call: Call, emit: suspend (DuskTransferProgress) -> Unit) -> Unit,
     ): Flow<DuskTransferProgress> = channelFlow {
         val call = callFactory.newCall(request)
-        val watchdog = launch {
-            try {
-                awaitCancellation()
-            } finally {
-                call.cancel()
-            }
-        }
+        val registration = DuskCallCancellation().register(call)
         try {
             withContext(ioDispatcher) { block(call) { progress -> send(progress) } }
         } catch (timeout: SocketTimeoutException) {
@@ -207,7 +194,7 @@ class DuskFileTransfer(
         } catch (closed: IOException) {
             if (currentCoroutineContext().isActive) throw closed
         } finally {
-            watchdog.cancel()
+            registration.detach()
             call.cancel()
         }
     }
