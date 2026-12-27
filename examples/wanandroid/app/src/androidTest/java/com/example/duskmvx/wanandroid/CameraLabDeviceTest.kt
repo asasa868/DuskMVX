@@ -18,6 +18,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,6 +27,9 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
 import com.lzq.dusk.Dusk
 import com.lzq.dusk.camera.DuskCamera
@@ -52,6 +56,7 @@ class CameraLabDeviceTest {
     @get:Rule(order = 1) val compose = createEmptyComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
+    private val device get() = UiDevice.getInstance(instrumentation)
     private lateinit var scenario: ActivityScenario<MainActivity>
     private lateinit var activity: MainActivity
     private var camera: DuskCamera? = null
@@ -66,6 +71,34 @@ class CameraLabDeviceTest {
     }
 
     private fun stateOf(camera: DuskCamera): DuskCameraState = camera.state.value
+
+    private fun setPermission(permission: String, granted: Boolean) {
+        val action = if (granted) "grant" else "revoke"
+        val descriptor = instrumentation.uiAutomation.executeShellCommand("pm " + action + " " + context.packageName + " " + permission)
+        ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { val _ = it.readBytes() }
+    }
+
+    private fun openCameraLab() {
+        compose.waitUntilEvidence(15000) {
+            compose.onAllNodesWithTag(WanTestTags.NAV + 0).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("更多").performClick()
+        compose.onNodeWithText("相机实验室").performClick()
+        compose.waitUntilEvidence(15000) {
+            compose.onAllNodesWithTag(WanTestTags.CAMERA_STATE).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun permissionButton(vararg resourceIds: String) {
+        val button = resourceIds.firstNotNullOfOrNull { id ->
+            val selector = By.res(".*:id/" + id)
+            if (device.wait(Until.hasObject(selector), 10000)) device.findObject(selector) else null
+        } ?: throw AssertionError("系统权限弹窗按钮未出现：" + resourceIds.joinToString())
+        button.click()
+    }
+
+    private fun allowPermission() = permissionButton("permission_allow_button", "permission_allow_foreground_only_button")
+    private fun denyPermission() = permissionButton("permission_deny_button", "permission_deny_and_dont_ask_again_button")
 
     /** CameraX 的绑定/解绑与 LiveData 观察者必须在主线程，设备用例统一经主线程访问。 */
     private fun <T> onMain(block: () -> T): T {
@@ -209,14 +242,57 @@ class CameraLabDeviceTest {
     }
 
     @Test
-    fun cameraLabPageOpensFromMenu() {
-        compose.waitUntilEvidence(15000) {
-            compose.onAllNodesWithTag(WanTestTags.NAV + 0).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithContentDescription("更多").performClick()
-        compose.onNodeWithText("相机实验室").performClick()
-        compose.waitUntilEvidence(15000) {
-            compose.onAllNodesWithTag(WanTestTags.CAMERA_STATE).fetchSemanticsNodes().isNotEmpty()
+    fun firstCameraPermissionGrantStartsPreview() {
+        setPermission(Manifest.permission.CAMERA, false)
+        openCameraLab()
+        allowPermission()
+        compose.waitUntilEvidence(30000) {
+            compose.onAllNodes(hasText("状态：READY")).fetchSemanticsNodes().isNotEmpty()
         }
     }
+
+    @Test
+    fun cameraOnlyGrantRequestsAudioAndReportsDenial() {
+        setPermission(Manifest.permission.RECORD_AUDIO, false)
+        openCameraLab()
+        compose.waitUntilEvidence(30000) {
+            compose.onAllNodes(hasText("状态：READY")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("录 2 秒").performClick()
+        denyPermission()
+        compose.waitUntilEvidence(15000) {
+            compose.onAllNodes(hasText("录音权限未获准")).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun deniedCameraPermissionCanBeRetried() {
+        setPermission(Manifest.permission.CAMERA, false)
+        openCameraLab()
+        denyPermission()
+        compose.waitUntilEvidence(15000) {
+            compose.onAllNodes(hasText("重试相机授权")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("重试相机授权").performClick()
+        allowPermission()
+        compose.waitUntilEvidence(30000) {
+            compose.onAllNodes(hasText("状态：READY")).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun leavingCameraPageWhilePermissionDialogIsOpenDoesNotStartPreview() {
+        setPermission(Manifest.permission.CAMERA, false)
+        openCameraLab()
+        val allow = By.res(".*:id/permission_allow_button")
+        assertTrue("相机权限弹窗应已显示", device.wait(Until.hasObject(allow), 10000))
+        device.pressBack()
+        device.pressBack()
+        compose.waitUntilEvidence(15000) {
+            compose.onAllNodesWithTag(WanTestTags.CAMERA_STATE).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun cameraLabPageOpensFromMenu() = openCameraLab()
 }
