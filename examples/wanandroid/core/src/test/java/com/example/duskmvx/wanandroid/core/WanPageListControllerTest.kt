@@ -10,12 +10,13 @@
  */
 package com.example.duskmvx.wanandroid.core
 
-import com.lzq.dusk.network.http.DuskHttpResult
 import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -42,15 +43,12 @@ import java.io.IOException
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE)
 class WanPageListControllerTest {
-    private val calls = mutableListOf<Pair<String, List<Any?>>>()
-    private var respond: suspend (String, List<Any?>) -> DuskHttpResult<*> = { name, _ ->
-        when (name) {
-            "articles", "search", "wxArticles", "questions", "square" -> articlePage(true)
-            else -> success(emptyList<Nothing>())
-        }
-    }
+    private val calls = mutableListOf<Pair<PageKey, Int>>()
+    private val extras = mutableListOf<String>()
 
-    private fun model(): WanViewModel = testModel(calls) { name, args -> respond(name, args) }
+    private fun model(source: TestArticleFeed) = feedModel(calls, extras, source)
+
+    private fun pages(key: PageKey) = calls.filter { it.first == key }.map { it.second }
 
     private fun check(work: suspend TestScope.() -> Unit) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -64,29 +62,117 @@ class WanPageListControllerTest {
     private fun FeedState.ids(): List<Int> = items.map { (it as Article).id }
 
     @Test
+    fun shortPagesKeepCursorAcrossAppendFailureAndRetry() = check {
+        for (key in listOf(PageKey(Feed.SEARCH, query = "短页"), PageKey(Feed.QA))) {
+            val first = Article(7, "第一条", "https://example.com/7", collect = true)
+            val second = Article(8, "第二条", "https://example.com/8")
+            var fail = true
+            val model = model { _, page ->
+                when {
+                    page == key.feed.start -> articlePage(false, first, first)
+                    fail -> throw WanFailure.Timeout
+                    else -> articlePage(true, first, second)
+                }
+            }
+            fun page() = model.state.value.pages.getValue(key)
+            model.enter(key)
+            assertTrue(page().loading)
+            advanceUntilIdle()
+            assertEquals(listOf(7), page().ids())
+            assertEquals(key.feed.start + 1, page().next)
+            assertFalse(page().over)
+
+            model.append(key)
+            assertTrue(page().appending)
+            advanceUntilIdle()
+            assertEquals(WanFailure.Timeout, page().error)
+            assertEquals(listOf(7), page().ids())
+            assertEquals(key.feed.start + 1, page().next)
+            assertTrue(page().retryAppend)
+            model.append(key)
+            advanceUntilIdle()
+            assertEquals(listOf(key.feed.start, key.feed.start + 1), pages(key))
+
+            fail = false
+            model.retry(key)
+            advanceUntilIdle()
+            assertEquals(listOf(7, 8), page().ids())
+            assertEquals(key.feed.start + 2, page().next)
+            assertTrue(page().over)
+            assertFalse(page().retryAppend)
+            assertNull(page().error)
+            assertEquals(true, model.state.value.favoriteSnapshots[articleIdentity(first)])
+            assertEquals(listOf(key.feed.start, key.feed.start + 1, key.feed.start + 1), pages(key))
+        }
+    }
+
+    @Test
+    fun reducerIgnoresCancelledRefreshAndAnIdenticalRevisionFromAnotherSession() {
+        val key = PageKey(Feed.UNREAD)
+        val initial = WanState(unread = 9)
+        val request = FeedReducer.refresh(initial, key)
+        val loading = FeedReducer.begin(initial, request)
+        val cancelled = FeedReducer.cancel(loading, key)
+        val retry = FeedReducer.refresh(cancelled, key)
+        val reloading = FeedReducer.begin(cancelled, retry)
+        val newSession = loading.copy(session = 1)
+        val response = FeedPage(emptyList(), key.feed.start + 1, false)
+        for (state in listOf(cancelled, reloading, newSession)) {
+            assertEquals(state, FeedReducer.success(state, request, response, signedIn = true))
+            assertEquals(state, FeedReducer.failure(state, request, WanFailure.LoginRequired))
+            assertEquals(9, state.unread)
+        }
+        val accepted = FeedReducer.success(reloading, retry, response, signedIn = true)
+        assertEquals(0, accepted.unread)
+        assertFalse(accepted.pages.getValue(key).loading)
+        assertEquals(accepted, FeedReducer.failure(accepted, retry, WanFailure.Timeout))
+    }
+
+    @Test
+    fun guestPrivatePageKeepsItsOneBasedCursorWithoutNetwork() = check {
+        val model = model { _, _ -> error("游客不应请求私有页面") }
+        model.storage.saveUser(User())
+        val key = PageKey(Feed.UNREAD)
+        model.enter(key)
+        model.retry(key)
+        model.append(key)
+        advanceUntilIdle()
+        val page = model.state.value.pages.getValue(key)
+        assertEquals(WanFailure.LoginRequired, page.error)
+        assertEquals(1, page.next)
+        assertFalse(page.loading)
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun immediateFeedFixtureDoesNotIntroduceAnExtraSuspension() = check {
+        val api = fakeWanApi(mutableListOf()) { _, _ -> articlePage(true) }
+        val result = async(start = CoroutineStart.UNDISPATCHED) { api.articles(0).wanValue() }
+
+        assertTrue("同步夹具不应额外排队，影响取消与刷新顺序", result.isCompleted)
+        assertTrue(result.await().over)
+    }
+
+    @Test
     fun homeLatestRefreshDropsSlowSuccessAndSlowFailureFromStaleRequest() = check {
         val slowSuccessGate = CompletableDeferred<Unit>()
         val slowFailureGate = CompletableDeferred<Unit>()
         var round = 0
-        respond = { name, _ ->
-            if (name == "articles") {
-                when (++round) {
-                    1 -> withContext(NonCancellable) {
-                        slowSuccessGate.await()
-                        articlePage(false, Article(101, "慢响应A", "https://example.com/a"))
-                    }
-                    2 -> articlePage(true, Article(202, "快响应B", "https://example.com/b"))
-                    3 -> withContext(NonCancellable) {
-                        slowFailureGate.await()
-                        throw WanFailure.LoginRequired
-                    }
-                    else -> articlePage(false, Article(303, "最新C", "https://example.com/c", collect = true))
+        val model = model { key, _ ->
+            assertEquals(PageKey(Feed.HOME), key)
+            when (++round) {
+                1 -> withContext(NonCancellable) {
+                    slowSuccessGate.await()
+                    articlePage(false, Article(101, "慢响应A", "https://example.com/a"))
                 }
-            } else {
-                success(emptyList<Nothing>())
+                2 -> articlePage(true, Article(202, "快响应B", "https://example.com/b"))
+                3 -> withContext(NonCancellable) {
+                    slowFailureGate.await()
+                    throw WanFailure.LoginRequired
+                }
+                else -> articlePage(false, Article(303, "最新C", "https://example.com/c", collect = true))
             }
         }
-        val model = model()
         val key = PageKey(Feed.HOME)
         model.refresh(key, forceExtras = false)
         runCurrent()
@@ -121,26 +207,25 @@ class WanPageListControllerTest {
         val wxGate = CompletableDeferred<Unit>()
         var searchRound = 0
         var wxRound = 0
-        respond = { name, _ ->
-            when (name) {
-                "search" -> when (++searchRound) {
+        val model = model { key, _ ->
+            when (key.feed) {
+                Feed.SEARCH -> when (++searchRound) {
                     1 -> withContext(NonCancellable) {
                         searchGate.await()
                         articlePage(false, Article(1, "旧搜索", ""))
                     }
                     else -> articlePage(true, Article(2, "新搜索", ""))
                 }
-                "wxArticles" -> when (++wxRound) {
+                Feed.WX -> when (++wxRound) {
                     1 -> withContext(NonCancellable) {
                         wxGate.await()
                         articlePage(false, Article(10, "旧公号", ""))
                     }
                     else -> articlePage(false, Article(20, "新公号", ""))
                 }
-                else -> success(emptyList<Nothing>())
+                else -> error("意外的列表请求：$key")
             }
         }
-        val model = model()
         val searchKey = PageKey(Feed.SEARCH, query = "Kotlin")
         val wxKey = PageKey(Feed.WX, id = 408, query = "Compose")
         model.refresh(searchKey)
@@ -152,7 +237,7 @@ class WanPageListControllerTest {
         val searchState = model.state.value.pages.getValue(searchKey)
         assertEquals(listOf(2), searchState.ids())
         assertTrue(searchState.over)
-        assertEquals(listOf(0, 0), calls.filter { it.first == "search" }.map { it.second[0] })
+        assertEquals(listOf(0, 0), pages(searchKey))
 
         model.refresh(wxKey)
         runCurrent()
@@ -163,34 +248,29 @@ class WanPageListControllerTest {
         val wxState = model.state.value.pages.getValue(wxKey)
         assertEquals(listOf(20), wxState.ids())
         assertEquals(2, wxState.next)
-        assertEquals(listOf(1, 1), calls.filter { it.first == "wxArticles" }.map { it.second[1] })
+        assertEquals(listOf(1, 1), pages(wxKey))
     }
 
     @Test
     fun homeRefreshInterruptsSlowAppendWithoutTailPollution() = check {
         val appendGate = CompletableDeferred<Unit>()
         var refreshRound = 0
-        respond = { name, args ->
-            if (name == "articles") {
-                val page = args[0] as Int
-                if (page == 0) {
-                    refreshRound++
-                    if (refreshRound == 1) {
-                        articlePage(false, Article(1, "旧首屏", ""))
-                    } else {
-                        articlePage(true, Article(100, "新首屏", ""))
-                    }
+        val model = model { key, page ->
+            assertEquals(PageKey(Feed.HOME), key)
+            if (page == 0) {
+                refreshRound++
+                if (refreshRound == 1) {
+                    articlePage(false, Article(1, "旧首屏", ""))
                 } else {
-                    withContext(NonCancellable) {
-                        appendGate.await()
-                        articlePage(false, Article(999, "迟到旧第二页", ""))
-                    }
+                    articlePage(true, Article(100, "新首屏", ""))
                 }
             } else {
-                success(emptyList<Nothing>())
+                withContext(NonCancellable) {
+                    appendGate.await()
+                    articlePage(false, Article(999, "迟到旧第二页", ""))
+                }
             }
         }
-        val model = model()
         val key = PageKey(Feed.HOME)
         model.enter(key)
         advanceUntilIdle()
@@ -214,27 +294,26 @@ class WanPageListControllerTest {
         var failArticles = true
         var failSearch = true
         var failWx = true
-        respond = { name, args ->
-            when (name) {
-                "articles" -> when (args[0] as Int) {
+        val model = model { key, page ->
+            when (key.feed) {
+                Feed.HOME -> when (page) {
                     0 -> articlePage(false, Article(1, "首页1", ""), Article(1, "首页重复1", ""))
                     1 -> if (failArticles) throw IOException("网络波动") else articlePage(false, Article(1, "跨页重复1", ""), Article(2, "首页2", ""))
                     else -> articlePage(true)
                 }
-                "search" -> when (args[0] as Int) {
+                Feed.SEARCH -> when (page) {
                     0 -> articlePage(false, Article(11, "搜索1", ""))
                     1 -> if (failSearch) throw WanFailure.Timeout else articlePage(true, Article(11, "搜索重复1", ""), Article(12, "搜索2", ""))
                     else -> articlePage(true)
                 }
-                "wxArticles" -> when (args[1] as Int) {
+                Feed.WX -> when (page) {
                     1 -> articlePage(false, Article(21, "公号1", ""))
                     2 -> if (failWx) throw IOException("超时") else articlePage(true, Article(22, "公号2", ""))
                     else -> articlePage(true)
                 }
-                else -> success(emptyList<Nothing>())
+                else -> error("意外的列表请求：$key")
             }
         }
-        val model = model()
         val homeKey = PageKey(Feed.HOME)
         val searchKey = PageKey(Feed.SEARCH, query = "Dawn")
         val wxKey = PageKey(Feed.WX, id = 408, query = "Page")
@@ -251,7 +330,7 @@ class WanPageListControllerTest {
         model.retry(homeKey)
         advanceUntilIdle()
         assertEquals(listOf(1, 2), model.state.value.pages.getValue(homeKey).ids())
-        assertEquals(listOf(0, 1, 1), calls.filter { it.first == "articles" }.map { it.second[0] })
+        assertEquals(listOf(0, 1, 1), pages(homeKey))
 
         model.refresh(searchKey)
         advanceUntilIdle()
@@ -262,7 +341,7 @@ class WanPageListControllerTest {
         model.retry(searchKey)
         advanceUntilIdle()
         assertEquals(listOf(11, 12), model.state.value.pages.getValue(searchKey).ids())
-        assertEquals(listOf(0, 1, 1), calls.filter { it.first == "search" }.map { it.second[0] })
+        assertEquals(listOf(0, 1, 1), pages(searchKey))
 
         model.refresh(wxKey)
         advanceUntilIdle()
@@ -274,7 +353,7 @@ class WanPageListControllerTest {
         model.retry(wxKey)
         advanceUntilIdle()
         assertEquals(listOf(21, 22), model.state.value.pages.getValue(wxKey).ids())
-        assertEquals(listOf(1, 2, 2), calls.filter { it.first == "wxArticles" }.map { it.second[1] })
+        assertEquals(listOf(1, 2, 2), pages(wxKey))
     }
 
     @Test
@@ -282,20 +361,15 @@ class WanPageListControllerTest {
         val gate = CompletableDeferred<Unit>()
         var blockAppend = false
         var blockRefresh = false
-        respond = { name, args ->
-            if (name == "articles") {
-                val page = args[0] as Int
-                if (page == 0 && blockRefresh) {
-                    gate.await()
-                } else if (page == 1 && blockAppend) {
-                    gate.await()
-                }
-                articlePage(false, Article(page + 1, "", ""))
-            } else {
-                success(emptyList<Nothing>())
+        val model = model { key, page ->
+            assertEquals(PageKey(Feed.HOME), key)
+            if (page == 0 && blockRefresh) {
+                gate.await()
+            } else if (page == 1 && blockAppend) {
+                gate.await()
             }
+            articlePage(false, Article(page + 1, "", ""))
         }
-        val model = model()
         val key = PageKey(Feed.HOME)
         model.enter(key)
         advanceUntilIdle()
@@ -340,23 +414,18 @@ class WanPageListControllerTest {
         val gate = CompletableDeferred<Unit>()
         var blockAppend = false
         var childJobRef: kotlinx.coroutines.Job? = null
-        respond = { name, args ->
-            if (name == "articles") {
-                val page = args[0] as Int
-                if (page == 1 && blockAppend) {
-                    childJobRef = currentCoroutineContext().job
-                    withContext(NonCancellable) {
-                        gate.await()
-                        articlePage(false, Article(2, "", ""))
-                    }
-                } else {
-                    articlePage(false, Article(1, "", ""))
+        val model = model { key, page ->
+            assertEquals(PageKey(Feed.HOME), key)
+            if (page == 1 && blockAppend) {
+                childJobRef = currentCoroutineContext().job
+                withContext(NonCancellable) {
+                    gate.await()
+                    articlePage(false, Article(2, "", ""))
                 }
             } else {
-                success(emptyList<Nothing>())
+                articlePage(false, Article(1, "", ""))
             }
         }
-        val model = model()
         val store = ViewModelStore().apply { put("wan", model) }
         val key = PageKey(Feed.HOME)
         model.enter(key)
@@ -375,25 +444,24 @@ class WanPageListControllerTest {
         assertEquals(listOf(1), model.state.value.pages.getValue(key).ids())
 
         // 控制器关闭后不再发起新请求，也不会把失败写回页面。
-        val before = calls.size
+        val before = calls.size + extras.size
         model.refresh(key, forceExtras = false)
         model.append(key)
         model.retry(key)
         advanceUntilIdle()
-        assertEquals(before, calls.size)
+        assertEquals(before, calls.size + extras.size)
         assertEquals(listOf(1), model.state.value.pages.getValue(key).ids())
     }
 
     @Test
     fun remainingFeedsUseUnifiedPagingWithTheirDeclaredOrigins() = check {
-        respond = { name, args ->
-            when (name) {
-                "wxArticles" -> articlePage(false, Article(300 + (args[1] as Int), "", ""))
-                "questions" -> articlePage(true, Article(400 + (args[0] as Int), "", ""))
-                else -> success(emptyList<Nothing>())
+        val model = model { key, page ->
+            when (key.feed) {
+                Feed.WX -> articlePage(false, Article(300 + page, "", ""))
+                Feed.QA -> articlePage(true, Article(400 + page, "", ""))
+                else -> error("意外的列表请求：$key")
             }
         }
-        val model = model()
         val plainWxKey = PageKey(Feed.WX, id = 408)
         val qaKey = PageKey(Feed.QA)
         assertNull("未进入页面时不应提前创建状态", model.state.value.pages[plainWxKey])

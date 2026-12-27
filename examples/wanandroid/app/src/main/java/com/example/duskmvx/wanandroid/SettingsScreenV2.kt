@@ -60,6 +60,15 @@ fun SettingsScreenV2(
     onOpenHelp: () -> Unit = {},
     onOpenExternal: () -> Unit = {},
     onOpenDebugPanel: () -> Unit = {},
+) = SettingsContent(model, onBack, onOpenHelp, onOpenExternal, onOpenDebugPanel)
+
+@Composable
+internal fun SettingsContent(
+    model: WanViewModel,
+    onBack: (() -> Unit)?,
+    onOpenHelp: () -> Unit,
+    onOpenExternal: () -> Unit,
+    onOpenDebugPanel: () -> Unit,
 ) {
     val value by model.storage.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current

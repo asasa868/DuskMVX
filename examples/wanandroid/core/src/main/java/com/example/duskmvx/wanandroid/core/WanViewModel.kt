@@ -96,6 +96,10 @@ class WanViewModel(
     private var afterLogin: (() -> Unit)? = null
     private var syncWatching = false
     private var sessionRevision = 0L
+    private val queue = favorites as? DuskFavoriteGateway
+    private var favoriteGeneration = queue?.sessionGeneration()
+    private data class FavoriteNotice(val record: FavoritePending, val effectId: Long)
+    private val favoriteNotices = mutableMapOf<String, FavoriteNotice>()
     private var loggingOut = false
     private val extrasStarted = mutableSetOf<String>()
     private var hotkeysStarted = false
@@ -138,79 +142,61 @@ class WanViewModel(
     /** 刷新取消追加任务，重复刷新以最后一次为准。 */
     fun refresh(key: PageKey, forceExtras: Boolean = true) {
         if (key.feed.requiresLogin && (storage.user.value.id == 0 || loggingOut)) {
-            updatePage(key) { FeedState(started = true, error = WanFailure.LoginRequired) }
+            updateState { FeedReducer.loginRequired(it, key) }
             return
         }
+        val request = FeedReducer.refresh(state.value, key)
+        updateState { FeedReducer.begin(it, request) }
         handles["append:${key.taskKey}"]?.cancel()
-        val revision = (state.value.pages[key]?.revision ?: 0) + 1
-        val session = sessionRevision
-        updatePage(key) { it.copy(started = true, loading = true, appending = false, error = null, revision = revision, retryAppend = false, cancelled = false) }
         if (key.feed == Feed.HOME) homeExtras(force = forceExtras)
-        launchTask("refresh:${key.taskKey}", TaskPolicy.LATEST, failure(key, revision, false)) {
-            val result = client.page(key, key.feed.start)
-            // 取消后即使底层请求不可中断，也不能再把结果写回页面。
-            currentCoroutineContext().ensureActive()
-            updateState { old ->
-                if (session != sessionRevision || old.pages[key]?.revision != revision) {
-                    old
-                } else {
-                    old.copy(
-                        pages = old.pages + (key to FeedState(result.items.distinctBy(::rowKey), true, next = result.next, over = result.over, revision = revision, header = result.header)),
-                        favoriteSnapshots = replaceFavoriteLinks(old.favoriteSnapshots, key, result.items),
-                    )
-                }
-            }
-            if (key.feed == Feed.UNREAD) updateState { it.copy(unread = 0) }
-        }
+        loadPage(request, TaskPolicy.LATEST)
     }
 
     /** 追加运行中忽略重复，失败保留原页码和已有内容。 */
-    fun append(key: PageKey) {
+    fun append(key: PageKey) = append(key, retry = false)
+
+    private fun append(key: PageKey, retry: Boolean) {
         if (key.feed.requiresLogin && (storage.user.value.id == 0 || loggingOut)) return
-        val current = state.value.pages[key] ?: return
-        if (current.loading || current.over || current.error != null || current.appending) return
-        updatePage(key) { it.copy(appending = true) }
-        launchTask("append:${key.taskKey}", TaskPolicy.IGNORE_WHILE_RUNNING, failure(key, current.revision, true)) {
-            val result = client.page(key, current.next)
-            currentCoroutineContext().ensureActive()
-            updateState { old ->
-                val value = old.pages[key]
-                if (value == null || value.revision != current.revision) {
-                    old
-                } else {
-                    old.copy(
-                        pages = old.pages + (key to value.copy(
-                            items = (value.items + result.items).distinctBy(::rowKey),
-                            next = result.next,
-                            over = result.over,
-                            appending = false,
-                            error = null,
-                            retryAppend = false,
-                            cancelled = false,
-                        )),
-                        favoriteSnapshots = replaceFavoriteLinks(old.favoriteSnapshots, key, result.items),
-                    )
-                }
-            }
-        }
+        val request = FeedReducer.append(state.value, key, retry) ?: return
+        updateState { FeedReducer.begin(it, request) }
+        loadPage(request, TaskPolicy.IGNORE_WHILE_RUNNING)
     }
 
     /** 根据失败位置重试，禁止失败分页被误当作刷新。 */
     fun retry(key: PageKey) {
-        val append = state.value.pages[key]?.retryAppend == true
-        if (append) {
-            updatePage(key) { it.copy(error = null) }
-            this.append(key)
-        } else {
-            refresh(key)
-        }
+        if (state.value.pages[key]?.retryAppend == true) append(key, retry = true) else refresh(key)
     }
 
     /** 用户主动取消保持内容，不产生失败事件。 */
     fun cancel(key: PageKey) {
+        updateState { FeedReducer.cancel(it, key) }
         handles["refresh:${key.taskKey}"]?.cancel()
         handles["append:${key.taskKey}"]?.cancel()
-        updatePage(key) { it.copy(loading = false, appending = false, cancelled = true) }
+    }
+
+    private fun loadPage(request: FeedReducer.Request, policy: TaskPolicy) {
+        val key = request.key
+        val name = if (request.append) "append" else "refresh"
+        launchTask("$name:${key.taskKey}", policy, { _, error ->
+            val failure = wanFailure(error)
+            val old = state.value
+            val next = FeedReducer.failure(old, request, failure)
+            if (next === old || request.session != sessionRevision) return@launchTask
+
+            updateState { next }
+            DuskLog.e("页面请求失败", key.feed.name + " " + failure.message.orEmpty() + " " + error.javaClass.simpleName + " " + error.message.orEmpty())
+            if (failure == WanFailure.LoginRequired && request.session == sessionRevision) {
+                expireSession()
+                afterLogin = { refresh(key) }
+                emit(WanEffect.Login)
+            }
+        }) {
+            val result = client.page(key, request.page)
+            // 底层请求即使无法中断，取消后也不能写回结果。
+            currentCoroutineContext().ensureActive()
+            val signedIn = storage.user.value.id > 0
+            updateState { FeedReducer.success(it, request, result, signedIn) }
+        }
     }
 
     /** 首页四类附加数据独立并行，某项失败不会抹掉文章。 */
@@ -234,7 +220,7 @@ class WanViewModel(
                         if (session != sessionRevision) {
                             old
                         } else {
-                            val snapshots = old.favoriteSnapshots + value.associate { it.link to it.collect }
+                            val snapshots = old.favoriteSnapshots + value.associate { articleIdentity(it) to it.collect }
                             if (name == "top") old.copy(top = value, favoriteSnapshots = snapshots) else old.copy(popular = value, favoriteSnapshots = snapshots)
                         }
                     }
@@ -271,6 +257,9 @@ class WanViewModel(
         }) {
             val info = client.api.userInfo().wanValue()
             if (session != sessionRevision) return@launchTask
+            if (storage.user.value.id != info.userInfo.id) {
+                favoriteGeneration = queue?.rotateSession(info.userInfo.id.takeIf { it > 0 }, client.baseUrl)
+            }
             storage.saveUser(info.userInfo)
             updateState { if (session != sessionRevision) it else it.copy(collected = info.userInfo.collectIds.orEmpty().toSet()) }
             try {
@@ -305,9 +294,10 @@ class WanViewModel(
         }
     }
 
-    /** 登录弹层关闭的事件入口。 */
+    /** 关闭登录弹层并清理关闭前收到的登录请求。 */
     fun dismissLogin() {
         afterLogin = null
+        pending.value = pending.value.filterNot { it.effect == WanEffect.Login }
     }
 
     /** 登录或注册由用户提交触发，口令不会写入状态或日志。 */
@@ -320,7 +310,7 @@ class WanViewModel(
             client.api.register(username.trim(), password, repeated)
         }.wanValue()
         val pendingAction = afterLogin
-        resetSessionState(cancelAction = false)
+        resetSessionState(cancelAction = false, userId = user.id)
         storage.saveUser(user)
         onSuccess()
         account()
@@ -351,28 +341,48 @@ class WanViewModel(
         }
     }
 
-    /** 链接身份优先于服务端旧快照，取消后不会因旧收藏标志再次选中。 */
-    fun isFavorite(article: Article): Boolean = storage.user.value.id > 0 && (
-        state.value.favoriteOverrides[article.link]
-            ?: state.value.favoriteSnapshots[article.link]
-            ?: (internalArticleId(article)?.let { it in state.value.collected } == true || sessionRevision == 0L && article.collect)
-        )
+    /** 未确认的最新意图优先于已确认状态，旧页面快照只在没有队列记录时使用。 */
+    fun isFavorite(article: Article): Boolean {
+        if (storage.user.value.id <= 0) return false
+        val identity = articleIdentity(article)
+        val current = state.value
+        return queue?.pendingFor(identity)?.takeUnless { it.state == FavoriteSyncState.ISOLATED }?.desired
+            ?: queue?.confirmedState(identity)
+            ?: current.favoriteOverrides[identity]
+            ?: current.favoriteSnapshots[identity]
+            ?: (internalArticleId(article)?.let { it in current.collected } == true || sessionRevision == 0L && article.collect)
+    }
 
     /** 收藏切换：本地先乐观生效，再由收藏队列同步到服务端。 */
     fun favorite(article: Article): Unit = setFavorite(article, !isFavorite(article))
 
-    /**
-     * 收藏或取消收藏。
-     *
-     * 本地立即乐观生效并持久化待同步项：在线路径同步完成，断网时由后台队列在恢复网络后重放，
-     * 同步失败会撤销本次乐观值并按框架退避重试。
-     */
+    private suspend fun submitFavorite(request: FavoriteRequest) {
+        favorites.submit(request).getOrElse { error ->
+            if (queue == null || error is CancellationException || error is WanFailure) throw error
+            throw WanFailure.Business(-1, "收藏提交失败，请重试")
+        }
+    }
+
+    private fun updateFavorite(identity: String, internalId: Int?, desired: Boolean) {
+        updateState {
+            it.copy(
+                collecting = it.collecting - identity,
+                favoriteOverrides = it.favoriteOverrides + (identity to desired),
+                collected = when {
+                    internalId == null -> it.collected
+                    desired -> it.collected + internalId
+                    else -> it.collected - internalId
+                },
+            )
+        }
+    }
+
     private fun setFavorite(article: Article, desired: Boolean): Unit = authenticated {
-        val identity = article.link
+        val identity = articleIdentity(article)
         if (identity in state.value.collecting) return@authenticated
         val internalId = internalArticleId(article)
         val session = sessionRevision
-        val selected = !desired
+        val request = favoriteRequestOf(article, storage.user.value.id, desired, client.baseUrl)
         val previous = state.value.favoriteOverrides[identity]
         updateState {
             it.copy(
@@ -382,7 +392,7 @@ class WanViewModel(
         }
         launchTask("favorite:$identity", TaskPolicy.IGNORE_WHILE_RUNNING, { task, error ->
             if (session != sessionRevision) return@launchTask
-            // 同步失败时撤销本次乐观值，回到操作前的选中状态。
+            // 未受理时回滚临时值，已持久化的失败意图仍由队列提供。
             task.updateState {
                 it.copy(
                     collecting = it.collecting - identity,
@@ -394,70 +404,101 @@ class WanViewModel(
                 afterLogin = { setFavorite(article, desired) }
                 emit(WanEffect.Login)
             } else {
-                emit(WanEffect.Notice(wanFailure(error).message.orEmpty()))
+                notice(wanFailure(error).message.orEmpty())
             }
         }) {
-            favorites.submit(favoriteRequestOf(article, storage.user.value.id, desired, client.baseUrl)).getOrThrow()
+            submitFavorite(request)
             if (session != sessionRevision) return@launchTask
-            updateState {
-                it.copy(
-                    collecting = it.collecting - identity,
-                    favoriteOverrides = it.favoriteOverrides + (identity to desired),
-                    collected = if (internalId == null) it.collected else if (selected) it.collected - internalId else it.collected + internalId,
-                )
+            updateFavorite(identity, internalId, desired)
+            val queued = if (desired) "已加入收藏队列，等待同步" else "已加入取消收藏队列，等待同步"
+            favoriteFeedback(request, queued) undo@{
+                if (session != sessionRevision) throw WanFailure.Business(-1, "账号已切换，无法撤销旧操作")
+                val reverse = request.copy(desired = !desired)
+                submitFavorite(reverse)
+                if (session != sessionRevision) return@undo
+                updateFavorite(identity, internalId, !desired)
+                favoriteFeedback(reverse, "撤销已加入队列，等待同步", undoing = true)
             }
-            if (state.value.pages.containsKey(PageKey(Feed.COLLECTIONS))) refresh(PageKey(Feed.COLLECTIONS))
-            emit(
-                WanEffect.Notice(
-                    if (selected) "已取消收藏" else "已加入收藏",
-                    undo = undo@{
-                        if (session != sessionRevision) throw WanFailure.Business(-1, "账号已切换，无法撤销旧操作")
-                        favorites.submit(favoriteRequestOf(article, storage.user.value.id, !desired, client.baseUrl)).getOrThrow()
-                        if (session != sessionRevision) return@undo
-                        updateState {
-                            it.copy(
-                                favoriteOverrides = it.favoriteOverrides + (identity to selected),
-                                collected = if (internalId == null) it.collected else if (selected) it.collected + internalId else it.collected - internalId,
-                            )
-                        }
-                        account()
-                        refresh(PageKey(Feed.COLLECTIONS))
-                    },
-                ),
-            )
         }
+    }
+
+    /** 只为本次目标展示受理或完成提示，不能把已被取代的请求当成成功。 */
+    private fun favoriteFeedback(
+        request: FavoriteRequest,
+        queued: String? = null,
+        undoing: Boolean = false,
+        undo: (suspend () -> Unit)? = null,
+    ) {
+        val identity = request.identity
+        val record = queue?.latestRecord(request)
+        if (queue != null && (record == null || queued == null && record.request != request)) return
+        val previous = favoriteNotices[identity]
+        // 后台可能在提交返回前就确认，同一个阶段只提示和刷新一次。
+        val repeated = previous != null && previous.record == record
+        if (repeated && undo == null) return
+        val text = when (record?.state) {
+            FavoriteSyncState.PENDING, FavoriteSyncState.EXECUTING -> queued ?: return
+            FavoriteSyncState.AWAITING_CONFIRMATION -> "收藏状态等待确认"
+            FavoriteSyncState.FAILED -> record.message.ifBlank { "收藏同步失败，请重试" }
+            FavoriteSyncState.ISOLATED -> return
+            FavoriteSyncState.CONFIRMED, null -> {
+                if (undoing) account()
+                val key = PageKey(Feed.COLLECTIONS)
+                if (!repeated && (undoing || key in state.value.pages)) refresh(key)
+                if (request.desired) "已收藏" else "已取消收藏"
+            }
+        }
+        // 同一目标的状态提示替换旧提示，保留尚未消费的撤销入口。
+        val priorNotice = previous?.let { prior ->
+            val effect = pending.value.firstOrNull { it.id == prior.effectId }?.effect
+            acknowledgeEffect(prior.effectId)
+            effect as? WanEffect.Notice
+        }
+        notice(text, undo ?: priorNotice?.undo.takeUnless { undoing })
+        if (record != null) favoriteNotices[identity] = FavoriteNotice(record, effectSequence)
     }
 
     /** 手动重试一条失败的收藏变更。 */
     fun retryFavorite(article: Article) {
         val identity = articleIdentity(article)
-        val record = favorites.pending.value.values.lastOrNull { it.request.identity == identity && it.state == FavoriteSyncState.FAILED } ?: return
+        val record = queue?.pendingFor(identity) ?: return
+        if (record.state != FavoriteSyncState.FAILED || identity in state.value.collecting) return
+        val session = sessionRevision
         authenticated {
             launchTask("favorite-retry:$identity", TaskPolicy.IGNORE_WHILE_RUNNING, { _, error ->
-                emit(WanEffect.Notice(wanFailure(error).message.orEmpty()))
+                if (session == sessionRevision) notice(wanFailure(error).message.orEmpty())
             }) {
-                favorites.submit(record.request).getOrThrow()
+                if (session != sessionRevision || queue.pendingFor(identity) != record) return@launchTask
+                submitFavorite(record.request)
+                if (session == sessionRevision) favoriteFeedback(record.request, "重试已加入队列，等待同步")
             }
         }
     }
 
-    /**
-     * 订阅收藏队列的完成事件。
-     *
-     * 重复调用只注册一次；队列成功同步后刷新收藏夹，失败时提示原因，登录失效则回到登录入口。
-     */
+    /** 只消费当前会话的最新回包，后台先清理凭据时仍需通知前台重新登录。 */
     fun watchFavoriteSync() {
         if (syncWatching) return
         syncWatching = true
         launchTask(SYNC_TASK, TaskPolicy.PARALLEL) {
             favorites.events.collect { event ->
                 when (event) {
-                    is FavoriteEvent.Synced -> if (state.value.pages.containsKey(PageKey(Feed.COLLECTIONS))) refresh(PageKey(Feed.COLLECTIONS))
-                    is FavoriteEvent.Failed -> if (event.message == WanFailure.LoginRequired.message) {
-                        expireSession()
-                        emit(WanEffect.Login)
-                    } else {
-                        notice(event.message.ifBlank { "收藏同步失败，联网后会自动重试" })
+                    is FavoriteEvent.Synced -> favoriteFeedback(event.request)
+                    is FavoriteEvent.Failed -> {
+                        val request = event.request
+                        if (event.message == WanFailure.LoginRequired.message) {
+                            if (queue != null && request.sessionGeneration != favoriteGeneration) return@collect
+                            if (queue != null && !queue.matchesCurrentSession(request)) {
+                                if (storage.user.value.id != 0 || queue.sessionGeneration() != request.sessionGeneration + 1L) return@collect
+                                resetSessionState()
+                            } else {
+                                expireSession()
+                            }
+                            emit(WanEffect.Login)
+                        } else if (queue == null) {
+                            notice(event.message.ifBlank { "收藏同步失败，联网后会自动重试" })
+                        } else if (queue.isCurrent(request)) {
+                            favoriteFeedback(request)
+                        }
                     }
                 }
             }
@@ -533,42 +574,19 @@ class WanViewModel(
 
     /** 界面完成展示或执行撤销后确认事件，重建取消展示不会误确认。 */
     fun acknowledgeEffect(id: Long) {
+        favoriteNotices.entries.removeAll { it.value.effectId == id }
         pending.value = pending.value.filterNot { it.id == id }
     }
 
     private fun emit(effect: WanEffect) {
+        if (effect == WanEffect.Login && pending.value.any { it.effect == WanEffect.Login }) return
         if (effect != WanEffect.Saved) pending.value = pending.value + PendingWanEffect(++effectSequence, effect)
+        // 旧效果流继续供兼容观察，界面只通过带编号的队列消费登录和提示。
         launchTask("effect", TaskPolicy.PARALLEL) { emitEffect(effect) }
     }
 
-    private fun updatePage(key: PageKey, reducer: (FeedState) -> FeedState) {
-        updateState { it.copy(pages = it.pages + (key to reducer(it.pages[key] ?: FeedState(next = key.feed.start)))) }
-    }
-
-    private fun failure(key: PageKey, revision: Long, append: Boolean): (TaskContext, Throwable) -> Unit {
-        val session = sessionRevision
-        return { task, error ->
-            val failure = wanFailure(error)
-            DuskLog.e("页面请求失败", key.feed.name + " " + failure.message.orEmpty() + " " + error.javaClass.simpleName + " " + error.message.orEmpty())
-            task.updateState { old ->
-                val current = old.pages[key]
-                // 旧会话的失败即使页码碰巧相同，也不能污染新会话。
-                if (current?.revision != revision || session != sessionRevision) {
-                    old
-                } else {
-                    old.copy(pages = old.pages + (key to current.copy(loading = false, appending = false, error = failure, retryAppend = append)))
-                }
-            }
-            if (failure == WanFailure.LoginRequired && session == sessionRevision && state.value.pages[key]?.revision == revision) {
-                expireSession()
-                afterLogin = { refresh(key) }
-                emit(WanEffect.Login)
-            }
-        }
-    }
-
     /** 新会话不会继承旧账号的任务、收藏映射和服务端快照。 */
-    private fun resetSessionState(cancelAction: Boolean = true) {
+    private fun resetSessionState(cancelAction: Boolean = true, userId: Int? = null) {
         sessionRevision++
         // 收藏同步的订阅与页面任务生命周期不同，账号切换后仍需继续接收队列事件；
         // 登录中的动作也不在这次会话切换中取消。两者保留在句柄表里继续受追踪，
@@ -579,7 +597,9 @@ class WanViewModel(
             job.cancel()
         }
         afterLogin = null
-        favorites.resetSession()
+        // 会话边界由成功登录、退出和失效显式驱动，同一账号重登也必须换代。
+        if (queue == null) favorites.resetSession() else favoriteGeneration = queue.rotateSession(userId, client.baseUrl)
+        favoriteNotices.clear()
         pending.value = emptyList()
         extrasStarted.clear()
         hotkeysStarted = false
@@ -604,18 +624,6 @@ class WanViewModel(
         cookies.clear()
         storage.saveUser(User())
     }
-
-    private fun favoriteLinks(key: PageKey, rows: List<FeedRow>): Map<String, Boolean> =
-        if (key.feed == Feed.HISTORY || storage.user.value.id == 0) {
-            emptyMap()
-        } else {
-            rows.filterIsInstance<Article>().filter { it.link.isNotBlank() }.associate { it.link to it.collect }
-        }
-
-    private fun replaceFavoriteLinks(before: Map<String, Boolean>, key: PageKey, rows: List<FeedRow>): Map<String, Boolean> =
-        before + favoriteLinks(key, rows)
-
-    private fun rowKey(row: FeedRow) = rowIdentity(row)
 
     override fun onCleared() {
         // 取消未启动的任务会同步触发完成回调，回调会改写 handles，必须先取快照再取消。

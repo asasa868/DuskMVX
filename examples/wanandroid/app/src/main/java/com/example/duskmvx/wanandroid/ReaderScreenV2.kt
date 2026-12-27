@@ -56,7 +56,6 @@ fun ReaderScreenV2(model: WanViewModel, destination: ReaderDestination, back: ()
     var article by rememberSaveable(destination.article.link) { mutableStateOf(WanJson.encodeToString(Article.serializer(), destination.article)) }
     val current = remember(article) { runCatching { WanJson.decodeFromString(Article.serializer(), article) }.getOrDefault(destination.article) }
     val title = remember(current.title) { plainText(current.title) }
-    val state by model.state.collectAsStateWithLifecycle()
     val settings by model.storage.settings.collectAsStateWithLifecycle()
     val flags by model.featureValues.collectAsStateWithLifecycle()
     val online by Dusk.isConnected.collectAsStateWithLifecycle()
@@ -64,8 +63,7 @@ fun ReaderScreenV2(model: WanViewModel, destination: ReaderDestination, back: ()
     val fallbackState = remember { MutableStateFlow(OfflineState<CachedArticle>(null, null, null, false, null)) }
     val resource = remember(current.link, offlineEnabled) { if (offlineEnabled) model.articleResource(current) else null }
     val cachedState by (resource?.state ?: fallbackState).collectAsStateWithLifecycle()
-    val pendingFavorites by model.favoritePending.collectAsStateWithLifecycle()
-    val pending = pendingFavorites.values.lastOrNull { it.request.identity == articleIdentity(current) }
+    val (selected, pending) = readerFavoriteState(model, current)
     // 开关关闭时回到纯网络模式：不读缓存、不写缓存，也不展示离线标注。
     LaunchedEffect(current.link, offlineEnabled) { if (offlineEnabled) model.loadArticle(current) }
     val cached = cachedState.data
@@ -79,7 +77,6 @@ fun ReaderScreenV2(model: WanViewModel, destination: ReaderDestination, back: ()
     BackHandler { goBack() }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         WanNavigationBar(title, navigation = { DuskIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "返回",goBack,Modifier.testTag(WanTestTags.BACK)) }, actions = {
-            val selected = state.favoriteOverrides[current.link] ?: model.isFavorite(current)
             WanFavoriteToggle(selected,{ model.favorite(current) },"收藏文章",Modifier.testTag(WanTestTags.FAVORITE + current.id))
             // 把正文导出到 FileProvider 暴露的 cache/share，再交给系统分享面板；接收方读取的是文件而不是剪贴板文本。
             DuskIconButton(Icons.Rounded.Share, "分享", {
@@ -92,7 +89,7 @@ fun ReaderScreenV2(model: WanViewModel, destination: ReaderDestination, back: ()
             }, Modifier.testTag("reader-share"))
             DuskIconButton(DuskIcons.MoreVert, "更多阅读选项", { menu = true })
         })
-        if (pending != null) FavoriteSyncBanner(pending) { model.retryFavorite(current) }
+        if (pending != null) ReaderFavoriteSyncBanner(pending) { model.retryFavorite(current) }
         if (offlineFallback && cached != null) {
             CachedArticleBodyV2(cached, settings.textZoom, Modifier.weight(1f), noImages = settings.noImages)
         } else {

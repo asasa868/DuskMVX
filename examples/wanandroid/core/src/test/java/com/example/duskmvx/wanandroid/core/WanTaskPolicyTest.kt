@@ -52,6 +52,36 @@ class WanTaskPolicyTest {
     }
 
     @Test
+    fun expiredAppendDropsPrivateRowsAndLoginResumesFromFirstPageOnlyOnce() = check {
+        val key = PageKey(Feed.COLLECTIONS)
+        val model = testModel(calls) { name, args ->
+            when (name) {
+                "collections" -> if (args.first() == 1) throw WanFailure.LoginRequired else articlePage(false, Article(7, "收藏", ""))
+                "login" -> success(User(id = 99))
+                "userInfo" -> success(UserInfo(userInfo = User(id = 99)))
+                "coinInfo" -> success(CoinInfo())
+                "unreadCount" -> success(0)
+                else -> error(name)
+            }
+        }
+        model.enter(key)
+        advanceUntilIdle()
+        model.append(key)
+        model.append(key)
+        advanceUntilIdle()
+        assertNull(model.state.value.pages[key])
+        assertEquals(0, model.storage.user.value.id)
+        val login = model.pendingEffects.value.single()
+        assertEquals(WanEffect.Login, login.effect)
+        model.acknowledgeEffect(login.id)
+        model.login("guest", "password", null) {}
+        advanceUntilIdle()
+        assertEquals(listOf(0, 1, 0), calls.filter { it.first == "collections" }.map { it.second.first() })
+        assertEquals(1, model.state.value.pages.getValue(key).items.size)
+        assertTrue(model.pendingEffects.value.isEmpty())
+    }
+
+    @Test
     fun runningAppendIgnoresRepeatedRequestAndKeepsSinglePageRequest() = check {
         val gate = CompletableDeferred<Unit>()
         respond = { name, args ->

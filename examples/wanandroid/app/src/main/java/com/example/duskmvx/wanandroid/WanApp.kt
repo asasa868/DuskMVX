@@ -1,7 +1,6 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 package com.example.duskmvx.wanandroid
 
-import android.os.SystemClock
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
@@ -26,7 +25,6 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.*
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
@@ -36,10 +34,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.*
 import androidx.navigation.compose.*
 import com.example.duskmvx.wanandroid.core.*
@@ -50,9 +45,6 @@ import com.lzq.dusk.navigation.h5.DuskH5Destination
 import com.lzq.dusk.navigation.h5.DuskH5Route
 import com.lzq.dusk.navigation.host.DuskNavHost
 import com.lzq.dusk.navigation.host.rememberDuskNavController
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -60,12 +52,22 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class FeedDestination(val key: PageKey, val title: String, val cover: String = "")
 
-/** 阅读路由保留教程同页文章以支持相邻篇切换。 */
+/** 供阅读器渲染和旧版路由恢复使用，教程相邻文章只在展示时组装。 */
 @Serializable
 data class ReaderDestination(val article: Article, val siblings: List<Article> = emptyList())
 
 /** 页面只发送导航意图，避免组件持有导航控制器。 */
-class WanNavigator(val feed: (FeedDestination) -> Unit, val article: (ReaderDestination) -> Unit, val route: (String) -> Unit, val login: () -> Unit)
+class WanNavigator internal constructor(
+    val feed: (FeedDestination) -> Unit,
+    internal val openReader: (Article, PageKey?) -> Unit,
+    val route: (String) -> Unit,
+    val login: () -> Unit,
+    val article: (ReaderDestination) -> Unit = { openReader(it.article, null) },
+) {
+    /** 兼容原有页面和未提供来源的阅读入口。 */
+    constructor(feed: (FeedDestination) -> Unit, article: (ReaderDestination) -> Unit, route: (String) -> Unit, login: () -> Unit) :
+        this(feed, { row, _ -> article(ReaderDestination(row)) }, route, login, article)
+}
 
 internal val LocalShared = staticCompositionLocalOf<SharedTransitionScope?> { null }
 internal val LocalTransition = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
@@ -83,14 +85,15 @@ fun WanApp(
     val nav = rememberDuskNavController(MainRoute)
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val pendingEffects by model.pendingEffects.collectAsStateWithLifecycle()
-    var login by rememberSaveable { mutableStateOf(false) }
-    val state by model.state.collectAsStateWithLifecycle()
-    val navigator = remember(nav) {
+    val login = rememberWanLogin(model.pendingEffects, model::acknowledgeEffect)
+    WanNoticeEffects(model, snackbar)
+    val navigator = remember(nav, model, login) {
         WanNavigator(
             feed = { nav.navigate(FeedRoute(WanRoutes.encodeFeed(it))) },
-            article = { model.storage.rememberArticle(it.article); nav.navigate(ReaderRoute(WanRoutes.encodeReader(it))) },
+            openReader = { article, source ->
+                model.storage.rememberArticle(article)
+                nav.navigate(ReaderReference(article, source))
+            },
             route = { value ->
                 when {
                     value == "home" -> nav.reset(MainRoute)
@@ -103,46 +106,12 @@ fun WanApp(
                     value == "gallery" -> nav.navigate(GalleryRoute)
                 }
             },
-            login = { login = true },
-        )
-    }
-    LaunchedEffect(pendingEffects) {
-        pendingEffects.filter { it.effect == WanEffect.Login }.forEach { login = true; model.acknowledgeEffect(it.id) }
-    }
-    val notice = pendingEffects.lastOrNull { (it.effect as? WanEffect.Notice)?.undo == null && it.effect is WanEffect.Notice }
-        ?: pendingEffects.firstOrNull { (it.effect as? WanEffect.Notice)?.undo != null }
-    // 失败提示打断可撤销提示时先收起后者但不确认，普通提示关闭后撤销入口重新展示；
-    // 编排器只在展示真正结束时确认事件，被取消的重启不会误确认，也不会重复执行撤销。
-    val noticeHost = remember(snackbar) { WanSnackbarHost(snackbar) }
-    LaunchedEffect(notice?.id) {
-        val pending = notice ?: return@LaunchedEffect
-        val effect = pending.effect as WanEffect.Notice
-        val coordinator = WanNoticeCoordinator(noticeHost, model::acknowledgeEffect, model::undo)
-        // 无撤销动作的提示由编排器选择全局门面或宿主提示承接，关闭后才确认。
-        if (effect.undo == null) {
-            coordinator.present(pending, pendingEffects)
-            return@LaunchedEffect
-        }
-        // 协程取消不会确认被打断或重建中的事件，重新展示时由同一编排器继续处理。
-        coroutineScope {
-            var remaining = 10000L
-            val timer = launch {
-                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                    val started = SystemClock.elapsedRealtime()
-                    try {
-                        delay(remaining)
-                        snackbar.currentSnackbarData?.dismiss()
-                    } finally {
-                        remaining = (remaining - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(0)
-                    }
+            login = {
+                if (!login.value && model.pendingEffects.value.none { it.effect == WanEffect.Login }) {
+                    model.authenticated {}
                 }
-            }
-            try {
-                coordinator.present(pending, pendingEffects)
-            } finally {
-                timer.cancel()
-            }
-        }
+            },
+        )
     }
     // 导航宿主在组合期挂载控制器，等首帧后再把深链交给统一入口，避免 DeepLinkUnattached。
     LaunchedEffect(nav, deepLink) {
@@ -183,9 +152,11 @@ fun WanApp(
                             }
                         }
                     }
+                    entry<ReaderReference>(metadata = ListDetailSceneStrategy.detailPane(sceneKey = READER_SCENE)) { reference ->
+                        ReaderRouteScreen(model, reference, { nav.pop() }, navigator)
+                    }
                     entry<ReaderRoute>(metadata = ListDetailSceneStrategy.detailPane(sceneKey = READER_SCENE)) { route ->
-                        val value = remember(route) { WanRoutes.decodeReader(route.value) }
-                        if (value != null) ReaderScreenV2(model, value, { nav.pop() }, navigator)
+                        SavedReaderScreen(model, route.value, { nav.pop() }, navigator)
                     }
                     entry<ArticleRoute>(metadata = ListDetailSceneStrategy.detailPane(sceneKey = READER_SCENE)) { route ->
                         ArticleRouteScreen(model, route.id, { nav.pop() }, navigator)
@@ -221,7 +192,7 @@ fun WanApp(
             }
         }
     }
-    if (login) LoginSheet(model, { login = false })
+    if (login.value) LoginSheet(model, { login.value = false })
 }
 
 /** 二级页面统一顶栏和返回目标，内容区不写死高度。 */
@@ -256,7 +227,12 @@ fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanN
     val expanded = width == WindowWidthSizeClass.Expanded
     var pane by rememberSaveable { mutableStateOf("") }
     val localNavigator = remember(navigator, expanded, selected) {
-        WanNavigator(navigator.feed, { if (expanded && selected in 1..3) { model.storage.rememberArticle(it.article); pane = WanRoutes.encodeReader(it) } else navigator.article(it) }, navigator.route, navigator.login)
+        WanNavigator(navigator.feed, openReader = { article, source ->
+            if (expanded && selected in 1..3) {
+                model.storage.rememberArticle(article)
+                pane = WanRoutes.encodeReference(ReaderReference(article, source))
+            } else navigator.openReader(article, source)
+        }, navigator.route, navigator.login)
     }
     fun select(index: Int) {
         focus.clearFocus(); keyboard?.hide()
@@ -303,8 +279,7 @@ fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanN
                 }
             }, detail = {
                 Surface(Modifier.fillMaxSize().padding(12.dp).testTag(WanTestTags.WIDE), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
-                    val reading = WanRoutes.decodeReader(pane)
-                    if (reading != null) ReaderScreenV2(model, reading, { pane = "" }, navigator)
+                    if (pane.isNotEmpty()) SavedReaderScreen(model, pane, { pane = "" }, navigator)
                     else Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { Icon(Icons.Rounded.AutoStories, null); Text("选一篇，开始阅读", style = MaterialTheme.typography.headlineSmall); Text("让每一次探索都有所收获", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             })
@@ -324,100 +299,10 @@ fun AdaptiveSplit(expanded: Boolean, list: @Composable () -> Unit, detail: @Comp
     } else Box(modifier) { list() }
 }
 
-/** 通用列表保留分页、刷新、取消、重试和稳定条目身份。 */
+/** 旧列表入口沿用同一套分页、刷新和评论交互。 */
 @Composable
-fun FeedScreen(model: WanViewModel, key: PageKey, navigator: WanNavigator, modifier: Modifier = Modifier, scrollTick: Int = 0, cover: String = "", onActive: (PageKey) -> Unit = {}, filter: String = "", onScrolling: (Boolean) -> Unit = {}, onEmpty: (() -> Unit)? = null) {
-    val reduced=duskReducedMotion()
-    val all by model.state.collectAsStateWithLifecycle()
-    val settings by model.storage.settings.collectAsStateWithLifecycle()
-    val user by model.storage.user.collectAsStateWithLifecycle()
-    val page = all.pages[key] ?: FeedState(loading = true)
-    val pageItems = page.items
-    val isRefreshing = page.loading
-    val isAppending = page.appending
-    val isOver = page.over
-    val pageError = page.error
-    val canAppend = pageItems.isNotEmpty() && !isRefreshing && !isAppending && pageError == null && !isOver
-    val list = rememberLazyListState()
-    val searchableItems = remember(pageItems) { pageItems.map { it to plainText(it.toString()) } }
-    val visibleItems = remember(searchableItems, filter) { searchableItems.filter { filter.isBlank() || it.second.contains(filter, true) }.map { it.first } }
-    val siblings = remember(pageItems, key.order) { if (key.order == 1) pageItems.filterIsInstance<Article>() else emptyList() }
-    val empty = emptyContent(key.feed, filter.isNotBlank())
-    var share by remember { mutableStateOf<Pair<Long, Int>?>(null) }
-    var fab by remember { mutableStateOf(false) }
-    var comment by remember { mutableIntStateOf(0) }
-    // 表单绑定打开时的账号与会话，登录后续接的新表单仍属于新会话。
-    LaunchedEffect(all.session, user.id) { if (share != (all.session to user.id)) share = null; fab = false }
-    LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { onScrolling(it); if (it) fab = false } }
-    LaunchedEffect(key, if (key.feed.requiresLogin) all.session else 0L, if (key.feed.requiresLogin) user.id else 0) { onActive(key); model.enter(key) }
-    LaunchedEffect(key, all.session) { if (!key.feed.requiresLogin && model.needsEnter(key)) model.enter(key) }
-    LaunchedEffect(scrollTick) { if (scrollTick > 0) {if(reduced) list.scrollToItem(0) else list.animateScrollToItem(0)} }
-    LaunchedEffect(key, pageItems.size, isOver, isRefreshing, isAppending, pageError, canAppend) {
-        snapshotFlow {
-            val layout = list.layoutInfo
-            list.isScrollInProgress && layout.visibleItemsInfo.isNotEmpty() && layout.totalItemsCount > 0 && (layout.visibleItemsInfo.lastOrNull()?.index ?: 0) >= layout.totalItemsCount - 3
-        }.distinctUntilChanged().collect { nearEnd ->
-            if (nearEnd && canAppend) model.append(key)
-        }
-    }
-    if (key.feed.requiresLogin && (user.id == 0 || all.loggingOut)) {
-        Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("登录后可用", style = MaterialTheme.typography.titleMedium)
-            Text("登录后查看并管理你的内容。", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(navigator.login, enabled = !all.loggingOut) { Text("去登录") }
-        }
-        return
-    }
-    PullToRefreshBox(isRefreshing && pageItems.isNotEmpty(), { model.refresh(key) }, modifier.fillMaxSize().testTag("feed-page-" + key.taskKey)) {
-        LazyColumn(Modifier.fillMaxSize().testTag(WanTestTags.LIST), state = list, contentPadding = PaddingValues(horizontal=DuskDensity.page,vertical=20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (key.feed == Feed.HOME) item("home-header") { HomeHeader(model, navigator) }
-            if (cover.isNotBlank() && !settings.noImages) item("route-cover") { RouteCover(cover, Modifier.fillMaxWidth().height(160.dp)) }
-            if (visibleItems.isEmpty()) item("status") {
-                val emptyClick = { if (onEmpty != null) onEmpty() else if (empty.goHome) navigator.route("home") else model.retry(key) }
-                FeedStatus(page, { model.retry(key) }, { model.cancel(key) }, empty = empty, emptyAction = emptyClick)
-            }
-            if (pageItems.isNotEmpty() && pageError != null) item("error") { FeedStatus(page, { model.retry(key) }, { model.cancel(key) }) }
-            items(visibleItems, key = ::rowIdentity) { row ->
-                val article = row as? Article
-                ManagedEntry(model, key, row, navigator) {
-                    if (article != null && article.link.isNotBlank() && article.title.isNotBlank()) {
-                        ArticleCard(article, { navigator.article(ReaderDestination(article, siblings)) }, { model.favorite(article) }, if(reduced) Modifier else Modifier.animateItem(), selected = model.isFavorite(article), noImages = settings.noImages,
-                            onComment = if (key.feed == Feed.QA) {
-                                { comment = article.id }
-                            } else {
-                                null
-                            },
-                            onProject = if (article.projectLink.isNotBlank()) {
-                                { navigator.article(ReaderDestination(Article.linkEntry(article.title, article.projectLink, article.author))) }
-                            } else {
-                                null
-                            },
-                            onCategory = { navigator.feed(FeedDestination(PageKey(Feed.ARTICLES, id = article.chapterId), article.category.ifBlank { article.chapterName })) },
-                            onAuthor = { navigator.feed(FeedDestination(if (article.userId > 0) PageKey(Feed.SHARES, id = article.userId) else PageKey(Feed.ARTICLES, query = article.author), article.author.ifBlank { article.shareUser })) })
-                    } else {
-                        AccountRow(model, key, row, navigator, if(reduced) Modifier else Modifier.animateItem())
-                    }
-                }
-            }
-            if (pageItems.isNotEmpty()) item("more") {
-                Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                    when {
-                        isAppending -> CircularWavyProgressIndicator()
-                        isOver -> Text("已经读到这里了", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else -> TextButton({ if (page.retryAppend) model.retry(key) else model.append(key) }, Modifier.testTag(WanTestTags.MORE)) { Text(if (page.retryAppend) "重试加载" else "继续加载") }
-                    }
-                }
-            }
-            if (key.feed == Feed.HOME && pageItems.isNotEmpty()) item("home-footer") { HomeFooter(model, navigator) }
-        }
-        if (key.feed == Feed.SQUARE) FloatingActionButtonMenu(fab, button = { ToggleFloatingActionButton(fab, { fab = it }, Modifier.testTag("square-fab")) { Icon(if (fab) Icons.Rounded.Close else Icons.Rounded.Add, "分享菜单") } }, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp)) {
-            FloatingActionButtonMenuItem({ fab = false; model.authenticated { share = model.state.value.session to model.storage.user.value.id } }, text = { Text("分享文章") }, icon = { Icon(Icons.Rounded.Edit, null) })
-            FloatingActionButtonMenuItem({ fab = false; model.authenticated { navigator.feed(FeedDestination(PageKey(Feed.SHARES, id = model.storage.user.value.id), "我的分享")) } }, text = { Text("我的分享") }, icon = { Icon(Icons.Rounded.Person, null) })
-        }
-    }
-    if (share != null) MutationSheet(model, Feed.SHARES, dismiss = { share = null }, saved = { model.refresh(key) })
-    if (comment > 0) ModalBottomSheet({ comment = 0 }) { Column(Modifier.fillMaxWidth().fillMaxHeight(0.8f)) { Text("问答评论", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge); FeedScreen(model, PageKey(Feed.COMMENTS, id = comment), navigator) } }
-}
+fun FeedScreen(model: WanViewModel, key: PageKey, navigator: WanNavigator, modifier: Modifier = Modifier, scrollTick: Int = 0, cover: String = "", onActive: (PageKey) -> Unit = {}, filter: String = "", onScrolling: (Boolean) -> Unit = {}, onEmpty: (() -> Unit)? = null) =
+    FeedScreenV2(model, key, navigator, modifier, scrollTick, cover, onActive, filter, onScrolling, onEmpty)
 
 /** 个人导航按账户、内容、待办与通用分组，重建后仍保留登录入口。 */
 @Composable

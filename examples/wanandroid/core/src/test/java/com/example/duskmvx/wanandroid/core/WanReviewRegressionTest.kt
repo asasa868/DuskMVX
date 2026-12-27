@@ -63,6 +63,55 @@ class WanReviewRegressionTest {
     }
 
     @Test
+    fun repeatedGuestRequestsShareOneLoginAndResumeLatestAction() = check {
+        val fallback = respond
+        respond = { name, args -> if (name == "login") success(User(id = 99)) else fallback(name, args) }
+        val model = model()
+        model.storage.saveUser(User())
+        val resumed = mutableListOf<Int>()
+        model.authenticated { resumed += 1 }
+        val first = model.pendingEffects.value.single()
+        model.notice("请稍候")
+        model.authenticated { resumed += 2 }
+        assertEquals(listOf(first), model.pendingEffects.value.filter { it.effect == WanEffect.Login })
+        model.acknowledgeEffect(first.id)
+        model.acknowledgeEffect(first.id)
+        assertEquals(WanEffect.Notice("请稍候"), model.pendingEffects.value.single().effect)
+        model.login("guest", "password", null) {}
+        advanceUntilIdle()
+        assertEquals(listOf(2), resumed)
+        assertTrue(model.pendingEffects.value.isEmpty())
+    }
+
+    @Test
+    fun dismissLoginClearsContinuationAndAnyUnconsumedRequest() = check {
+        val fallback = respond
+        respond = { name, args -> if (name == "login") success(User(id = 99)) else fallback(name, args) }
+        val model = model()
+        model.storage.saveUser(User())
+        var resumed = false
+        model.authenticated { resumed = true }
+        model.dismissLogin()
+        assertTrue(model.pendingEffects.value.isEmpty())
+        model.authenticated {}
+        assertSame(WanEffect.Login, model.pendingEffects.value.single().effect)
+        model.login("guest", "password", null) {}
+        advanceUntilIdle()
+        assertFalse(resumed)
+    }
+
+    @Test
+    fun savedIsObservableWithoutAddingAnUnacknowledgeableUiEvent() = check {
+        val model = model()
+        val effects = mutableListOf<WanEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.effects.collect { effects += it } }
+        model.action {}
+        advanceUntilIdle()
+        assertEquals(listOf(WanEffect.Saved), effects)
+        assertTrue(model.pendingEffects.value.isEmpty())
+    }
+
+    @Test
     fun logoutCancelsSuspendedAccountBeforeItCanRestoreTheOldUser() = check {
         val gate = CompletableDeferred<Unit>()
         val fallback = respond
@@ -85,15 +134,13 @@ class WanReviewRegressionTest {
         val fallback = respond
         respond = { name, args -> if (name == "addCollection") { gate.await(); throw WanFailure.LoginRequired }; fallback(name, args) }
         val model = model()
-        val effects = mutableListOf<WanEffect>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.effects.collect { effects += it } }
         model.favorite(Article(7, "站外", "https://example.com/a"))
         runCurrent()
         model.logout()
         runCurrent()
         gate.complete(Unit)
         advanceUntilIdle()
-        assertFalse(effects.contains(WanEffect.Login))
+        assertFalse(model.pendingEffects.value.any { it.effect == WanEffect.Login })
         assertTrue(model.state.value.collecting.isEmpty())
         assertTrue(model.state.value.favoriteOverrides.isEmpty())
     }
@@ -162,16 +209,16 @@ class WanReviewRegressionTest {
     @Test
     fun externalAndMissingArticleIdsUseReturnedCollectionIdAndUndoWithoutScanning() = check {
         val model = model()
-        val effects = mutableListOf<WanEffect>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.effects.collect { effects += it } }
         for (article in listOf(Article.linkEntry("站外链接", "https://example.com/a"), Article(0, "无编号", "https://wanandroid.com/blog/show/123"))) {
             model.favorite(article)
             advanceUntilIdle()
             assertEquals(article.link, calls.last { it.first == "addCollection" }.second.last())
-            val undo = effects.filterIsInstance<WanEffect.Notice>().last().undo!!
+            val notice = model.pendingEffects.value.last { (it.effect as? WanEffect.Notice)?.undo != null }
             val readsBefore = calls.count { it.first == "collections" }
-            model.undo(undo)
+            model.acknowledgeEffect(notice.id)
+            model.undo(requireNotNull((notice.effect as WanEffect.Notice).undo))
             advanceUntilIdle()
+            assertFalse(model.pendingEffects.value.any { it.id == notice.id })
             assertEquals("uncollect" to listOf(567, -1), calls.last { it.first == "uncollect" })
             assertEquals("撤销只刷新收藏夹，不为查编号额外扫描", 1, calls.count { it.first == "collections" } - readsBefore)
         }
@@ -184,8 +231,9 @@ class WanReviewRegressionTest {
         model.favorite(article)
         advanceUntilIdle()
         assertEquals("uncollect" to listOf(567, 7), calls.last { it.first == "uncollect" })
-        val effect = model.pendingEffects.value.last().effect as WanEffect.Notice
-        model.undo(effect.undo!!)
+        val notice = model.pendingEffects.value.last()
+        model.acknowledgeEffect(notice.id)
+        model.undo(requireNotNull((notice.effect as WanEffect.Notice).undo))
         advanceUntilIdle()
         assertEquals("collect" to listOf(7), calls.last { it.first == "collect" })
     }
@@ -267,8 +315,9 @@ class WanReviewRegressionTest {
         val first = model.pendingEffects.value
         assertEquals(2, first.size)
         assertSame(WanEffect.Login, first.first().effect)
-        val notice = first.last().effect as WanEffect.Notice
-        model.undo(notice.undo!!)
+        val notice = first.last()
+        model.acknowledgeEffect(notice.id)
+        model.undo(requireNotNull((notice.effect as WanEffect.Notice).undo))
         advanceUntilIdle()
         assertTrue(undone)
         first.forEach { model.acknowledgeEffect(it.id) }

@@ -17,6 +17,7 @@ import com.example.duskmvx.wanandroid.core.WanEffect
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -28,6 +29,63 @@ import org.junit.Test
 /** 提示编排的状态机回归。 */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WanNoticeCoordinatorTest {
+    @Test
+    fun presentingNoticeConfirmsOnlyNoticesAndDropsReplacedUndoActions() = runTest {
+        val host = FakeHost()
+        val login = PendingWanEffect(1, WanEffect.Login)
+        val older = PendingWanEffect(2, WanEffect.Notice("旧提示"))
+        val newer = PendingWanEffect(3, WanEffect.Notice("新提示"))
+        val reversible = PendingWanEffect(4, WanEffect.Notice("已收藏", undo = {}))
+        val pending = MutableStateFlow(listOf(login, older, newer, reversible))
+        val confirmed = mutableListOf<Long>()
+        var undone = 0
+        fun acknowledge(id: Long) {
+            confirmed += id
+            pending.value = pending.value.filterNot { it.id == id }
+        }
+        fun undo(work: suspend () -> Unit) {
+            undone++
+            launch { work() }
+        }
+        presentWanNotice(newer.id, pending, host, ::acknowledge, ::undo)
+        assertEquals(listOf(older.id, newer.id), confirmed)
+        assertEquals(listOf(login, reversible), pending.value)
+        val showing = launch { presentWanNotice(reversible.id, pending, host, ::acknowledge, ::undo) }
+        runCurrent()
+        pending.value = listOf(login)
+        host.undoGates.single().complete(WanNoticeResult.ActionPerformed)
+        showing.join()
+        assertEquals(0, undone)
+        assertEquals(listOf(older.id, newer.id), confirmed)
+        assertEquals(listOf(login), pending.value)
+    }
+
+    @Test
+    fun presentingMatchingUndoConfirmsAndExecutesOnlyOnce() = runTest {
+        val host = FakeHost()
+        var undoRuns = 0
+        val event = PendingWanEffect(1, WanEffect.Notice("已取消收藏", undo = { undoRuns++ }))
+        val pending = MutableStateFlow(listOf(event))
+        val confirmed = mutableListOf<Long>()
+        fun acknowledge(id: Long) {
+            confirmed += id
+            pending.value = pending.value.filterNot { it.id == id }
+        }
+        fun undo(work: suspend () -> Unit) {
+            launch { work() }
+        }
+        val showing = launch { presentWanNotice(event.id, pending, host, ::acknowledge, ::undo) }
+        runCurrent()
+        host.undoGates.single().complete(WanNoticeResult.ActionPerformed)
+        showing.join()
+        runCurrent()
+        presentWanNotice(event.id, pending, host, ::acknowledge, ::undo)
+        assertEquals(listOf(event.id), confirmed)
+        assertEquals(listOf("已取消收藏"), host.undos)
+        assertTrue(pending.value.isEmpty())
+        assertEquals(1, undoRuns)
+    }
+
     @Test
     fun interruptedUndoIsRestoredAndConfirmedExactlyOnce() = runTest {
         val host = FakeHost()

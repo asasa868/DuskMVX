@@ -6,8 +6,7 @@
  * @version 2.5.0
  * @description: 用 dusk-ui 重写的通用列表页
  *
- * 数据流、分页触发、埋点与稳定条目身份沿用 2.4.0 的 FeedScreen；只把页面级表现换成 dusk-ui：
- * 下拉刷新、四态、加载件与操作按钮均来自组件库，原来的 FeedScreen 保留以便对照与回退。
+ * 下拉刷新、四态、加载件与操作按钮来自组件库。旧入口委托到这里，评论弹层复用列表内容。
  */
 package com.example.duskmvx.wanandroid
 
@@ -97,6 +96,34 @@ internal fun DuskFeedStatus(
 /** 通用列表保留分页、刷新、取消、重试和稳定条目身份。 */
 @Composable
 fun FeedScreenV2(model: WanViewModel, key: PageKey, navigator: WanNavigator, modifier: Modifier = Modifier, scrollTick: Int = 0, cover: String = "", onActive: (PageKey) -> Unit = {}, filter: String = "", onScrolling: (Boolean) -> Unit = {}, onEmpty: (() -> Unit)? = null) {
+    var comment by remember(key) { mutableIntStateOf(0) }
+    FeedListContent(model, key, navigator, modifier, scrollTick, cover, onActive, filter, onScrolling, onEmpty) {
+        comment = it
+    }
+    if (key.feed == Feed.QA && comment > 0) {
+        ModalBottomSheet({ comment = 0 }) {
+            Column(Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
+                Text("问答评论", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
+                FeedListContent(model, PageKey(Feed.COMMENTS, id = comment), navigator)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedListContent(
+    model: WanViewModel,
+    key: PageKey,
+    navigator: WanNavigator,
+    modifier: Modifier = Modifier,
+    scrollTick: Int = 0,
+    cover: String = "",
+    onActive: (PageKey) -> Unit = {},
+    filter: String = "",
+    onScrolling: (Boolean) -> Unit = {},
+    onEmpty: (() -> Unit)? = null,
+    onComment: ((Int) -> Unit)? = null,
+) {
     val reduced=duskReducedMotion()
     val all by model.state.collectAsStateWithLifecycle()
     val settings by model.storage.settings.collectAsStateWithLifecycle()
@@ -111,11 +138,9 @@ fun FeedScreenV2(model: WanViewModel, key: PageKey, navigator: WanNavigator, mod
     val list = rememberLazyListState()
     val searchableItems = remember(pageItems) { pageItems.map { it to plainText(it.toString()) } }
     val visibleItems = remember(searchableItems, filter) { searchableItems.filter { filter.isBlank() || it.second.contains(filter, true) }.map { it.first } }
-    val siblings = remember(pageItems, key.order) { if (key.order == 1) pageItems.filterIsInstance<Article>() else emptyList() }
     val empty = emptyContent(key.feed, filter.isNotBlank())
     var share by remember { mutableStateOf<Pair<Long, Int>?>(null) }
     var fab by remember { mutableStateOf(false) }
-    var comment by remember { mutableIntStateOf(0) }
     // 表单绑定打开时的账号与会话，登录后续接的新表单仍属于新会话。
     LaunchedEffect(all.session, user.id) { if (share != (all.session to user.id)) share = null; fab = false }
     LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { onScrolling(it); if (it) fab = false } }
@@ -153,14 +178,10 @@ fun FeedScreenV2(model: WanViewModel, key: PageKey, navigator: WanNavigator, mod
                 val article = row as? Article
                 ManagedEntry(model, key, row, navigator) {
                     if (article != null && article.link.isNotBlank() && article.title.isNotBlank()) {
-                        ArticleCard(article, { navigator.article(ReaderDestination(article, siblings)) }, { model.favorite(article) }, if(reduced) Modifier else Modifier.animateItem(), selected = model.isFavorite(article), noImages = settings.noImages,
-                            onComment = if (key.feed == Feed.QA) {
-                                { comment = article.id }
-                            } else {
-                                null
-                            },
+                        ArticleCard(article, { navigator.openReader(article, key) }, { model.favorite(article) }, if(reduced) Modifier else Modifier.animateItem(), selected = model.isFavorite(article), noImages = settings.noImages,
+                            onComment = onComment?.takeIf { key.feed == Feed.QA }?.let { open -> { open(article.id) } },
                             onProject = if (article.projectLink.isNotBlank()) {
-                                { navigator.article(ReaderDestination(Article.linkEntry(article.title, article.projectLink, article.author))) }
+                                { navigator.openReader(Article.linkEntry(article.title, article.projectLink, article.author), key) }
                             } else {
                                 null
                             },
@@ -188,5 +209,4 @@ fun FeedScreenV2(model: WanViewModel, key: PageKey, navigator: WanNavigator, mod
         }
     }
     if (share != null) MutationSheet(model, Feed.SHARES, dismiss = { share = null }, saved = { model.refresh(key) })
-    if (comment > 0) ModalBottomSheet({ comment = 0 }) { Column(Modifier.fillMaxWidth().fillMaxHeight(0.8f)) { Text("问答评论", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge); FeedScreenV2(model, PageKey(Feed.COMMENTS, id = comment), navigator) } }
 }
