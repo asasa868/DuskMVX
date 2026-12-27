@@ -31,7 +31,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.duskmvx.wanandroid.core.Article
 import com.example.duskmvx.wanandroid.core.Feed
+import com.example.duskmvx.wanandroid.core.FeedState
 import com.example.duskmvx.wanandroid.core.PageKey
 import com.example.duskmvx.wanandroid.core.WanViewModel
 import com.lzq.dusk.ui.component.button.DuskButton
@@ -59,7 +61,7 @@ data object MainRoute : DuskRoute
 @Serializable
 data class FeedRoute(val value: String) : DuskRoute
 
-/** 阅读页，值仍是示例既有的 Base64 编码。 */
+/** 兼容旧版返回栈中的字符串阅读页。 */
 @Serializable
 data class ReaderRoute(val value: String) : DuskRoute
 
@@ -221,7 +223,72 @@ fun ArticleRouteScreen(model: WanViewModel, id: Int, back: () -> Unit, navigator
     }
 }
 
-/** 深链解析失败或无匹配时的说明页，提供重新加载与返回入口，避免停在加载占位。 */
+/** 宽屏栏和旧版返回栈共用字符串恢复入口。 */
+@Composable
+internal fun SavedReaderScreen(model: WanViewModel, value: String, back: () -> Unit, navigator: WanNavigator) {
+    val reference = remember(value) { WanRoutes.decodeReference(value) }
+    if (reference != null) {
+        ReaderRouteScreen(model, reference, back, navigator)
+        return
+    }
+    val legacy = remember(value) { WanRoutes.decodeReader(value) }
+    if (legacy != null) {
+        ReaderScreenV2(model, legacy, back, navigator)
+    } else {
+        ArticleRouteFallback(
+            title = "无法恢复阅读记录",
+            detail = "阅读地址已失效，请重新选择文章。",
+            action = "重新加载首页",
+            actionTag = "article-retry",
+            retry = { model.refresh(PageKey(Feed.HOME)); back() },
+            back = back,
+        )
+    }
+}
+
+@Composable
+internal fun ReaderRouteScreen(model: WanViewModel, reference: ReaderReference, back: () -> Unit, navigator: WanNavigator) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val history by model.storage.historyEntries.collectAsStateWithLifecycle()
+    ReaderRouteContent(reference, state.pages[reference.pageKey], history, model::enter, { model.refresh(it) }, back) {
+        ReaderScreenV2(model, it, back, navigator)
+    }
+}
+
+@Composable
+internal fun ReaderRouteContent(
+    reference: ReaderReference,
+    page: FeedState?,
+    history: List<Article>,
+    enter: (PageKey) -> Unit,
+    retry: (PageKey) -> Unit,
+    back: () -> Unit,
+    content: @Composable (ReaderDestination) -> Unit,
+) {
+    val destination = remember(reference, page, history) { resolveReader(reference, page, history) }
+    // 恢复时先显示本地摘要，教程另外补载来源以恢复上一篇和下一篇。
+    if (page?.started != true && (reference.pageKey.order == 1 || destination == null)) {
+        LaunchedEffect(reference) { enter(reference.pageKey) }
+    }
+    when {
+        destination != null -> content(destination)
+        page?.error == null && (page?.started != true || page.loading) -> {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("正在打开文章", Modifier.testTag("article-loading"))
+            }
+        }
+        else -> ArticleRouteFallback(
+            title = if (page.error == null) "未找到这篇文章" else "暂时无法打开文章",
+            detail = page.error?.message?.takeIf(String::isNotBlank) ?: "请重新加载来源列表，或返回选择其他文章。",
+            action = "重新加载列表",
+            actionTag = "article-retry",
+            retry = { retry(reference.pageKey) },
+            back = back,
+        )
+    }
+}
+
+/** 解析失败或无匹配时的说明页，提供重新加载与返回入口，避免停在加载占位。 */
 @Composable
 private fun ArticleRouteFallback(
     title: String,

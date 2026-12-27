@@ -53,11 +53,24 @@ object WanRoutes {
     /** 解码二级列表路由，非法值返回空。 */
     fun decodeFeed(value: String?): FeedDestination? = decode(value) { WanJson.decodeFromString(FeedDestination.serializer(), it) }
 
-    /** 编码阅读器路由。 */
-    fun encodeReader(destination: ReaderDestination): String = encode(WanJson.encodeToString(ReaderDestination.serializer(), destination))
+    private const val READER_PREFIX = "r2."
+
+    /** 保存单篇阅读引用，忽略仅用于界面展示的相邻文章。 */
+    fun encodeReader(destination: ReaderDestination): String = encodeReference(ReaderReference(destination.article, null))
 
     /** 解码阅读器路由，非法值返回空。 */
-    fun decodeReader(value: String?): ReaderDestination? = decode(value) { WanJson.decodeFromString(ReaderDestination.serializer(), it) }
+    fun decodeReader(value: String?): ReaderDestination? = if (value?.startsWith(READER_PREFIX) == true) {
+        decodeReference(value)?.fallback()?.let { ReaderDestination(it) }
+    } else {
+        decode(value) { WanJson.decodeFromString(ReaderDestination.serializer(), it) }
+    }
+
+    internal fun encodeReference(reference: ReaderReference): String =
+        READER_PREFIX + encode(WanJson.encodeToString(ReaderReference.serializer(), reference))
+
+    internal fun decodeReference(value: String): ReaderReference? = if (value.startsWith(READER_PREFIX)) {
+        decode(value.removePrefix(READER_PREFIX)) { WanJson.decodeFromString(ReaderReference.serializer(), it) }
+    } else null
 
     private fun encode(raw: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(raw.toByteArray(Charsets.UTF_8))
 
