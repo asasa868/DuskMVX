@@ -9,20 +9,14 @@
  */
 package com.lzq.dusk.ui.page
 
-import com.lzq.dusk.ui.token.duskThemeTokens
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.lzq.dusk.ui.component.button.DuskButton
-import com.lzq.dusk.ui.component.scaffold.DuskTopAppBar
-import com.lzq.dusk.ui.icon.DuskIcons
+import com.lzq.dusk.ui.token.duskThemeTokens
 
 /**
  * 表单页面模板。
@@ -51,30 +45,23 @@ fun DuskFormPageScaffold(
     submitting: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxSize().duskPageCanvas()) {
-        DuskTopAppBar(
-            title = title,
-            navigationIcon = if (onBack == null) null else DuskIcons.ArrowBack,
-            navigationContentDescription = backContentDescription,
-            onNavigationClick = onBack,
-            actions = actions,
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(duskThemeTokens().density.page),
-            content = content,
-        )
-        DuskButton(
-            text = submitText,
-            onClick = onSubmit,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = duskThemeTokens().density.page, vertical = duskThemeTokens().spacing.md),
-            enabled = submitEnabled,
-            loading = submitting,
-        )
-    }
+    DuskDetailPageScaffold(
+        title = title,
+        modifier = modifier,
+        onBack = onBack,
+        backContentDescription = backContentDescription,
+        actions = actions,
+        bottomBar = {
+            DuskButton(
+                text = submitText,
+                onClick = onSubmit,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = duskThemeTokens().density.page, vertical = duskThemeTokens().spacing.md),
+                enabled = submitEnabled,
+                loading = submitting,
+            )
+        },
+        content = content,
+    )
 }

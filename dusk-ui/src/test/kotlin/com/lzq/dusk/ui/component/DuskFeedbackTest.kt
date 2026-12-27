@@ -10,13 +10,29 @@
  */
 package com.lzq.dusk.ui.component
 
+import android.content.pm.ApplicationInfo
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import com.lzq.dusk.ui.component.feedback.DuskAlertDialog
 import com.lzq.dusk.ui.component.feedback.DuskBottomSheet
 import com.lzq.dusk.ui.component.feedback.DuskConfirmDialog
@@ -26,13 +42,18 @@ import com.lzq.dusk.ui.component.feedback.DuskLoading
 import com.lzq.dusk.ui.component.feedback.DuskProgressBar
 import com.lzq.dusk.ui.component.feedback.DuskSkeleton
 import com.lzq.dusk.ui.component.feedback.DuskSkeletonTag
+import com.lzq.dusk.ui.theme.DuskDarkColorScheme
 import com.lzq.dusk.ui.theme.DuskTheme
+import com.lzq.dusk.ui.token.LocalDuskReducedMotion
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -57,11 +78,111 @@ class DuskFeedbackTest {
             }
         }
 
+        compose.onNodeWithText("提示").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        compose.onNodeWithText("内容").assertIsDisplayed()
         compose.onNodeWithText("继续").performClick()
         compose.onNodeWithText("稍后").performClick()
 
         assertEquals(1, confirms)
         assertEquals(1, dismisses)
+    }
+
+    @Test
+    fun alertSeparatesOptionalDismissActionFromBackRequests() {
+        val showAction = mutableStateOf(false)
+        var requests = 0
+        var clicks = 0
+        compose.setContent {
+            DuskTheme {
+                DuskAlertDialog(
+                    message = "操作提示",
+                    confirmText = "继续",
+                    onConfirm = {},
+                    onDismiss = { requests++ },
+                    dismissText = if (showAction.value) "稍后" else null,
+                    onDismissClick = { clicks++ },
+                    dismissible = !showAction.value,
+                )
+            }
+        }
+
+        compose.onNodeWithText("操作提示").assertIsDisplayed()
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertDoesNotExist()
+        compose.onAllNodes(hasClickAction()).assertCountEquals(1)
+        pressDialogBack()
+        assertEquals(1, requests)
+
+        compose.runOnIdle { showAction.value = true }
+        compose.onNodeWithText("稍后").performClick()
+        pressDialogBack()
+        assertEquals(1, clicks)
+        assertEquals(1, requests)
+    }
+
+    @Test
+    fun confirmKeepsCancelActiveWhenBackIsBlockedAndUsesDangerColorOnlyWhenRequested() {
+        val destructive = mutableStateOf(true)
+        var dismisses = 0
+        compose.runOnIdle {
+            // 独立弹窗窗口遵循宿主应用的从右向左支持声明和系统字号。
+            val appInfo = compose.activity.applicationInfo
+            appInfo.flags = appInfo.flags or ApplicationInfo.FLAG_SUPPORTS_RTL
+            RuntimeEnvironment.setFontScale(1.6f)
+        }
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f, fontScale = 1.6f),
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+                LocalDuskReducedMotion provides true,
+            ) {
+                // 暗色主题能区分主操作和危险操作的文字颜色。
+                DuskTheme(darkTheme = true) {
+                    DuskConfirmDialog(
+                        title = "删除确认",
+                        message = "无法撤销",
+                        confirmText = "删除",
+                        cancelText = "保留",
+                        onConfirm = {},
+                        onDismiss = { dismisses++ },
+                        destructive = destructive.value,
+                        dismissible = !destructive.value,
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("删除确认").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        compose.onNodeWithText("无法撤销").assertIsDisplayed()
+        val label = buttonTextLayout("删除").layoutInput
+        assertEquals(DuskDarkColorScheme.onError, label.style.color)
+        assertEquals(LayoutDirection.Rtl, label.layoutDirection)
+        assertEquals(1.6f, label.density.fontScale, 0f)
+        val confirm = compose.onNodeWithText("删除").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val cancel = compose.onNodeWithText("保留").assertIsDisplayed()
+        val cancelBounds = cancel.fetchSemanticsNode().boundsInRoot
+        assertTrue("确认按钮应位于取消按钮的左侧：$confirm、$cancelBounds", confirm.right <= cancelBounds.left)
+        pressDialogBack()
+        assertEquals(0, dismisses)
+        cancel.performClick()
+        assertEquals(1, dismisses)
+
+        compose.runOnIdle { destructive.value = false }
+        pressDialogBack()
+        assertEquals(2, dismisses)
+        assertEquals(DuskDarkColorScheme.onPrimary, buttonTextLayout("删除").layoutInput.style.color)
+    }
+
+    private fun pressDialogBack() {
+        compose.runOnIdle {
+            (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+        }
+    }
+
+    private fun buttonTextLayout(text: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(results)) }
+        return results.single()
     }
 
     @Test

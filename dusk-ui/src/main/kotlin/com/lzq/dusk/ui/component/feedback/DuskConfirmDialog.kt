@@ -10,21 +10,10 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
-import com.lzq.dusk.ui.token.duskThemeTokens
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import com.lzq.dusk.ui.R
-import com.lzq.dusk.ui.component.base.DuskDialog
-import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.button.DuskButtonVariant
 
@@ -53,38 +42,18 @@ fun DuskConfirmDialog(
     destructive: Boolean = false,
     dismissible: Boolean = true,
 ) {
-    DuskDialog(
-        onDismissRequest = { if (dismissible) onDismiss() },
+    DuskMessageDialog(
+        message = message,
+        title = title,
+        onDismiss = onDismiss,
         modifier = modifier,
-        dismissOnClickOutside = dismissible,
-        dismissOnBackPress = dismissible,
-        shape = duskThemeTokens().shapes.material.extraLarge,
+        dismissible = dismissible,
     ) {
-        if (title != null) {
-            DuskText(
-                text = title,
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        DuskText(
-            text = message,
-            modifier = Modifier.padding(top = duskThemeTokens().spacing.xs),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        DuskButton(text = cancelText, onClick = onDismiss, variant = DuskButtonVariant.TEXT)
+        DuskButton(
+            text = confirmText,
+            onClick = onConfirm,
+            variant = if (destructive) DuskButtonVariant.DANGER else DuskButtonVariant.PRIMARY,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = duskThemeTokens().spacing.md),
-            horizontalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            DuskButton(text = cancelText, onClick = onDismiss, variant = DuskButtonVariant.TEXT)
-            DuskButton(
-                text = confirmText,
-                onClick = onConfirm,
-                variant = if (destructive) DuskButtonVariant.DANGER else DuskButtonVariant.PRIMARY,
-            )
-        }
     }
 }

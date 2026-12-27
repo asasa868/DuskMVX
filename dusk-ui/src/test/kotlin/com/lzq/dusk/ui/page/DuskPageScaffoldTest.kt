@@ -11,17 +11,29 @@
 package com.lzq.dusk.ui.page
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import com.lzq.dusk.compose.page.DuskPageState
 import com.lzq.dusk.ui.theme.DuskTheme
+import com.lzq.dusk.ui.token.LocalDuskReducedMotion
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,6 +99,69 @@ class DuskPageScaffoldTest {
     }
 
     @Test
+    fun detailKeepsNavigationAndBottomBarVisibleWhileScrollingLargeRtlContent() {
+        verifyScrollingPage { back, content ->
+            DuskDetailPageScaffold(
+                title = "资料",
+                onBack = back,
+                backContentDescription = "返回",
+                actions = { Text("更多") },
+                bottomBar = { Text("保存") },
+                content = content,
+            )
+        }
+    }
+
+    @Test
+    fun formKeepsNavigationAndDisabledSubmitVisibleWhileScrollingLargeRtlContent() {
+        var submits = 0
+        verifyScrollingPage { back, content ->
+            DuskFormPageScaffold(
+                title = "资料",
+                onBack = back,
+                backContentDescription = "返回",
+                actions = { Text("更多") },
+                submitText = "保存",
+                submitEnabled = false,
+                onSubmit = { submits++ },
+                content = content,
+            )
+        }
+        compose.onNodeWithText("保存").assertIsNotEnabled().performClick()
+        assertEquals(0, submits)
+    }
+
+    private fun verifyScrollingPage(
+        page: @Composable (back: () -> Unit, content: @Composable ColumnScope.() -> Unit) -> Unit,
+    ) {
+        var backs = 0
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f, fontScale = 1.6f),
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+                LocalDuskReducedMotion provides true,
+            ) {
+                DuskTheme {
+                    page({ backs++ }) {
+                        repeat(50) { Text("字段$it") }
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithText("字段0").assertIsDisplayed()
+        val bottom = compose.onNodeWithText("保存").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithText("字段49").performScrollTo().assertIsDisplayed()
+        assertEquals(bottom, compose.onNodeWithText("保存").fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithText("资料").assertIsDisplayed()
+        val action = compose.onNodeWithText("更多").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val back = compose.onNodeWithContentDescription("返回").assertIsDisplayed()
+        assertTrue(action.right <= back.fetchSemanticsNode().boundsInRoot.left)
+        back.performClick()
+        assertEquals(1, backs)
+    }
+
+    @Test
     fun formScaffoldBlocksSubmitWhileSubmitting() {
         var submits = 0
         compose.setContent {
@@ -101,6 +176,7 @@ class DuskPageScaffoldTest {
         }
 
         compose.onNodeWithText("表单字段").assertExists()
+        compose.onNodeWithText("保存").assertIsNotEnabled()
         compose.onNodeWithText("保存").performClick()
 
         assertEquals("提交中不得回调", 0, submits)
