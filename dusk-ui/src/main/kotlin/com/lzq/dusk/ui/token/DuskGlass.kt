@@ -17,7 +17,13 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
-import com.lzq.dusk.ui.theme.duskContrast
+
+internal fun duskContrastRatio(a: Color, b: Color): Float {
+    require(a.alpha == 1f && b.alpha == 1f)
+    val x = a.luminance()
+    val y = b.luminance()
+    return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
+}
 
 /** 玻璃按职责分为清透控件、磨砂输入、着色操作与厚浮层。 */
 enum class DuskGlassMaterial {
@@ -96,9 +102,9 @@ internal fun resolveDuskGlassColors(material: DuskGlassMaterial, scheme: ColorSc
     fun readable(candidate: Color, background: Color): Boolean {
         val extremes = listOf(background.compositeOver(Color.White), background.compositeOver(Color.Black))
         return extremes.all { color ->
-            duskContrast(candidate, color) >= minimum && (highContrast ||
-                (duskContrast(candidate, Color.White.copy(alpha = tokens.highlightWhiteAlpha).compositeOver(color)) >= minimum &&
-                    duskContrast(candidate, Color.Black.copy(alpha = tokens.highlightBlackAlpha).compositeOver(color)) >= minimum))
+            duskContrastRatio(candidate, color) >= minimum && (highContrast ||
+                (duskContrastRatio(candidate, Color.White.copy(alpha = tokens.highlightWhiteAlpha).compositeOver(color)) >= minimum &&
+                    duskContrastRatio(candidate, Color.Black.copy(alpha = tokens.highlightBlackAlpha).compositeOver(color)) >= minimum))
         }
     }
     var found = false
@@ -111,7 +117,7 @@ internal fun resolveDuskGlassColors(material: DuskGlassMaterial, scheme: ColorSc
         break
     }
     if (!found) {
-        ink = if (duskContrast(base, Color.Black) >= duskContrast(base, Color.White)) Color.Black else Color.White
+        ink = if (duskContrastRatio(base, Color.Black) >= duskContrastRatio(base, Color.White)) Color.Black else Color.White
         val target = if (ink == Color.Black) Color.White else Color.Black
         fill = (0..100).asSequence().map { lerp(base, target, it / 100f) }.firstOrNull { readable(ink, it) }
             ?: throw IllegalArgumentException("dusk.glass.material.${material.name.lowercase()} 无法满足固定可读性约束")

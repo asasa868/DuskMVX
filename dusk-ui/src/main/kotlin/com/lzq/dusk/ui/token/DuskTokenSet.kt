@@ -11,10 +11,10 @@ package com.lzq.dusk.ui.token
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocal
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.lzq.dusk.ui.theme.LocalDuskResolvedTheme
-import com.lzq.dusk.ui.theme.LocalDuskThemeOptions
+import java.util.concurrent.atomic.AtomicReference
 
 /** 六类结构化令牌的不可变集合，各参数默认为同源默认集合。 */
 @Immutable
@@ -34,12 +34,15 @@ data class DuskTokenSet(
 
 internal val LocalDuskResolvedTokens = staticCompositionLocalOf { DuskTokenSet.Default }
 
-@Composable
-internal fun duskThemeGlassPolicy(): DuskGlassPolicy {
-    val policy = LocalDuskGlassPolicy.current
-    val high = policy.highContrast || LocalDuskThemeOptions.current.highContrast || LocalDuskResolvedTheme.current?.highContrast == true
-    return if (policy.highContrast == high) policy else policy.copy(highContrast = high)
+// 仅绑定一次只读键，不保存任何宿主的策略值。未加载主题选项时直接使用玻璃策略。
+private val glassPolicyKey = AtomicReference<CompositionLocal<DuskGlassPolicy>>(LocalDuskGlassPolicy)
+
+internal fun bindDuskGlassPolicy(key: CompositionLocal<DuskGlassPolicy>) {
+    check(glassPolicyKey.compareAndSet(LocalDuskGlassPolicy, key)) { "玻璃策略读取键已绑定" }
 }
+
+@Composable
+internal fun duskThemeGlassPolicy(): DuskGlassPolicy = glassPolicyKey.get().current
 
 /**
  * 读取最近主题作用域中解析后的整套令牌。

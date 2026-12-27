@@ -47,6 +47,84 @@ import org.robolectric.annotation.GraphicsMode
 class DuskSkinScopeTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun directOptionsWithoutThemeUpdateGlassAndRestoreSiblingDefaults() {
+        var high by mutableStateOf(false)
+        val policy = DuskGlassPolicy(effectsEnabled = true, scrolling = true)
+        val samples = mutableMapOf<String, Pair<DuskGlassPolicy, DuskGlassColors>>()
+        compose.setContent {
+            MaterialTheme(colorScheme = DuskDarkColorScheme) {
+                CompositionLocalProvider(LocalDuskGlassPolicy provides policy) {
+                    CompositionLocalProvider(LocalDuskThemeOptions provides DuskThemeOptions(highContrast = high)) {
+                        GlassProbe("host", samples)
+                        CompositionLocalProvider(LocalDuskThemeOptions provides DuskThemeOptions()) {
+                            GlassProbe("override", samples)
+                        }
+                    }
+                    GlassProbe("sibling", samples)
+                }
+            }
+        }
+        val normal = policy to duskGlassColors(DuskGlassMaterial.CLEAR, DuskDarkColorScheme)
+        val opaque = policy.copy(highContrast = true) to duskGlassColors(DuskGlassMaterial.CLEAR, DuskDarkColorScheme, true)
+        for (enabled in listOf(false, true, false)) {
+            compose.runOnIdle { high = enabled }
+            compose.runOnIdle {
+                assertEquals(if (enabled) opaque else normal, samples.getValue("host"))
+                assertEquals(normal, samples.getValue("override"))
+                assertEquals(normal, samples.getValue("sibling"))
+            }
+        }
+    }
+
+    @Test fun resolvedContrastSurvivesNestedPolicyAndOptionsOverridesWithCustomGlass() {
+        val glass = DuskGlassTokens(clear = DuskGlassTokens.Default.clear.copy(elevation = 13.dp))
+        val inner = DuskSkin("inner", DuskLightColorScheme, DuskDarkColorScheme, DuskTokenSet(glass = glass))
+        val policy = DuskGlassPolicy(effectsEnabled = true)
+        val samples = mutableMapOf<String, Pair<DuskGlassPolicy, DuskGlassColors>>()
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDuskThemeOptions provides DuskThemeOptions(highContrast = true),
+                LocalDuskReducedMotion provides true,
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+                LocalDensity provides Density(1f, 2f),
+            ) {
+                DuskGlassTheme {
+                    DuskTheme(false) {
+                        CompositionLocalProvider(
+                            LocalDuskGlassPolicy provides policy,
+                            LocalDuskThemeOptions provides DuskThemeOptions(),
+                        ) {
+                            GlassProbe("outer", samples)
+                            DuskSkinTheme(inner, true) {
+                                GlassProbe("inner", samples)
+                                assertTrue(LocalDuskGlassThemeEnabled.current)
+                                assertTrue(duskReducedMotion())
+                                assertEquals(LayoutDirection.Rtl, LocalLayoutDirection.current)
+                                assertEquals(2f, LocalDensity.current.fontScale, 0f)
+                            }
+                            GlassProbe("restored", samples)
+                        }
+                    }
+                }
+            }
+            DuskTheme(false) { GlassProbe("neutral", samples) }
+        }
+        compose.waitForIdle()
+        val strict = policy.copy(highContrast = true)
+        val light = DuskLightColorScheme.copy(onSurface = Color.Black)
+        val dark = DuskDarkColorScheme.copy(onSurface = Color.White)
+        assertEquals(strict to duskGlassColors(DuskGlassMaterial.CLEAR, light, true), samples.getValue("outer"))
+        assertEquals(strict to duskGlassColors(DuskGlassMaterial.CLEAR, dark, true).copy(elevation = 13.dp), samples.getValue("inner"))
+        assertEquals(samples.getValue("outer"), samples.getValue("restored"))
+        assertEquals(DuskGlassPolicy() to duskGlassColors(DuskGlassMaterial.CLEAR, DuskLightColorScheme), samples.getValue("neutral"))
+    }
+
+    @Composable private fun GlassProbe(key: String, samples: MutableMap<String, Pair<DuskGlassPolicy, DuskGlassColors>>) {
+        val policy = duskThemeGlassPolicy()
+        val colors = duskThemeGlassColors(DuskGlassMaterial.CLEAR)
+        SideEffect { samples[key] = policy to colors }
+    }
+
     @Test fun skinChangesRealButtonCardInputSwitchAndTabLayouts() {
         var alternate by mutableStateOf(false)
         val compact = skin("compact", 0, 48, Color.Blue)

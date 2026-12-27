@@ -94,7 +94,7 @@ internal fun resolveDuskTheme(
 ): DuskResolvedTheme {
     val applied = consumeDynamic && options.dynamicColor && dynamicScheme != null
     val selected = schemeOverride ?: if (applied) requireNotNull(dynamicScheme) else if (dark) skin.dark else skin.light
-    val high = options.highContrast || policy.highContrast || systemHighContrast
+    val high = resolveDuskHighContrast(options, policy, systemHighContrast)
     return DuskResolvedTheme(skin.id, dark, resolveDuskContrast(selected, high), skin.tokens, high,
         explicitReducedMotion || systemReducedMotion, consumeDynamic && options.dynamicColor, applied)
 }

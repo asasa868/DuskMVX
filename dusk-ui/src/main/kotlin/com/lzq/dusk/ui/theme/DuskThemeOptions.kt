@@ -27,7 +27,17 @@ import com.lzq.dusk.ui.token.*
 data class DuskThemeOptions(val dynamicColor: Boolean = false, val highContrast: Boolean = false)
 
 /** 在主题外提供选项，现有主题函数签名保持不变。 */
-val LocalDuskThemeOptions = compositionLocalOf { DuskThemeOptions() }
+val LocalDuskThemeOptions = compositionLocalOf { DuskThemeOptions() }.also { options ->
+    // 宿主可直接提供选项而不进入主题，必须在玻璃实际读取的位置合并最近的作用域。
+    bindDuskGlassPolicy(compositionLocalWithComputedDefaultOf {
+        val policy = LocalDuskGlassPolicy.currentValue
+        val high = resolveDuskHighContrast(options.currentValue, policy, LocalDuskResolvedTheme.currentValue?.highContrast == true)
+        if (policy.highContrast == high) policy else policy.copy(highContrast = high)
+    })
+}
+
+internal fun resolveDuskHighContrast(options: DuskThemeOptions, policy: DuskGlassPolicy, required: Boolean): Boolean =
+    options.highContrast || policy.highContrast || required
 
 @Composable
 internal fun duskColorScheme(dark: Boolean): ColorScheme {

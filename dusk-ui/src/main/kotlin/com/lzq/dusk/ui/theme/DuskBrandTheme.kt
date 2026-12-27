@@ -16,15 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
+import com.lzq.dusk.ui.token.duskContrastRatio
 
 /** 不透明前景与背景的相对亮度对比。 */
-fun duskContrast(a: Color, b: Color): Float {
-    require(a.alpha == 1f && b.alpha == 1f)
-    val x = a.luminance()
-    val y = b.luminance()
-    return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
-}
+fun duskContrast(a: Color, b: Color): Float = duskContrastRatio(a, b)
 
 private fun ink(fill: Color): Color = if (duskContrast(fill, Color.Black) >= duskContrast(fill, Color.White)) Color.Black else Color.White
 

@@ -16,6 +16,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DuskSkinResolverTest {
+    @Test fun contrastIsSymmetricAndRejectsEitherTranslucentInput() {
+        val gray = Color(0xFF808080)
+        assertEquals(1f, duskContrast(gray, gray), 0f)
+        assertEquals(5.3172f, duskContrast(gray, Color.Black), 0.001f)
+        assertEquals(duskContrast(gray, Color.Black), duskContrast(Color.Black, gray), 0f)
+        val translucent = gray.copy(alpha = 0.99f)
+        assertThrows(IllegalArgumentException::class.java) { duskContrast(translucent, gray) }
+        assertThrows(IllegalArgumentException::class.java) { duskContrast(gray, translucent) }
+    }
+
     @Test fun everyContrastAndReducedMotionSourceIsMonotone() {
         for (options in listOf(false, true)) for (system in listOf(false, true)) for (policy in listOf(false, true)) {
             for (explicitReduced in listOf(false, true)) for (systemReduced in listOf(false, true)) {

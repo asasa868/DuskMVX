@@ -12,17 +12,22 @@ package com.lzq.dusk.ui.component
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.ui.component.glass.*
+import com.lzq.dusk.ui.theme.DuskDarkColorScheme
 import com.lzq.dusk.ui.theme.DuskTheme
+import com.lzq.dusk.ui.theme.DuskThemeOptions
+import com.lzq.dusk.ui.theme.LocalDuskThemeOptions
 import com.lzq.dusk.ui.token.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -37,6 +42,18 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DuskGlassRenderingTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun directHighContrastOptionsPaintOpaqueGlassWithoutThemeWrapper() {
+        compose.setContent {
+            MaterialTheme(colorScheme = DuskDarkColorScheme) {
+                CompositionLocalProvider(LocalDuskThemeOptions provides DuskThemeOptions(highContrast = true)) {
+                    Box(Modifier.size(100.dp).background(Color.Red).duskGlass(DuskGlassMaterial.CLEAR).testTag("direct"))
+                }
+            }
+        }
+        val pixels = compose.onNodeWithTag("direct").captureToImage().toPixelMap()
+        assertEquals(DuskDarkColorScheme.surface.toArgb(), pixels[pixels.width / 2, pixels.height / 2].toArgb())
+    }
 
     @Test fun staticFallbackPaintsMaterialWithoutBlurringForeground() {
         compose.setContent {
