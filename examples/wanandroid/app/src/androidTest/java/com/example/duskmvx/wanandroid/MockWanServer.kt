@@ -31,6 +31,8 @@ class MockWanServer : AutoCloseable {
     val delay=AtomicLong(0)
     val webDelay=AtomicLong(0)
     val webStatus=java.util.concurrent.atomic.AtomicInteger(200)
+    /** 受控原文页面；为空时返回默认的短文。 */
+    val webBody=java.util.concurrent.atomic.AtomicReference<String?>(null)
     val paths=java.util.concurrent.CopyOnWriteArrayList<String>()
     val forms=java.util.concurrent.CopyOnWriteArrayList<Map<String,String>>()
     val failures=java.util.concurrent.ConcurrentHashMap<String,Pair<Int,String>>()
@@ -48,7 +50,7 @@ class MockWanServer : AutoCloseable {
         if(form.isNotEmpty())forms+=form
         failures[path]?.let{(code,message)->return MockResponse().setHeader("Content-Type","application/json; charset=utf-8").setBody(evidenceJson(mapOf("data" to null,"errorCode" to code,"errorMsg" to message)))}
         if(fail.get())return MockResponse().setResponseCode(503).setBody("暂时维护")
-        if(path.startsWith("/web"))return MockResponse().setResponseCode(webStatus.get()).setHeadersDelay(webDelay.get(),TimeUnit.MILLISECONDS).setHeader("Content-Type","text/html; charset=utf-8").setBody("<html><body><h1>受控阅读正文</h1><p>阅读成功</p><a href='/web/next'>下一段</a></body></html>")
+        if(path.startsWith("/web"))return MockResponse().setResponseCode(webStatus.get()).setHeadersDelay(webDelay.get(),TimeUnit.MILLISECONDS).setHeader("Content-Type","text/html; charset=utf-8").setBody(webBody.get()?: "<html><body><h1>受控阅读正文</h1><p>阅读成功</p><a href='/web/next'>下一段</a></body></html>")
         val page=Regex("/([0-9]+)/json").find(path)?.groupValues?.get(1)?.toIntOrNull()?:0
         fun article(id:Int)=mapOf("id" to id,"title" to "阅读文章 $id","link" to if(internalArticles.get())"https://wanandroid.com/blog/show/999" else server.url("/web/ok?id=$id").toString(),"author" to "暮光读者","shareUser" to "分享者","chapterId" to 60,"chapterName" to "移动开发","superChapterName" to "知识体系","niceDate" to "刚刚","userId" to 99,"collect" to false)
         fun pageData(rows:List<Any> = List(20){article(page*20+it+1)})=mapOf("datas" to rows,"over" to (page>=1),"curPage" to page+1,"total" to 40,"pageCount" to 2)

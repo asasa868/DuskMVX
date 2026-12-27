@@ -8,6 +8,7 @@
  * 正文按文章链接缓存在现有 `KeyValueStore` 中（kotlinx.serialization JSON），
  * 读取统一走框架的 `OfflineFirstResource`：先发缓存再后台刷新，
  * 断网时保留上一次正文并暴露错误，由界面决定标注离线。
+ * 写入缓存之前先校验内容：站点返回的验证页、登录页、错误页与空壳页不会进入缓存。
  */
 package com.example.duskmvx.wanandroid.core
 
@@ -50,6 +51,9 @@ class HttpArticleContentSource(private val clientProvider: () -> OkHttpClient) :
         val request = Request.Builder().url(url).get().build()
         clientProvider().newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw WanFailure.Http(response.code)
+            // 站点常以 302 把抓取引到验证页或登录页；落地地址已经说明来意时不再读取正文。
+            if (response.request.url != request.url) redirectProblem(response.request.url)?.let { throw it.failure() }
+            response.body.contentType().articleProblem()?.let { throw it.failure() }
             response.body.readBoundedArticle()
         }
     }
@@ -104,15 +108,14 @@ class WanArticleReader(
                 OfflineFirstResource(
                     cache = WanArticleCachePolicy(store, article, clock),
                     fetcher = {
-                        val html = boundedContent.fetch(article.link)
+                        // 站点会把验证页、登录页或错误页以 200 返回，交付与写入缓存之前先确认拿到的是文章。
+                        val html = boundedContent.fetch(article.link).validateArticleContent(article.title)
                         CachedArticle(link = article.link, title = article.title, html = html)
                     },
                     strategy = strategy,
                     ttlMillis = ARTICLE_TTL_MILLIS,
                     clock = clock,
-                    retryPolicy = RetryPolicy { error ->
-                        error !is WanFailure.Business || error.code != WAN_ARTICLE_TOO_LARGE_CODE
-                    },
+                    retryPolicy = RetryPolicy { error -> !error.isDeterministicArticleFailure() },
                 )
             }
         }

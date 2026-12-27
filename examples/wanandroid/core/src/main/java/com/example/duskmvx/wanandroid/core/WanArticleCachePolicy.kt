@@ -53,7 +53,7 @@ internal class WanArticleCachePolicy(
         val storedAt = cached?.storedAtMillis?.takeIf { it > 0L }
             ?: index[key]?.storedAtMillis?.takeIf { it > 0L }
             ?: nowMillis ?: 0L
-        if (cached == null || !isValidArticle(cached.html) || isExpired(storedAt, nowMillis)) {
+        if (cached == null || !isValidArticle(cached) || isExpired(storedAt, nowMillis)) {
             store.remove(key)
             index.remove(key)
             saveIndex(index)
@@ -71,6 +71,7 @@ internal class WanArticleCachePolicy(
 
     override suspend fun write(data: CachedArticle, storedAtMillis: Long) {
         data.html.validateArticleHtml()
+        data.html.validateArticleContent(data.title)
         val raw = WanJson.encodeToString(CachedArticle.serializer(), data.copy(storedAtMillis = storedAtMillis))
         val size = raw.utf8Size()
         if (size > WAN_ARTICLE_CACHE_MAX_BYTES) {
@@ -135,8 +136,10 @@ internal class WanArticleCachePolicy(
         null
     }
 
-    private fun isValidArticle(html: String): Boolean = try {
-        html.validateArticleHtml()
+    /** 大小与内容都合格的缓存才算有效；旧版本存下的验证页、登录页在这里被淘汰。 */
+    private fun isValidArticle(cached: CachedArticle): Boolean = try {
+        cached.html.validateArticleHtml()
+        cached.html.validateArticleContent(cached.title)
         true
     } catch (_: WanFailure) {
         false
