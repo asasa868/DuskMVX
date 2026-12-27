@@ -123,6 +123,40 @@ class DuskWebViewControllerTest {
     }
 
     @Test
+    fun releaseCancelsDeadlineAndPreservesHistoricalRecoveryCount() {
+        var now = 0L
+        val host = RecordingHost()
+        val controller = DuskWebViewController(host, DuskWebViewPolicy(timeoutSeconds = 1), { now })
+        assertEquals(DuskWebViewRecovery.RECREATE, controller.onRenderProcessGone())
+        controller.onPageStarted("https://example.com/a")
+        controller.onPageFinished()
+        assertEquals("成功完成页面后必须重置恢复预算", 0, controller.recoveryCount)
+        assertEquals(DuskWebViewRecovery.RECREATE, controller.onRenderProcessGone())
+        controller.onPageStarted("https://example.com/b")
+        controller.onSslError("https://example.com/b", 3)
+        controller.onPageFinished()
+        assertEquals("证书拒绝后的迟到完成事件不得重置预算", 1, controller.recoveryCount)
+
+        controller.onPageStarted("https://example.com/b")
+        controller.release()
+        controller.onPageStarted("file:///blocked")
+        controller.onPageFinished()
+        now = 1_001L
+        assertEquals(DuskWebViewTimeoutAction.IGNORE, controller.onTimeout())
+        assertEquals(listOf("recreate", "recreate", "detachClient", "removeFromParent", "destroy"), host.calls)
+    }
+
+    @Test
+    fun completionWithoutStartedPageDoesNotResetRecoveryBudget() {
+        val controller = DuskWebViewController(RecordingHost())
+        assertEquals(DuskWebViewRecovery.RECREATE, controller.onRenderProcessGone())
+
+        controller.onPageFinished()
+
+        assertEquals(1, controller.recoveryCount)
+    }
+
+    @Test
     fun releaseRunsCanonicalOrderExactlyOnce() {
         val host = RecordingHost()
         val controller = DuskWebViewController(host)

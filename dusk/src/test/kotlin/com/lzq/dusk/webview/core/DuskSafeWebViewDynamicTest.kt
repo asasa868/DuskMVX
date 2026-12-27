@@ -11,6 +11,7 @@
 package com.lzq.dusk.webview.core
 
 import android.net.Uri
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.lzq.dusk.webview.bridge.DuskJsBridge
 import com.lzq.dusk.webview.bridge.DuskJsMessage
 import java.io.ByteArrayInputStream
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,6 +52,47 @@ class DuskSafeWebViewDynamicTest {
     @After
     fun tearDown() {
         DuskWebViewRuntime.reset()
+    }
+
+    @Test
+    fun policyTighteningAndLeavingCompositionCancelInFlightLoads() {
+        val policy = mutableStateOf(DuskWebViewPolicy(timeoutSeconds = 2))
+        val visible = mutableStateOf(true)
+        val events = mutableListOf<String>()
+        val initial = "http://example.com/start"
+        compose.setContent {
+            if (visible.value) {
+                DuskSafeWebView(
+                    url = initial,
+                    policy = policy.value,
+                    onPageStarted = { events += "start" },
+                    onPageFinished = { events += "finish" },
+                    onPageError = { events += it },
+                )
+            }
+        }
+        compose.waitForIdle()
+        val web = findWebViews(compose.activity.window.decorView).single()
+        val client = web.webViewClient
+        client.onPageStarted(web, initial, null)
+        compose.runOnIdle { policy.value = DuskWebViewPolicy(setOf("https"), timeoutSeconds = 1) }
+        compose.waitForIdle()
+        assertEquals(DuskWebViewController.BLANK_PAGE, shadowOf(web).lastLoadedUrl)
+        shadowOf(Looper.getMainLooper()).idleFor(2_001, TimeUnit.MILLISECONDS)
+        assertEquals(0, shadowOf(web).reloadInvocations)
+
+        val next = "https://example.com/next"
+        client.onPageStarted(web, next, null)
+        shadowOf(Looper.getMainLooper()).idleFor(1_001, TimeUnit.MILLISECONDS)
+        assertEquals("新文档应读取最新超时策略", 1, shadowOf(web).reloadInvocations)
+        client.onPageStarted(web, next, null)
+        compose.runOnIdle { visible.value = false }
+        compose.waitForIdle()
+        client.onPageFinished(web, next)
+        shadowOf(Looper.getMainLooper()).idleFor(1_001, TimeUnit.MILLISECONDS)
+        assertTrue(shadowOf(web).wasDestroyCalled())
+        assertEquals(1, shadowOf(web).reloadInvocations)
+        assertEquals(listOf("start", "start", "start"), events)
     }
 
     @Test

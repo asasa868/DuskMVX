@@ -11,11 +11,13 @@
 package com.lzq.dusk.webview.core
 
 import android.net.Uri
+import android.os.Looper
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.widget.FrameLayout
 import java.io.ByteArrayInputStream
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
@@ -109,12 +111,18 @@ class DuskWebViewsRenderCrashTest {
         )
 
         val first = createWithBudget()
-        first.webViewClient.onRenderProcessGone(first, null)
+        val original = first.webViewClient
+        original.onPageStarted(first, "https://example.com/page", null)
+        original.onRenderProcessGone(first, null)
         assertEquals(1, recovered)
         assertEquals(1, budget.used)
 
         // 模拟 Compose 代际重建：新 WebView 复用同一预算，未成功加载前再次崩溃必须放弃。
         val second = createWithBudget()
+        original.onPageFinished(first, "https://example.com/page")
+        original.onRenderProcessGone(first, null)
+        assertTrue("旧代际回调不得向新页面派发错误", errors.isEmpty())
+        assertEquals("旧代际迟到的完成事件不得清零预算", 1, budget.used)
         second.webViewClient.onRenderProcessGone(second, null)
         assertEquals("跨代际不得无限触发重建", 1, recovered)
         assertEquals(listOf(DuskWebViews.RECOVERY_EXHAUSTED_MESSAGE), errors)
@@ -159,6 +167,8 @@ class DuskWebViewsRenderCrashTest {
             mainFrameRequest(url),
             WebResourceResponse("text/html", "utf-8", 500, "error", emptyMap(), ByteArrayInputStream(ByteArray(0))),
         )
+        shadowOf(Looper.getMainLooper()).idleFor(21, TimeUnit.SECONDS)
+        assertEquals(0, shadowOf(second).reloadInvocations)
         second.webViewClient.onPageFinished(second, url)
 
         assertEquals("加载失败的主文档不得清零恢复预算", 1, budget.used)
@@ -169,10 +179,31 @@ class DuskWebViewsRenderCrashTest {
         assertEquals("恢复次数用尽必须通过错误回调通知", DuskWebViews.RECOVERY_EXHAUSTED_MESSAGE, errors.last())
     }
 
-    private fun mainFrameRequest(url: String): WebResourceRequest = object : WebResourceRequest {
+    @Test
+    fun resourceFailureOnlyCancelsMainDocumentTimeout() {
+        val errors = mutableListOf<String>()
+        val web = DuskWebViews.create(context, DuskWebViewPolicy(timeoutSeconds = 1), onPageError = { errors += it })
+        val client = web.webViewClient
+        val url = "https://example.com/page"
+        val failure = WebResourceResponse("text/html", "utf-8", 503, "error", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+        client.onPageStarted(web, url, null)
+        client.onReceivedHttpError(web, mainFrameRequest(url + "/image", mainFrame = false), failure)
+        shadowOf(Looper.getMainLooper()).idleFor(1_001, TimeUnit.MILLISECONDS)
+        assertEquals(1, shadowOf(web).reloadInvocations)
+        assertTrue(errors.isEmpty())
+
+        client.onPageStarted(web, url, null)
+        client.onReceivedHttpError(web, mainFrameRequest(url), failure)
+        shadowOf(Looper.getMainLooper()).idleFor(1_001, TimeUnit.MILLISECONDS)
+        assertEquals(1, shadowOf(web).reloadInvocations)
+        assertEquals(listOf("原文服务器返回 503，请重试"), errors)
+        DuskWebViews.release(web)
+    }
+
+    private fun mainFrameRequest(url: String, mainFrame: Boolean = true): WebResourceRequest = object : WebResourceRequest {
         override fun getUrl(): Uri = Uri.parse(url)
 
-        override fun isForMainFrame(): Boolean = true
+        override fun isForMainFrame(): Boolean = mainFrame
 
         override fun isRedirect(): Boolean = false
 

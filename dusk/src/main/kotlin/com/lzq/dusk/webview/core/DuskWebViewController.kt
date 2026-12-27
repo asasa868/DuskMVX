@@ -68,7 +68,8 @@ class DuskWebViewController(
 ) {
     private var pageStartedAt: Long? = null
     private var timeoutHandled = false
-    private var recoveries = 0
+    private var pageFailed = true
+    private val recoveryBudget = DuskWebViewRecoveryBudget(maxRecoveries)
 
     /** 视图是否已释放。 */
     var isReleased: Boolean = false
@@ -76,32 +77,36 @@ class DuskWebViewController(
 
     /** 已执行的崩溃恢复次数。 */
     val recoveryCount: Int
-        get() = recoveries
-
-    init {
-        require(maxRecoveries >= 0) { "最大恢复次数不得为负数" }
-    }
+        get() = recoveryBudget.used
 
     /** 是否需要拦截该导航；`true` 表示拒绝加载。 */
     fun shouldInterceptNavigation(url: String): Boolean = !policy.isUrlAllowed(url)
 
     /** 页面开始加载，记录超时起点；非法地址直接回到空白页。 */
     fun onPageStarted(url: String) {
+        if (isReleased) return
         if (!policy.isUrlAllowed(url)) {
+            pageFailed = true
             host.loadUrl(BLANK_PAGE)
             return
         }
+        pageFailed = false
         pageStartedAt = clockMillis()
         timeoutHandled = false
     }
 
     /** 页面加载完成，清除超时计时。 */
     fun onPageFinished() {
+        if (isReleased) return
         pageStartedAt = null
+        if (!pageFailed) recoveryBudget.reset()
     }
 
     /** 返回 SSL 错误的处置结论，永远为取消。 */
-    fun onSslError(url: String, primaryError: Int): DuskSslDecision = policy.sslErrorDecision(url, primaryError)
+    fun onSslError(url: String, primaryError: Int): DuskSslDecision {
+        pageFailed = true
+        return policy.sslErrorDecision(url, primaryError)
+    }
 
     /** 检查是否超时，超时后只重载一次。 */
     fun onTimeout(): DuskWebViewTimeoutAction {
@@ -117,8 +122,7 @@ class DuskWebViewController(
     /** 渲染进程崩溃后的自愈状态机。 */
     fun onRenderProcessGone(): DuskWebViewRecovery {
         if (isReleased || host.isDestroyed()) return DuskWebViewRecovery.GIVE_UP
-        if (recoveries >= maxRecoveries) return DuskWebViewRecovery.GIVE_UP
-        recoveries++
+        if (!recoveryBudget.tryRecover()) return DuskWebViewRecovery.GIVE_UP
         host.recreate()
         return DuskWebViewRecovery.RECREATE
     }
@@ -127,6 +131,8 @@ class DuskWebViewController(
     fun release() {
         if (isReleased) return
         isReleased = true
+        pageStartedAt = null
+        pageFailed = true
         host.detachClient()
         host.removeFromParent()
         host.destroy()

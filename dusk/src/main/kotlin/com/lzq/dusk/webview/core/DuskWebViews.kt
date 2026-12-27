@@ -14,8 +14,6 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import android.os.Message
 import android.view.ViewGroup
 import android.webkit.ValueCallback
@@ -55,6 +53,11 @@ class DuskWebViewSettings(
 
 /** 安全 WebView 工厂。 */
 object DuskWebViews {
+    /** 清理阶段仍要接管渲染进程退出，避免死进程回调让应用进程崩溃。 */
+    private val disposedClient = object : WebViewClient() {
+        override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail?) = true
+    }
+
     /** 每个 WebView 首次应用设置时看到的系统默认 UA，用于清空自定义 UA 时恢复。 */
     private val defaultUserAgents = WeakHashMap<WebView, String>()
 
@@ -120,7 +123,7 @@ object DuskWebViews {
         DuskWebViewRuntime.ensureDataDirectorySuffix()
         DuskWebViewRuntime.recordKernelInitialization()
 
-        val webView = WebView(context)
+        val webView = ManagedWebView(context, DuskWebViewLifecycle(recoveryBudget))
         val initialPolicy = policyProvider()
         viewPolicies[webView] = initialPolicy
         val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -132,9 +135,9 @@ object DuskWebViews {
         val jsTransport = jsBridge?.let { bridge ->
             installJsBridgeTransport(webView, { pageUrl.value }, bridge)
         }
-        webView.webViewClient = createClient(
+        val client = createClient(
+            lifecycle = webView.lifecycle,
             policy = policyProvider,
-            recoveryBudget = recoveryBudget,
             onRenderProcessGone = onRenderProcessGone,
             onPageStarted = { url ->
                 pageUrl.value = url
@@ -148,6 +151,7 @@ object DuskWebViews {
             },
             onPageError = onPageError,
         )
+        webView.install(client)
         webView.webChromeClient = createChromeClient(hooks)
         hooks.download?.let { handler ->
             webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, contentLength ->
@@ -186,36 +190,37 @@ object DuskWebViews {
      * 收到 `onPageStarted`，把刚展示的错误状态清空并重建页面，形成错误页反复刷新的循环。
      */
     internal fun release(view: WebView) {
-        if (!destroyedViews.add(view)) return
-        viewPolicies.remove(view)
-        view.webViewClient = WebViewClient()
-        view.stopLoading()
-        view.loadUrl(DuskWebViewController.BLANK_PAGE)
-        view.clearHistory()
-        view.removeAllViews()
-        (view.parent as? ViewGroup)?.removeView(view)
-        view.destroy()
+        dispose(view, crashed = false)
     }
 
-    /**
-     * 销毁渲染进程崩溃后的 WebView。
-     *
-     * 崩溃实例只能销毁、不能再加载页面：先摘掉客户端与加载状态，再脱离视图树并销毁，
-     * 让宿主随后的重建不会与旧实例的延迟回调或超时重载互相干扰。
-     */
-    private fun destroyCrashedView(view: WebView) {
+    private fun dispose(view: WebView, crashed: Boolean) {
+        (view as? ManagedWebView)?.lifecycle?.close()
         if (!destroyedViews.add(view)) return
         viewPolicies.remove(view)
-        view.webViewClient = WebViewClient()
-        view.webChromeClient = null
-        try {
-            view.stopLoading()
-        } catch (error: Throwable) {
-            // 渲染进程已退出，个别实现会在这里抛异常；销毁流程必须继续。
-            DuskLog.w(TAG_WEB_VIEW, "崩溃实例停止加载失败", error)
+        var failure: Throwable? = null
+        fun attempt(action: () -> Unit) {
+            try {
+                action()
+            } catch (error: Throwable) {
+                if (failure == null) failure = error
+                DuskLog.w(TAG_WEB_VIEW, "WebView 释放步骤失败", error)
+            }
         }
-        (view.parent as? ViewGroup)?.removeView(view)
-        view.destroy()
+        // 清理期间渲染进程仍可能退出，只确认接管，不再通知宿主或重建。
+        attempt { view.webViewClient = disposedClient }
+        attempt { view.webChromeClient = null }
+        if (crashed) {
+            // 渲染进程已退出，不能再加载空白页，停止加载失败也必须继续销毁。
+            attempt { view.stopLoading() }
+        } else {
+            attempt { view.stopLoading() }
+            attempt { view.loadUrl(DuskWebViewController.BLANK_PAGE) }
+            attempt { view.clearHistory() }
+            attempt { view.removeAllViews() }
+        }
+        attempt { (view.parent as? ViewGroup)?.removeView(view) }
+        attempt { view.destroy() }
+        failure?.let { throw it }
     }
 
     private fun applySettings(view: WebView, settings: DuskWebViewSettings, policy: DuskWebViewPolicy, systemDark: Boolean) {
@@ -254,75 +259,52 @@ object DuskWebViews {
     }
 
     private fun createClient(
+        lifecycle: DuskWebViewLifecycle,
         policy: () -> DuskWebViewPolicy,
-        recoveryBudget: DuskWebViewRecoveryBudget,
         onRenderProcessGone: (() -> Unit)?,
         onPageStarted: ((String?) -> Unit)?,
         onPageFinished: ((String?) -> Unit)?,
         onPageError: ((String) -> Unit)?,
     ): WebViewClient = object : WebViewClient() {
-        private val handler = Handler(Looper.getMainLooper())
-        private var timeoutHandled = false
-        private var pageFailed = false
-        private val timeoutTask = Runnable {
-            if (!timeoutHandled) {
-                timeoutHandled = true
-                // 超时只重载一次，避免弱网下无限刷新。
-                currentView?.reload()
-            }
-        }
-        private var currentView: WebView? = null
-
-        private fun scheduleTimeout(view: WebView) {
-            currentView = view
-            timeoutHandled = false
-            handler.removeCallbacks(timeoutTask)
-            handler.postDelayed(timeoutTask, policy().timeoutSeconds * 1_000L)
-        }
-
-        private fun cancelTimeout() {
-            timeoutHandled = true
-            handler.removeCallbacks(timeoutTask)
-        }
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-            !policy().isUrlAllowed(request.url.toString())
+            lifecycle.isReleased || !policy().isUrlAllowed(request.url.toString())
 
         @Suppress("DEPRECATION", "OverridingDeprecatedMember")
-        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = !policy().isUrlAllowed(url)
+        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
+            lifecycle.isReleased || !policy().isUrlAllowed(url)
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            if (lifecycle.isReleased) return
             super.onPageStarted(view, url, favicon)
             if (url != null && !policy().isUrlAllowed(url)) {
-                view.loadUrl(DuskWebViewController.BLANK_PAGE)
+                lifecycle.stop()
+                if (url != DuskWebViewController.BLANK_PAGE) view.loadUrl(DuskWebViewController.BLANK_PAGE)
                 return
             }
-            pageFailed = false
-            onPageStarted?.invoke(url)
-            scheduleTimeout(view)
+            lifecycle.start(view, policy) { onPageStarted?.invoke(url) }
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
+            if (lifecycle.isReleased) return
             super.onPageFinished(view, url)
-            cancelTimeout()
-            // 只有正常加载完成才清零恢复预算；连续崩溃之间没有成功加载会持续累计。
-            if (!pageFailed) recoveryBudget.reset()
+            lifecycle.finish()
             onPageFinished?.invoke(url)
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (lifecycle.isReleased) return
             super.onReceivedError(view, request, error)
             if (request.isForMainFrame) {
-                pageFailed = true
-                cancelTimeout()
+                lifecycle.stop()
                 onPageError?.invoke("原文暂时无法访问，请重试")
             }
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+            if (lifecycle.isReleased) return
             super.onReceivedHttpError(view, request, response)
             if (request.isForMainFrame) {
-                pageFailed = true
-                cancelTimeout()
+                lifecycle.stop()
                 onPageError?.invoke("原文服务器返回 " + response.statusCode + "，请重试")
             }
         }
@@ -330,17 +312,19 @@ object DuskWebViews {
         @Suppress("DEPRECATION")
         override fun onReceivedSslError(view: WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError) {
             // 安全红线：SSL 错误一律取消，绝不调用 proceed()。
-            pageFailed = true
+            lifecycle.stop()
             handler.cancel()
-            cancelTimeout()
+            if (lifecycle.isReleased) return
             onPageError?.invoke("证书校验失败，请检查原文地址")
         }
 
         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
-            // 崩溃后的实例不可再用，只允许销毁；不销毁会让每次崩溃都留下一个死掉的 WebView。
-            cancelTimeout()
-            destroyCrashedView(view)
-            if (recoveryBudget.tryRecover()) {
+            if (lifecycle.isReleased) {
+                if (lifecycle.consumeRepeatCrash()) onPageError?.invoke(RECOVERY_EXHAUSTED_MESSAGE)
+                return true
+            }
+            dispose(view, crashed = true)
+            if (lifecycle.tryRecover()) {
                 // 销毁完成后再通知宿主重建，宿主侧对旧实例的释放会自动变成空操作。
                 onRenderProcessGone?.invoke()
             } else {
@@ -387,6 +371,72 @@ object DuskWebViews {
         @Volatile
         var value: String? = null
     }
+
+    /** 同时覆盖组合托管和调用方手工拆除的路径，不能依赖内核在停止时补发完成事件。 */
+    private class ManagedWebView(context: Context, val lifecycle: DuskWebViewLifecycle) : WebView(context) {
+        private var destroyed = false
+
+        fun install(client: WebViewClient) {
+            super.setWebViewClient(client)
+        }
+
+        override fun setWebViewClient(client: WebViewClient) {
+            if (!lifecycle.isReleased && client !== webViewClient) lifecycle.close()
+            super.setWebViewClient(client)
+        }
+
+        override fun stopLoading() {
+            lifecycle.stop()
+            super.stopLoading()
+        }
+
+        override fun loadUrl(url: String) {
+            lifecycle.stop()
+            super.loadUrl(url)
+        }
+
+        override fun loadUrl(url: String, additionalHttpHeaders: Map<String, String>) {
+            lifecycle.stop()
+            super.loadUrl(url, additionalHttpHeaders)
+        }
+
+        override fun postUrl(url: String, postData: ByteArray) {
+            lifecycle.stop()
+            super.postUrl(url, postData)
+        }
+
+        override fun loadData(data: String, mimeType: String?, encoding: String?) {
+            lifecycle.stop()
+            super.loadData(data, mimeType, encoding)
+        }
+
+        override fun loadDataWithBaseURL(
+            baseUrl: String?,
+            data: String,
+            mimeType: String?,
+            encoding: String?,
+            historyUrl: String?,
+        ) {
+            lifecycle.stop()
+            super.loadDataWithBaseURL(baseUrl, data, mimeType, encoding, historyUrl)
+        }
+
+        override fun onDetachedFromWindow() {
+            lifecycle.stop()
+            super.onDetachedFromWindow()
+        }
+
+        override fun destroy() {
+            if (destroyed) return
+            destroyed = true
+            lifecycle.close()
+            destroyedViews.add(this)
+            viewPolicies.remove(this)
+            super.setWebViewClient(disposedClient)
+            super.setWebChromeClient(null)
+            super.destroy()
+        }
+    }
 }
 
 /**
@@ -399,6 +449,7 @@ internal class DuskWebViewRecoveryBudget(
     private val maxRecoveries: Int = DuskWebViewController.DEFAULT_MAX_RECOVERIES,
 ) {
     private var recoveries = 0
+    private var viewGeneration = 0L
 
     init {
         require(maxRecoveries >= 0) { "最大恢复次数不得为负数" }
@@ -407,6 +458,10 @@ internal class DuskWebViewRecoveryBudget(
     /** 已消耗的恢复次数。 */
     val used: Int
         get() = recoveries
+
+    fun registerView(): Long = ++viewGeneration
+
+    fun exhaustedFor(generation: Long): Boolean = generation == viewGeneration && recoveries >= maxRecoveries
 
     /** 尝试占用一次恢复预算；预算用尽返回 `false`。 */
     fun tryRecover(): Boolean {
