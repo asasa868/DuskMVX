@@ -12,10 +12,7 @@ package com.example.duskmvx.wanandroid.core
 
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -51,14 +48,13 @@ data class WanSettings(
  */
 class WanStorage(
     internal val keyValueStore: KeyValueStore,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
 ) {
     private val settingsFlow = kotlinx.coroutines.flow.MutableStateFlow(WanSettings())
     private val historyFlow = kotlinx.coroutines.flow.MutableStateFlow<List<Article>>(emptyList())
     private val searchesFlow = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
     private val userFlow = kotlinx.coroutines.flow.MutableStateFlow(User())
-    private val writeLock = Any()
-    private var lastWrite: Job? = null
+    private val writer = WanSerialWriter(scope)
 
     /** 界面设置。 */
     val settings = settingsFlow.asStateFlow()
@@ -71,23 +67,22 @@ class WanStorage(
 
     /** 从持久化存储恢复全部快照，应用启动时调用一次。 */
     suspend fun hydrate() {
-        decode(KEY_SETTINGS, WanSettings.serializer())?.let { settingsFlow.value = it }
-        decode(KEY_USER, User.serializer())?.let { userFlow.value = it }
-        decode<List<Article>>(KEY_HISTORY, ListSerializer(Article.serializer()))?.let { historyFlow.value = it.filter { article -> safeWebUrl(article.link) }.map(::normalizeIdentity) }
-        decode<List<String>>(KEY_SEARCHES, ListSerializer(String.serializer()))?.let { searchesFlow.value = it }
+        keyValueStore.restore(KEY_SETTINGS)?.let { settingsFlow.value = it }
+        keyValueStore.restore(KEY_USER)?.let { userFlow.value = it }
+        keyValueStore.restore(KEY_HISTORY)?.let { historyFlow.value = it.filter { article -> safeWebUrl(article.link) }.map(::normalizeIdentity) }
+        keyValueStore.restore(KEY_SEARCHES)?.let { searchesFlow.value = it }
     }
 
     /** 等待挂起的写入完成。 */
     suspend fun flush() {
-        val job = synchronized(writeLock) { lastWrite }
-        job?.join()
+        writer.flush()
     }
 
     /** 保存设置并立即通知界面。 */
     fun updateSettings(transform: (WanSettings) -> WanSettings) {
         val value = transform(settingsFlow.value)
         settingsFlow.value = value
-        persist(KEY_SETTINGS, WanJson.encodeToString(WanSettings.serializer(), value))
+        writer.submit(keyValueStore, KEY_SETTINGS, value)
     }
 
     /** 拖动时仅更新预览，结束后再持久化字号。 */
@@ -97,7 +92,7 @@ class WanStorage(
 
     /** 将当前预览设置异步保存到磁盘。 */
     fun persistSettings() {
-        persist(KEY_SETTINGS, WanJson.encodeToString(WanSettings.serializer(), settingsFlow.value))
+        writer.submit(keyValueStore, KEY_SETTINGS, settingsFlow.value)
     }
 
     /** 读取去重后的搜索记录。 */
@@ -132,27 +127,17 @@ class WanStorage(
     /** 只持久化公开用户信息，不保存输入口令。 */
     fun saveUser(value: User) {
         userFlow.value = value
-        persist(KEY_USER, WanJson.encodeToString(User.serializer(), value))
+        writer.submit(keyValueStore, KEY_USER, value)
     }
 
     private fun saveHistory(value: List<Article>) {
         historyFlow.value = value
-        persist(KEY_HISTORY, WanJson.encodeToString(ListSerializer(Article.serializer()), value))
+        writer.submit(keyValueStore, KEY_HISTORY, value)
     }
 
     private fun saveSearches(value: List<String>) {
         searchesFlow.value = value
-        persist(KEY_SEARCHES, WanJson.encodeToString(ListSerializer(String.serializer()), value))
-    }
-
-    private fun persist(key: String, value: String) {
-        synchronized(writeLock) {
-            val previous = lastWrite
-            lastWrite = scope.launch {
-                previous?.join()
-                keyValueStore.write(key, value)
-            }
-        }
+        writer.submit(keyValueStore, KEY_SEARCHES, value)
     }
 
     /** 旧版本摘要缺少身份字段时按现有字段补齐，避免升级后把链接误判为文章。 */
@@ -163,23 +148,11 @@ class WanStorage(
         else -> article
     }
 
-    private suspend fun <T> decode(key: String, deserializer: kotlinx.serialization.DeserializationStrategy<T>): T? =
-        runCatching { keyValueStore.read(key) }.getOrNull()?.let { raw ->
-            runCatching { WanJson.decodeFromString(deserializer, raw) }.getOrNull()
-        }
-
     private companion object {
-        /** 设置键。 */
-        const val KEY_SETTINGS = "settings"
-
-        /** 用户键。 */
-        const val KEY_USER = "user"
-
-        /** 浏览记录键。 */
-        const val KEY_HISTORY = "history"
-
-        /** 搜索记录键。 */
-        const val KEY_SEARCHES = "searches"
+        val KEY_SETTINGS = wanKey("settings", WanSettings.serializer())
+        val KEY_USER = wanKey("user", User.serializer())
+        val KEY_HISTORY = wanKey("history", ListSerializer(Article.serializer()))
+        val KEY_SEARCHES = wanKey("searches", ListSerializer(String.serializer()))
     }
 }
 

@@ -19,6 +19,7 @@ import com.example.duskmvx.wanandroid.core.FavoriteSync
 import com.example.duskmvx.wanandroid.core.WanClient
 import com.example.duskmvx.wanandroid.core.WanEndpointApi
 import com.example.duskmvx.wanandroid.core.WanFailure
+import com.example.duskmvx.wanandroid.core.User
 import com.example.duskmvx.wanandroid.core.WanFeatureFlags
 import com.example.duskmvx.wanandroid.core.WanGateway
 import com.example.duskmvx.wanandroid.core.WanRepository
@@ -57,12 +58,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 /** 暮光阅读宿主应用。 */
 class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    internal val startupCoordinator = WanStartupCoordinator()
 
     /** 本地明文存储：设置、搜索与浏览记录。 */
     lateinit var storage: WanStorage
@@ -104,6 +107,9 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
             if (target != base) {
                 base = target
                 currentClient = null
+                if (::favoriteGateway.isInitialized && startupCoordinator.state.value is WanStartupState.Ready) {
+                    favoriteGateway.bindSession(favoriteGateway.sessionGeneration() + 1L, storage.user.value.id.takeIf { it > 0 }, base)
+                }
             }
         }
     }
@@ -156,7 +162,7 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
         cookies = DuskSession.encrypted(this, appScope)
         // endregion
         collectionIds = FavoriteCollectionIds(plain, appScope)
-        favoriteGateway = DuskFavoriteGateway(plain, appScope, DuskWork::enqueueOperation, collectionIds)
+        favoriteGateway = DuskFavoriteGateway(plain, appScope, DuskWork::enqueueOperation, collectionIds, base)
         featureFlags = WanFeatureFlags.create(plain)
         // region snippet:sample.room-register
         // 2.4 本地数据：打开示例 Room 库并登记，随后异步写入示例行。
@@ -169,12 +175,17 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
         registerFavoriteHandler()
         // 启动时一次性水合，保证首屏读取到的就是上次退出前的快照。
         runBlocking(Dispatchers.IO) {
-            storage.hydrate()
-            // region snippet:sample.cookie-hydrate
-            cookies.hydrate()
-            // endregion
-            collectionIds.hydrate()
-            favoriteGateway.hydrate()
+            startupCoordinator.restore {
+                storage.hydrate()
+                // region snippet:sample.cookie-hydrate
+                cookies.hydrate()
+                // endregion
+                collectionIds.hydrate()
+                favoriteGateway.hydrate()
+                val generation = favoriteGateway.sessionGeneration()
+                favoriteGateway.bindSession(generation, storage.user.value.id.takeIf { it > 0 }, base)
+                favoriteGateway.sessionGeneration()
+            }
         }
         // 设置页的选择是最高优先级的调试覆盖，水合完成后再应用；远端配置随后异步拉取。
         featureFlags.setOfflineReading(storage.settings.value.offlineReading)
@@ -194,16 +205,33 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
      */
     private fun registerFavoriteHandler() {
         DuskWork.registerHandler(DuskFavoriteGateway.HANDLER_ID) { payload ->
-            val request = FavoriteRequest.decode(payload)
-            val result = when {
-                request.userId != storage.user.value.id -> Result.success(Unit)
-                request.baseUrl.isNotBlank() && request.baseUrl != base -> Result.success(Unit)
-                else -> FavoriteSync(client.api, collectionIds).execute(request)
+            when (val startup = startupCoordinator.awaitReady()) {
+                is WanStartupState.Failed -> return@registerHandler Result.failure(startup.error)
+                WanStartupState.Restoring -> return@registerHandler Result.failure(IllegalStateException("启动恢复未完成"))
+                is WanStartupState.Ready -> Unit
             }
-            result.fold(
-                onSuccess = { favoriteGateway.complete(request.idempotencyKey) },
-                onFailure = { favoriteGateway.fail(request.idempotencyKey, (it as? WanFailure)?.message ?: it.message ?: "收藏同步失败") },
-            )
+            val decoded = FavoriteRequest.decode(payload)
+            val request = favoriteGateway.resolveWorkerRequest(decoded)
+                ?: return@registerHandler Result.success(Unit)
+            val authorized: (FavoriteRequest) -> Boolean = { candidate ->
+                candidate.userId > 0 && candidate.userId == storage.user.value.id &&
+                    (candidate.baseUrl.isBlank() || candidate.baseUrl == base) &&
+                    candidate.environment.ifBlank { candidate.baseUrl.ifBlank { base } } == base &&
+                    favoriteGateway.matchesCurrentSession(candidate)
+            }
+            if (!authorized(request)) return@registerHandler Result.success(Unit)
+            // 同步器已持久化最终阶段，再次标记失败会覆盖等待确认的状态。
+            val result = favoriteGateway.runSync(request, FavoriteSync(client.api, collectionIds), authorized)
+            if (result.exceptionOrNull() == WanFailure.LoginRequired) {
+                // 和前台登录串行，避免旧任务在校验后清掉新账号的凭据。
+                withContext(Dispatchers.Main.immediate) {
+                    if (authorized(request)) {
+                        favoriteGateway.bindSession(request.sessionGeneration + 1L, null, base)
+                        cookies.clear()
+                        storage.saveUser(User())
+                    }
+                }
+            }
             result
         }
     }
@@ -217,7 +245,7 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
         runBlocking(Dispatchers.Main) {
             favoriteGateway.clear()
             collectionIds.clear()
-            runCatching { DuskWork.cancelAll() }
+            favoriteGateway.bindSession(favoriteGateway.sessionGeneration(), null, base)
         }
     }
 

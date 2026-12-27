@@ -14,8 +14,14 @@ import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import com.lzq.dusk.testing.fakes.FakeKeyValueStore
 import com.lzq.dusk.work.operation.DuskOperationRequest
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.builtins.ListSerializer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,6 +30,66 @@ import org.junit.Test
 class WanFavoriteQueueTest {
     private val store: KeyValueStore = FakeKeyValueStore()
     private val article = Article(7, "文章", "https://wanandroid.com/a")
+
+    @Test
+    fun submitAndDuplicateWaitForDurableRecordBeforeScheduling() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val delayed = object : KeyValueStore by store {
+            override suspend fun write(key: String, value: String) {
+                release.await()
+                store.write(key, value)
+            }
+        }
+        val scheduled = mutableListOf<String>()
+        val gateway = DuskFavoriteGateway(delayed, backgroundScope, { scheduled += it.payload })
+        val request = favoriteRequestOf(article, USER_ID, desired = true)
+        val attempts = List(2) { async(start = CoroutineStart.UNDISPATCHED) { gateway.submit(request) } }
+        try {
+            assertTrue("落盘前不能调度", scheduled.isEmpty())
+            assertTrue("重复提交也不能提前确认", attempts.none { it.isCompleted })
+            assertNull(store.read("favorite-pending"))
+        } finally {
+            release.complete(Unit)
+        }
+        attempts.forEach { assertTrue(it.await().isSuccess) }
+        assertEquals(listOf(request.copy(revision = 1).encode()), scheduled)
+        assertTrue(store.read("favorite-pending").orEmpty().contains(request.identity))
+    }
+
+    @Test
+    fun failedPendingWriteRollsBackAndDoesNotLeakIntoNextSnapshot() = runTest {
+        val error = IOException("磁盘不可写")
+        val flaky = object : KeyValueStore by store {
+            var fail = true
+            override suspend fun write(key: String, value: String) {
+                if (fail) throw error
+                store.write(key, value)
+            }
+        }
+        val scheduled = mutableListOf<String>()
+        val gateway = DuskFavoriteGateway(flaky, backgroundScope, { scheduled += it.payload })
+        val first = favoriteRequestOf(article, USER_ID, desired = true)
+        val next = favoriteRequestOf(article.copy(id = 8), USER_ID, desired = true)
+        assertEquals(error, gateway.submit(first).exceptionOrNull())
+        assertTrue(gateway.pending.value.isEmpty())
+        assertTrue(scheduled.isEmpty())
+        flaky.fail = false
+        assertTrue(gateway.submit(next).isSuccess)
+        assertEquals(listOf(next.copy(revision = 1).encode()), scheduled)
+        val restarted = DuskFavoriteGateway(store, backgroundScope, { })
+        restarted.hydrate()
+        assertEquals(setOf(next.idempotencyKey), restarted.pending.value.keys)
+    }
+
+    @Test
+    fun cancelledRestoreIsNeverTreatedAsMissingData() = runTest {
+        val cancelled = CancellationException("取消读取")
+        val interrupted = object : KeyValueStore by store {
+            override suspend fun read(key: String): String? = throw cancelled
+        }
+        val gateway = DuskFavoriteGateway(interrupted, backgroundScope, { })
+        assertEquals(cancelled, runCatching { gateway.hydrate() }.exceptionOrNull())
+    }
 
     @Test
     fun sameIdempotencyKeyIsQueuedOnlyOnce() = runTest {
@@ -43,7 +109,7 @@ class WanFavoriteQueueTest {
     }
 
     @Test
-    fun successfulSyncClearsRecordAndEmitsEvent() = runTest {
+    fun successfulSyncRetainsConfirmedRecordAndEmitsEvent() = runTest {
         val enqueued = mutableListOf<DuskOperationRequest>()
         val gateway = DuskFavoriteGateway(store, backgroundScope, { enqueued += it })
         val request = favoriteRequestOf(article, USER_ID, desired = true)
@@ -51,11 +117,13 @@ class WanFavoriteQueueTest {
 
         gateway.complete(request.idempotencyKey)
 
-        assertTrue("同步成功后清理待同步标记", gateway.pending.value.isEmpty())
+        assertTrue(gateway.pending.value.isEmpty())
         assertNull(gateway.pendingFor(request.identity))
         gateway.flush()
         val saved = store.read("favorite-pending")
-        assertEquals("空队列也要落盘", "[]", saved)
+        val persisted = WanJson.decodeFromString(ListSerializer(FavoritePending.serializer()), saved.orEmpty())
+        assertEquals(FavoriteSyncState.CONFIRMED, persisted.single().state)
+        assertEquals(true, persisted.single().confirmed)
     }
 
     @Test
@@ -70,7 +138,7 @@ class WanFavoriteQueueTest {
         val failed = gateway.pending.value.getValue(request.idempotencyKey)
         assertEquals(FavoriteSyncState.FAILED, failed.state)
         assertEquals("网络连接不可用，请检查后重试", failed.message)
-        assertEquals(failed.request, request)
+        assertEquals(request.copy(revision = 1), failed.request)
 
         assertTrue("失败后允许手动重试", gateway.submit(request).isSuccess)
         assertEquals("重试必须重新入队", 2, enqueued.size)
@@ -99,7 +167,92 @@ class WanFavoriteQueueTest {
         val restored = DuskFavoriteGateway(store, backgroundScope, { })
         restored.hydrate()
         assertEquals(1, restored.pending.value.size)
-        assertEquals(request, restored.pending.value.getValue(request.idempotencyKey).request)
+        assertEquals(request.copy(revision = 1), restored.pending.value.getValue(request.idempotencyKey).request)
+    }
+
+    @Test
+    fun newerOppositeIntentReplacesIdentityAndOldCompletionCannotClearIt() = runTest {
+        val enqueued = mutableListOf<DuskOperationRequest>()
+        val gateway = DuskFavoriteGateway(store, backgroundScope, { enqueued += it })
+        val collect = favoriteRequestOf(article, USER_ID, desired = true, baseUrl = "https://wanandroid.com/")
+        val uncollect = favoriteRequestOf(article, USER_ID, desired = false, baseUrl = "https://wanandroid.com/")
+
+        assertTrue(gateway.submit(collect).isSuccess)
+        val first = FavoriteRequest.decode(enqueued.last().payload)
+        assertTrue(gateway.submit(uncollect).isSuccess)
+        val latest = FavoriteRequest.decode(enqueued.last().payload)
+
+        assertTrue("目标反转必须提升版本", latest.revision > first.revision)
+        assertEquals(1, gateway.pending.value.size)
+        assertFalse("旧回调不得确认最新版本", gateway.complete(first))
+        assertEquals(latest.revision, gateway.pendingFor(articleIdentity(article))?.revision)
+        assertTrue(gateway.complete(latest))
+        assertTrue(gateway.pending.value.isEmpty())
+    }
+
+    @Test
+    fun confirmedTargetIsNotQueuedAgain() = runTest {
+        val enqueued = mutableListOf<DuskOperationRequest>()
+        val gateway = DuskFavoriteGateway(store, backgroundScope, { enqueued += it })
+        val request = favoriteRequestOf(article, USER_ID, desired = true)
+        gateway.submit(request).getOrThrow()
+        val executing = FavoriteRequest.decode(enqueued.single().payload)
+        assertTrue(gateway.complete(executing))
+        gateway.flush()
+
+        gateway.submit(request).getOrThrow()
+        assertEquals("已确认目标的同向重复提交不能再次执行", 1, enqueued.size)
+        assertTrue(gateway.pending.value.isEmpty())
+    }
+
+    @Test
+    fun duplicateSameTargetKeepsOneRevisionAndOneCurrentIntent() = runTest {
+        val enqueued = mutableListOf<DuskOperationRequest>()
+        val gateway = DuskFavoriteGateway(store, backgroundScope, { enqueued += it })
+        val request = favoriteRequestOf(article, USER_ID, desired = true, baseUrl = "https://wanandroid.com/")
+
+        gateway.submit(request)
+        val revision = gateway.pendingFor(articleIdentity(article))?.revision
+        gateway.submit(request)
+
+        assertEquals(1, gateway.pending.value.size)
+        assertEquals(revision, gateway.pendingFor(articleIdentity(article))?.revision)
+        assertEquals(1, enqueued.size)
+    }
+
+    @Test
+    fun offlineCollectThenUndoKeepsOnlyLatestDurableTargetAndOldReplyCannotClearIt() = runTest {
+        val enqueued = mutableListOf<DuskOperationRequest>()
+        val gateway = DuskFavoriteGateway(store, backgroundScope, { enqueued += it })
+        val collect = favoriteRequestOf(article, USER_ID, true, "https://wanandroid.com/")
+        val uncollect = favoriteRequestOf(article, USER_ID, false, "https://wanandroid.com/")
+
+        gateway.submit(collect).getOrThrow()
+        val old = FavoriteRequest.decode(enqueued.last().payload)
+        gateway.submit(uncollect).getOrThrow()
+        val latest = FavoriteRequest.decode(enqueued.last().payload)
+
+        assertTrue(latest.revision > old.revision)
+        assertFalse(gateway.complete(old))
+        assertEquals(false, gateway.pendingFor(articleIdentity(article))?.desired)
+        gateway.flush()
+        val persisted = WanJson.decodeFromString(ListSerializer(FavoritePending.serializer()), store.read("favorite-pending").orEmpty())
+        assertEquals(false, persisted.single().desired)
+    }
+
+    @Test
+    fun sameTargetAfterConfirmationDoesNotScheduleAgain() = runTest {
+        val enqueued = mutableListOf<DuskOperationRequest>()
+        val gateway = DuskFavoriteGateway(store, backgroundScope, { enqueued += it })
+        val request = favoriteRequestOf(article, USER_ID, true, "https://wanandroid.com/")
+
+        gateway.submit(request).getOrThrow()
+        gateway.complete(FavoriteRequest.decode(enqueued.single().payload))
+        gateway.flush()
+        gateway.submit(request).getOrThrow()
+
+        assertEquals(1, enqueued.size)
+        assertTrue(gateway.pending.value.isEmpty())
     }
 
     @Test
@@ -116,7 +269,7 @@ class WanFavoriteQueueTest {
         assertEquals("重启后待同步记录必须重新入队", 1, enqueued.size)
         assertEquals(request.workKey(), enqueued.single().idempotencyKey)
         assertEquals(DuskFavoriteGateway.HANDLER_ID, enqueued.single().handlerId)
-        assertEquals(request, FavoriteRequest.decode(enqueued.single().payload))
+        assertEquals(request.copy(revision = 1), FavoriteRequest.decode(enqueued.single().payload))
     }
 
     @Test

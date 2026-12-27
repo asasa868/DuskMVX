@@ -22,7 +22,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.builtins.ListSerializer
@@ -39,7 +38,32 @@ class WanFavoriteConcurrencyTest {
     private val idsSerializer = MapSerializer(String.serializer(), Int.serializer())
 
     @Test
-    fun concurrentCompleteAndFailPersistFinalStateConsistently() {
+    fun workerConfirmsOnlyTheBoundSessionTarget() = runTest {
+        val store = FakeKeyValueStore()
+        val gateway = DuskFavoriteGateway(store, backgroundScope, { }, environmentId = "https://wanandroid.com/")
+        val request = favoriteRequestOf(Article(77, "目标", "https://wanandroid.com/77"), USER_ID, true, "https://wanandroid.com/")
+        gateway.bindSession(3L, USER_ID, "https://wanandroid.com/")
+        assertTrue(gateway.submit(request).isSuccess)
+        val active = gateway.pending.value.getValue(request.idempotencyKey).request
+        assertEquals(active, gateway.resolveWorkerRequest(active))
+        var executions = 0
+
+        val result = gateway.runWorker(active, gateway::matchesCurrentSession, execute = { executions++; Result.success(Unit) })
+
+        assertTrue(result.isSuccess)
+        assertEquals(1, executions)
+        assertEquals(true, gateway.confirmedState(request.identity))
+
+        gateway.bindSession(4L, USER_ID, "https://wanandroid.com/")
+        assertNull(gateway.resolveWorkerRequest(active))
+        assertNull(gateway.resolveWorkerRequest(active.copy(revision = active.revision - 1L)))
+        val staleResult = gateway.runWorker(active, gateway::matchesCurrentSession, execute = { executions++; Result.success(Unit) })
+        assertTrue(staleResult.isFailure)
+        assertEquals(1, executions)
+    }
+
+    @Test
+    fun concurrentCompleteAndFailPersistFinalStateConsistently() = runTest {
         val store = FakeKeyValueStore()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val gateway = DuskFavoriteGateway(store, scope, { })
@@ -47,7 +71,7 @@ class WanFavoriteConcurrencyTest {
             val requests = (0 until 120).map { index ->
                 favoriteRequestOf(Article(1000 + index, "文章$index", "https://example.com/$index"), USER_ID, desired = true)
             }
-            runBlocking { requests.forEach { assertTrue(gateway.submit(it).isSuccess) } }
+            requests.forEach { assertTrue(gateway.submit(it).isSuccess) }
             val start = CountDownLatch(1)
             val pool = Executors.newFixedThreadPool(8)
             try {
@@ -63,23 +87,25 @@ class WanFavoriteConcurrencyTest {
             } finally {
                 pool.shutdownNow()
             }
-            runBlocking { gateway.flush() }
+            gateway.flush()
 
             val failed = requests.filterIndexed { index, _ -> index % 2 == 1 }
             assertEquals("完成与失败并发交错后不能丢失任何更新", failed.map { it.idempotencyKey }.toSet(), gateway.pending.value.keys)
             assertTrue(failed.all { gateway.pending.value.getValue(it.idempotencyKey).state == FavoriteSyncState.FAILED })
             val persisted = WanJson.decodeFromString(
                 ListSerializer(FavoritePending.serializer()),
-                runBlocking { store.read(KEY_PENDING) }.orEmpty(),
+                store.read(KEY_PENDING).orEmpty(),
             )
-            assertEquals("落盘必须是最终内存状态", gateway.pending.value.values.toSet(), persisted.toSet())
+            assertEquals("落盘必须是最终内存状态", gateway.pending.value.values.toSet(), persisted.filter { it.state != FavoriteSyncState.CONFIRMED }.toSet())
+            assertEquals(requests.size, persisted.size)
+            assertTrue(persisted.filter { it.state == FavoriteSyncState.CONFIRMED }.all { it.confirmed == true })
         } finally {
             scope.cancel()
         }
     }
 
     @Test
-    fun concurrentResetNeverLeavesStalePendingOnDisk() {
+    fun concurrentResetNeverLeavesStalePendingOnDisk() = runTest {
         val store = FakeKeyValueStore()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val gateway = DuskFavoriteGateway(store, scope, { })
@@ -87,7 +113,7 @@ class WanFavoriteConcurrencyTest {
             val requests = (0 until 80).map { index ->
                 favoriteRequestOf(Article(2000 + index, "文章$index", "https://example.com/r$index"), USER_ID, desired = true)
             }
-            runBlocking { requests.forEach { gateway.submit(it) } }
+            requests.forEach { gateway.submit(it) }
             val start = CountDownLatch(1)
             val pool = Executors.newFixedThreadPool(6)
             try {
@@ -108,11 +134,11 @@ class WanFavoriteConcurrencyTest {
             } finally {
                 pool.shutdownNow()
             }
-            runBlocking { gateway.flush() }
+            gateway.flush()
 
             val persisted = WanJson.decodeFromString(
                 ListSerializer(FavoritePending.serializer()),
-                runBlocking { store.read(KEY_PENDING) }.orEmpty(),
+                store.read(KEY_PENDING).orEmpty(),
             )
             assertEquals("清理与同步交错后落盘必须与内存最终状态一致", gateway.pending.value.values.toSet(), persisted.toSet())
         } finally {
@@ -185,7 +211,7 @@ class WanFavoriteConcurrencyTest {
     }
 
     @Test
-    fun concurrentCollectionIdSaveAndClearKeepsDiskMatchedToMemory() {
+    fun concurrentCollectionIdSaveAndClearKeepsDiskMatchedToMemory() = runTest {
         val store = FakeKeyValueStore()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val ids = FavoriteCollectionIds(store, scope)
@@ -210,9 +236,9 @@ class WanFavoriteConcurrencyTest {
             } finally {
                 pool.shutdownNow()
             }
-            runBlocking { ids.flush() }
+            ids.flush()
 
-            val saved = WanJson.decodeFromString(idsSerializer, runBlocking { store.read(KEY_COLLECTION_IDS) }.orEmpty())
+            val saved = WanJson.decodeFromString(idsSerializer, store.read(KEY_COLLECTION_IDS).orEmpty())
             val inMemory = identities.mapNotNull { identity -> ids.id(identity)?.let { identity to it } }.toMap()
             assertEquals("落盘必须与内存最终状态一致，不能保留清理前编号", inMemory, saved)
         } finally {
