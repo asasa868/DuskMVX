@@ -1,8 +1,10 @@
 # Changelog
 
-当前公开版本为 [2.11.3](https://github.com/asasa868/DuskMVX/releases/tag/2.11.3)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+当前公开版本为 [2.11.4](https://github.com/asasa868/DuskMVX/releases/tag/2.11.4)，可从 JitPack 获取。Maven Central 渠道仍未核验。
 
-## 2.11.4 — 待发布
+## 2.11.4 — 2026-12-28
+
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.4) 于 2026-12-27T21:46:35Z（北京时间 2026-12-28 05:46）完成，非草稿、非预发布。标签 `2.11.4` 指向 `9136b4a19599c139f336e81333d658e67564f798`。[受控发布工作流 52158509984](https://github.com/asasa868/DuskMVX/actions/runs/52158509984) 的 attempt 1、2 因 Maven Central 限流（HTTP 429）失败，attempt 3 全部作业通过；设备门禁（相机权限分轮与自检）、候选清单、JitPack 校验与发布均通过。JitPack 构建状态 `ok`，模块 `dusk`、`ui`；两个 AAR 与源码包和 Release 附件逐字节一致。详见[发布记录](docs/release.md#2114--2026-12-28)。
 
 本次补丁汇总自 2.11.3 以来的方案 A 内部重构。主库与界面库的公开 API/ABI 未变，现有宿主无需迁移。
 

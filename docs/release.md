@@ -2,7 +2,7 @@
 
 > 版本兼容与演进规则见[版本演进策略](versioning-strategy.md)。
 
-DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.11.3` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
+DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.11.4` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
 
 | 写法 | 坐标 | 实际内容 |
 |---|---|---|
@@ -168,7 +168,7 @@ python3 scripts/release_gate.py central \
 
 ## 六、渠道记录
 
-当前公开版本见 [2.11.3 发布与验证记录](#2113--2026-12-25)。
+当前公开版本见 [2.11.4 发布与验证记录](#2114--2026-12-28)。
 
 ### 2.0.0 — 2026-12-11
 
@@ -256,13 +256,21 @@ python3 scripts/release_gate.py central \
 
 [升级演练](../scripts/fixtures/consumer-2.6/verify.sh) 使用公开 JitPack 仓库通过 2.4 旧宿主与 2.5 聚合、双模块两种接入方式的验证。暮光阅读默认使用公开聚合入口，联调与回退见[升级指南](dusk-2.6-upgrade-from-2.5.zh-CN.md)。
 
-### 2.11.4 — 发布前记录
+### 2.11.4 — 2026-12-28
 
-本次拟发布[方案 A 内部重构](../CHANGELOG.md#2114--待发布)，双库公开 API/ABI 与 2.11.3 一致。根版本及[合规快照](dusk-2.11-compliance.json)已更新至 2.11.4。示例默认坐标保留 2.11.3，待 2.11.4 正式发布且 JitPack 聚合入口和双模块验证通过后再切换。
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.4) 于 2026-12-27T21:46:35Z（北京时间 2026-12-28 05:46）完成，非草稿、非预发布。标签 `2.11.4` 指向 `9136b4a19599c139f336e81333d658e67564f798`。`release` 环境经人工审批后完成标签创建、JitPack 校验与发布，归档 8 个附件。
 
-发布前分别运行上面的公开坐标与复合构建命令。源码模式须在 `core`、`app` 和 `ui-modules` 的主变体与 Debug 单测运行时类路径上同时解析到仓库内 `:dusk`、`:dusk-ui` 工程。身份报告位于 `examples/wanandroid/core/build/reports/identity/`。设计令牌的四套配置、八份 JSON 和清单须通过基线校验。
+[受控发布工作流 52158509984](https://github.com/asasa868/DuskMVX/actions/runs/52158509984) attempt 1、2 的 candidate-linux 因 Maven Central 限流（HTTP 429）失败，attempt 3 全部作业通过：candidate-linux、ui-consumers-windows、starter、candidate、release 均成功。设备门禁按 136 条清单执行（相机权限逐条重装双包 + 自检），候选清单绑定提交与 AAR 摘要，JitPack 门禁通过后才创建 Release。
 
-正式发布后回填标签与完整提交、工作流及审批记录、测试与性能结果、附件摘要和渠道复核结果。
+| JitPack 制品 | 大小（字节） | SHA-256 |
+| --- | ---: | --- |
+| `com.github.asasa868:DuskMVX:2.11.4` 聚合 POM | 791 | `b4faf56e82a375df7c83c79d6c4179d971d354db10e16004f00f2e19ed993cd2` |
+| `com.github.asasa868.DuskMVX:dusk:2.11.4` AAR | 1799106 | `531f574806b226ddbafac1a83bb06b666f0d4e77ab625d43ff9b5b9608f106ed` |
+| `dusk` 源码包 | 439912 | `f2165a7071b0f0ae45cd20cfbef135b411f78af58ee9aa39cedb177a08de3683` |
+| `com.github.asasa868.DuskMVX:ui:2.11.4` AAR | 873665 | `680b5f21cbb793f32cfc4d4b8057e03b8d88b287fce6e56c4298d995c599dfa2` |
+| `ui` 源码包 | 139578 | `f2394fe63d5af1def7c28f971c2f69aa506bba1c437484ec4f2b4476747094a6` |
+
+JitPack 构建状态 `ok`，模块 `dusk`、`ui`；两个 AAR 与源码包与 Release 附件逐字节一致。Release 附件另含 `Dusk-2.11.4.pom`（11772 字节）、`Dusk-2.11.4.module`（16135 字节）、`Dusk-ui-2.11.4.pom`（2938 字节）、`Dusk-ui-2.11.4.module`（5079 字节）。JitPack 的模块 POM 因坐标改写与 Release 附件不同，依赖字段由发布门禁按字段核对。
 
 ### 2.11.3 — 2026-12-25
 
