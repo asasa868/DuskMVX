@@ -11,6 +11,7 @@ import android.os.SystemClock
 import com.lzq.dusk.core.plugin.InitStage
 import com.lzq.dusk.debug.DuskDebug
 import com.lzq.dusk.telemetry.jank.DebugPerformance
+import com.lzq.dusk.telemetry.jank.TelemetryPerformanceAlertKind
 import com.lzq.dusk.telemetry.plugin.TelemetryDebugStatus
 import com.lzq.dusk.telemetry.plugin.TelemetryRuntime
 
@@ -95,8 +96,8 @@ internal class RuntimePerformanceSource(
             available = available,
             consented = consented,
             active = active,
-            buckets = window?.buckets.orEmpty(),
-            alerts = window?.alerts.orEmpty(),
+            buckets = window?.buckets.orEmpty().map { it.toPanelSnapshot() },
+            alerts = window?.alerts.orEmpty().map { it.toPanelSnapshot() },
             startupMillis = if (available && consented && !closed) startupMillis() else null,
             fullyDrawnMillis = if (available && consented && !closed) DebugPerformance.state.value.fullyDrawnMillis else null,
             windowMillis = window?.windowMillis ?: 0,
@@ -151,3 +152,12 @@ internal class RuntimePerformanceSource(
         const val PUBLISH_INTERVAL_MILLIS = 500L
     }
 }
+
+private fun com.lzq.dusk.telemetry.jank.TelemetryPerformanceBucket.toPanelSnapshot() =
+    PerformanceBucketSnapshot(startElapsedMillis, durationMillis, frames, jank, averageFrameMillis, maxFrameMillis, fps)
+
+private fun com.lzq.dusk.telemetry.jank.TelemetryPerformanceAlert.toPanelSnapshot() =
+    PerformanceAlertSnapshot(
+        if (kind == TelemetryPerformanceAlertKind.SLOW_FRAME) PerformanceAlertKind.SLOW_FRAME else PerformanceAlertKind.MAIN_STALL,
+        atElapsedMillis, durationMillis, thresholdMillis,
+    )

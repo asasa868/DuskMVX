@@ -70,7 +70,7 @@ internal class RuntimeSnapshotLoader(context: Context, private val sources: Runt
                         if (cache.any { it.partial || it.state == LoadState.ERROR }) LoadState.PARTIAL else LoadState.AVAILABLE, cache))
                 }
                 RuntimeSection.LOCAL_DATA -> {
-                    val local = sources.localData?.invoke() ?: RuntimeLocalData.load()
+                    val local = sources.localData?.invoke() ?: RuntimeLocalData.load { DebugRuntime.enabled }
                     old.copy(localData = RuntimePartition(LoadState.valueOf(local.state.name), local))
                 }
                 RuntimeSection.BACKGROUND -> old.copy(background = RuntimePartition(LoadState.AVAILABLE, sources.background?.invoke() ?: loadBackground()))

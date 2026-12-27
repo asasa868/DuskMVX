@@ -9,7 +9,7 @@ package com.lzq.dusk.storage.plugin
 
 internal object RuntimeLocalData {
     @Suppress("UNUSED_PARAMETER")
-    fun registerOrder(database: String, table: String, column: String) = Unit
+    fun registerOrder(isEnabled: () -> Boolean, database: String, table: String, column: String) = Unit
 
     fun reset() = Unit
 }

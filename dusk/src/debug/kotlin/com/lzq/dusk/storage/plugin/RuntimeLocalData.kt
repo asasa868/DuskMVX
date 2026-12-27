@@ -15,7 +15,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.lzq.dusk.debug.plugin.DebugRuntime
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -90,11 +89,11 @@ internal object RuntimeLocalData {
     private var generation = 0L
 
     /** 只记录意图，真实表列与主键在后台读取时验证，登记调用不查询数据库。 */
-    fun registerOrder(database: String, table: String, column: String) {
-        if (!DebugRuntime.enabled || !validIdentifier(database) || !validIdentifier(table) || !validIdentifier(column)) return
+    fun registerOrder(isEnabled: () -> Boolean, database: String, table: String, column: String) {
+        if (!isEnabled() || !validIdentifier(database) || !validIdentifier(table) || !validIdentifier(column)) return
         if (database !in DuskStorageRuntime.databaseSnapshot()) return
         synchronized(lock) {
-            if (DebugRuntime.enabled && ((database to table) in orders || orders.size < MAX_DATABASES * MAX_TABLES)) {
+            if (isEnabled() && ((database to table) in orders || orders.size < MAX_DATABASES * MAX_TABLES)) {
                 orders[database to table] = column
             }
         }
@@ -107,8 +106,8 @@ internal object RuntimeLocalData {
         }
     }
 
-    suspend fun load(): RuntimeLocalDataSnapshot {
-        if (!DebugRuntime.enabled) return emptySnapshot(LocalDataLoadState.DISABLED)
+    suspend fun load(isEnabled: () -> Boolean): RuntimeLocalDataSnapshot {
+        if (!isEnabled()) return emptySnapshot(LocalDataLoadState.DISABLED)
         val version = synchronized(lock) { generation }
         val databases = DuskStorageRuntime.databaseSnapshot()
         val stores = DuskStorageRuntime.dataStoreSnapshot()
@@ -131,7 +130,7 @@ internal object RuntimeLocalData {
             }
         }
         currentCoroutineContext().ensureActive()
-        return if (!DebugRuntime.enabled || synchronized(lock) { generation != version }) {
+        return if (!isEnabled() || synchronized(lock) { generation != version }) {
             emptySnapshot(LocalDataLoadState.DISABLED)
         } else result
     }

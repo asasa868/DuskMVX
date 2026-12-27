@@ -91,7 +91,7 @@ class RuntimeLocalDataTest {
     fun loadDoesNotInitializeUnregisteredStorage() = runBlocking {
         val before = application.filesDir.walkTopDown().filter { it.isFile }.map { it.relativeTo(application.filesDir).path }.toSet()
 
-        val snapshot = RuntimeLocalData.load()
+        val snapshot = RuntimeLocalData.load { true }
 
         assertEquals(LocalDataLoadState.NOT_INITIALIZED, snapshot.state)
         assertTrue(snapshot.databases.isEmpty())
@@ -104,11 +104,11 @@ class RuntimeLocalDataTest {
     @Test
     fun missingPluginAndDisabledDebugHaveDistinctStates() = runBlocking {
         DuskStorageRuntime.reset()
-        assertEquals(LocalDataLoadState.NOT_INSTALLED, RuntimeLocalData.load().state)
+        assertEquals(LocalDataLoadState.NOT_INSTALLED, RuntimeLocalData.load { true }.state)
 
         DebugRuntime.reset()
 
-        assertEquals(LocalDataLoadState.DISABLED, RuntimeLocalData.load().state)
+        assertEquals(LocalDataLoadState.DISABLED, RuntimeLocalData.load { false }.state)
         assertEquals(0, factoryCalls.get())
     }
 
@@ -117,7 +117,7 @@ class RuntimeLocalDataTest {
         val database = openDatabase(open = false)
         DuskStorageRuntime.registerDatabase("unopened", database)
 
-        val snapshot = RuntimeLocalData.load().databases.single()
+        val snapshot = RuntimeLocalData.load { true }.databases.single()
 
         assertEquals(LocalDataLoadState.NOT_INITIALIZED, snapshot.state)
         assertTrue(snapshot.tables.isEmpty())
@@ -138,7 +138,7 @@ class RuntimeLocalDataTest {
         assertEquals("<BLOB 3 bytes>", table.rows.single()["payload"])
         assertNull(table.recentRows)
         assertNull(table.orderColumn)
-        assertTrue(RuntimeLocalData.load().databases.single().tables.none { it.name.startsWith("room_") || it.name.startsWith("sqlite_") })
+        assertTrue(RuntimeLocalData.load { true }.databases.single().tables.none { it.name.startsWith("room_") || it.name.startsWith("sqlite_") })
 
         database.openHelper.writableDatabase.execSQL("INSERT INTO debug_rows VALUES (2, 'synthetic-name', NULL)")
         val populatedTable = table()
@@ -152,7 +152,7 @@ class RuntimeLocalDataTest {
         database.openHelper.writableDatabase.execSQL("CREATE TABLE IF NOT EXISTS android_metadata (locale TEXT)")
         DuskStorageRuntime.registerDatabase("db", database)
 
-        val snapshot = RuntimeLocalData.load().databases.single()
+        val snapshot = RuntimeLocalData.load { true }.databases.single()
 
         assertEquals(listOf("debug_rows"), snapshot.tables.map { it.name })
         assertTrue(probe.calls.none { it.startsWith("PRAGMA table_info(\"android_metadata\")") || it.contains("FROM \"android_metadata\"") })
@@ -176,7 +176,7 @@ class RuntimeLocalDataTest {
         val database = openDatabase()
         database.openHelper.writableDatabase.execSQL("INSERT INTO debug_rows VALUES (1, 'z', NULL), (2, 'z', NULL), (3, 'a', NULL)")
         DuskStorageRuntime.registerDatabase("db", database)
-        RuntimeLocalData.registerOrder("db", "debug_rows", "name")
+        RuntimeLocalData.registerOrder({ true }, "db", "debug_rows", "name")
 
         val table = table()
 
@@ -191,7 +191,7 @@ class RuntimeLocalDataTest {
         database.openHelper.writableDatabase.execSQL("CREATE TABLE compound (a INTEGER NOT NULL, b INTEGER NOT NULL, stamp INTEGER, PRIMARY KEY(a,b))")
         database.openHelper.writableDatabase.execSQL("INSERT INTO compound VALUES (1,1,9), (1,2,9), (2,1,9)")
         DuskStorageRuntime.registerDatabase("db", database)
-        RuntimeLocalData.registerOrder("db", "compound", "stamp")
+        RuntimeLocalData.registerOrder({ true }, "db", "compound", "stamp")
 
         val rows = table("compound").recentRows!!
 
@@ -204,7 +204,7 @@ class RuntimeLocalDataTest {
         database.openHelper.writableDatabase.execSQL("CREATE TABLE unkeyed (stamp INTEGER)")
         database.openHelper.writableDatabase.execSQL("INSERT INTO unkeyed VALUES (9)")
         DuskStorageRuntime.registerDatabase("db", database)
-        RuntimeLocalData.registerOrder("db", "unkeyed", "stamp")
+        RuntimeLocalData.registerOrder({ true }, "db", "unkeyed", "stamp")
 
         val table = table("unkeyed")
 
@@ -220,7 +220,7 @@ class RuntimeLocalDataTest {
         val database = openDatabase()
         database.openHelper.writableDatabase.execSQL("INSERT INTO debug_rows VALUES (1, 'kept', NULL)")
         DuskStorageRuntime.registerDatabase("db", database)
-        RuntimeLocalData.registerOrder("db", "debug_rows", "id DESC; DROP TABLE debug_rows; --")
+        RuntimeLocalData.registerOrder({ true }, "db", "debug_rows", "id DESC; DROP TABLE debug_rows; --")
 
         val table = table()
 
@@ -237,7 +237,7 @@ class RuntimeLocalDataTest {
         database.openHelper.writableDatabase.execSQL("CREATE TABLE \"odd\"\"table\" (\"odd\"\"column\" INTEGER PRIMARY KEY)")
         database.openHelper.writableDatabase.execSQL("INSERT INTO \"odd\"\"table\" VALUES (1), (2)")
         DuskStorageRuntime.registerDatabase("db", database)
-        RuntimeLocalData.registerOrder("db", "odd\"table", "odd\"column")
+        RuntimeLocalData.registerOrder({ true }, "db", "odd\"table", "odd\"column")
 
         val table = table("odd\"table")
 
@@ -250,8 +250,8 @@ class RuntimeLocalDataTest {
         val database = openDatabase(probe)
         DuskStorageRuntime.registerDatabase("db", database)
         probe.calls.clear()
-        RuntimeLocalData.registerOrder("db", "debug_rows", "id")
-        RuntimeLocalData.registerOrder("missing", "debug_rows", "id")
+        RuntimeLocalData.registerOrder({ true }, "db", "debug_rows", "id")
+        RuntimeLocalData.registerOrder({ true }, "missing", "debug_rows", "id")
 
         assertTrue(probe.calls.isEmpty())
         assertEquals("id", table().orderColumn)
@@ -265,7 +265,7 @@ class RuntimeLocalDataTest {
     fun disabledRegistrationIsIgnored() = runBlocking {
         DuskStorageRuntime.registerDatabase("db", openDatabase())
         DebugRuntime.reset()
-        RuntimeLocalData.registerOrder("db", "debug_rows", "id")
+        RuntimeLocalData.registerOrder({ true }, "db", "debug_rows", "id")
         DuskContainer.current().isDebug = true
         DebugRuntime.install(DuskContainer.current(), DebugConfig())
 
@@ -322,7 +322,7 @@ class RuntimeLocalDataTest {
         val database = openDatabase(open = false)
         repeat(20) { DuskStorageRuntime.registerDatabase("db-$it", database) }
 
-        val snapshot = RuntimeLocalData.load()
+        val snapshot = RuntimeLocalData.load { true }
 
         assertEquals(LocalDataLoadState.PARTIAL, snapshot.state)
         assertEquals(16, snapshot.databases.size)
@@ -332,7 +332,7 @@ class RuntimeLocalDataTest {
         repeat(40) { opened.openHelper.writableDatabase.execSQL("CREATE TABLE t_$it (id INTEGER PRIMARY KEY)") }
         DuskStorageRuntime.registerDatabase("db", opened)
 
-        val tables = RuntimeLocalData.load().databases.single()
+        val tables = RuntimeLocalData.load { true }.databases.single()
 
         assertEquals(32, tables.tables.size)
         assertEquals(LocalDataLoadState.PARTIAL, tables.state)
@@ -347,7 +347,7 @@ class RuntimeLocalDataTest {
         )
         registerStore("store", flowOf(preferences))
 
-        val store = RuntimeLocalData.load().stores.single()
+        val store = RuntimeLocalData.load { true }.stores.single()
 
         assertEquals(LocalDataLoadState.PARTIAL, store.state)
         assertEquals("7", store.entries.single { it.key == "count" }.value)
@@ -362,7 +362,7 @@ class RuntimeLocalDataTest {
         repeat(150) { preferences[intPreferencesKey("key-$it")] = it }
         repeat(20) { registerStore("store-$it", flowOf(preferences)) }
 
-        val snapshot = RuntimeLocalData.load()
+        val snapshot = RuntimeLocalData.load { true }
 
         assertEquals(16, snapshot.stores.size)
         assertEquals(LocalDataLoadState.PARTIAL, snapshot.state)
@@ -374,7 +374,7 @@ class RuntimeLocalDataTest {
         registerStore("empty", flowOf(emptyPreferences()))
         registerStore("missing", emptyFlow())
 
-        val stores = RuntimeLocalData.load().stores.associateBy { it.name }
+        val stores = RuntimeLocalData.load { true }.stores.associateBy { it.name }
 
         assertEquals(LocalDataLoadState.AVAILABLE, stores.getValue("empty").state)
         assertEquals(LocalDataLoadState.ERROR, stores.getValue("missing").state)
@@ -385,7 +385,7 @@ class RuntimeLocalDataTest {
     fun dataStoreFailureIsClassifiedWithoutLeakingExceptionText() = runBlocking {
         registerStore("bad", flow { throw IOException("sensitive-path-and-token") })
 
-        val store = RuntimeLocalData.load().stores.single()
+        val store = RuntimeLocalData.load { true }.stores.single()
 
         assertEquals(LocalDataLoadState.ERROR, store.state)
         assertEquals(LocalDataFailure("IO", true), store.failure)
@@ -399,7 +399,7 @@ class RuntimeLocalDataTest {
         registerStore("z-wait", flow { try { awaitCancellation() } finally { cancelled.countDown() } })
         val started = System.nanoTime()
 
-        val snapshot = withTimeout(4_000) { RuntimeLocalData.load() }
+        val snapshot = withTimeout(4_000) { RuntimeLocalData.load { true } }
 
         assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < 3_500)
         assertEquals(LocalDataLoadState.PARTIAL, snapshot.state)
@@ -413,7 +413,7 @@ class RuntimeLocalDataTest {
         val started = CountDownLatch(1)
         val cancelled = CountDownLatch(1)
         registerStore("wait", flow { try { started.countDown(); awaitCancellation() } finally { cancelled.countDown() } })
-        val loading = async(Dispatchers.Default) { RuntimeLocalData.load() }
+        val loading = async(Dispatchers.Default) { RuntimeLocalData.load { true } }
         try {
             assertTrue(withContext(Dispatchers.IO) { started.await(2, TimeUnit.SECONDS) })
 
@@ -449,7 +449,7 @@ class RuntimeLocalDataTest {
         DuskStorageRuntime.registerDatabase("db", database)
         val started = System.nanoTime()
 
-        val snapshot = withTimeout(4_000) { RuntimeLocalData.load() }
+        val snapshot = withTimeout(4_000) { RuntimeLocalData.load { true } }
 
         assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < 3_500)
         assertEquals("TIMEOUT", snapshot.databases.single().failure?.classification)
@@ -479,7 +479,7 @@ class RuntimeLocalDataTest {
             null
         }
         DuskStorageRuntime.registerDatabase("db", database)
-        val loading = async(Dispatchers.Default) { RuntimeLocalData.load() }
+        val loading = async(Dispatchers.Default) { RuntimeLocalData.load { true } }
         try {
             assertTrue(withContext(Dispatchers.IO) { started.await(2, TimeUnit.SECONDS) })
 
@@ -509,12 +509,12 @@ class RuntimeLocalDataTest {
             null
         }
         DuskStorageRuntime.registerDatabase("db", database)
-        val first = async(Dispatchers.Default) { RuntimeLocalData.load() }
-        val second = async(Dispatchers.Default) { RuntimeLocalData.load() }
+        val first = async(Dispatchers.Default) { RuntimeLocalData.load { true } }
+        val second = async(Dispatchers.Default) { RuntimeLocalData.load { true } }
         try {
             assertTrue(withContext(Dispatchers.IO) { started.await(1, TimeUnit.SECONDS) })
 
-            val third = withTimeout(1_000) { RuntimeLocalData.load() }
+            val third = withTimeout(1_000) { RuntimeLocalData.load { true } }
 
             assertEquals("BUSY", third.databases.single().failure?.classification)
             withTimeout(1_000) { first.cancelAndJoin(); second.cancelAndJoin() }
@@ -545,7 +545,7 @@ class RuntimeLocalDataTest {
         DuskStorageRuntime.registerDatabase("db", database)
         val started = System.nanoTime()
         try {
-            val snapshot = withTimeout(4_000) { RuntimeLocalData.load() }
+            val snapshot = withTimeout(4_000) { RuntimeLocalData.load { true } }
 
             assertEquals("TIMEOUT", snapshot.databases.single().failure?.classification)
             assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < 3_500)
@@ -561,8 +561,8 @@ class RuntimeLocalDataTest {
         val probe = QueryProbe()
         val database = openDatabase(probe)
         DuskStorageRuntime.registerDatabase("db", database)
-        RuntimeLocalData.registerOrder("db", "debug_rows; DROP TABLE debug_rows", "id")
-        RuntimeLocalData.registerOrder("db", "debug_rows", "x".repeat(257))
+        RuntimeLocalData.registerOrder({ true }, "db", "debug_rows; DROP TABLE debug_rows", "id")
+        RuntimeLocalData.registerOrder({ true }, "db", "debug_rows", "x".repeat(257))
 
         val table = table()
 
@@ -597,7 +597,7 @@ class RuntimeLocalDataTest {
         }
         DuskStorageRuntime.registerDatabase("db", database)
 
-        val snapshot = RuntimeLocalData.load().databases.single()
+        val snapshot = RuntimeLocalData.load { true }.databases.single()
 
         assertEquals(LocalDataLoadState.PARTIAL, snapshot.state)
         assertEquals(LocalDataLoadState.ERROR, snapshot.tables.single { it.name == "debug_rows" }.state)
@@ -613,7 +613,7 @@ class RuntimeLocalDataTest {
         DuskStorageRuntime.registerDatabase("db", database)
         registerStore("ready", flowOf(emptyPreferences()))
 
-        val snapshot = RuntimeLocalData.load()
+        val snapshot = RuntimeLocalData.load { true }
 
         assertEquals(LocalDataLoadState.PARTIAL, snapshot.state)
         assertEquals(LocalDataLoadState.UNSUPPORTED, snapshot.databases.single().state)
@@ -627,7 +627,7 @@ class RuntimeLocalDataTest {
         DuskStorageRuntime.registerDatabase("closed", database)
         database.close()
 
-        val snapshot = RuntimeLocalData.load().databases.single()
+        val snapshot = RuntimeLocalData.load { true }.databases.single()
 
         assertEquals(LocalDataLoadState.NOT_INITIALIZED, snapshot.state)
         assertFalse(database.isOpen)
@@ -639,9 +639,11 @@ class RuntimeLocalDataTest {
         val entered = CountDownLatch(1)
         val release = kotlinx.coroutines.CompletableDeferred<Unit>()
         registerStore("store", flow { entered.countDown(); release.await(); emit(mutablePreferencesOf(stringPreferencesKey("token") to "secret")) })
-        val loading = async(Dispatchers.Default) { RuntimeLocalData.load() }
+        var enabled = true
+        val loading = async(Dispatchers.Default) { RuntimeLocalData.load { enabled } }
         try {
             assertTrue(withContext(Dispatchers.IO) { entered.await(2, TimeUnit.SECONDS) })
+            enabled = false
             RuntimeLocalData.reset()
             release.complete(Unit)
 
@@ -655,7 +657,7 @@ class RuntimeLocalDataTest {
     }
 
     private suspend fun table(name: String = "debug_rows"): RuntimeTableSnapshot =
-        RuntimeLocalData.load().databases.single().tables.single { it.name == name }
+        RuntimeLocalData.load { true }.databases.single().tables.single { it.name == name }
 
     private fun installStorage() {
         StoragePlugin.install(object : DuskPluginContext {

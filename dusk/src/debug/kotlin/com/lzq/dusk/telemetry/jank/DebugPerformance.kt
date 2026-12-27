@@ -11,9 +11,6 @@ package com.lzq.dusk.telemetry.jank
 
 import android.os.Process
 import android.os.SystemClock
-import com.lzq.dusk.debug.observe.PerformanceAlertKind
-import com.lzq.dusk.debug.observe.PerformanceAlertSnapshot
-import com.lzq.dusk.debug.observe.PerformanceBucketSnapshot
 import com.lzq.dusk.telemetry.event.DuskTelemetryEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -73,11 +70,11 @@ internal object DebugPerformance {
         if (!active || !allowed) return
         when (event.name) {
             "dusk.frame.slow" -> {
-                recordAlert(event, PerformanceAlertKind.SLOW_FRAME)
+                recordAlert(event, TelemetryPerformanceAlertKind.SLOW_FRAME)
                 return
             }
             "dusk.main.stall" -> {
-                recordAlert(event, PerformanceAlertKind.MAIN_STALL)
+                recordAlert(event, TelemetryPerformanceAlertKind.MAIN_STALL)
                 return
             }
             "dusk.jank" -> Unit
@@ -91,7 +88,7 @@ internal object DebugPerformance {
         window?.recordFrame(millis, slow)
     }
 
-    private fun recordAlert(event: DuskTelemetryEvent, kind: PerformanceAlertKind) {
+    private fun recordAlert(event: DuskTelemetryEvent, kind: TelemetryPerformanceAlertKind) {
         val duration = event.properties["durationMs"]?.toLongOrNull() ?: return
         val threshold = event.properties["thresholdMs"]?.toLongOrNull() ?: return
         if (duration < 0 || threshold <= 0 || duration < threshold) return
@@ -123,15 +120,34 @@ internal object DebugPerformance {
     }
 
     @Synchronized
-    internal fun windowSnapshot(token: Any?, now: Long): PerformanceWindowData? {
+    internal fun windowSnapshot(token: Any?, now: Long): TelemetryPerformanceWindowData? {
         if (!ownsWindow(token) || !active || !allowed) return null
         return window?.snapshot(now)
     }
 }
 
-internal data class PerformanceWindowData(
-    val buckets: List<PerformanceBucketSnapshot>,
-    val alerts: List<PerformanceAlertSnapshot>,
+internal enum class TelemetryPerformanceAlertKind { SLOW_FRAME, MAIN_STALL }
+
+internal data class TelemetryPerformanceBucket(
+    val startElapsedMillis: Long,
+    val durationMillis: Long,
+    val frames: Long,
+    val jank: Long,
+    val averageFrameMillis: Double?,
+    val maxFrameMillis: Double?,
+    val fps: Double?,
+)
+
+internal data class TelemetryPerformanceAlert(
+    val kind: TelemetryPerformanceAlertKind,
+    val atElapsedMillis: Long,
+    val durationMillis: Long,
+    val thresholdMillis: Long,
+)
+
+internal data class TelemetryPerformanceWindowData(
+    val buckets: List<TelemetryPerformanceBucket>,
+    val alerts: List<TelemetryPerformanceAlert>,
     val windowMillis: Long,
     val frames: Long,
     val jank: Long,
@@ -147,7 +163,7 @@ private class PerformanceWindow(private val clock: () -> Long) {
     var epoch = 0L
         private set
     private val buckets = Array(BUCKET_CAPACITY) { FrameBucket() }
-    private val alerts = arrayOfNulls<PerformanceAlertSnapshot>(ALERT_CAPACITY)
+    private val alerts = arrayOfNulls<TelemetryPerformanceAlert>(ALERT_CAPACITY)
     private var startedAt: Long? = clock().coerceAtLeast(0)
     private var lastRecordedAt = startedAt ?: 0
     private var alertCount = 0
@@ -183,25 +199,25 @@ private class PerformanceWindow(private val clock: () -> Long) {
         bucket.maximum = maxOf(bucket.maximum, millis)
     }
 
-    fun recordAlert(kind: PerformanceAlertKind, duration: Long, threshold: Long) {
+    fun recordAlert(kind: TelemetryPerformanceAlertKind, duration: Long, threshold: Long) {
         val now = recordTime()
         start(now)
-        alerts[nextAlert] = PerformanceAlertSnapshot(kind, now, duration, threshold)
+        alerts[nextAlert] = TelemetryPerformanceAlert(kind, now, duration, threshold)
         nextAlert = (nextAlert + 1) % ALERT_CAPACITY
         alertCount = (alertCount + 1).coerceAtMost(ALERT_CAPACITY)
         when (kind) {
-            PerformanceAlertKind.SLOW_FRAME -> {
+            TelemetryPerformanceAlertKind.SLOW_FRAME -> {
                 slowFrameCount++
                 lastSlowFrameAt = now
             }
-            PerformanceAlertKind.MAIN_STALL -> {
+            TelemetryPerformanceAlertKind.MAIN_STALL -> {
                 mainStallCount++
                 lastMainStallAt = now
             }
         }
     }
 
-    fun snapshot(nowElapsedMillis: Long): PerformanceWindowData {
+    fun snapshot(nowElapsedMillis: Long): TelemetryPerformanceWindowData {
         val now = maxOf(nowElapsedMillis, lastRecordedAt, 0L)
         val origin = start(now)
         val elapsed = (now - origin).coerceAtLeast(0)
@@ -214,7 +230,7 @@ private class PerformanceWindow(private val clock: () -> Long) {
             val bucket = buckets[(index % BUCKET_CAPACITY).toInt()]
             val duration = (elapsed - index * BUCKET_MILLIS).coerceIn(0, BUCKET_MILLIS)
             val frames = if (bucket.index == index) bucket.frames else 0
-            PerformanceBucketSnapshot(
+            TelemetryPerformanceBucket(
                 startElapsedMillis = origin + index * BUCKET_MILLIS,
                 durationMillis = duration,
                 frames = frames,
@@ -229,7 +245,7 @@ private class PerformanceWindow(private val clock: () -> Long) {
         val orderedAlerts = List(alertCount) { offset ->
             alerts[(nextAlert - alertCount + ALERT_CAPACITY + offset) % ALERT_CAPACITY]!!
         }
-        return PerformanceWindowData(
+        return TelemetryPerformanceWindowData(
             buckets = result,
             alerts = orderedAlerts,
             windowMillis = duration,

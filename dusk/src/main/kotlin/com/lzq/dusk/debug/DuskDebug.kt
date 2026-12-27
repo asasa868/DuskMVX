@@ -81,7 +81,7 @@ object DuskDebug {
      */
     fun registerRoomPreviewOrder(database: String, table: String, column: String) {
         if (com.lzq.dusk.telemetry.jank.DEBUG_TOOLS && DebugRuntime.enabled) {
-            com.lzq.dusk.storage.plugin.RuntimeLocalData.registerOrder(database, table, column)
+            com.lzq.dusk.storage.plugin.RuntimeLocalData.registerOrder({ DebugRuntime.enabled }, database, table, column)
         }
     }
 
