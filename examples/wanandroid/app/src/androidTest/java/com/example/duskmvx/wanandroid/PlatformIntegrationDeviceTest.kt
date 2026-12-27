@@ -120,7 +120,16 @@ class PlatformIntegrationDeviceTest {
         openSettings()
         scrollTo("auth-signin")
         compose.onNodeWithTag("auth-signin").performClick()
-        compose.waitUntilEvidence(20_000) { textOf("auth-result").isNotBlank() && textOf("auth-result") != "未开始" }
+        // 凭据提供方短暂接管前台时，设置页会退出语义树。仅在本次等待内重试这一种缺失。
+        compose.waitUntilEvidence(20_000, "等待认证返回设置页并显示结果") {
+            try {
+                val result = textOf("auth-result")
+                result.isNotBlank() && result != "未开始"
+            } catch (error: IllegalStateException) {
+                if (!error.message.orEmpty().startsWith("No compose hierarchies found")) throw error
+                false
+            }
+        }
         val label = textOf("auth-result")
         val graceful = label == "无可用凭据" || label == "系统不支持或无凭据提供方" || label == "已取消" ||
             label.startsWith("已取得凭据：") || label.startsWith("失败：")

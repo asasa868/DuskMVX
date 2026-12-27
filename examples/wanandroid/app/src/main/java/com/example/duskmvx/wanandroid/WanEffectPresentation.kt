@@ -15,8 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -74,7 +76,10 @@ internal fun WanNoticeEffects(model: WanViewModel, snackbar: SnackbarHostState) 
     val pending by model.pendingEffects.collectAsStateWithLifecycle()
     val state by model.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val host = remember(snackbar, state.session) { WanSnackbarHost(snackbar) }
+    val host = key(snackbar, state.session) {
+        val scope = rememberCoroutineScope()
+        remember { WanSnackbarHost(snackbar, scope) }
+    }
     val selected = pending.lastOrNull { (it.effect as? WanEffect.Notice)?.let { notice -> notice.undo == null } == true }
         ?: pending.firstOrNull { (it.effect as? WanEffect.Notice)?.undo != null }
     LaunchedEffect(model, selected?.id) {

@@ -63,7 +63,22 @@ class AccountDeviceTest {
         compose.onNodeWithTag(WanTestTags.EDIT+id).performClick();compose.onNodeWithTag(WanTestTags.TITLE).performTextReplacement("待办已修改");compose.clickUntilEffect(hasTestTag(WanTestTags.SUBMIT)){backend.todoRows.first()["title"]=="待办已修改"}
         compose.awaitNoTag(WanTestTags.TITLE,description="等待编辑弹层关闭");awaitIdle(Feed.TODOS)
         compose.onNodeWithTag(WanTestTags.DONE+id).performClick();compose.waitUntilEvidence(10000){backend.todoRows.first()["status"]==1};awaitIdle(Feed.TODOS);capture("T6-todo-completed")
-        compose.clickUntilEffect(hasTestTag(WanTestTags.DELETE+id)){backend.todoRows.isEmpty()};compose.awaitNoTag(WanTestTags.DELETE+id,description="删除后待办行离开语义树");compose.waitUntilEvidence(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()};compose.onNodeWithText("撤销").performClick();compose.waitUntilEvidence(10000){backend.todoRows.size==1};capture("T6-todo-undo")
+        compose.waitUntilEvidence(10000, "等待完成状态刷新到待办行") {
+            compose.onAllNodes(hasTestTag(WanTestTags.DONE + id) and hasText("恢复")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.clickUntilEffect(hasTestTag(WanTestTags.DELETE + id)) { backend.todoRows.isEmpty() }
+        compose.awaitNoTag(WanTestTags.DELETE + id, description = "删除后待办行离开语义树")
+        compose.waitUntilEvidence(10000, "等待删除提示与撤销入口") {
+            compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("已删除").assertIsDisplayed()
+        compose.onNodeWithText("已保存").assertDoesNotExist()
+        compose.onNodeWithText("撤销").assertIsDisplayed().performClick()
+        compose.waitUntilEvidence(10000, "等待撤销恢复已完成的待办") {
+            backend.todoRows.singleOrNull()?.get("status") == 1
+        }
+        assertEquals("待办已修改", backend.todoRows.single()["title"])
+        capture("T6-todo-undo")
     }
     @Test fun websitesCanCreateEditAndDelete(){
         login();menu(Feed.USER_TOOLS);add("测试网站","https://example.com"){backend.toolRows.size==1};val id=backend.toolRows.first()["id"] as Int
@@ -83,10 +98,10 @@ class AccountDeviceTest {
         compose.onNodeWithContentDescription("收藏文章").performClick()
         awaitFavoriteToggle(isOn())
         compose.waitUntilEvidence(30000){backend.collectionRows.isNotEmpty()};val id=backend.collectionRows.first()["id"] as Int
-        // 先收起第一次收藏的撤销提示：Dismiss 的点击可能被动画吞掉，提示到时会自动消失，等它离开语义树即可。
+        // 先收起第一次收藏的撤销提示：关闭按钮的点击可能被动画吞掉，提示到时会自动消失，等它离开语义树即可。
         compose.waitUntilEvidence(30000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()}
         try {
-            compose.clickUntilEffect(hasContentDescription("Dismiss"),30000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isEmpty()}
+            compose.clickUntilEffect(snackbarCloseButton,30000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isEmpty()}
         } catch (error: Throwable) {
             capture("T6-favorite-dismiss-failed")
             File(app.getExternalFilesDir(null),"v2-evidence/T6-favorite-dismiss-semantics.txt").writeText(compose.onRoot(useUnmergedTree=true).printToString())

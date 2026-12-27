@@ -7,7 +7,7 @@
  *
  * 把提示选择、打断与确认规则从 Compose 组合中抽出：普通提示优先于撤销提示；
  * 撤销提示被普通提示打断时不确认，等普通提示关闭后重新展示；撤销提示尚未展示时
- * 普通提示走全局短暂提示，避免永久阻塞撤销入口；展示结束或被取消只确认一次，
+ * 普通提示短暂显示，避免永久阻塞撤销入口；展示结束或被取消只确认一次，
  * 从而保证撤销动作只执行一次且不遗留展示状态。
  */
 package com.example.duskmvx.wanandroid
@@ -35,7 +35,7 @@ interface WanNoticeHost {
     /** 展示可撤销提示并挂起至关闭，返回用户动作。 */
     suspend fun showUndo(text: String, action: String): WanNoticeResult
 
-    /** 通过全局门面展示短暂普通提示。 */
+    /** 展示短暂普通提示。 */
     fun showTransient(text: String)
 
     /**

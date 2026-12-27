@@ -251,9 +251,24 @@ class WanNoticeCoordinatorTest {
     }
 
     @Test
+    fun undoReplacesSaveNoticeAndReceivesAction() = runTest {
+        val snackbar = SnackbarHostState()
+        val host = WanSnackbarHost(snackbar, this)
+        host.showTransient("已保存")
+        runCurrent()
+        assertEquals("已保存", snackbar.currentSnackbarData?.visuals?.message)
+        val undo = async { host.showUndo("已删除", "撤销") }
+        runCurrent()
+        assertEquals("已删除", snackbar.currentSnackbarData?.visuals?.message)
+        snackbar.currentSnackbarData?.performAction()
+        assertEquals(WanNoticeResult.ActionPerformed, undo.await())
+        assertEquals(null, snackbar.currentSnackbarData)
+    }
+
+    @Test
     fun snackbarHostKeepsInterruptedUndoUntilReshownCompletes() = runTest {
         val snackbar = SnackbarHostState()
-        val host = WanSnackbarHost(snackbar)
+        val host = WanSnackbarHost(snackbar, this)
         val first = launch { host.showUndo("已删除", "撤销") }
         runCurrent()
         assertTrue("展示中的撤销提示视为活动", host.hasActiveUndo())
