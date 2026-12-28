@@ -70,7 +70,11 @@ def gradle_command(root, args):
         git_bash = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git/bin/bash.exe"
         if git_bash.is_file():
             shell = str(git_bash)
-    return [shell, (root / "gradlew").as_posix(), "--console=plain", *args]
+    gradle_options = args[:args.index("--")] if "--" in args else args
+    default_console = [] if any(
+        arg == "--console" or arg.startswith("--console=") for arg in gradle_options
+    ) else ["--console=plain"]
+    return [shell, (root / "gradlew").as_posix(), *default_console, *args]
 
 
 def run(command, runner=run_once, sleep=time.sleep):

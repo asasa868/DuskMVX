@@ -6,6 +6,7 @@
 """离线复现持续集成的 Maven Central 429 故障。"""
 
 import unittest
+from pathlib import Path
 from unittest.mock import Mock
 
 from scripts import gradle_ci_retry as retry
@@ -27,6 +28,25 @@ Execution failed for task ':dusk:testDebugUnitTest'.
 
 
 class GradleRetryTest(unittest.TestCase):
+    def test_plain_console_is_default_for_dependency_report(self):
+        root = Path(__file__).resolve().parents[2]
+        args = ["-p", "scripts/fixtures/consumer-runtime-observe", "dependencies",
+                "--configuration", "debugRuntimeClasspath", "--no-daemon"]
+        command = retry.gradle_command(root, args)
+        self.assertEqual([(root / "gradlew").as_posix(), "--console=plain", *args], command[1:])
+
+    def test_explicit_console_option_is_forwarded_once(self):
+        root = Path(__file__).resolve().parents[2]
+        for console in (["--console=plain"], ["--console", "verbose"], ["--console"]):
+            with self.subTest(console=console):
+                args = ["dependencies", *console]
+                self.assertEqual([(root / "gradlew").as_posix(), *args], retry.gradle_command(root, args)[1:])
+
+    def test_console_argument_after_option_terminator_keeps_default(self):
+        root = Path(__file__).resolve().parents[2]
+        args = ["--", "task", "--console=plain"]
+        self.assertEqual([(root / "gradlew").as_posix(), "--console=plain", *args], retry.gradle_command(root, args)[1:])
+
     def test_actual_gradle_format_and_inline_status(self):
         self.assertTrue(retry.is_central_rate_limit(FAILURE.splitlines()))
         inline = FAILURE.replace(".\n            > Received status code", ". Received status code")
