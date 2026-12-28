@@ -49,15 +49,15 @@ class DuskInitializationRuntime private constructor(
     /** 执行启动阶段，已执行过时直接返回当前快照。 */
     internal fun initialize(): DuskInitializationSnapshot = lock.withLock {
         if (startupDone) return snapshot()
+        val skippedIds = skippedPluginsForProcess()
         container.isDebug = coreConfig?.let { CorePlugin.resolveDebug(application, it) }
             ?: CorePlugin.isDebuggable(application)
         configuration.entries.forEach { entry ->
-            val policy = entry.plugin.processPolicy ?: coreProcessPolicy
             snapshots[entry.plugin.id] = DuskPluginSnapshot(
                 id = entry.plugin.id,
                 stage = entry.stage,
                 source = entry.source,
-                state = if (policy == ProcessPolicy.MAIN_ONLY && !mainProcess) {
+                state = if (entry.plugin.id in skippedIds) {
                     PluginInstallState.SKIPPED_PROCESS
                 } else {
                     PluginInstallState.PENDING_DEFERRED
@@ -67,7 +67,7 @@ class DuskInitializationRuntime private constructor(
         }
         runStage(
             configuration.entries.filter {
-                it.stage == InitStage.STARTUP && snapshots[it.plugin.id]?.state != PluginInstallState.SKIPPED_PROCESS
+                it.stage == InitStage.STARTUP && it.plugin.id !in skippedIds
             },
         )
         configuration.disabledIds.forEach { id ->
@@ -81,6 +81,24 @@ class DuskInitializationRuntime private constructor(
         }
         startupDone = true
         return snapshot()
+    }
+
+    /** 在执行任何安装动作前，校验当前进程两阶段的安装清单。 */
+    private fun skippedPluginsForProcess(): Set<String> {
+        if (mainProcess) return emptySet()
+        val skippedIds = configuration.entries.mapNotNullTo(mutableSetOf()) { entry ->
+            val policy = entry.plugin.processPolicy ?: coreProcessPolicy
+            entry.plugin.id.takeIf { policy == ProcessPolicy.MAIN_ONLY }
+        }
+        configuration.entries.forEach { entry ->
+            if (entry.plugin.id !in skippedIds) {
+                val skippedDependency = entry.plugin.dependencies.firstOrNull { it in skippedIds }
+                require(skippedDependency == null) {
+                    "插件 ${entry.plugin.id} 在当前子进程依赖已跳过的插件 $skippedDependency"
+                }
+            }
+        }
+        return skippedIds
     }
 
     /**

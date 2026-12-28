@@ -22,7 +22,7 @@ internal class DuskPluginEntry(
 /**
  * 冻结后的初始化配置。
  *
- * 条目顺序即依赖优先的拓扑顺序，运行时按阶段过滤后顺序执行即可满足依赖约束。
+ * 条目顺序满足全局依赖和阶段约束。运行时先校验当前进程的安装清单，再按阶段顺序执行。
  */
 class DuskConfiguration private constructor(
     /** 是否默认安装全部内置插件。 */

@@ -25,7 +25,7 @@ interface DuskPlugin<C : Any> {
     /** 默认在启动阶段安装，隐私敏感插件应显式选择延迟阶段。 */
     val stage: InitStage get() = InitStage.STARTUP
 
-    /** 返回必须先完成安装的插件标识。 */
+    /** 返回必须在当前进程先完成安装的插件标识。依赖被进程策略跳过时，当前进程初始化失败。 */
     val dependencies: Set<String> get() = emptySet()
 
     /**

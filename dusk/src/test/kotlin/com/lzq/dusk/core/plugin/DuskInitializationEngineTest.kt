@@ -559,6 +559,133 @@ class DuskInitializationEngineTest {
     }
 
     @Test
+    fun mainProcessInstallsMainOnlyDependenciesBeforeAllProcessPlugins() {
+        val log = mutableListOf<String>()
+        val dependency = RecordingPlugin("mainOnly", processPolicy = ProcessPolicy.MAIN_ONLY, log = log)
+        val dependent = RecordingPlugin(
+            "allProcesses",
+            dependencies = setOf(dependency.id),
+            processPolicy = ProcessPolicy.ALL,
+            log = log,
+        )
+
+        val snapshot = DuskMVX.initialize(application) {
+            autoInstallDefaults = false
+            install(dependent)
+            install(dependency)
+        }
+
+        assertEquals(PluginInstallState.INSTALLED, snapshot.plugins.getValue(dependent.id).state)
+        assertEquals(listOf("install:mainOnly", "install:allProcesses"), log)
+    }
+
+    @Test
+    fun childProcessRejectsStartupDependencyOnAnInheritedMainOnlyPluginBeforeInstallingAnything() {
+        val log = mutableListOf<String>()
+        val unrelated = RecordingPlugin("unrelated", processPolicy = ProcessPolicy.ALL, log = log)
+        val dependency = RecordingPlugin("inherited", log = log)
+        val dependent = RecordingPlugin(
+            "allProcesses",
+            dependencies = setOf(dependency.id),
+            processPolicy = ProcessPolicy.ALL,
+            log = log,
+        )
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            DuskMVX.initialize(application) {
+                autoInstallDefaults = false
+                install(CorePlugin) { processNameProvider = { app -> "${app.packageName}:remote" } }
+                install(unrelated)
+                install(dependent)
+                install(dependency)
+            }
+        }
+
+        assertTrue(failure.message.orEmpty().contains(dependent.id))
+        assertTrue(failure.message.orEmpty().contains(dependency.id))
+        assertTrue(log.isEmpty())
+        assertFalse(DuskMVX.snapshot().isInitialized)
+
+        val retried = DuskMVX.initialize(application) {
+            autoInstallDefaults = false
+            install(CorePlugin) {
+                processNameProvider = { app -> "${app.packageName}:remote" }
+                processPolicy = ProcessPolicy.ALL
+            }
+            install(dependent)
+            install(dependency)
+        }
+
+        assertTrue(retried.isInitialized)
+        assertEquals(listOf("install:inherited", "install:allProcesses"), log)
+    }
+
+    @Test
+    fun childProcessRejectsInheritedDeferredPluginDependingOnExplicitMainOnlyPlugin() {
+        val log = mutableListOf<String>()
+        val dependency = RecordingPlugin("explicitMain", processPolicy = ProcessPolicy.MAIN_ONLY, log = log)
+        val dependent = RecordingPlugin(
+            "inheritedDeferred",
+            stage = InitStage.DEFERRED,
+            dependencies = setOf(dependency.id),
+            log = log,
+        )
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            DuskMVX.initialize(application) {
+                autoInstallDefaults = false
+                install(CorePlugin) {
+                    processNameProvider = { app -> "${app.packageName}:remote" }
+                    processPolicy = ProcessPolicy.ALL
+                }
+                install(dependent)
+                install(dependency)
+            }
+        }
+
+        assertTrue(failure.message.orEmpty().contains(dependent.id))
+        assertTrue(failure.message.orEmpty().contains(dependency.id))
+        assertFalse(DuskMVX.snapshot().isInitialized)
+        assertTrue(log.isEmpty())
+    }
+
+    @Test
+    fun childProcessSkipsMainOnlyDependencyChainAndInstallsEligibleDeferredPluginsInOrder() {
+        val log = mutableListOf<String>()
+        val skippedStartup = RecordingPlugin("skippedStartup", processPolicy = ProcessPolicy.MAIN_ONLY, log = log)
+        val skippedDeferred = RecordingPlugin(
+            "skippedDeferred",
+            stage = InitStage.DEFERRED,
+            dependencies = setOf(skippedStartup.id),
+            processPolicy = ProcessPolicy.MAIN_ONLY,
+            log = log,
+        )
+        val startup = RecordingPlugin("startup", log = log)
+        val deferred = RecordingPlugin("deferred", InitStage.DEFERRED, setOf(startup.id), log = log)
+        val dependent = RecordingPlugin("dependent", InitStage.DEFERRED, setOf(deferred.id), ProcessPolicy.ALL, log)
+
+        val initialized = DuskMVX.initialize(application) {
+            autoInstallDefaults = false
+            install(CorePlugin) {
+                processNameProvider = { app -> "${app.packageName}:remote" }
+                processPolicy = ProcessPolicy.ALL
+            }
+            listOf(skippedDeferred, dependent, deferred, startup, skippedStartup).forEach { install(it) }
+        }
+
+        assertEquals(PluginInstallState.SKIPPED_PROCESS, initialized.plugins.getValue(skippedStartup.id).state)
+        assertEquals(PluginInstallState.SKIPPED_PROCESS, initialized.plugins.getValue(skippedDeferred.id).state)
+        assertEquals(PluginInstallState.PENDING_DEFERRED, initialized.plugins.getValue(dependent.id).state)
+        assertEquals(listOf("install:startup"), log)
+
+        val activated = DuskMVX.activateDeferred()
+
+        assertEquals(PluginInstallState.SKIPPED_PROCESS, activated.plugins.getValue(skippedDeferred.id).state)
+        assertEquals(PluginInstallState.INSTALLED, activated.plugins.getValue(dependent.id).state)
+        assertEquals(listOf("install:startup", "install:deferred", "install:dependent"), log)
+    }
+
+    @Test
     fun processNameFallsBackToPackageNameWhenCmdlineIsForeign() {
         // Linux CI 上 /proc/self/cmdline 存在，但内容是测试 JVM 的启动路径；
         // 它不属于本应用，必须回退为包名（主进程），否则默认插件会被整体跳过。
