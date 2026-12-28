@@ -19,6 +19,7 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.work.download.DuskDownloadRequest
+import com.lzq.dusk.work.operation.DuskOperationHandler
 import com.lzq.dusk.work.operation.DuskOperationRequest
 import com.lzq.dusk.work.operation.DuskPendingOperation
 import com.lzq.dusk.work.operation.DuskWorkState
@@ -77,6 +78,28 @@ class DuskOperationQueueTest {
     }
 
     @Test
+    fun enqueueReceiptReturnsPersistedKeptIdAndCancelsThatWork() = runBlocking {
+        DuskMVX.initialize(application)
+
+        val first = DuskWork.enqueueOperationAndQuery(DuskOperationRequest("receipt-key", "favorite", "first"))
+        val duplicate = DuskWork.enqueueOperationAndQuery(DuskOperationRequest("receipt-key", "favorite", "second"))
+        val other = DuskWork.enqueueOperationAndQuery(DuskOperationRequest("other-key", "favorite", "other"))
+
+        assertEquals("首次提交回执应确认真实入队记录", 1, first.size)
+        assertEquals("KEEP 回执应指向原有持久化记录", first.single().id, duplicate.single().id)
+        assertNotEquals("不同业务键必须保留独立任务", first.single().id, other.single().id)
+        val kept = withTimeout(5_000) {
+            DuskWork.pendingOperations.first { operations ->
+                operations.any { it.idempotencyKey == "receipt-key" && it.state == DuskWorkState.ENQUEUED }
+            }.single { it.idempotencyKey == "receipt-key" }
+        }
+        assertEquals("公开快照也应按业务键返回实际保留任务", duplicate.single().id, kept.id)
+        DuskWork.cancel(kept.id)
+        assertEquals(WorkInfo.State.CANCELLED, awaitState(first.single().id, WorkInfo.State.CANCELLED).state)
+        assertEquals(WorkInfo.State.ENQUEUED, awaitState(other.single().id, WorkInfo.State.ENQUEUED).state)
+    }
+
+    @Test
     fun pendingOperationsExposesIdempotencyKeyStateAndAttempts() = runBlocking {
         DuskMVX.initialize(application)
         val id = DuskWork.enqueueOperation(DuskOperationRequest("favorite-7", "favorite", "{}"))
@@ -94,7 +117,10 @@ class DuskOperationQueueTest {
     @Test
     fun failedOperationBecomesQueryable() {
         DuskMVX.initialize(application)
-        val id = DuskWork.enqueueOperation(DuskOperationRequest("favorite-fail", "missing-handler", "{}"))
+        DuskWork.registerHandler("invalid-favorite", DuskOperationHandler {
+            Result.failure(IllegalArgumentException("载荷无效"))
+        })
+        val id = DuskWork.enqueueOperation(DuskOperationRequest("favorite-fail", "invalid-favorite", "{}"))
 
         val driver = requireNotNull(WorkManagerTestInitHelper.getTestDriver(application))
         driver.setAllConstraintsMet(id)

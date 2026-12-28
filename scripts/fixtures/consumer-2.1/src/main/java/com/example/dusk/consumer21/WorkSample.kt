@@ -52,7 +52,7 @@ fun downloadWithPolicy(
  * 幂等处理器。
  *
  * 同一幂等键可能因进程死亡或退避重试被执行多次，实现必须可重复执行；
- * 返回 `Result.failure` 由框架按退避策略重试，超过次数后进入 `FAILED`。
+ * 参数错误直接进入 `FAILED`，其他业务失败按退避策略重试至上限。
  */
 object FavoriteHandler : DuskOperationHandler {
     const val ID: String = "favorite"

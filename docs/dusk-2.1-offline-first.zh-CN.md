@@ -413,7 +413,7 @@ fun downloadWithPolicy(
 
 ### 5.4 离线写队列
 
-离线操作按幂等键去重（`ExistingWorkPolicy.KEEP`），约束为 `NetworkType.CONNECTED`，失败按指数退避重试；进程死亡后由 `WorkManager` 原生恢复并重放。载荷随 `WorkRequest` 的 `Data` 持久化，上限 8 KiB，大对象请落盘后只传引用。
+离线操作按幂等键去重（`ExistingWorkPolicy.KEEP`），约束为 `NetworkType.CONNECTED`，进程死亡后由 `WorkManager` 恢复任务。载荷随 `WorkRequest` 的 `Data` 持久化，上限 8 KiB，大对象请落盘后只传引用。处理器抛出或返回 `IllegalArgumentException` 时直接失败，其他业务失败按指数退避重试，直到达到 `operationMaxAttempts`。
 
 先注册幂等处理器：
 
@@ -423,7 +423,7 @@ fun downloadWithPolicy(
  * 幂等处理器。
  *
  * 同一幂等键可能因进程死亡或退避重试被执行多次，实现必须可重复执行；
- * 返回 `Result.failure` 由框架按退避策略重试，超过次数后进入 `FAILED`。
+ * 参数错误直接进入 `FAILED`，其他业务失败按退避策略重试至上限。
  */
 object FavoriteHandler : DuskOperationHandler {
     const val ID: String = "favorite"
@@ -436,7 +436,7 @@ object FavoriteHandler : DuskOperationHandler {
 ```
 <!-- snippet:end id=work.handler -->
 
-处理器必须在 `Application.onCreate` 中同步注册（在 `DuskApplication.onCreate` 里 `super.onCreate()` 之后即可）；未注册的处理器会让对应任务直接失败，不会等待延后注册：
+建议在 `Application.onCreate` 中同步注册处理器，继承 `DuskApplication` 时可在 `super.onCreate()` 之后注册。进程恢复后，尚未注册的处理器最多获得 10 次退避重试。注册等待和业务失败共用 WorkManager 持久化的尝试次数，晚注册可能用完业务重试额度，但注册后仍会执行本次调用。
 
 <!-- snippet:begin id=work.register-handler source=scripts/fixtures/consumer-2.1/src/main/java/com/example/dusk/consumer21/Consumer21Application.kt -->
 ```kotlin
@@ -478,7 +478,7 @@ fun enqueueOperation(idempotencyKey: String, handlerId: String, payload: String)
 
 ### 5.5 观察队列与取消
 
-`pendingOperations` 是 `StateFlow<List<DuskPendingOperation>>`，首次访问才创建 `WorkManager` 与观察协程；状态包含 `ENQUEUED` / `RUNNING` / `SUCCEEDED` / `FAILED` / `BLOCKED` / `CANCELLED`，宿主按 `state` 自行过滤。
+`pendingOperations` 是 `StateFlow<List<DuskPendingOperation>>`，首次访问时创建 `WorkManager` 与观察协程。`enqueueOperation` 保持异步，返回本次新请求的 UUID。`KEEP` 合并时，该 UUID 不对应实际保留的任务。可观察队列，按 `idempotencyKey` 匹配 `ENQUEUED`、`RUNNING` 或 `BLOCKED` 记录，再把该记录的 `id` 交给 `cancel`。队列也保留 `SUCCEEDED`、`FAILED` 和 `CANCELLED` 等终态记录。
 
 <!-- snippet:begin id=work.pending source=scripts/fixtures/consumer-2.1/src/main/java/com/example/dusk/consumer21/WorkSample.kt -->
 ```kotlin

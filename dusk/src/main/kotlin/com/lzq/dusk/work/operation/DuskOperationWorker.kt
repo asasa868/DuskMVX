@@ -6,7 +6,7 @@
  * @description: 离线写队列 Worker
  *
  * 从入队数据里取处理器标识与载荷，经运行时登记表分发；
- * 处理器返回失败时按剩余尝试次数决定重试或置为 `FAILED`。
+ * 恢复期间暂未注册的处理器会短暂等待；业务参数错误直接失败，其他暂态错误按上限重试。
  */
 package com.lzq.dusk.work.operation
 
@@ -15,6 +15,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
 import com.lzq.dusk.work.runtime.DuskWorkerNotReadyPolicy
+import com.lzq.dusk.work.runtime.NOT_INITIALIZED_RETRY_LIMIT
 import com.lzq.dusk.work.runtime.WORK_ERROR_KEY
 import com.lzq.dusk.work.runtime.failureData
 import kotlinx.coroutines.CancellationException
@@ -34,23 +35,32 @@ class DuskOperationWorker(
             ?: return DuskWorkerNotReadyPolicy.result(DuskWorkRuntime.isDisabled, runAttemptCount)
         val handlerId = inputData.getString(INPUT_HANDLER)
             ?: return Result.failure(failureData("缺少处理器标识"))
-        val handler = DuskWorkRuntime.handler(handlerId)
-            ?: return Result.failure(failureData("未注册的处理器：$handlerId"))
+        if (handlerId.isBlank()) return Result.failure(failureData("缺少处理器标识"))
+        val handler = DuskWorkRuntime.handler(handlerId) ?: return missingHandler(handlerId)
         val payload = inputData.getString(INPUT_PAYLOAD).orEmpty()
         val outcome: kotlin.Result<Unit> = try {
             handler.execute(payload)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (error: Throwable) {
+        } catch (error: Exception) {
             kotlin.Result.failure(error)
         }
         val error = outcome.exceptionOrNull() ?: return Result.success()
         // runAttemptCount 从零开始，加一才是本次是第几次尝试。
         val attemptCount = runAttemptCount + 1
-        return if (attemptCount < options.operationMaxAttempts) {
+        return if (error !is IllegalArgumentException && attemptCount < options.operationMaxAttempts) {
             Result.retry()
         } else {
             Result.failure(failureData(error.message ?: error.javaClass.simpleName))
+        }
+    }
+
+    private fun missingHandler(handlerId: String): Result {
+        // 进程恢复时插件可能已安装，宿主的业务处理器仍未就绪。
+        return if (runAttemptCount < NOT_INITIALIZED_RETRY_LIMIT) {
+            Result.retry()
+        } else {
+            Result.failure(failureData("未注册的处理器：$handlerId"))
         }
     }
 

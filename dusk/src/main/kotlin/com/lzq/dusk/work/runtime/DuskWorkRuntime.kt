@@ -250,7 +250,7 @@ object DuskWorkRuntime {
     }
 
     /** 把 `WorkInfo` 收敛为框架快照，缺少幂等键标记的记录直接跳过。 */
-    private fun toPendingOperation(info: WorkInfo): DuskPendingOperation? {
+    internal fun toPendingOperation(info: WorkInfo): DuskPendingOperation? {
         val key = info.tags.firstOrNull { it.startsWith(OPERATION_KEY_TAG_PREFIX) }
             ?.removePrefix(OPERATION_KEY_TAG_PREFIX)
             ?: return null

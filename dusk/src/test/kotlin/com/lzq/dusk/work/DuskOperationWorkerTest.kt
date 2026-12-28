@@ -5,7 +5,7 @@
  * @version 2.1.0
  * @description: 离线操作 Worker 测试
  *
- * 覆盖处理器分发、未知处理器直接失败、失败重试与尝试次数超限后的 FAILED 语义。
+ * 覆盖处理器分发、注册等待、失败分类与重试上限。
  */
 package com.lzq.dusk.work
 
@@ -17,6 +17,7 @@ import androidx.work.workDataOf
 import com.lzq.dusk.work.operation.DuskOperationHandler
 import com.lzq.dusk.work.operation.DuskOperationWorker
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
+import com.lzq.dusk.work.runtime.NOT_INITIALIZED_RETRY_LIMIT
 import com.lzq.dusk.work.runtime.WorkConfig
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CancellationException
@@ -64,12 +65,33 @@ class DuskOperationWorkerTest {
     }
 
     @Test
-    fun unknownHandlerFailsWithExplicitMessage() = runBlocking {
-        val result = worker("missing", "").doWork()
+    fun handlerNotYetRegisteredFailsWithExplicitMessageAfterGracePeriod() = runBlocking {
+        val result = worker("missing", "", attempt = NOT_INITIALIZED_RETRY_LIMIT).doWork()
 
-        assertTrue("未知处理器应直接失败而不是重试", result is ListenableWorker.Result.Failure)
+        assertTrue("等待注册超过上限后应失败", result is ListenableWorker.Result.Failure)
         val message = result.outputData.getString(DuskOperationWorker.ERROR_KEY).orEmpty()
         assertTrue("失败信息应说明处理器缺失：$message", message.contains("未注册的处理器"))
+    }
+
+    @Test
+    fun restoredOperationWaitsForLateHandlerRegistration() = runBlocking {
+        assertTrue(worker("favorite", "{}").doWork() is ListenableWorker.Result.Retry)
+        DuskWorkRuntime.registerHandler("favorite", DuskOperationHandler { Result.success(Unit) })
+
+        assertTrue(worker("favorite", "{}", attempt = 1).doWork() is ListenableWorker.Result.Success)
+    }
+
+    @Test
+    fun invalidBusinessInputFailsImmediatelyWhetherReturnedOrThrown() = runBlocking {
+        val failure = IllegalArgumentException("文章标识无效")
+        DuskWorkRuntime.registerHandler("returned", DuskOperationHandler { Result.failure(failure) })
+        DuskWorkRuntime.registerHandler("thrown", DuskOperationHandler { throw failure })
+
+        for (handler in listOf("returned", "thrown")) {
+            val result = worker(handler, "{}").doWork()
+            assertTrue(result is ListenableWorker.Result.Failure)
+            assertEquals(failure.message, result.outputData.getString(DuskOperationWorker.ERROR_KEY))
+        }
     }
 
     @Test

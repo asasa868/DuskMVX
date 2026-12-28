@@ -6,7 +6,7 @@
  * @description: 离线操作处理器契约
  *
  * 宿主按业务注册处理器，Worker 只负责从队列取出载荷并分发，
- * 因此业务失败语义（可重试 / 不可重试）由处理器用 [Result] 表达。
+ * 业务失败通过 [Result] 表达；参数类 [IllegalArgumentException] 不重试，其他失败按配置重试。
  */
 package com.lzq.dusk.work.operation
 
@@ -22,7 +22,7 @@ fun interface DuskOperationHandler {
      * 执行一次离线操作。
      *
      * @param payload 入队时携带的字符串载荷，通常为小体积 JSON。
-     * @return 成功返回 [Result.success]；失败返回 [Result.failure]，由框架按退避策略重试。
+     * @return 成功返回 [Result.success]；参数类失败立即终结；其他失败由框架按退避策略重试。
      */
     suspend fun execute(payload: String): Result<Unit>
 }

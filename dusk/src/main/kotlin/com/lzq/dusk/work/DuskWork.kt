@@ -17,7 +17,9 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.WorkManager
+import androidx.work.await
 import androidx.work.workDataOf
 import com.lzq.dusk.work.download.DuskDownloadRequest
 import com.lzq.dusk.work.download.DuskDownloadWorker
@@ -33,6 +35,7 @@ import com.lzq.dusk.work.runtime.TAG_OPERATION
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 /** 后台能力门面。 */
 object DuskWork {
@@ -74,16 +77,28 @@ object DuskWork {
     /**
      * 入队一次离线写操作。
      *
-     * 同一幂等键在完成前只保留一条记录（[ExistingWorkPolicy.KEEP]），
-     * 处理器缺失或处理器返回失败时由 [DuskOperationWorker] 决定重试或失败。
+     * 同一幂等键在完成前只保留一条记录。入队异步提交，返回时可能还未写入队列。
+     * 使用 [pendingOperations] 按幂等键查看实际保留的任务，并用快照中的标识取消它。
      *
      * @param request 操作请求，参数已在构造期校验。
      * @return 本次 `WorkRequest` 的标识；若同键任务已存在，返回的是新请求标识而非原有任务标识。
      * @throws DuskWorkException 插件未安装时抛出。
      */
     fun enqueueOperation(request: DuskOperationRequest): UUID {
-        DuskWorkRuntime.requireOptions()
         val manager = DuskWorkRuntime.workManager()
+        return submitOperation(manager, request).first
+    }
+
+    /** 等待提交完成后，读取该幂等键当时的持久化记录。可包含已完成任务，后续仍可被并发操作改变。 */
+    internal suspend fun enqueueOperationAndQuery(request: DuskOperationRequest): List<DuskPendingOperation> {
+        val manager = DuskWorkRuntime.workManager()
+        submitOperation(manager, request).second.await()
+        return manager.getWorkInfosForUniqueWorkFlow(operationName(request.idempotencyKey)).first()
+            .mapNotNull(DuskWorkRuntime::toPendingOperation)
+            .sortedBy { it.id.toString() }
+    }
+
+    private fun submitOperation(manager: WorkManager, request: DuskOperationRequest): Pair<UUID, Operation> {
         val work = OneTimeWorkRequestBuilder<DuskOperationWorker>()
             .setInputData(
                 workDataOf(
@@ -96,13 +111,15 @@ object DuskWork {
             .addTag(TAG_OPERATION)
             .addTag(OPERATION_KEY_TAG_PREFIX + request.idempotencyKey)
             .build()
-        manager.enqueueUniqueWork(
-            OPERATION_UNIQUE_NAME_PREFIX + request.idempotencyKey,
+        val submission = manager.enqueueUniqueWork(
+            operationName(request.idempotencyKey),
             ExistingWorkPolicy.KEEP,
             work,
         )
-        return work.id
+        return work.id to submission
     }
+
+    private fun operationName(key: String): String = OPERATION_UNIQUE_NAME_PREFIX + key
 
     /**
      * 注册离线操作处理器。

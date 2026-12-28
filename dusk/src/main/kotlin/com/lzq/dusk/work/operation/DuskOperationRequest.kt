@@ -14,7 +14,7 @@ package com.lzq.dusk.work.operation
  * 一次离线操作入队请求。
  *
  * @param idempotencyKey 幂等键，同键任务在完成前不会重复入队。
- * @param handlerId 处理该操作的处理器标识，必须已通过 [DuskWork.registerHandler] 注册。
+ * @param handlerId 处理该操作的处理器标识，启动恢复窗口结束前须通过 [DuskWork.registerHandler] 注册。
  * @param payload 传给处理器的字符串载荷，通常为小体积 JSON。
  */
 data class DuskOperationRequest(
