@@ -60,6 +60,10 @@ class EncryptedKeyValueStore(
         delegate.writeAll(values.mapValues { (key, value) -> encrypt(key, value) })
     }
 
+    internal suspend fun editKeys(values: Map<String, String>, removals: Set<String>) {
+        delegate.editKeys(values.mapValues { (key, value) -> encrypt(key, value) }, removals)
+    }
+
     private fun encrypt(key: String, plaintext: String): String = try {
         val cipher = aead.encrypt(plaintext.toByteArray(Charsets.UTF_8), associatedDataFor(key))
         Base64.getEncoder().encodeToString(cipher)

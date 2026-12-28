@@ -20,7 +20,7 @@ fun createSession(context: Context, scope: CoroutineScope): DuskCookieJar =
 ```
 <!-- snippet:end id=session.create -->
 
-暮光阅读的接线方式：创建会话容器后交给 OkHttp，并在启动时先 `hydrate()` 恢复上次退出前的会话。
+启动时可在后台调用并等待 `hydrate()` 完成，再开放依赖会话的网络请求。未完成预加载时，OkHttp 首次访问仍会同步等待读盘。以下是暮光阅读示例中的创建和水合调用。
 
 <!-- snippet:begin id=sample.cookie-create source=examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt -->
 ```kotlin
@@ -57,7 +57,8 @@ fun logout(jar: DuskCookieJar) = jar.clear()
 - 容量上限：单个域最多 100 条、全部域合计最多 500 条，单条名称与值合计不超过 4096 字节（UTF-8）；超限时按保存先后淘汰最旧记录（同键覆盖刷新为最新），超长单条直接拒绝，一次保存只记一条警告日志，不影响已有请求。
 - `scope` 只决定落盘任务的生命周期，落盘固定在 IO 线程执行；传入的 `KeyValueStore` 必须支持多线程访问。
 - `clear()` 清空全部域并异步清空持久化内容；`clear(domain)` 只清除指定域。
-- `flush()` 等待挂起写入完成，适合登出后立即退出进程的场景。
+- `flush()` 确认调用时已入队的最新修改落盘，存储失败或取消时会抛出异常。登出后立即退出进程时，应先等待 `clear()` 后的 `flush()` 成功。等待期间新增的修改需再次调用 `flush()`。
+- 默认加密 DataStore 在一次事务中提交域数据、索引和删除项。宿主自定义存储的多键原子性由其实现决定。
 
 ### 1.3 安全口径
 

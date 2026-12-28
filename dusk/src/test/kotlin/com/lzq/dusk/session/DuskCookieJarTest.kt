@@ -10,7 +10,17 @@
  */
 package com.lzq.dusk.session
 
+import androidx.datastore.core.ReadScope
+import androidx.datastore.core.Storage
+import androidx.datastore.core.StorageConnection
+import androidx.datastore.core.WriteScope
+import androidx.datastore.core.createSingleProcessCoordinator
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.lzq.dusk.storage.crypto.DuskTink
+import com.lzq.dusk.storage.keyvalue.DataStoreKeyValueStore
 import com.lzq.dusk.storage.keyvalue.EncryptedKeyValueStore
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import com.lzq.dusk.storage.keyvalue.MemoryKeyValueStore
@@ -22,12 +32,17 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -36,6 +51,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -187,6 +203,197 @@ class DuskCookieJarTest {
     }
 
     @Test
+    fun concurrentOlderSaveCannotBePersistedAfterLogout() = runBlocking {
+        val base = MemoryKeyValueStore()
+        val saving = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val store = object : KeyValueStore by base {
+            override suspend fun writeAll(values: Map<String, String>) {
+                saving.complete(Unit)
+                release.await()
+                base.writeAll(values)
+            }
+        }
+        val jar = jar(store)
+        val target = url("a.com")
+        jar.saveFromResponse(target, listOf(cookie("sid", "old")))
+        try {
+            withTimeout(5_000) { saving.await() }
+            jar.clear()
+            val flushed = async(start = CoroutineStart.UNDISPATCHED) { jar.flush() }
+            assertTrue(jar.loadForRequest(target).isEmpty())
+            assertFalse("登出回执须等待进行中的旧写入", flushed.isCompleted)
+            release.complete(Unit)
+            withTimeout(5_000) { flushed.await() }
+            assertTrue("登出后重启不得恢复旧会话", jar(base).loadForRequest(target).isEmpty())
+            assertTrue(base.snapshot.value.keys.none { it.startsWith("session.cookies.") })
+        } finally {
+            release.complete(Unit)
+        }
+    }
+
+    @Test
+    fun flushReportsPartialPersistenceFailureAndLaterWriteRecovers() = runBlocking {
+        val base = MemoryKeyValueStore()
+        val failIndex = AtomicBoolean(true)
+        val failure = IOException("索引写入失败")
+        val store = object : KeyValueStore by base {
+            override suspend fun write(key: String, value: String) {
+                if (failIndex.get() && key == "session.cookies.index") throw failure
+                base.write(key, value)
+            }
+
+            override suspend fun writeAll(values: Map<String, String>) {
+                values.forEach { (key, value) -> write(key, value) }
+            }
+        }
+        val jar = jar(store)
+        val target = url("a.com")
+        jar.saveFromResponse(target, listOf(cookie("sid", "first")))
+
+        assertSame(failure, runCatching { jar.flush() }.exceptionOrNull())
+        assertEquals(listOf("first"), jar.loadForRequest(target).map { it.value })
+        assertEquals(setOf("session.cookies.a.com"), base.snapshot.value.keys)
+        assertTrue(jar(base).loadForRequest(target).isEmpty())
+
+        failIndex.set(false)
+        jar.clear()
+        jar.flush()
+        assertTrue(base.snapshot.value.isEmpty())
+        jar.saveFromResponse(target, listOf(cookie("sid", "recovered")))
+        jar.flush()
+        assertEquals("recovered", jar(base).loadForRequest(target).single().value)
+    }
+
+    @Test
+    fun encryptedDataStoreKeepsDomainAndIndexTogetherWhenCommitFailsAndRecovers() = runBlocking {
+        val keyset = DuskTink.generateTestKeysetHandle()
+        val indexKey = stringPreferencesKey("session.cookies.index")
+        val domainKey = stringPreferencesKey("session.cookies.b.com")
+        val writeFailure = IOException("事务写入失败")
+        val readFailure = IOException("磁盘读取失败")
+        val storage = RecoveringPreferencesStorage()
+        val firstScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val secondScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(storage, scope = firstScope)
+            val store = EncryptedKeyValueStore(DataStoreKeyValueStore(dataStore), keyset)
+            val jar = seedTwoDomains(store)
+            val before = dataStore.data.first()
+            val priorIndex = before[indexKey]
+            storage.beforeWrite = { if (it[indexKey] != priorIndex) throw writeFailure }
+
+            jar.clear("b.com")
+            val failedWrite = runCatching { jar.flush() }.exceptionOrNull()
+            assertTrue(failedWrite is IOException)
+            assertEquals(writeFailure.message, failedWrite?.message)
+            assertTrue(jar.loadForRequest(url("b.com")).isEmpty())
+            assertEquals("提交失败后索引与域密文均保持原样", before, dataStore.data.first())
+
+            storage.beforeWrite = {}
+            jar.hydrate()
+            jar.flush()
+            val after = dataStore.data.first()
+            assertFalse(priorIndex == after[indexKey])
+            assertNull(after[domainKey])
+            firstScope.coroutineContext[Job]!!.cancelAndJoin()
+
+            val reopened = PreferenceDataStoreFactory.create(storage, scope = secondScope)
+            val reopenedStore = EncryptedKeyValueStore(DataStoreKeyValueStore(reopened), keyset)
+            storage.beforeRead = { throw readFailure }
+            val failedRead = runCatching { reopenedStore.read("session.cookies.index") }.exceptionOrNull()
+            assertTrue(failedRead is IOException)
+            assertEquals(readFailure.message, failedRead?.message)
+            storage.beforeRead = {}
+            val restored = jar(reopenedStore)
+            restored.hydrate()
+            assertEquals("a", restored.loadForRequest(url("a.com")).single().value)
+            assertTrue(restored.loadForRequest(url("b.com")).isEmpty())
+            assertEquals(after, reopened.data.first())
+        } finally {
+            firstScope.coroutineContext[Job]!!.cancelAndJoin()
+            secondScope.coroutineContext[Job]!!.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun cancelledScopeBeforeWriteReportsCancelledReceipt() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        scope.cancel()
+        val base = MemoryKeyValueStore()
+        val jar = DuskCookieJar(base, scope)
+        val target = url("a.com")
+        jar.saveFromResponse(target, listOf(cookie("sid", "memory")))
+
+        assertTrue(withTimeout(5_000) { runCatching { jar.flush() }.exceptionOrNull() } is CancellationException)
+        assertEquals("memory", jar.loadForRequest(target).single().value)
+        assertTrue(base.snapshot.value.isEmpty())
+    }
+
+    @Test
+    fun cancellingFlushWaiterDoesNotCancelPersistence() = runBlocking {
+        val base = MemoryKeyValueStore()
+        val release = CompletableDeferred<Unit>()
+        val store = object : KeyValueStore by base {
+            override suspend fun writeAll(values: Map<String, String>) {
+                release.await()
+                base.writeAll(values)
+            }
+        }
+        val jar = jar(store)
+        val target = url("a.com")
+        jar.saveFromResponse(target, listOf(cookie("sid", "saved")))
+        val waiter = launch(start = CoroutineStart.UNDISPATCHED) { jar.flush() }
+        try {
+            assertFalse(waiter.isCompleted)
+            waiter.cancelAndJoin()
+            assertTrue(waiter.isCancelled)
+        } finally {
+            release.complete(Unit)
+        }
+        withTimeout(5_000) { jar.flush() }
+        assertEquals("saved", jar(base).loadForRequest(target).single().value)
+    }
+
+    @Test
+    fun firstSynchronousHydrationWaitsForSlowDisk() = runBlocking {
+        val store = ReadHookStore()
+        val writer = jar(store)
+        writer.saveFromResponse(url("a.com"), listOf(cookie("sid", "disk")))
+        writer.flush()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        store.beforeRead = { key ->
+            if (key == "session.cookies.index") {
+                started.complete(Unit)
+                release.await()
+            }
+        }
+        val reader = jar(store)
+        val request = async(Dispatchers.IO) { reader.loadForRequest(url("a.com")) }
+        try {
+            withTimeout(5_000) { started.await() }
+            assertFalse("首次同步水合必须等待读盘完成", request.isCompleted)
+        } finally {
+            release.complete(Unit)
+        }
+        assertEquals(listOf("disk"), withTimeout(5_000) { request.await() }.map { it.value })
+    }
+
+    @Test
+    fun preloadedJarDoesNotReadDiskOnFirstRequest() = runBlocking {
+        val store = ReadHookStore()
+        seedTwoDomains(store)
+        val reader = jar(store)
+        reader.hydrate()
+        var reread = false
+        store.beforeRead = { reread = true }
+
+        assertEquals("a", reader.loadForRequest(url("a.com")).single().value)
+        assertFalse("预加载后，首次请求应直接读取内存", reread)
+    }
+
+    @Test
     fun clearDomainBeforeHydrateRemovesOnlyThatDomain() = runBlocking {
         val raw = MemoryKeyValueStore(mapOf("shared.other" to "keep"))
         val store = encrypted(raw)
@@ -204,6 +411,37 @@ class DuskCookieJarTest {
         assertTrue("共享存储其它键不得被误删", raw.snapshot.value.containsKey("shared.other"))
         assertTrue(fresh.loadForRequest(url("a.com")).isEmpty())
         assertEquals(listOf("b-value"), fresh.loadForRequest(url("b.com")).map { it.value })
+    }
+
+    @Test
+    fun clearTwoDomainsBeforeHydrateRetriesFailedRemovalAndKeepsOtherDomains() = runBlocking {
+        val base = MemoryKeyValueStore()
+        val writer = seedTwoDomains(base)
+        writer.saveFromResponse(url("c.com"), listOf(cookie("sid", "c", domain = "c.com")))
+        writer.flush()
+        val failedDomain = "session.cookies.a.com"
+        val failure = IOException("分域删除失败")
+        val failRemoval = AtomicBoolean(true)
+        val store = object : KeyValueStore by base {
+            override suspend fun remove(key: String) {
+                if (key == failedDomain && failRemoval.get()) throw failure
+                base.remove(key)
+            }
+        }
+        val fresh = jar(store)
+        fresh.clear("a.com")
+        assertSame(failure, runCatching { fresh.flush() }.exceptionOrNull())
+        assertTrue(base.snapshot.value.containsKey(failedDomain))
+
+        failRemoval.set(false)
+        fresh.clear("b.com")
+        fresh.flush()
+        fresh.hydrate()
+
+        assertEquals(setOf("session.cookies.index", "session.cookies.c.com"), base.snapshot.value.keys)
+        assertTrue(fresh.loadForRequest(url("a.com")).isEmpty())
+        assertTrue(fresh.loadForRequest(url("b.com")).isEmpty())
+        assertEquals("c", fresh.loadForRequest(url("c.com")).single().value)
     }
 
     @Test
@@ -249,10 +487,10 @@ class DuskCookieJarTest {
         val jar = jar(store)
         val target = url("a.com")
         jar.saveFromResponse(target, listOf(cookie("sid", "kept")))
-        jar.flush()
+        assertTrue(runCatching { jar.flush() }.exceptionOrNull() is IOException)
         // 落盘失败后磁盘为空，显式 hydrate 不得把内存中尚未落盘的会话清掉。
         jar.hydrate()
-        jar.flush()
+        assertTrue(runCatching { jar.flush() }.exceptionOrNull() is IOException)
 
         assertEquals("落盘失败后 hydrate 必须保留内存会话", listOf("kept"), jar.loadForRequest(target).map { it.value })
     }
@@ -351,7 +589,7 @@ class DuskCookieJarTest {
         val before = store.base.snapshot.value
         store.beforeRead = { if (it == "session.cookies.index") throw CancellationException("写入前取消") }
         jar.saveFromResponse(url("a.com"), listOf(cookie("sid", "fresh")))
-        jar.flush()
+        assertTrue(runCatching { jar.flush() }.exceptionOrNull() is CancellationException)
         assertEquals(before, store.base.snapshot.value)
 
         store.beforeRead = {}
@@ -446,7 +684,7 @@ class DuskCookieJarTest {
         val target = url("a.com")
         store.failWrites.set(true)
         jar.saveFromResponse(target, listOf(cookie("sid", "kept")))
-        jar.flush()
+        assertTrue(runCatching { jar.flush() }.exceptionOrNull() is IOException)
         store.failWrites.set(false)
 
         // 另一条线程上的 hydrate 先拿到失败时的空磁盘快照并停在那里。
@@ -634,6 +872,47 @@ class DuskCookieJarTest {
         // 多字节字符按 UTF-8 字节数计算：2048 个汉字为 6144 字节，字符数未超但字节数超限。
         jar.saveFromResponse(target, listOf(cookie("cn", "汉".repeat(2048))))
         assertEquals("多字节字符超长同样拒绝", listOf("big"), jar.loadForRequest(target).map { it.name })
+    }
+
+    /** 用实际 DataStore 执行事务，替换文件后端以稳定注入读写故障。 */
+    private class RecoveringPreferencesStorage : Storage<Preferences> {
+        @Volatile private var stored = emptyPreferences()
+        @Volatile var beforeRead: () -> Unit = {}
+        @Volatile var beforeWrite: (Preferences) -> Unit = {}
+
+        override fun createConnection(): StorageConnection<Preferences> = object : StorageConnection<Preferences> {
+            override val coordinator = createSingleProcessCoordinator("dusk-session-test")
+
+            override suspend fun <R> readScope(block: suspend ReadScope<Preferences>.(Boolean) -> R): R {
+                val scope = object : ReadScope<Preferences> {
+                    override suspend fun readData(): Preferences {
+                        beforeRead()
+                        return stored
+                    }
+
+                    override fun close() = Unit
+                }
+                return scope.block(true)
+            }
+
+            override suspend fun writeScope(block: suspend WriteScope<Preferences>.() -> Unit) {
+                var updated = stored
+                val scope = object : WriteScope<Preferences> {
+                    override suspend fun readData(): Preferences = updated
+
+                    override suspend fun writeData(value: Preferences) {
+                        beforeWrite(value)
+                        updated = value
+                    }
+
+                    override fun close() = Unit
+                }
+                scope.block()
+                stored = updated
+            }
+
+            override fun close() = Unit
+        }
     }
 
     /** 读取前先捕获磁盘快照并在读取时阻塞，用于制造 hydrate 读取与并发写入的交错。 */

@@ -13,29 +13,24 @@ package com.lzq.dusk.storage.keyvalue
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.io.IOException
 
 /**
  * DataStore 适配实现。
  *
+ * 读取与观察会传播存储异常，键不存在才返回空值。
+ *
  * @param dataStore 宿主或框架提供的 Preferences DataStore。
  */
 class DataStoreKeyValueStore(private val dataStore: DataStore<Preferences>) : KeyValueStore {
-    private val safeData: Flow<Preferences> = dataStore.data.catch { error ->
-        if (error is IOException) emit(emptyPreferences()) else throw error
-    }
-
-    override suspend fun read(key: String): String? = safeData.first()[preferencesKey(key)]
+    override suspend fun read(key: String): String? = dataStore.data.first()[preferencesKey(key)]
 
     override fun observe(key: String): Flow<String?> =
-        safeData.map { it[preferencesKey(key)] }.distinctUntilChanged()
+        dataStore.data.map { it[preferencesKey(key)] }.distinctUntilChanged()
 
     override suspend fun write(key: String, value: String) {
         dataStore.edit { preferences -> preferences[preferencesKey(key)] = value }
@@ -50,7 +45,12 @@ class DataStoreKeyValueStore(private val dataStore: DataStore<Preferences>) : Ke
     }
 
     override suspend fun writeAll(values: Map<String, String>) {
+        editKeys(values, emptySet())
+    }
+
+    internal suspend fun editKeys(values: Map<String, String>, removals: Set<String>) {
         dataStore.edit { preferences ->
+            removals.forEach { preferences.remove(preferencesKey(it)) }
             values.forEach { (key, value) -> preferences[preferencesKey(key)] = value }
         }
     }
@@ -60,6 +60,19 @@ class DataStoreKeyValueStore(private val dataStore: DataStore<Preferences>) : Ke
         fun preferencesKey(key: String): Preferences.Key<String> {
             require(key.isNotBlank()) { "键名不得为空" }
             return stringPreferencesKey(key)
+        }
+    }
+}
+
+/** 内置存储按事务提交；宿主自定义实现沿用原有的批量写入与删除契约。 */
+internal suspend fun KeyValueStore.editKeys(values: Map<String, String>, removals: Set<String>) {
+    when (this) {
+        is DataStoreKeyValueStore -> editKeys(values, removals)
+        is EncryptedKeyValueStore -> editKeys(values, removals)
+        is MemoryKeyValueStore -> editKeys(values, removals)
+        else -> {
+            if (values.isNotEmpty()) writeAll(values)
+            removals.forEach { remove(it) }
         }
     }
 }

@@ -46,4 +46,8 @@ class MemoryKeyValueStore(initialValues: Map<String, String> = emptyMap()) : Key
     override suspend fun writeAll(values: Map<String, String>) {
         state.update { it + values }
     }
+
+    internal suspend fun editKeys(values: Map<String, String>, removals: Set<String>) {
+        state.update { (it - removals) + values }
+    }
 }

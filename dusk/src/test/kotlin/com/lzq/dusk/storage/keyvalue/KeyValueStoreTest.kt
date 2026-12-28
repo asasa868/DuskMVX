@@ -13,11 +13,13 @@ package com.lzq.dusk.storage.keyvalue
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import java.io.IOException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -33,6 +35,22 @@ private class InMemoryPreferencesDataStore : DataStore<Preferences> {
     private val state = MutableStateFlow(emptyPreferences())
 
     override val data: Flow<Preferences> = state
+
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+        val updated = transform(state.value)
+        state.value = updated
+        return updated
+    }
+}
+
+private class RecoveringPreferencesDataStore : DataStore<Preferences> {
+    private val state = MutableStateFlow(emptyPreferences())
+    var failReads = true
+
+    override val data: Flow<Preferences> = flow {
+        if (failReads) throw IOException("DataStore 读取失败")
+        emit(state.value)
+    }
 
     override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
         val updated = transform(state.value)
@@ -129,6 +147,23 @@ class KeyValueStoreTest {
         store.write("k", "v")
 
         assertEquals("v", store.observe("k").first())
+    }
+
+    @Test
+    fun dataStoreIoFailurePropagatesAndReadRecoversAfterStorageReturns() = runBlocking {
+        val dataStore = RecoveringPreferencesDataStore()
+        val store = DataStoreKeyValueStore(dataStore)
+
+        val failure = assertThrows(IOException::class.java) { runBlocking { store.read("token") } }
+        assertEquals("DataStore 读取失败", failure.message)
+        val observationFailure = assertThrows(IOException::class.java) { runBlocking { store.observe("token").first() } }
+        assertEquals("DataStore 读取失败", observationFailure.message)
+
+        dataStore.failReads = false
+        store.write("token", "restored")
+
+        assertEquals("restored", store.read("token"))
+        assertEquals("restored", store.observe("token").first())
     }
 
     @Test
