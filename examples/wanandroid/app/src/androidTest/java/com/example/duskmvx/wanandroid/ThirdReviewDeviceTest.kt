@@ -45,17 +45,31 @@ class ThirdReviewDeviceTest {
     }
     @Test fun bannerCollectionCanBeCancelledFromCollectionsByRecordId(){
         compose.onAllNodesWithText("发现值得读的好内容",substring=true).onFirst().performClick()
-        compose.waitUntilEvidence(10000){compose.onAllNodesWithContentDescription("收藏文章").fetchSemanticsNodes().isNotEmpty()}
-        compose.onNodeWithContentDescription("收藏文章").performClick()
-        compose.waitUntilEvidence(10000){backend.collectionRows.size==1};val id=backend.collectionRows.single()["id"] as Int
-        compose.waitUntilEvidence(10000){compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()}
-        compose.onNode(snackbarCloseButton).performClick()
+        val favorite = hasContentDescription("收藏文章")
+        compose.waitUntilEvidence(10000, "等待横幅文章可收藏") {
+            compose.onAllNodes(favorite and isOff()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(favorite).assertIsDisplayed().performClick()
+        compose.waitUntilEvidence(10000, "等待收藏记录和选中状态") {
+            backend.collectionRows.size == 1 && compose.onAllNodes(favorite and isOn()).fetchSemanticsNodes().isNotEmpty()
+        }
+        val id = backend.collectionRows.single()["id"] as Int
+        // 入队和同步完成都能撤销，先等最终提示，避免关闭后又被替换。
+        compose.waitUntilEvidence(10000, "等待收藏完成后的撤销提示") {
+            compose.onAllNodesWithText("已收藏").fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isNotEmpty()
+        }
+        // 关闭点击可能在提示入场时落空，残留的提示会挡住返回首页后的“我的”。
+        compose.clickUntilEffect(snackbarCloseButton, timeoutMillis = 5000) {
+            compose.onAllNodesWithText("撤销").fetchSemanticsNodes().isEmpty() &&
+                compose.onAllNodes(snackbarCloseButton).fetchSemanticsNodes().isEmpty()
+        }
         repeat(4){if(compose.onAllNodesWithTag(WanTestTags.READER).fetchSemanticsNodes().isNotEmpty()){compose.onNodeWithTag(WanTestTags.BACK).performClick();compose.mainClock.advanceTimeBy(1000);compose.waitForIdle()}}
         compose.waitUntilEvidence(10000){compose.onAllNodesWithTag(WanTestTags.READER).fetchSemanticsNodes().isEmpty()}
         menu(Feed.COLLECTIONS)
-        compose.waitUntilEvidence(10000){compose.onAllNodesWithTag(WanTestTags.DELETE+id).fetchSemanticsNodes().isNotEmpty()}
-        compose.onNodeWithTag(WanTestTags.DELETE+id).performClick()
-        compose.waitUntilEvidence(10000){backend.paths.any{it.startsWith("/lg/uncollect")}}
+        compose.awaitTag(WanTestTags.DELETE + id, description = "等待收藏记录的删除按钮")
+        compose.onNodeWithTag(WanTestTags.DELETE + id).assertIsDisplayed().performClick()
+        compose.waitUntilEvidence(10000, "等待取消收藏请求") { backend.paths.any { it.startsWith("/lg/uncollect") } }
         assertTrue(backend.paths.contains("/lg/uncollect/$id/json"))
         compose.waitUntilEvidence(10000){backend.collectionRows.isEmpty() && compose.onAllNodesWithTag(WanTestTags.DELETE+id).fetchSemanticsNodes().isEmpty()}
         assertFalse(backend.paths.any{Regex("/lg/(un)?collect[^/]*/[0-9]+/json").matches(it) && !it.startsWith("/lg/uncollect/$id/")})
