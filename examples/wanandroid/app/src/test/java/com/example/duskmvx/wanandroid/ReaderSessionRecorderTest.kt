@@ -16,12 +16,16 @@ import com.example.duskmvx.wanandroid.core.PageKey
 import com.example.duskmvx.wanandroid.core.ReadingProgress
 import com.example.duskmvx.wanandroid.core.ReadingReference
 import com.example.duskmvx.wanandroid.core.ReadingSession
+import com.example.duskmvx.wanandroid.core.WanJson
 import com.example.duskmvx.wanandroid.core.WanStorage
 import com.lzq.dusk.testing.fakes.FakeKeyValueStore
+import java.util.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -37,6 +41,59 @@ class ReaderSessionRecorderTest {
 
     private fun session(current: Article = article, progress: ReadingProgress = this.progress) =
         ReadingSession(requireNotNull(entry.toReading()), ReadingReference(current, source), progress)
+
+    @Test
+    fun entriesKeepTheirSessionAcrossSummaryChangesAndLegacyDecoding() {
+        val record = session()
+        val changed = ReaderReference(article.copy(title = "新摘要"), source)
+        val legacy = ReaderRoute(WanRoutes.encodeReference(changed))
+
+        assertFalse(record.isOrphaned(listOf(MainRoute, changed)))
+        assertFalse(record.isOrphaned(listOf(MainRoute, legacy)))
+        assertTrue(record.isOrphaned(listOf(MainRoute, ReaderReference(article, null))))
+        assertTrue(record.isOrphaned(listOf(MainRoute)))
+    }
+
+    @Test
+    fun base64LegacyEntryKeepsItsSession() {
+        val destination = ReaderDestination(article, listOf(article, following))
+        val json = WanJson.encodeToString(ReaderDestination.serializer(), destination)
+        val legacy = ReaderRoute(Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray()))
+        val target = ReadingReference(article, null)
+        val record = ReadingSession(target, ReadingReference(following, null), progress)
+
+        assertEquals(destination, WanRoutes.decodeReader(legacy.value))
+        assertFalse(record.isOrphaned(listOf(MainRoute, legacy)))
+        assertTrue(session().isOrphaned(listOf(MainRoute, legacy)))
+    }
+
+    @Test
+    fun lateProgressFromAnotherEntryCannotTakeOverTheCurrentArticle() {
+        val storage = storage()
+        val older = ReaderSessionRecorder(storage, entry)
+        val current = ReaderSessionRecorder(storage, ReaderReference(following, source))
+        older.show(following)
+        current.show(following)
+        current.progress(following, progress)
+        val active = storage.readingSession.value
+
+        older.progress(following, ReadingProgress(y = 9))
+
+        assertEquals(ReadingSession(ReadingReference(following, source), ReadingReference(following, source), progress), active)
+        assertEquals(active, storage.readingSession.value)
+    }
+
+    @Test
+    fun articleNumberOwnsTheResolvedOriginalArticle() {
+        val collected = article.copy(id = 50, originId = 7, collectionEntry = true)
+        val target = ReadingReference(collected, null)
+        val record = ReadingSession(target, target, progress)
+
+        assertFalse(record.isOrphaned(listOf(MainRoute, ArticleRoute(7))))
+        assertTrue(record.isOrphaned(listOf(MainRoute, ArticleRoute(50))))
+        assertEquals(WanArticleRouteState.Found(collected), resolveWanArticleRoute(7, listOf(collected), null))
+        assertEquals(WanArticleRouteState.Loading, resolveWanArticleRoute(50, listOf(collected), null))
+    }
 
     @Test
     fun openingRegistersTheArticleAndReturnsItsSavedProgress() {

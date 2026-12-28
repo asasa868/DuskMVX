@@ -12,6 +12,11 @@ package com.example.duskmvx.wanandroid
 
 import com.example.duskmvx.wanandroid.core.Article
 import com.example.duskmvx.wanandroid.core.FeedState
+import com.example.duskmvx.wanandroid.core.safeWebUrl
+
+/** 收藏键和纯链接编号不代表原文编号。 */
+internal fun Article.matchesWanArticleNumber(number: Int): Boolean = number > 0 && !linkOnly &&
+    (if (collectionEntry || originId > 0) originId else id) == number && safeWebUrl(link)
 
 /** 深链文章页的解析结果。 */
 sealed interface WanArticleRouteState {
@@ -40,11 +45,11 @@ fun resolveWanArticleRoute(
     history: List<Article>,
     home: FeedState?,
 ): WanArticleRouteState {
-    history.firstOrNull { it.id == id }?.let { return WanArticleRouteState.Found(it) }
+    history.firstOrNull { it.matchesWanArticleNumber(id) }?.let { return WanArticleRouteState.Found(it) }
     if (home != null) {
         home.items.forEach { row ->
             val article = row as? Article
-            if (article != null && article.id == id) return WanArticleRouteState.Found(article)
+            if (article != null && article.matchesWanArticleNumber(id)) return WanArticleRouteState.Found(article)
         }
     }
     home?.error?.let { failure ->

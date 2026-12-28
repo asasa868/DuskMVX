@@ -12,6 +12,7 @@
 package com.example.duskmvx.wanandroid
 
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.webkit.WebView
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -46,8 +47,20 @@ internal fun SavedReference.toReader(): ReaderReference = ReaderReference(articl
 /** 会话没有记录，或它的条目与当前文章都已不在返回栈里：没有保留的意义。 */
 internal fun ReadingSession?.isOrphaned(stack: List<DuskRoute>): Boolean {
     val session = this ?: return true
-    return session.entry.toReader() !in stack && session.current.toReader() !in stack
+    return stack.none { route ->
+        when (route) {
+            is ReaderReference -> route.owns(session.entry) || route.owns(session.current)
+            is ReaderRoute -> route.readerReference()?.owns(session.entry) == true
+            is ArticleRoute -> session.entry.source == null && session.entry.article.matchesWanArticleNumber(route.id)
+            else -> false
+        }
+    }
 }
+
+internal fun ReaderRoute.readerReference(): ReaderReference? = WanRoutes.decodeReference(value)
+    ?: WanRoutes.decodeReader(value)?.let { ReaderReference(it.article, null) }
+
+private fun ReaderReference.owns(saved: SavedReference): Boolean = toReading()?.showsSamePage(saved) == true
 
 /** 持久化记录里的两篇文章是否是阅读页里的同一页：来源页与地址相同即可，摘要字段变化不算换了一篇。 */
 private fun SavedReference.showsSamePage(other: SavedReference): Boolean = article.link == other.article.link && source == other.source
@@ -70,7 +83,8 @@ internal class ReaderSessionRecorder(private val storage: WanStorage, private va
      */
     fun progress(article: Article, value: ReadingProgress) {
         val target = SavedReference(article, entry.source)
-        if (storage.readingSession.value?.current?.showsSamePage(target) != true) return
+        val session = storage.readingSession.value ?: return
+        if (!entry.owns(session.entry) || !session.current.showsSamePage(target)) return
         save(target, value)
     }
 
@@ -88,7 +102,13 @@ internal interface ReadingViewport {
     /** 滚动到指定位置。 */
     fun scrollTo(x: Int, y: Int)
 
-    /** 订阅滚动；[byUser] 为真表示滚动由读者引起（按着网页或抬手后的滑行），否则是网页自己动了位置。 */
+    /** 由阅读器提供的翻页操作，辅助服务与触屏共用同一入口。 */
+    fun page(down: Boolean): Boolean = false
+
+    /** 正文持有当前窗口的键盘焦点。 */
+    fun hasKeyboardFocus(): Boolean = false
+
+    /** 订阅滚动；[byUser] 为真表示由读者的触摸、键盘或翻页操作引起。 */
     fun onScrolled(listener: (byUser: Boolean) -> Unit)
 }
 
@@ -99,7 +119,7 @@ internal interface ReadingViewport {
  * 框架没有开启宽视口，页面缩放为 1 时它就是还能向下滚动的像素数，只用于把恢复位置限制在页面以内
  * 和判断排版是否已经稳定。
  *
- * 读者按着网页时的滚动是他引起的；抬手之后网页还在滑行的那一段也算，直到滚动停顿超过
+ * 触摸、滚动键和阅读器的翻页操作标记读者意图；之后连续的滚动也算，直到滚动停顿超过
  * [FLING_WINDOW_MILLIS]。其余的滚动都来自网页自己（重排、旋转或内核重建后回到顶部）。
  *
  * @param web 正文网页。
@@ -112,6 +132,14 @@ internal class WebViewReadingViewport(private val web: WebView, private val touc
     init {
         // 网页离开界面后内核在销毁过程中还会回报位置变化，这些变化不代表阅读进度。
         web.setOnScrollChangeListener { _, _, _, _, _ -> if (web.isAttachedToWindow) scrolled(byReader()) }
+        // 普通滚动键交给网页处理，记录随后由内核产生的位移。
+        web.setOnKeyListener { _, code, event ->
+            if (event.action == KeyEvent.ACTION_DOWN && event.hasNoModifiers() && code in scrollKeys &&
+                (web.canScrollVertically(1) || web.canScrollVertically(-1))) {
+                markReaderScroll()
+            }
+            false
+        }
     }
 
     override fun position(): ReadingProgress = ReadingProgress(
@@ -122,11 +150,27 @@ internal class WebViewReadingViewport(private val web: WebView, private val touc
 
     override fun scrollTo(x: Int, y: Int) = web.scrollTo(x, y)
 
+    override fun hasKeyboardFocus(): Boolean = web.hasWindowFocus() && web.hasFocus()
+
+    override fun page(down: Boolean): Boolean {
+        if (!web.isAttachedToWindow || web.height <= 0 || !web.canScrollVertically(if (down) 1 else -1)) return false
+        val before = web.scrollY
+        val step = (web.height - web.height / 10).coerceAtLeast(1)
+        markReaderScroll()
+        web.scrollBy(0, if (down) step else -step)
+        return web.scrollY != before
+    }
+
     override fun onScrolled(listener: (byUser: Boolean) -> Unit) {
         scrolled = listener
     }
 
-    /** 这次滚动是否由读者引起：正按着网页，或者处在抬手后的滑行窗口里。 */
+    /** 记录滚动输入，并留出网页异步处理以及滑行的时间。 */
+    private fun markReaderScroll() {
+        readerScrollUntil = SystemClock.uptimeMillis() + FLING_WINDOW_MILLIS
+    }
+
+    /** 这次滚动是否由读者引起：正按着网页，或紧跟已识别的滚动输入。 */
     private fun byReader(): Boolean {
         val now = SystemClock.uptimeMillis()
         if (!touching() && now > readerScrollUntil) return false
@@ -137,6 +181,11 @@ internal class WebViewReadingViewport(private val web: WebView, private val touc
     private companion object {
         /** 抬手后连续的滚动事件都算滑行；间隔超过它就视为滚动停止，之后的位移归网页自己。 */
         const val FLING_WINDOW_MILLIS = 300L
+
+        val scrollKeys = setOf(
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END,
+        )
     }
 }
 
@@ -146,7 +195,7 @@ internal class WebViewReadingViewport(private val web: WebView, private val touc
  * 页面就绪后先把位置恢复到已保存的进度，再开始跟随滚动。恢复位置之后的短时间内可滚动距离还会变化
  * （图片、字体、评论晚到），所以按固定间隔重复施加，位置连续两次检查都稳定后提前结束；读者一旦动手立即停手，
  * 之后读者的滚动只更新内存里的进度，按 [PROGRESS_SAVE_DELAY_MILLIS] 的间隔落盘，恢复本身不产生进度。
- * 只有读者引起的滚动才算数（按着网页，以及抬手后的滑行）：网页自己挪动位置（重排、旋转后回到顶部）
+ * 只有可归因于读者输入的滚动才算数：网页自己挪动位置（重排、旋转后回到顶部）
  * 不打断恢复，也不记成进度。
  *
  * @param scope 承载恢复与延迟保存的协程作用域，随阅读页离开而取消。
@@ -189,6 +238,23 @@ internal class ReadingPosition(private val scope: CoroutineScope, private val sa
         if (ready) return
         ready = true
         startRestoring()
+    }
+
+    /** 向上一屏或下一屏；未加载的网页与边界处不修改进度。 */
+    fun page(down: Boolean): Boolean {
+        if (!ready || viewport?.page(down) != true) return false
+        restoring?.cancel()
+        return true
+    }
+
+    /** 翻页键先由活动分发，避免组合与内嵌网页之间的焦点转发吃掉按键。 */
+    fun handlePageKey(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN || !event.hasNoModifiers() || viewport?.hasKeyboardFocus() != true) return false
+        return when (event.keyCode) {
+            KeyEvent.KEYCODE_PAGE_UP -> page(down = false)
+            KeyEvent.KEYCODE_PAGE_DOWN -> page(down = true)
+            else -> false
+        }
     }
 
     /** 立即保存尚未落盘的进度；离开页面或退到后台时调用，不依赖 [scope] 仍然存活。 */
@@ -294,8 +360,7 @@ internal fun Modifier.trackReaderTouch(touching: MutableState<Boolean>): Modifie
 /**
  * 为当前文章建立阅读位置跟踪。
  *
- * 没有会话记录器的阅读入口（深链文章页、旧版路由）不记录；登记在组合提交后进行，
- * 位置跟踪本身在登记之前就可以接收网页事件。
+ * 登记在组合提交后进行，位置跟踪本身在登记之前就可以接收网页事件。
  */
 @Composable
 internal fun rememberReaderPosition(session: ReaderSessionRecorder?, article: Article): ReadingPosition? {
@@ -339,12 +404,12 @@ internal fun rememberReaderRestore(storage: WanStorage, deepLinked: Boolean): Li
  * @param stack 当前返回栈快照，变化时重新判定。
  */
 @Composable
-internal fun ReaderSessionLifetime(storage: WanStorage, stack: List<DuskRoute>) {
+internal fun ReaderSessionLifetime(storage: WanStorage, stack: List<DuskRoute>, liveStack: () -> List<DuskRoute> = { stack }) {
     val session by storage.readingSession.collectAsStateWithLifecycle()
     val retained = remember(stack, session) { !session.isOrphaned(stack) }
-    LaunchedEffect(retained) {
+    LaunchedEffect(stack, retained) {
         // 判定到执行之间阅读页可能刚登记了新会话，清除前按执行时的会话与返回栈再确认一次。
-        if (!retained && storage.readingSession.value.isOrphaned(stack)) storage.clearReadingSession()
+        if (!retained && storage.readingSession.value.isOrphaned(liveStack())) storage.clearReadingSession()
     }
     val activity = LocalActivity.current
     DisposableEffect(storage, activity) {

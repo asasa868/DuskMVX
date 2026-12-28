@@ -27,6 +27,76 @@ import org.junit.Test
 class WanArticleContentTest {
     private val title = "Android 离线阅读缓存实践"
 
+    @Test
+    fun matchingArticleMetadataDoesNotOverrideAnActiveChallenge() {
+        val html = challengePage.replace("<title>", "<meta property=\"og:title\" content=\"$title\"><title>")
+
+        assertEquals(WanArticleProblem.VERIFICATION, articleContentProblem(html, title))
+    }
+
+    /** 十二月二十八日采集的四份公开响应，只保留判定所需片段。来源和状态码在交付报告中。 */
+    @Test
+    fun capturedPagesRejectInterceptionsAndKeepTheTechnicalArticle() = runTest {
+        val captured = listOf(
+            """<title>Just a moment...</title><noscript><div class="h2"><span id="challenge-error-text">Enable JavaScript and cookies to continue</span></div></noscript>""" to WanArticleProblem.VERIFICATION,
+            """<title>Sign in to GitHub · GitHub</title><h1 class="authFormHeaderTitle__oGeDKl">Sign in to GitHub</h1><input type="password" name="password" id="password" class="form-control form-control js-password-field" autocomplete="current-password" required="required" />""" to WanArticleProblem.LOGIN,
+            """<title>404: not found</title><div id="content"><h2>404: not found</h2></div>""" to WanArticleProblem.ERROR_PAGE,
+        )
+        val html = """<title>RFC 9110: HTTP Semantics</title><h1 id="title">HTTP Semantics</h1><p id="section-1.1-1">The Hypertext Transfer Protocol (HTTP) is a family of stateless, application-level, request/response protocols that share a generic interface</p>"""
+        val article = Article(1, "HTTP Semantics", "https://www.rfc-editor.org/rfc/rfc9110.html")
+        val store = FakeKeyValueStore()
+        val cache = WanArticleCache(store, article)
+        val valid = CachedArticle(article.link, article.title, html)
+        cache.write(valid, 1L)
+        val initial = store.values.value.toMap()
+        for ((body, expected) in captured) {
+            val failure = runCatching { cache.write(valid.copy(html = body), 2L) }.exceptionOrNull()
+            assertEquals(expected, failure?.articleProblem())
+            assertEquals(initial, store.values.value)
+            assertEquals(html, cache.read()?.data?.html)
+        }
+        assertEquals(WanArticleProblem.EMPTY, articleContentProblem("<div hidden>隐藏正文</div>", title))
+        assertTrue(runCatching { cache.write(valid.copy(link = article.link + "?other"), 3L) }.isFailure)
+        assertEquals(initial, store.values.value)
+    }
+
+    @Test
+    fun exactSiteRuleOnlyRelaxesWeakCopyInsideAVisibleBody() {
+        val sites = WanArticleSites(mapOf("news.example" to WanArticleSiteRule("body")))
+        val rule = requireNotNull(sites.rule("https://news.example/42"))
+        for (link in listOf("http://news.example/42", "https://news.example.evil/42", "https://news.example:444/42", "https://user@news.example/42")) {
+            assertNull(sites.rule(link))
+        }
+        val body = "分析人机验证的工作流程，完成验证后页面返回文章。".repeat(5)
+        val html = """<article id="body">$body</article>"""
+        assertEquals(WanArticleProblem.VERIFICATION, articleContentProblem(html, title))
+        assertEquals(html, html.validateArticleContent(title, rule))
+        assertTrue(runCatching { html.replace("<article", "<article hidden").validateArticleContent(title, rule) }.isFailure)
+        assertTrue(runCatching { (loginPage + html).validateArticleContent(title, rule) }.isFailure)
+        assertTrue(runCatching { (challengePage + html).validateArticleContent(title, rule) }.isFailure)
+    }
+
+    @Test
+    fun verifiedBackfillRequiresTheSamePageAndProtectsThePreviousSnapshot() = runTest {
+        val store = FakeKeyValueStore()
+        val clock = FakeDuskClock(1500L)
+        val article = Article(42, title, "https://mp.weixin.qq.com/s/42")
+        val body = """<title>$title</title><div id="js_content">""" + "正文内容。".repeat(30) + "</div>"
+        val snapshot = CachedArticle(article.link, title, body)
+        suspend fun submit(candidate: CachedArticle?) = backfillVerifiedArticle(article, { candidate }, store, clock)
+        assertTrue(submit(snapshot))
+        assertEquals(body, WanArticleCache(store, article).read()?.data?.html)
+        val previous = store.values.value.toMap()
+        assertTrue(!submit(null))
+        assertTrue(!submit(snapshot.copy(link = article.link + "?other")))
+        assertTrue(!submit(snapshot.copy(html = body.replace(title, "另一篇文章"))))
+        assertTrue(!submit(snapshot.copy(html = challengePage)))
+        assertTrue(runCatching { submit(snapshot.copy(html = loginPage + body)) }.isFailure)
+        assertTrue(runCatching { submit(snapshot.copy(html = "大".repeat(WAN_ARTICLE_MAX_BYTES / 3 + 1))) }.isFailure)
+        assertTrue(!backfillVerifiedArticle(article.copy(link = "https://other.example/42"), { error("未允许的站点不得取快照") }, store, clock))
+        assertEquals(previous, store.values.value)
+    }
+
     /** 公众号对非浏览器请求返回的验证页：标题为空，正文只有一句提示和一个验证按钮。 */
     private val verificationPage = """
         <!DOCTYPE html>

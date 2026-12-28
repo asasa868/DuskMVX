@@ -13,6 +13,7 @@ package com.example.duskmvx.wanandroid
 import android.content.Intent
 import android.graphics.Rect
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.webkit.WebView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -78,7 +79,18 @@ class ReaderRestoreDeviceTest {
     fun savedSessionReopensTheReaderAtTheSamePosition() {
         openArticle()
         awaitReaderLoaded()
-        val position = readForAWhile()
+        val touched = readForAWhile()
+        compose.onNodeWithContentDescription("更多阅读选项").performClick()
+        compose.onNodeWithText("向下翻一屏").performClick()
+        val assisted = awaitNewSavedPosition(touched, "辅助翻页")
+        compose.waitForIdle()
+        onWebPages { pages ->
+            val page = checkNotNull(displayedWebPage(pages))
+            assertTrue("退出触摸模式后正文获得键盘焦点", page.requestFocusFromTouch() && page.hasFocus() && page.hasWindowFocus())
+            assertTrue("正文应还能向下翻页", page.canScrollVertically(1))
+        }
+        assertTrue("系统应注入翻页键", UiDevice.getInstance(instrumentation).pressKeyCode(KeyEvent.KEYCODE_PAGE_DOWN))
+        val position = awaitNewSavedPosition(assisted, "键盘")
         val saved = requireNotNull(app.storage.readingSession.value) { "滚动后应保留会话" }
         assertEquals("停手后的位置就是要恢复的位置", position, saved.progress.y)
         capture("reader-restore-before-kill")
@@ -198,6 +210,20 @@ class ReaderRestoreDeviceTest {
         }
         compose.waitUntilEvidence(15000, "等待阅读位置落盘") { app.storage.readingSession.value?.progress?.y == last }
         return last
+    }
+
+    /** 两种翻页操作都必须实际下移并落盘，避免用重排或遗留进度冒充输入。 */
+    private fun awaitNewSavedPosition(previous: Int, input: String): Int {
+        try {
+            compose.waitUntilEvidence(15000, "等待${input}翻页与进度落盘") {
+                val current = scrollY()
+                current > previous && current == app.storage.readingSession.value?.progress?.y
+            }
+        } catch (error: ComposeTimeoutException) {
+            val saved = app.storage.readingSession.value?.progress?.y
+            throw AssertionError("$input 翻页前=$previous，网页位置=${scrollY()}，保存位置=$saved", error)
+        }
+        return requireNotNull(app.storage.readingSession.value).progress.y
     }
 
     /** 读者向上拖动正文：手指从网页下方四分之三处移到上方四分之一处。 */

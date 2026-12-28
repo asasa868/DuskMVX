@@ -22,7 +22,49 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
+
+/** 只对明确列出的站点和正文容器放宽弱关键词判定，强拦截和体积上限始终生效。 */
+internal data class WanArticleSiteRule(val bodyId: String) {
+    init {
+        require(bodyId.isNotBlank())
+    }
+}
+
+internal class WanArticleSites(rules: Map<String, WanArticleSiteRule>) {
+    private val byHost = rules.toMap()
+
+    fun rule(link: String): WanArticleSiteRule? {
+        val url = link.toHttpUrlOrNull() ?: return null
+        if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty()) return null
+        return byHost[url.host]
+    }
+}
+
+internal val wanArticleSites = WanArticleSites(mapOf("mp.weixin.qq.com" to WanArticleSiteRule("js_content")))
+
+/** 在线验证成功后，由宿主提供同篇文章的独立快照。禁止将整站登录凭证复制到正文请求。 */
+internal fun interface VerifiedArticleSource {
+    suspend fun snapshot(link: String): CachedArticle?
+}
+
+/** 通过验证后只接收来自允许站点的同篇正文，空结果与不匹配结果不动旧缓存。 */
+internal suspend fun backfillVerifiedArticle(
+    article: Article,
+    source: VerifiedArticleSource,
+    store: KeyValueStore,
+    clock: DuskClock,
+    sites: WanArticleSites = wanArticleSites,
+): Boolean {
+    val rule = sites.rule(article.link) ?: return false
+    val candidate = source.snapshot(article.link) ?: return false
+    if (candidate.link != article.link) return false
+    val page = scanArticlePage(candidate.html.validateArticleHtml(), rule.bodyId)
+    if (!page.siteBody || !page.confirms(article.title)) return false
+    WanArticleCachePolicy(store, article, clock, sites).write(candidate.copy(title = article.title), clock.nowMillis())
+    return true
+}
 
 /** 一篇正文的离线快照。 */
 @Serializable
@@ -68,7 +110,7 @@ class HttpArticleContentSource(private val clientProvider: () -> OkHttpClient) :
  * @param article 当前文章。
  */
 class WanArticleCache(store: KeyValueStore, article: Article) :
-    OfflineCache<CachedArticle> by WanArticleCachePolicy(store, article)
+    OfflineCache<CachedArticle> by WanArticleCachePolicy(store, article, legacyWrites = true)
 
 /**
  * 正文读取器。
@@ -109,7 +151,7 @@ class WanArticleReader(
                     cache = WanArticleCachePolicy(store, article, clock),
                     fetcher = {
                         // 站点会把验证页、登录页或错误页以 200 返回，交付与写入缓存之前先确认拿到的是文章。
-                        val html = boundedContent.fetch(article.link).validateArticleContent(article.title)
+                        val html = boundedContent.fetch(article.link).validateArticleContent(article.title, wanArticleSites.rule(article.link))
                         CachedArticle(link = article.link, title = article.title, html = html)
                     },
                     strategy = strategy,

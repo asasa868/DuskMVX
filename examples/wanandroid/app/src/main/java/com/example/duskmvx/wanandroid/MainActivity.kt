@@ -13,6 +13,7 @@ package com.example.duskmvx.wanandroid
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
@@ -43,17 +44,26 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 
+private const val PENDING_DEEP_LINK = "wan.pending-deep-link"
+
 /** 暮光阅读首页。 */
 class MainActivity : DuskComposeActivity() {
     lateinit var model: WanViewModel
         private set
 
-    /** 待处理的深链；导航宿主挂载后交给 `DuskNavigation.handleDeepLink`。 */
+    /** 待处理的深链，由当前活动的导航控制器消费。 */
     var pendingDeepLink by mutableStateOf<Uri?>(null)
         private set
 
+    internal var readerPageKeyHandler: ((KeyEvent) -> Boolean)? = null
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        readerPageKeyHandler?.invoke(event) == true || super.dispatchKeyEvent(event)
+
     override fun beforeSetContent(savedInstanceState: Bundle?) {
-        acceptIntent(intent)
+        pendingDeepLink = if (savedInstanceState == null) intent.readerDeepLink()
+            else savedInstanceState.getString(PENDING_DEEP_LINK)?.let(Uri::parse)
+        acceptDebugOptions(intent)
         (application as WanApplication).configureBaseUrl(intent.getStringExtra("wan_base_url"))
         val app = application as WanApplication
         val factory = object : ViewModelProvider.Factory {
@@ -70,13 +80,19 @@ class MainActivity : DuskComposeActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        acceptIntent(intent)
+        pendingDeepLink = intent.readerDeepLink()
+        acceptDebugOptions(intent)
     }
 
-    /** 深链与调试帮助页地址都从启动意图读取；发布构建忽略帮助页参数。 */
-    private fun acceptIntent(intent: Intent?) {
-        if (intent == null) return
-        pendingDeepLink = intent.data?.takeIf { it.scheme.equals("dusk", ignoreCase = true) }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(PENDING_DEEP_LINK, pendingDeepLink?.toString())
+    }
+
+    private fun Intent.readerDeepLink(): Uri? = data?.takeIf { it.scheme.equals("dusk", ignoreCase = true) }
+
+    /** 发布构建忽略帮助页参数。 */
+    private fun acceptDebugOptions(intent: Intent) {
         if (BuildConfig.DEBUG) WanLinks.helpUrl = intent.getStringExtra("wan_h5_url")?.takeIf { it.isNotBlank() }
     }
 

@@ -16,6 +16,7 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -82,6 +83,14 @@ internal fun ReaderScreenV2(
     var menu by remember { mutableStateOf(false) }
     var zoom by remember { mutableStateOf(false) }
     var web by remember { mutableStateOf<WebView?>(null) }
+    val activity = LocalActivity.current as? MainActivity
+    DisposableEffect(activity, position) {
+        val handler = position?.let { it::handlePageKey }
+        if (handler != null) activity?.readerPageKeyHandler = handler
+        onDispose {
+            if (activity?.readerPageKeyHandler === handler) activity?.readerPageKeyHandler = null
+        }
+    }
     val goBack: () -> Unit = { web?.takeIf { it.canGoBack() }?.goBack() ?: back() }
     BackHandler { goBack() }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -113,6 +122,11 @@ internal fun ReaderScreenV2(
         }
     }
     if (menu) DuskBottomSheet(onDismissRequest = { menu = false }, title = "阅读选项") {
+        if (position != null) {
+            // 标准按钮可由读屏服务激活，翻页经过与正文滚动相同的进度记录器。
+            DuskListItem("向上翻一屏", onClick = { menu = false; position.page(down = false) })
+            DuskListItem("向下翻一屏", onClick = { menu = false; position.page(down = true) })
+        }
         DuskListItem("复制链接", onClick = { menu = false; copyText(context, current.link); model.notice("链接已复制") })
         DuskListItem("浏览器打开", onClick = { menu = false; openBrowser(context, current.link, model) })
         DuskListItem("阅读字号", onClick = { menu = false; zoom = true }, modifier = Modifier.testTag(WanTestTags.READER_ZOOM))

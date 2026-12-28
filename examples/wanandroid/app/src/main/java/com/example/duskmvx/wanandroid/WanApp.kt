@@ -28,7 +28,6 @@ import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.*
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.*
@@ -85,7 +84,8 @@ fun WanApp(
     // 进程重建后框架没有交还返回栈时，用持久化的阅读会话直接回到原文章；深链启动以深链为准。
     val nav = rememberDuskNavController(*rememberReaderRestore(model.storage, deepLink != null).toTypedArray())
     // 阅读页离开返回栈或页面被结束后清除阅读会话，之后的冷启动回到首页。
-    ReaderSessionLifetime(model.storage, nav.stack)
+    val stack = nav.stack
+    ReaderSessionLifetime(model.storage, stack) { nav.stack }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val login = rememberWanLogin(model.pendingEffects, model::acknowledgeEffect)
@@ -95,7 +95,14 @@ fun WanApp(
             feed = { nav.navigate(FeedRoute(WanRoutes.encodeFeed(it))) },
             openReader = { article, source ->
                 model.storage.rememberArticle(article)
-                nav.navigate(ReaderReference(article, source))
+                val reference = ReaderReference(article, source)
+                val top = nav.current
+                val routes = nav.stack
+                if (routes.getOrNull(routes.lastIndex - 1) == MainRoute && top.isReaderRoute()) {
+                    if (top != reference) nav.replace(reference)
+                } else {
+                    nav.navigate(reference)
+                }
             },
             route = { value ->
                 when {
@@ -116,17 +123,14 @@ fun WanApp(
             },
         )
     }
-    // 导航宿主在组合期挂载控制器，等首帧后再把深链交给统一入口，避免 DeepLinkUnattached。
+    // 系统意图交给所在活动的返回栈，动态深链规则仍由框架解析。
     LaunchedEffect(nav, deepLink) {
         val uri = deepLink ?: return@LaunchedEffect
-        repeat(3) {
-            if (DuskNavigation.handleDeepLink(uri)) {
-                onDeepLinkHandled()
-                return@LaunchedEffect
-            }
-            withFrameNanos { }
-        }
+        DuskNavigation.parseDeepLink(uri)?.takeUnless { it == nav.current }?.let(nav::navigate)
+        onDeepLinkHandled()
     }
+    val splitReader = width == WindowWidthSizeClass.Expanded &&
+        stack.getOrNull(stack.lastIndex - 1) == MainRoute && nav.current.isReaderRoute()
     val connected by Dusk.isConnected.collectAsStateWithLifecycle()
     Scaffold(modifier = modifier, snackbarHost = { SnackbarHost(snackbar, Modifier.navigationBarsPadding()) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
@@ -140,10 +144,12 @@ fun WanApp(
                     // 平板同屏双栏，手机单栏，返回语义与返回栈一致。
                     // 一级页已自行承载体系等页面的双栏；只有真正进入路由详情时才参与外层列表详情场景。
                     // 否则场景会为尚未打开的详情预留大栏，把整个一级页限制在默认列表宽度内。
-                    entry<MainRoute>(metadata = if (nav.current is MainRoute) emptyMap() else ListDetailSceneStrategy.listPane(sceneKey = READER_SCENE)) {
+                    entry<MainRoute>(metadata = if (splitReader) ListDetailSceneStrategy.listPane(sceneKey = READER_SCENE) else emptyMap()) {
                         CompositionLocalProvider(LocalShared provides shared) {
                             // 路由详情同屏时，一级列表只占一个窄栏，不能沿用整个窗口的宽屏导航侧栏。
-                            RootScreen(model, if (nav.current is MainRoute) width else WindowWidthSizeClass.Compact, navigator)
+                            RootScreenContent(model, if (splitReader) WindowWidthSizeClass.Compact else width, navigator, Modifier) {
+                                if (splitReader) nav.pop()
+                            }
                         }
                     }
                     entry<FeedRoute> { route ->
@@ -156,13 +162,13 @@ fun WanApp(
                         }
                     }
                     entry<ReaderReference>(metadata = ListDetailSceneStrategy.detailPane(sceneKey = READER_SCENE)) { reference ->
-                        ReaderRouteScreen(model, reference, { nav.pop() }, navigator)
+                        ReaderPane(splitReader) { ReaderRouteScreen(model, reference, { nav.pop() }, navigator) }
                     }
                     entry<ReaderRoute>(metadata = ListDetailSceneStrategy.detailPane(sceneKey = READER_SCENE)) { route ->
-                        SavedReaderScreen(model, route.value, { nav.pop() }, navigator)
+                        ReaderPane(splitReader) { SavedReaderScreen(model, route.value, { nav.pop() }, navigator) }
                     }
                     entry<ArticleRoute>(metadata = ListDetailSceneStrategy.detailPane(sceneKey = READER_SCENE)) { route ->
-                        ArticleRouteScreen(model, route.id, { nav.pop() }, navigator)
+                        ReaderPane(splitReader) { ArticleRouteScreen(model, route.id, { nav.pop() }, navigator) }
                     }
                     entry<SearchRoute> { route -> SearchScreen(model, navigator, { nav.pop() }, route.wx ?: 0) }
                     entry<SettingsRoute> {
@@ -198,6 +204,14 @@ fun WanApp(
     if (login.value) LoginSheet(model, { login.value = false })
 }
 
+private fun com.lzq.dusk.navigation.route.DuskRoute.isReaderRoute(): Boolean =
+    this is ReaderReference || this is ReaderRoute || this is ArticleRoute
+
+@Composable
+private fun ReaderPane(split: Boolean, content: @Composable () -> Unit) {
+    Box(if (split) Modifier.fillMaxSize().testTag(WanTestTags.WIDE) else Modifier.fillMaxSize()) { content() }
+}
+
 /** 二级页面统一顶栏和返回目标，内容区不写死高度。 */
 @Composable
 fun SecondaryPage(title: String, back: () -> Unit, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
@@ -209,7 +223,17 @@ fun SecondaryPage(title: String, back: () -> Unit, modifier: Modifier = Modifier
 
 /** 一级页在紧凑窗口使用底栏，中宽窗口使用导航侧栏。 */
 @Composable
-fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanNavigator, modifier: Modifier = Modifier) {
+fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanNavigator, modifier: Modifier = Modifier) =
+    RootScreenContent(model, width, navigator, modifier) {}
+
+@Composable
+private fun RootScreenContent(
+    model: WanViewModel,
+    width: WindowWidthSizeClass,
+    navigator: WanNavigator,
+    modifier: Modifier,
+    closeReader: () -> Unit,
+) {
     val reduced=duskReducedMotion()
     val glassColors=duskGlassColors(DuskGlassMaterial.FROSTED,MaterialTheme.colorScheme,LocalDuskGlassPolicy.current.highContrast)
     val menuColors=duskGlassColors(DuskGlassMaterial.THICK,MaterialTheme.colorScheme,LocalDuskGlassPolicy.current.highContrast)
@@ -228,22 +252,14 @@ fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanN
     val state by model.state.collectAsStateWithLifecycle()
     val wide = width != WindowWidthSizeClass.Compact
     val expanded = width == WindowWidthSizeClass.Expanded
-    var pane by rememberSaveable { mutableStateOf("") }
-    val localNavigator = remember(navigator, expanded, selected) {
-        WanNavigator(navigator.feed, openReader = { article, source ->
-            if (expanded && selected in 1..3) {
-                model.storage.rememberArticle(article)
-                pane = WanRoutes.encodeReference(ReaderReference(article, source))
-            } else navigator.openReader(article, source)
-        }, navigator.route, navigator.login)
-    }
     fun select(index: Int) {
         focus.clearFocus(); keyboard?.hide()
         if (selected == index) {
             tick++
             scope.launch { if(reduced) scroll.state.heightOffset=0f else animate(scroll.state.heightOffset, 0f) { value, _ -> scroll.state.heightOffset = value } }
         } else {
-            selected = index; pane = ""
+            closeReader()
+            selected = index
         }
     }
     val navigationIcon: @Composable (Int) -> Unit = { index ->
@@ -274,16 +290,15 @@ fun RootScreen(model: WanViewModel, width: WindowWidthSizeClass, navigator: WanN
                     AnimatedContent(selected, transitionSpec = { if(reduced) EnterTransition.None togetherWith ExitTransition.None else fadeIn() togetherWith fadeOut() }, label = "一级页切换") { page ->
                         holder.SaveableStateProvider(page) {
                             when (page) {
-                                in 0..3 -> DiscoveryScreen(model, page, localNavigator, tick, { current = it }, catalogFiltering)
-                                else -> ProfileNavigation(model, localNavigator, scrollTick = tick)
+                                in 0..3 -> DiscoveryScreen(model, page, navigator, tick, { current = it }, catalogFiltering)
+                                else -> ProfileNavigation(model, navigator, scrollTick = tick)
                             }
                         }
                     }
                 }
             }, detail = {
                 Surface(Modifier.fillMaxSize().padding(12.dp).testTag(WanTestTags.WIDE), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
-                    if (pane.isNotEmpty()) SavedReaderScreen(model, pane, { pane = "" }, navigator)
-                    else Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { Icon(Icons.Rounded.AutoStories, null); Text("选一篇，开始阅读", style = MaterialTheme.typography.headlineSmall); Text("让每一次探索都有所收获", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { Icon(Icons.Rounded.AutoStories, null); Text("选一篇，开始阅读", style = MaterialTheme.typography.headlineSmall); Text("让每一次探索都有所收获", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             })
             if (!wide) WanBottomNavigation(labels,selected,::select,navigationIcon)

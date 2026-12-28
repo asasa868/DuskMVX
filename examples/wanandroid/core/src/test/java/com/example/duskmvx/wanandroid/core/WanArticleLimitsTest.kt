@@ -217,6 +217,12 @@ class WanArticleLimitsTest {
 
         assertNull(WanArticleCache(store, collision).read())
         assertEquals(data, WanArticleCache(store, owner).read()?.data)
+
+        val before = store.values.value.toMap()
+        val other = data.copy(link = collision.link, title = collision.title)
+        assertTrue(runCatching { WanArticleCache(store, collision).write(other, 2_000L) }.isFailure)
+        assertEquals(before, store.values.value)
+        assertEquals(data, WanArticleCache(store, owner).read()?.data)
     }
 
     @Test

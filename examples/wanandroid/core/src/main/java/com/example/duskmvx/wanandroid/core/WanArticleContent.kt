@@ -70,8 +70,8 @@ internal fun redirectProblem(landed: HttpUrl): WanArticleProblem? {
 }
 
 /** 页面内容可用时原样返回，否则抛出对应原因的业务失败。 */
-internal fun String.validateArticleContent(expectedTitle: String): String {
-    articleContentProblem(this, expectedTitle)?.let { throw it.failure() }
+internal fun String.validateArticleContent(expectedTitle: String, rule: WanArticleSiteRule? = null): String {
+    articleContentProblem(scanArticlePage(this, rule?.bodyId), expectedTitle, rule)?.let { throw it.failure() }
     return this
 }
 
@@ -85,6 +85,8 @@ internal class ArticlePageScan(
     val text: String,
     val passwordOffset: Int?,
     val challengeMarkup: Boolean,
+    val hostedChallenge: Boolean = false,
+    val siteBody: Boolean = false,
 ) {
     /** 页面声明的标题；没有标题时为空串。 */
     val title: String get() = titles.firstOrNull().orEmpty()
@@ -94,26 +96,24 @@ internal class ArticlePageScan(
  * 页面结构的判定顺序。
  *
  * 不依赖关键词的可见结构先判定：没有文字、以登录为标题、登录表单排在正文前。
- * 随后页面标题命中文章标题即确认拿到的就是这篇文章，关键词类规则对它一律不生效，
- * 避免把讨论验证或登录的文章误判成拦截页；最后才按拦截提示语与错误页特征判定。
+ * 强拦截信号优先于文章元数据，标题和受信正文容器只豁免弱关键词规则。
  */
-internal fun articleContentProblem(page: ArticlePageScan, expectedTitle: String): WanArticleProblem? {
+internal fun articleContentProblem(page: ArticlePageScan, expectedTitle: String, rule: WanArticleSiteRule? = null): WanArticleProblem? {
     val text = page.text
+    if (page.hostedChallenge) return WanArticleProblem.VERIFICATION
     if (text.isBlank()) return WanArticleProblem.EMPTY
-    if (LOGIN_TITLE.containsMatchIn(page.title)) return WanArticleProblem.LOGIN
+    if (page.titles.any { LOGIN_TITLE.containsMatchIn(it) }) return WanArticleProblem.LOGIN
     page.passwordOffset?.let { offset ->
         // 登录表单靠外链样式隐藏时，离线没有样式，表单会直接排在正文前。
         if (offset <= LOGIN_FORM_LEADING_CHARS || offset * LOGIN_FORM_LEADING_SHARE <= text.length) return WanArticleProblem.LOGIN
     }
-    if (page.confirms(expectedTitle)) return null
-
     val interstitial = text.length <= INTERSTITIAL_TEXT_CHARS
-    if (interstitial || page.challengeMarkup) {
-        val searchable = page.title + "\n" + text.take(VERIFICATION_SEARCH_CHARS)
-        val evidence = VERIFICATION_COPY.count { it.containsMatchIn(searchable) } + if (page.challengeMarkup) 1 else 0
-        // 验证页篇幅很短或带验证组件；正文很长的页面需要更多证据才判为验证页。
-        if ((interstitial && evidence >= 2) || (!interstitial && evidence >= 3)) return WanArticleProblem.VERIFICATION
-    }
+    val searchable = page.titles.joinToString("\n") + "\n" + text.take(VERIFICATION_SEARCH_CHARS)
+    val evidence = VERIFICATION_COPY.count { it.containsMatchIn(searchable) }
+    if (page.challengeMarkup && evidence >= (if (interstitial) 1 else 2)) return WanArticleProblem.VERIFICATION
+    if (page.titles.any { BARE_HTTP_ERROR.matches(it.trim()) } && ERROR_TEXT.containsMatchIn(text)) return WanArticleProblem.ERROR_PAGE
+    if (page.confirms(expectedTitle) || rule != null && page.siteBody) return null
+    if (interstitial && evidence >= 2) return WanArticleProblem.VERIFICATION
 
     val title = page.title
     if (ERROR_TITLE.any { it.containsMatchIn(title) } && (text.length <= ERROR_TEXT_CHARS || SERVER_SIGNATURE.containsMatchIn(text))) {
@@ -124,7 +124,7 @@ internal fun articleContentProblem(page: ArticlePageScan, expectedTitle: String)
 }
 
 /** 页面标题是否就是文章标题：忽略空白、大小写与站点前后缀，转义字符在扫描时已还原。 */
-private fun ArticlePageScan.confirms(expectedTitle: String): Boolean {
+internal fun ArticlePageScan.confirms(expectedTitle: String): Boolean {
     val expected = expectedTitle.compact()
     if (expected.length < MIN_EXPECTED_TITLE_CHARS) return false
     if (titles.any { it.compact().contains(expected) }) return true
@@ -143,13 +143,17 @@ private val TITLE_TOKEN = Regex("[\\p{L}\\p{N}]{2,}")
  * 脚本、样式和不渲染的降级容器里的文字不算可见；只靠 `hidden` 属性或内联样式隐藏的元素视为不外露，
  * 依赖外链样式的隐藏无法得知，按外露处理。标签按出现顺序配对，不构建完整文档树。
  */
-internal fun scanArticlePage(html: String): ArticlePageScan {
+internal fun scanArticlePage(html: String, bodyId: String? = null): ArticlePageScan {
     val titles = ArrayList<String>()
     val text = StringBuilder()
     val openTags = ArrayList<String>()
     val hidden = ArrayList<Boolean>()
     var passwordOffset: Int? = null
     var challengeMarkup = false
+    var hostedChallenge = false
+    var siteBody = false
+    var bodyDepth = -1
+    var bodyStart = 0
     var pendingSpace = false
     var index = 0
     val length = html.length
@@ -177,10 +181,10 @@ internal fun scanArticlePage(html: String): ArticlePageScan {
     while (index < length) {
         val start = html.indexOf('<', index)
         if (start < 0) {
-            append(html.substring(index))
+            if (hidden.lastOrNull() != true) append(html.substring(index))
             break
         }
-        if (start > index) append(html.substring(index, start))
+        if (start > index && hidden.lastOrNull() != true) append(html.substring(index, start))
         if (start + 1 >= length) break
         val marker = html[start + 1]
         if (marker == '!') {
@@ -204,6 +208,10 @@ internal fun scanArticlePage(html: String): ArticlePageScan {
         if (raw.startsWith("/")) {
             val matched = openTags.lastIndexOf(name)
             if (matched >= 0) {
+                if (bodyDepth >= matched) {
+                    siteBody = siteBody || text.length - bodyStart >= MIN_SITE_BODY_CHARS
+                    bodyDepth = -1
+                }
                 // 没有闭合的内层标签随外层一起出栈，避免它们一直留在栈顶。
                 openTags.subList(matched, openTags.size).clear()
                 hidden.subList(matched, hidden.size).clear()
@@ -211,13 +219,23 @@ internal fun scanArticlePage(html: String): ArticlePageScan {
             continue
         }
         if (name.isEmpty()) continue
-        if (!challengeMarkup && CHALLENGE_MARKUP.any { raw.lowercase().contains(it) }) challengeMarkup = true
+        if (!challengeMarkup && CHALLENGE_MARKUP.any { raw.contains(it, ignoreCase = true) }) challengeMarkup = true
         when (name) {
-            "script", "style", "textarea", "template", "noscript", "iframe", "svg", "object", "embed", "canvas", "noembed", "noframes" -> index = afterClosing(name, index).second
+            "noscript" -> {
+                val (close, next) = afterClosing(name, index)
+                if (!hostedChallenge && HOSTED_CHALLENGE.containsMatchIn(html.substring(index, close))) hostedChallenge = true
+                index = next
+                continue
+            }
+            "script", "style", "textarea", "template", "iframe", "svg", "object", "embed", "canvas", "noembed", "noframes" -> {
+                if (name !in VOID_ELEMENTS) index = afterClosing(name, index).second
+                continue
+            }
             "title" -> {
                 val (close, next) = afterClosing(name, index)
                 titles += collapsedTitle(html.substring(index, close))
                 index = next
+                continue
             }
             "meta" -> {
                 val key = raw.attribute("property") ?: raw.attribute("name")
@@ -234,11 +252,16 @@ internal fun scanArticlePage(html: String): ArticlePageScan {
             }
         }
         if (name !in VOID_ELEMENTS && !raw.endsWith("/")) {
+            val visible = hidden.lastOrNull() != true && !raw.hidesContent()
+            if (bodyId != null && bodyDepth < 0 && visible && raw.attribute("id") == bodyId) {
+                bodyDepth = openTags.size
+                bodyStart = text.length
+            }
             openTags += name
-            hidden += (hidden.lastOrNull() == true || raw.hidesContent())
+            hidden += !visible
         }
     }
-    return ArticlePageScan(titles, text.toString(), passwordOffset, challengeMarkup)
+    return ArticlePageScan(titles, text.toString(), passwordOffset, challengeMarkup, hostedChallenge, siteBody)
 }
 
 private val WHITESPACE = Regex("\\s+")
@@ -318,6 +341,9 @@ private val ERROR_TEXT = Regex(
         "|(?i)not found|forbidden|internal server error|bad gateway|service unavailable|gateway timeout",
 )
 
+private val BARE_HTTP_ERROR = Regex("(?i)^[45]\\d\\d(?:[ :]+(?:not found|forbidden|bad gateway|internal server error|service unavailable|gateway timeout))?$")
+private val HOSTED_CHALLENGE = Regex("(?i)<span\\s+id=['\"]challenge-error-text['\"]")
+private const val MIN_SITE_BODY_CHARS = 80
 private val VOID_ELEMENTS = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr")
 private val HIDDEN_ATTRIBUTE = Regex("(?:^|\\s)hidden(?:[\\s=/>]|$)")
 private val HIDDEN_STYLE = Regex("(?i)display\\s*:\\s*none|visibility\\s*:\\s*hidden")

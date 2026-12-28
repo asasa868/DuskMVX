@@ -27,8 +27,11 @@ internal class WanArticleCachePolicy(
     private val store: KeyValueStore,
     private val article: Article,
     private val clock: DuskClock? = null,
+    private val sites: WanArticleSites = wanArticleSites,
+    private val legacyWrites: Boolean = false,
 ) : OfflineCache<CachedArticle> {
-    private val key = "reader:" + Integer.toHexString(article.link.hashCode())
+    private val key = articleCacheKey(article.link)
+    private val rule = sites.rule(article.link)
 
     override suspend fun read(): OfflineCacheEntry<CachedArticle>? = mutex.withLock {
         val nowMillis = clock?.nowMillis()
@@ -70,8 +73,13 @@ internal class WanArticleCachePolicy(
     }
 
     override suspend fun write(data: CachedArticle, storedAtMillis: Long) {
-        data.html.validateArticleHtml()
-        data.html.validateArticleContent(data.title)
+        val sameLink = data.link == article.link
+        // 旧入口允许通过同一历史键写入，仍以实际正文链接判定，并在读取时复核链接。
+        if (!sameLink && (!legacyWrites || articleCacheKey(data.link) != key)) throw WanFailure.Parse
+        data.html.validateArticleHtml().validateArticleContent(
+            if (sameLink) article.title else data.title,
+            if (sameLink) rule else sites.rule(data.link),
+        )
         val raw = WanJson.encodeToString(CachedArticle.serializer(), data.copy(storedAtMillis = storedAtMillis))
         val size = raw.utf8Size()
         if (size > WAN_ARTICLE_CACHE_MAX_BYTES) {
@@ -79,6 +87,10 @@ internal class WanArticleCachePolicy(
         }
         mutex.withLock {
             val index = loadIndex()
+            val existing = store.read(key)?.takeIf { it.length <= WAN_ARTICLE_CACHE_MAX_BYTES }?.let(::decodeArticle)
+            if (existing != null && existing.link != data.link &&
+                !isExpired(index[key]?.storedAtMillis ?: existing.storedAtMillis, storedAtMillis) && isValidArticle(existing)
+            ) throw WanFailure.Parse
             evictExpired(index, storedAtMillis)
             val previous = index.remove(key)
             // 宿主的批量写入可能不支持事务。先登记较大的体积，写入失败时也涵盖旧值。
@@ -139,7 +151,7 @@ internal class WanArticleCachePolicy(
     /** 大小与内容都合格的缓存才算有效；旧版本存下的验证页、登录页在这里被淘汰。 */
     private fun isValidArticle(cached: CachedArticle): Boolean = try {
         cached.html.validateArticleHtml()
-        cached.html.validateArticleContent(cached.title)
+        cached.html.validateArticleContent(cached.title, sites.rule(cached.link))
         true
     } catch (_: WanFailure) {
         false
@@ -149,6 +161,8 @@ internal class WanArticleCachePolicy(
         nowMillis != null && storedAtMillis > 0L && nowMillis - storedAtMillis > WAN_ARTICLE_CACHE_RETENTION_MILLIS
 
     private companion object {
+        fun articleCacheKey(link: String): String = "reader:" + Integer.toHexString(link.hashCode())
+
         const val indexKey = "reader-index:v1"
         const val maxIndexLength = WAN_ARTICLE_CACHE_MAX_ENTRIES * 128
         val articleKeyPattern = Regex("reader:[0-9a-f]{1,8}")

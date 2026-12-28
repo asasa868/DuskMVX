@@ -199,14 +199,15 @@ fun ArticleRouteScreen(model: WanViewModel, id: Int, back: () -> Unit, navigator
     when (val current = resolution) {
         is WanArticleRouteState.Found -> {
             LaunchedEffect(current.article) { model.storage.rememberArticle(current.article) }
-            ReaderScreenV2(model, ReaderDestination(current.article), back, navigator)
+            val reference = ReaderReference(current.article, null)
+            ReaderScreenV2(model, ReaderDestination(current.article), back, navigator, rememberReaderSession(model, reference))
         }
         WanArticleRouteState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("正在打开文章 $id", Modifier.testTag("article-loading"))
         }
         is WanArticleRouteState.Failed -> ArticleRouteFallback(
             title = "暂时无法打开文章",
-            detail = current.message,
+            detail = current.message + "。编号链接只查找浏览记录和首页已加载的文章。",
             action = "重试加载首页",
             actionTag = "article-retry",
             retry = { model.refresh(PageKey(Feed.HOME)) },
@@ -214,7 +215,7 @@ fun ArticleRouteScreen(model: WanViewModel, id: Int, back: () -> Unit, navigator
         )
         is WanArticleRouteState.Missing -> ArticleRouteFallback(
             title = "未找到这篇文章",
-            detail = current.message,
+            detail = current.message + "。编号链接只查找浏览记录和首页已加载的文章。",
             action = "重新加载首页",
             actionTag = "article-retry",
             retry = { model.refresh(PageKey(Feed.HOME)) },
@@ -223,7 +224,7 @@ fun ArticleRouteScreen(model: WanViewModel, id: Int, back: () -> Unit, navigator
     }
 }
 
-/** 宽屏栏和旧版返回栈共用字符串恢复入口。 */
+/** 兼容旧版返回栈的两种阅读编码。 */
 @Composable
 internal fun SavedReaderScreen(model: WanViewModel, value: String, back: () -> Unit, navigator: WanNavigator) {
     val reference = remember(value) { WanRoutes.decodeReference(value) }
@@ -233,7 +234,8 @@ internal fun SavedReaderScreen(model: WanViewModel, value: String, back: () -> U
     }
     val legacy = remember(value) { WanRoutes.decodeReader(value) }
     if (legacy != null) {
-        ReaderScreenV2(model, legacy, back, navigator)
+        val legacyReference = ReaderReference(legacy.article, null)
+        ReaderScreenV2(model, legacy, back, navigator, rememberReaderSession(model, legacyReference))
     } else {
         ArticleRouteFallback(
             title = "无法恢复阅读记录",
@@ -251,11 +253,15 @@ internal fun ReaderRouteScreen(model: WanViewModel, reference: ReaderReference, 
     val state by model.state.collectAsStateWithLifecycle()
     val history by model.storage.historyEntries.collectAsStateWithLifecycle()
     // 阅读页打开即登记阅读会话，进程重建后据此回到这篇文章与位置。
-    val session = remember(model.storage, reference) { ReaderSessionRecorder(model.storage, reference) }
+    val session = rememberReaderSession(model, reference)
     ReaderRouteContent(reference, state.pages[reference.pageKey], history, model::enter, { model.refresh(it) }, back) {
         ReaderScreenV2(model, it, back, navigator, session)
     }
 }
+
+@Composable
+private fun rememberReaderSession(model: WanViewModel, reference: ReaderReference): ReaderSessionRecorder =
+    remember(model.storage, reference.link, reference.source) { ReaderSessionRecorder(model.storage, reference) }
 
 @Composable
 internal fun ReaderRouteContent(

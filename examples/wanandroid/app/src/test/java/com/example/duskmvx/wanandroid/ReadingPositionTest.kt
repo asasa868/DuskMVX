@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +41,13 @@ class ReadingPositionTest {
             current = current.copy(x = x, y = y)
             // 按「此刻读者正按着网页」回报，恢复施加时的同步回调靠施加标记挡住。
             listener?.invoke(true)
+        }
+
+        override fun page(down: Boolean): Boolean {
+            val target = (current.y + if (down) 800 else -800).coerceIn(0, current.height)
+            if (target == current.y) return false
+            scroll(target)
+            return true
         }
 
         override fun onScrolled(listener: (byUser: Boolean) -> Unit) {
@@ -67,6 +75,27 @@ class ReadingPositionTest {
     private val saves = mutableListOf<ReadingProgress>()
 
     private fun position(scope: kotlinx.coroutines.CoroutineScope) = ReadingPosition(scope, saves::add)
+
+    @Test
+    fun pagingWaitsForTheBodyAndOnlySavesActualMovement() = runTest {
+        val viewport = FakeViewport()
+        val position = position(backgroundScope)
+        position.attach(viewport)
+        position.arm(ReadingProgress())
+        assertFalse(position.page(down = true))
+        position.pageReady()
+        assertFalse(position.page(down = false))
+        position.flush()
+        assertTrue(saves.isEmpty())
+
+        assertTrue(position.page(down = true))
+        position.flush()
+        assertEquals(listOf(800), saves.map { it.y })
+
+        assertTrue(position.page(down = false))
+        position.flush()
+        assertEquals(listOf(800, 0), saves.map { it.y })
+    }
 
     @Test
     fun pageReadyRestoresSavedPositionAndStopsOnceSettled() = runTest {

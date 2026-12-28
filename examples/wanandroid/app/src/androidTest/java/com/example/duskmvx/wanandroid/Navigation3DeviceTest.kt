@@ -57,7 +57,22 @@ class Navigation3DeviceTest {
         compose.onNodeWithTag(WanTestTags.READER).assertExists()
         // 手机宽度下详情独占整屏，列表不再组合，证明深链直达详情而不是停在首页。
         compose.waitUntilEvidence(10000) { compose.onAllNodesWithTag(WanTestTags.LIST).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntilEvidence(10000) { app.storage.readingSession.value?.current?.article?.id == 3 }
         capture("M5-deeplink-article")
+
+        scenario!!.recreate()
+        compose.awaitTag(WanTestTags.READER, 20000)
+        compose.waitUntilEvidence(10000) { app.storage.readingSession.value?.current?.article?.id == 3 }
+        compose.waitUntilEvidence(10000) { compose.onAllNodesWithText("原文加载完成").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(WanTestTags.BACK).performClick()
+        compose.awaitTag(WanTestTags.NAV + 0, 20000)
+        compose.waitUntilEvidence(10000) { app.storage.readingSession.value == null }
+
+        scenario!!.recreate()
+        compose.awaitTag(WanTestTags.NAV + 0, 20000)
+        compose.waitForIdle()
+        compose.onNodeWithTag(WanTestTags.READER).assertDoesNotExist()
+        assertNull(app.storage.readingSession.value)
     }
 
     @Test fun phoneKeepsSinglePaneAndBackReturnsToList() {
@@ -89,6 +104,17 @@ class Navigation3DeviceTest {
         compose.waitUntilEvidence(15000) { compose.onAllNodesWithTag(WanTestTags.LIST).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(WanTestTags.LIST).assertIsDisplayed()
         compose.onNodeWithTag(WanTestTags.READER).assertIsDisplayed()
+        compose.waitUntilEvidence(10000) { app.storage.readingSession.value?.current?.article?.id == 21 }
+        val wideSession = requireNotNull(app.storage.readingSession.value)
+
+        resetWindow().getOrThrow()
+        compose.awaitTag(WanTestTags.READER, 20000)
+        compose.waitUntilEvidence(10000) { compose.onAllNodesWithTag(WanTestTags.LIST).fetchSemanticsNodes().isEmpty() }
+        assertEquals(wideSession, app.storage.readingSession.value)
+        capture("M5-wide-reader-after-shrink")
+        compose.onNodeWithTag(WanTestTags.BACK).performClick()
+        compose.awaitTag(WanTestTags.ARTICLE + 21, 20000)
+        compose.waitUntilEvidence(10000) { app.storage.readingSession.value == null }
     }
 
     @Test fun h5BridgeNavigatesToNativeArticle() {
