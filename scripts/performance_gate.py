@@ -6,8 +6,10 @@
 """从实际产物与两组原始采样计算预算，缺失证据时拒绝通过。"""
 
 import argparse
+import hashlib
 import json
 import math
+import shutil
 import statistics
 import xml.etree.ElementTree as ET
 from io import BytesIO
@@ -18,6 +20,7 @@ from zipfile import ZipFile
 BENCHMARK = "com.example.duskmvx.wanandroid.benchmark.StartupBenchmark"
 CASES = {"startupJitOnly", "startupWithBaselineProfile"}
 LIMITS = json.loads(Path(__file__).with_name("performance_budget.json").read_text())
+EVIDENCE_FILES = ("benchmarkData.json", "TEST-startup.xml", "app-release.apk", "benchmark-target.apk")
 
 
 def check(name, value, limit):
@@ -102,24 +105,67 @@ def runtime_stubs(jar):
                 raise ValueError(f"发布观测空入口引用运行能力 {relative}")
 
 
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def check_release_apk(apk):
+    check("releaseApkBytes", apk.stat().st_size, LIMITS["releaseApkBytes"])
+    with ZipFile(apk) as archive:
+        if not archive.read("assets/dexopt/baseline.prof"):
+            raise ValueError("Release APK 未打包 Baseline Profile")
+
+
+def evidence_payload(root, commit, libraries):
+    return {"schema": 1, "commit": commit,
+            "libraries": {name: digest(path) for name, path in libraries.items()},
+            "files": {name: digest(root / name) for name in EVIDENCE_FILES}}
+
+
+def verify_evidence(root, commit, libraries):
+    """重新运行原始报告预算，并核对归档前记录的 APK 和双库摘要。"""
+    expected = evidence_payload(root, commit, libraries)
+    if json.loads((root / "evidence.json").read_text(encoding="utf-8")) != expected:
+        raise ValueError("性能证据的提交、候选 AAR 或原始文件摘要不匹配")
+    for module, key in (("dusk", "mainAarBytes"), ("ui", "uiAarBytes")):
+        library(libraries[module], key)
+    check_release_apk(root / "app-release.apk")
+    with ZipFile(root / "benchmark-target.apk") as archive:
+        if not archive.read("AndroidManifest.xml") or not archive.read("classes.dex"):
+            raise ValueError("被测 APK 缺少清单或代码")
+    startup(json.loads((root / "benchmarkData.json").read_text(encoding="utf-8-sig")),
+            ET.parse(root / "TEST-startup.xml").getroot())
+    return expected
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--library-root", type=Path, default=Path("."))
     parser.add_argument("--example-root", type=Path, default=Path("."))
     parser.add_argument("--reports", type=Path)
+    parser.add_argument("--record", type=Path)
+    parser.add_argument("--commit")
+    parser.add_argument("--benchmark-apk", type=Path)
     args = parser.parse_args()
-    for module, key in (("dusk", "mainAarBytes"), ("dusk-ui", "uiAarBytes")):
-        library(args.library_root / module / f"build/outputs/aar/{module}-release.aar", key)
+    libraries = {name: args.library_root / module / f"build/outputs/aar/{module}-release.aar"
+                 for name, module in (("dusk", "dusk"), ("ui", "dusk-ui"))}
+    for module, key in (("dusk", "mainAarBytes"), ("ui", "uiAarBytes")):
+        library(libraries[module], key)
     example = args.example_root / "examples/wanandroid"
     apk = example / "app/build/outputs/apk/release/app-release.apk"
-    check("releaseApkBytes", apk.stat().st_size, LIMITS["releaseApkBytes"])
-    with ZipFile(apk) as archive:
-        if not archive.read("assets/dexopt/baseline.prof"):
-            raise ValueError("Release APK 未打包 Baseline Profile")
+    check_release_apk(apk)
     reports = args.reports or example / "benchmark/build/outputs"
     benchmark, = reports.rglob("*benchmarkData.json")
     junit, = reports.rglob("TEST-*.xml")
     startup(json.loads(benchmark.read_text(encoding="utf-8-sig")), ET.parse(junit).getroot())
+    if args.record:
+        if not args.commit or not args.benchmark_apk:
+            parser.error("记录证据需要提交和被测 APK")
+        args.record.mkdir(parents=True, exist_ok=False)
+        for source, name in zip((benchmark, junit, apk, args.benchmark_apk), EVIDENCE_FILES):
+            shutil.copyfile(source, args.record / name)
+        summary = evidence_payload(args.record, args.commit, libraries)
+        (args.record / "evidence.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

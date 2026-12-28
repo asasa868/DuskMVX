@@ -57,7 +57,7 @@ class WorkflowContractTest(unittest.TestCase):
                 commands = [line.strip().removeprefix("run: ").replace("${{ matrix.consumer }}", "wanandroid").split()
                             for line in lines if ":core:verifyPublishedCoordinate" in line.split()]
                 for args in commands:
-                    self.assertEqual(["bash", "gradlew", "-p", "examples/wanandroid"], args[:4])
+                    self.assertEqual(["python3", "scripts/gradle_ci_retry.py", "-p", "examples/wanandroid"], args[:4])
                 source, = [args for args in commands if "-PduskPublicCoordinate=" in args]
                 self.assertTrue(required.issubset(source), required.difference(source))
                 public = [args for args in commands if not any(arg.startswith("-PduskPublicCoordinate") for arg in args)]
@@ -73,6 +73,39 @@ class WorkflowContractTest(unittest.TestCase):
         release = read("release.yml")
         self.assertIn('--tag "$RELEASE_TAG"', release)
         self.assertIn('/DuskMVX/$RELEASE_TAG"', release)
+
+    def test_gradle_download_retry_is_used_throughout_both_workflows(self):
+        for name in ("ci.yml", "release.yml"):
+            workflow = read(name)
+            self.assertNotRegex(workflow, r"bash\s+gradlew\b")
+            self.assertIn("scripts/gradle_ci_retry.py :dusk:verifyCandidate", workflow)
+            self.assertEqual(2, len(re.findall(r"(?m)^\s+python scripts/gradle_ci_retry\.py -p scripts/fixtures/consumer-ui-", workflow)))
+        for script in ("ci_device_tests.sh", "ci_performance_evidence.sh"):
+            self.assertIn("python3 scripts/gradle_ci_retry.py", (ROOT / "scripts" / script).read_text(encoding="utf-8"))
+
+    def test_release_checks_use_same_candidate_before_uploading_assets(self):
+        release = read("release.yml")
+        markers = ("bash scripts/ci_performance_evidence.sh", "scripts/release_gate.py record",
+                   "scripts/release_gate.py authorize-tag", "git.createRef(", "scripts/release_gate.py jitpack",
+                   "uses: ncipollo/release-action@v1")
+        self.assertEqual(sorted(release.index(marker) for marker in markers),
+                         [release.index(marker) for marker in markers])
+        self.assertEqual(release.count("--root candidate-evidence --manifest candidate-evidence/manifest.json"), 3)
+        self.assertNotIn("--artifact-url", release)
+        self.assertIn("immutableCreate: true", release)
+        self.assertNotIn("allowUpdates: true", release)
+        script = (ROOT / "scripts/ci_performance_evidence.sh").read_text(encoding="utf-8")
+        self.assertLess(script.index("connectedBenchmarkReleaseAndroidTest"), script.index("performance_gate.py --record"))
+        self.assertIn('--commit "$GITHUB_SHA" --benchmark-apk', script)
+        self.assertIn('"$(git rev-parse HEAD)" != "$GITHUB_SHA"', script)
+
+    def test_signed_candidate_requires_both_local_signature_checks(self):
+        for name in ("dusk/build.gradle.kts", "dusk-ui/build.gradle.kts"):
+            build = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn('register<Exec>("verifyCandidateSignatures")', build)
+            self.assertIn('mustRunAfter("publishReleasePublicationToCandidateRepository")', build)
+            self.assertIn('if (providers.gradleProperty("signRelease").orNull == "true") dependsOn(verifyCandidateSignatures)', build)
+            self.assertIn('"scripts/signature_gate.py"', build)
 
     def test_policy_evidence_includes_repository_owner_type(self):
         release = read("release.yml")

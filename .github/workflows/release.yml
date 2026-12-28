@@ -35,7 +35,7 @@ jobs:
       - name: 校验原生环境与脚本
         run: |
           set -euo pipefail
-          bash gradlew --version
+          python3 scripts/gradle_ci_retry.py --version
           python3 scripts/check_ui_boundaries.py
           python3 -m unittest discover -s scripts/tests -p 'test_*.py'
           python3 scripts/doc_snippets.py --check
@@ -43,33 +43,33 @@ jobs:
       - name: 双制品编译、单测、Lint、包边界与接口基线
         run: |
           set -euo pipefail
-          bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease \
+          python3 scripts/gradle_ci_retry.py :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease \
             :dusk:verifyPackageBoundaries :dusk:duskApiCheck \
             :dusk-ui:testDebugUnitTest :dusk-ui:lintDebug :dusk-ui:assembleRelease \
             :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck :buildSrc:test --stacktrace
       - name: 验证 core linux 消费证据
         run: |
           set -euo pipefail
-          bash gradlew -p scripts/fixtures/consumer-ui-core assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+          python3 scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-ui-core assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
             --tests '*UiCoreContractTest' --tests '*UiCoreInteractionTest' --tests '*UiCoreScopeAccessibilityTest' --no-daemon --stacktrace
           python3 scripts/ui_fixture_evidence.py --fixture core --platform linux --commit "$GITHUB_SHA" \
             --module scripts/fixtures/consumer-ui-core --output candidate-evidence/reports/consumer-ui-core/linux
       - name: 验证 studio linux 消费证据
         run: |
           set -euo pipefail
-          bash gradlew -p scripts/fixtures/consumer-ui-studio assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+          python3 scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-ui-studio assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
             --tests '*UiStudioThemeContractTest' --tests '*UiStudioPreviewTest' --tests '*UiStudioInteractionTest' --tests '*UiStudioTokenExportTest' --no-daemon --stacktrace
           python3 scripts/ui_fixture_evidence.py --fixture studio --platform linux --commit "$GITHUB_SHA" \
             --module scripts/fixtures/consumer-ui-studio --output candidate-evidence/reports/consumer-ui-studio/linux
       - name: 验证双库发行单测、设计令牌及主库运行观测与发布零激活
         run: |
           set -euo pipefail
-          bash gradlew :dusk:testReleaseUnitTest :dusk:duskApiCheck :dusk-ui:testReleaseUnitTest \
+          python3 scripts/gradle_ci_retry.py :dusk:testReleaseUnitTest :dusk:duskApiCheck :dusk-ui:testReleaseUnitTest \
             :dusk-ui:exportDesignTokens :dusk-ui:checkDesignTokens --no-daemon --stacktrace
-          bash gradlew -p scripts/fixtures/consumer-runtime-observe assembleDebug assembleRelease --no-daemon --stacktrace
+          python3 scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-runtime-observe assembleDebug assembleRelease --no-daemon --stacktrace
           mkdir -p scripts/fixtures/consumer-runtime-observe/build/reports
           for variant in debug release; do
-            bash gradlew -p scripts/fixtures/consumer-runtime-observe dependencies --configuration "${variant}RuntimeClasspath" --no-daemon --console=plain > "scripts/fixtures/consumer-runtime-observe/build/reports/${variant}-dependencies.txt"
+            python3 scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-runtime-observe dependencies --configuration "${variant}RuntimeClasspath" --no-daemon --console=plain > "scripts/fixtures/consumer-runtime-observe/build/reports/${variant}-dependencies.txt"
           done
           python3 scripts/ui_fixture_evidence.py --runtime --commit "$GITHUB_SHA" \
             --module scripts/fixtures/consumer-runtime-observe --output candidate-evidence/reports/runtime-observe
@@ -93,16 +93,16 @@ jobs:
           if-no-files-found: error
       - name: 复核发布依赖、许可证、公告及权限清单
         run: |
-          bash gradlew -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs --no-daemon --stacktrace
+          python3 scripts/gradle_ci_retry.py -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs --no-daemon --stacktrace
           python3 scripts/check_page_alignment.py
           python3 scripts/compliance.py
       - name: 独立核验暮光阅读默认公开坐标
-        run: bash gradlew -p examples/wanandroid :core:verifyPublishedCoordinate --stacktrace
+        run: python3 scripts/gradle_ci_retry.py -p examples/wanandroid :core:verifyPublishedCoordinate --stacktrace
       - name: 核验双库源码依赖并运行暮光阅读示例 Debug、R8 与单测
         run: |
           set -euo pipefail
           # 候选必须验证当前提交源码：清空公开坐标走仓库内复合构建，避免消费 gradle.properties 回填的已发布归档。
-          bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :core:verifyPublishedCoordinate \
+          python3 scripts/gradle_ci_retry.py -p examples/wanandroid -PduskPublicCoordinate= :core:verifyPublishedCoordinate \
             :core:testDebugUnitTest :app:testDebugUnitTest :ui-modules:testDebugUnitTest \
             :app:assembleDebug :app:assembleRelease :app:lintDebug --stacktrace
       - name: 核对四个模式的 96 张视觉基线
@@ -122,8 +122,7 @@ jobs:
           disable-animations: true
           script: |
             bash scripts/ci_device_tests.sh -PduskPublicCoordinate=
-            bash gradlew -p examples/wanandroid :benchmark:connectedBenchmarkReleaseAndroidTest -PduskStartupGate=true -Pandroid.testInstrumentationRunnerArguments.class=com.example.duskmvx.wanandroid.benchmark.StartupBenchmark -PduskPublicCoordinate= --stacktrace
-            python3 scripts/performance_gate.py
+            bash scripts/ci_performance_evidence.sh
       - name: 保存设备回归报告
         if: always()
         uses: actions/upload-artifact@v7
@@ -144,19 +143,19 @@ jobs:
           set -euo pipefail
           version="$(sed -n 's/^PUBLISH_VERSION=//p' gradle.properties)"
           checks=(-PpublishPassword="$CANDIDATE_SENTINEL" -PcredentialSentinel="$CANDIDATE_SENTINEL" --stacktrace)
-          JITPACK=true bash gradlew :dusk:verifyCandidate "${checks[@]}"
+          JITPACK=true python3 scripts/gradle_ci_retry.py :dusk:verifyCandidate "${checks[@]}"
           repository="$PWD/dusk/build/reports/jitpack-repository"
           mkdir -p candidate-evidence/reports/consumer candidate-evidence/reports/jitpack
           cp dusk/build/reports/candidate-validation.txt candidate-evidence/reports/jitpack/main.txt
           cp dusk-ui/build/reports/candidate-validation.txt candidate-evidence/reports/jitpack/ui.txt
           cp "$repository/com/github/asasa868/DuskMVX/$version/DuskMVX-$version.pom" candidate-evidence/reports/jitpack/
-          bash gradlew -p scripts/fixtures/consumer-2.4 -PduskVersion="$version" -PduskRepository="$repository" testDebugUnitTest assembleDebug
+          python3 scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-2.4 -PduskVersion="$version" -PduskRepository="$repository" testDebugUnitTest assembleDebug
           consumer=(-p scripts/fixtures/consumer-2.5 -PduskVersion="$version" -PduskRepository="$repository")
-          bash gradlew "${consumer[@]}" -PduskAggregate=true testDebugUnitTest assembleDebug verifySingleCoordinate
+          python3 scripts/gradle_ci_retry.py "${consumer[@]}" -PduskAggregate=true testDebugUnitTest assembleDebug verifySingleCoordinate
           cp scripts/fixtures/consumer-2.5/build/reports/consumer-dependencies.txt candidate-evidence/reports/jitpack/aggregate.txt
-          bash gradlew "${consumer[@]}" testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate \
+          python3 scripts/gradle_ci_retry.py "${consumer[@]}" testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate \
             reportPomDependencies verifyConsumerProguard verifyR8Trimming --stacktrace
-          bash gradlew :dusk:verifyCandidate "${checks[@]}"
+          python3 scripts/gradle_ci_retry.py :dusk:verifyCandidate "${checks[@]}"
           cp -R scripts/fixtures/consumer-2.5/build/test-results candidate-evidence/reports/consumer/
           cp scripts/fixtures/consumer-2.5/build/reports/consumer-dependencies.txt candidate-evidence/reports/consumer/
           cp scripts/fixtures/consumer-2.5/build/reports/pom-dependencies.txt candidate-evidence/reports/consumer/
@@ -216,7 +215,7 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           set -euo pipefail
-          bash gradlew -p scripts/fixtures/consumer-ui-core assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+          python scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-ui-core assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
             --tests '*UiCoreVisualTest' --no-daemon --stacktrace
           python scripts/ui_fixture_evidence.py --fixture core --platform windows --commit "$GITHUB_SHA" \
             --module scripts/fixtures/consumer-ui-core --output candidate-evidence/reports/consumer-ui-core/windows
@@ -226,7 +225,7 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           set -euo pipefail
-          bash gradlew -p scripts/fixtures/consumer-ui-studio assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+          python scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-ui-studio assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
             --tests '*UiStudioVisualTest' --no-daemon --stacktrace
           python scripts/ui_fixture_evidence.py --fixture studio --platform windows --commit "$GITHUB_SHA" \
             --module scripts/fixtures/consumer-ui-studio --output candidate-evidence/reports/consumer-ui-studio/windows
@@ -269,8 +268,8 @@ jobs:
         run: |
           set -euo pipefail
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
-          bash gradlew -p examples/starter :app:starterCheck --configuration-cache --no-daemon --stacktrace
-          bash gradlew -p examples/starter :app:assembleRelease --configuration-cache --no-daemon --stacktrace
+          python3 scripts/gradle_ci_retry.py -p examples/starter :app:starterCheck --configuration-cache --no-daemon --stacktrace
+          python3 scripts/gradle_ci_retry.py -p examples/starter :app:assembleRelease --configuration-cache --no-daemon --stacktrace
           python3 - <<'PY'
           from pathlib import Path
           from xml.etree import ElementTree as ET
@@ -400,13 +399,7 @@ jobs:
             --url "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/$RELEASE_TAG" \
             --commit "$GITHUB_SHA" \
             --tag "$RELEASE_TAG" \
-            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom' \
-            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}.pom' \
-            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}.aar' \
-            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}-sources.jar' \
-            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}.pom' \
-            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}.aar' \
-            --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}-sources.jar' \
+            --root candidate-evidence --manifest candidate-evidence/manifest.json \
             --timeout 1800 --interval 30
       - name: 创建正式发布
         uses: ncipollo/release-action@v1
@@ -414,7 +407,7 @@ jobs:
           tag: ${{ steps.candidate.outputs.tag }}
           commit: ${{ github.sha }}
           generateReleaseNotes: true
-          allowUpdates: true
+          immutableCreate: true
           artifacts: |
             candidate-evidence/repository/**/*.aar
             candidate-evidence/repository/**/*-sources.jar

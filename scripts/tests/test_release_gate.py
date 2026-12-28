@@ -36,8 +36,8 @@ class _Response:
     def __exit__(self, *_):
         return False
 
-    def read(self):
-        return self.body
+    def read(self, size=-1):
+        return self.body if size < 0 else self.body[:size]
 
 
 class ReleaseGateTest(RecycledTestCase):
@@ -59,6 +59,10 @@ class ReleaseGateTest(RecycledTestCase):
     def setUp(self):
         self.root = self.temporary_directory("duskmvx-release-gate-candidate-")
         self.manifest = self.root / "manifest.json"
+        # 旧夹具验证消费者与测试报告，发行布局和真实性能原始证据由独立端到端夹具验证。
+        performance = patch.object(gate, "performance_evidence", return_value={"commit": COMMIT})
+        performance.start()
+        self.addCleanup(performance.stop)
         for suffix in (".pom", ".aar", ".module", "-sources.jar"):
             (self.root / ("candidate" + suffix)).write_bytes(b"candidate")
         self.candidate_digest = hashlib.sha256(b"candidate").hexdigest()
@@ -230,7 +234,7 @@ class ReleaseGateTest(RecycledTestCase):
         self.assertEqual(expected, actual)
         legacy = {name for name in actual["sha256"] if not name.startswith(("reports/consumer-ui-", "reports/runtime-observe/"))}
         self.assertEqual(9 + len(gate.REQUIRED_TEST_MODULES), len(legacy))
-        self.assertEqual(2, actual["schema"])
+        self.assertEqual(3, actual["schema"])
         self.assertEqual({"core", "studio"}, set(actual["uiConsumers"]))
         self.assertEqual(8, len(actual["uiConsumers"]["core"]["windows"]["images"]))
         self.assertEqual(16, len(actual["uiConsumers"]["studio"]["windows"]["images"]))
@@ -1147,7 +1151,7 @@ class ReleaseGateTest(RecycledTestCase):
                 patch.object(gate.time, "sleep") as sleep:
             with self.assertRaisesRegex(gate.GateError, "聚合入口"):
                 gate.fetch_jitpack(url, COMMIT, VERSION, "dusk",
-                                   artifacts=["https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}.aar"],
+                                   paths={},
                                    timeout=1800, interval=30)
             self.assertEqual(2, request.call_count)
             sleep.assert_not_called()

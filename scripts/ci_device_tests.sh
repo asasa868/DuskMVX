@@ -14,7 +14,7 @@ if [[ -n "$installed" ]]; then
   echo '模拟器已有示例包，请使用空白模拟器' >&2
   exit 1
 fi
-bash gradlew -p examples/wanandroid :app:assembleDebug :app:assembleDebugAndroidTest "$@" --stacktrace
+python3 scripts/gradle_ci_retry.py -p examples/wanandroid :app:assembleDebug :app:assembleDebugAndroidTest "$@" --stacktrace
 
 # 分轮入口负责重装和最终卸载，即使测试失败也保留设备日志。
 cleanup() {

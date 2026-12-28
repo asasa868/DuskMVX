@@ -30,32 +30,32 @@ jobs:
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
       - name: 双制品编译、单测、Lint、包边界与接口基线
         run: |
-          bash gradlew :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease :dusk:verifyPackageBoundaries :dusk:duskApiCheck \
+          python3 scripts/gradle_ci_retry.py :dusk:testDebugUnitTest :dusk:lintDebug :dusk:assembleRelease :dusk:verifyPackageBoundaries :dusk:duskApiCheck \
             :dusk-ui:testDebugUnitTest :dusk-ui:lintDebug :dusk-ui:assembleRelease :dusk-ui:verifyPackageBoundaries :dusk-ui:duskApiCheck \
             :buildSrc:test --no-daemon --stacktrace --configuration-cache
       - name: 验证 core linux 消费证据
         run: |
           set -euo pipefail
-          bash gradlew -p scripts/fixtures/consumer-ui-core assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+          python3 scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-ui-core assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
             --tests '*UiCoreContractTest' --tests '*UiCoreInteractionTest' --tests '*UiCoreScopeAccessibilityTest' --no-daemon --stacktrace
           python3 scripts/ui_fixture_evidence.py --fixture core --platform linux --commit "$GITHUB_SHA" \
             --module scripts/fixtures/consumer-ui-core --output candidate-evidence/reports/consumer-ui-core/linux
       - name: 验证 studio linux 消费证据
         run: |
           set -euo pipefail
-          bash gradlew -p scripts/fixtures/consumer-ui-studio assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+          python3 scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-ui-studio assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
             --tests '*UiStudioThemeContractTest' --tests '*UiStudioPreviewTest' --tests '*UiStudioInteractionTest' --tests '*UiStudioTokenExportTest' --no-daemon --stacktrace
           python3 scripts/ui_fixture_evidence.py --fixture studio --platform linux --commit "$GITHUB_SHA" \
             --module scripts/fixtures/consumer-ui-studio --output candidate-evidence/reports/consumer-ui-studio/linux
       - name: 验证双库发行单测、设计令牌及主库运行观测与发布零激活
         run: |
           set -euo pipefail
-          bash gradlew :dusk:testReleaseUnitTest :dusk:duskApiCheck :dusk-ui:testReleaseUnitTest \
+          python3 scripts/gradle_ci_retry.py :dusk:testReleaseUnitTest :dusk:duskApiCheck :dusk-ui:testReleaseUnitTest \
             :dusk-ui:exportDesignTokens :dusk-ui:checkDesignTokens --no-daemon --stacktrace
-          bash gradlew -p scripts/fixtures/consumer-runtime-observe assembleDebug assembleRelease --no-daemon --stacktrace
+          python3 scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-runtime-observe assembleDebug assembleRelease --no-daemon --stacktrace
           mkdir -p scripts/fixtures/consumer-runtime-observe/build/reports
           for variant in debug release; do
-            bash gradlew -p scripts/fixtures/consumer-runtime-observe dependencies --configuration "${variant}RuntimeClasspath" --no-daemon --console=plain > "scripts/fixtures/consumer-runtime-observe/build/reports/${variant}-dependencies.txt"
+            python3 scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-runtime-observe dependencies --configuration "${variant}RuntimeClasspath" --no-daemon --console=plain > "scripts/fixtures/consumer-runtime-observe/build/reports/${variant}-dependencies.txt"
           done
           python3 scripts/ui_fixture_evidence.py --runtime --commit "$GITHUB_SHA" \
             --module scripts/fixtures/consumer-runtime-observe --output candidate-evidence/reports/runtime-observe
@@ -78,7 +78,7 @@ jobs:
           if-no-files-found: error
       - name: 复核发布依赖、许可证、公告及权限清单
         run: |
-          bash gradlew -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs --no-daemon --stacktrace
+          python3 scripts/gradle_ci_retry.py -I scripts/compliance.gradle :dusk:complianceInputs :dusk-ui:complianceInputs --no-daemon --stacktrace
           python3 scripts/check_page_alignment.py
           python3 scripts/compliance.py
       - name: 核对文件共享测试
@@ -97,11 +97,11 @@ jobs:
           PY
       - name: 候选制品校验（Maven 与 JitPack 两种形态）
         run: |
-          bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace
-          JITPACK=true bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace
+          python3 scripts/gradle_ci_retry.py :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace
+          JITPACK=true python3 scripts/gradle_ci_retry.py :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace
           # 第三种形态复现 JitPack 渠道：模块坐标 + 提交哈希版本，确保 UI POM 的主库依赖落在
           # com.github.asasa868.DuskMVX:dusk 上，而不是候选仓库的组名。
-          JITPACK=true bash gradlew :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace \
+          JITPACK=true python3 scripts/gradle_ci_retry.py :dusk:verifyCandidate :dusk-ui:verifyCandidate --no-daemon --stacktrace \
             -PPUBLISH_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_ARTIFACT_ID=dusk \
             -PPUBLISH_UI_GROUP_ID=com.github.asasa868.DuskMVX -PPUBLISH_UI_ARTIFACT_ID=ui \
             -PPUBLISH_VERSION="$(git rev-parse HEAD)"
@@ -136,7 +136,7 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           set -euo pipefail
-          bash gradlew -p scripts/fixtures/consumer-ui-core assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+          python scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-ui-core assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
             --tests '*UiCoreVisualTest' --no-daemon --stacktrace
           python scripts/ui_fixture_evidence.py --fixture core --platform windows --commit "$GITHUB_SHA" \
             --module scripts/fixtures/consumer-ui-core --output candidate-evidence/reports/consumer-ui-core/windows
@@ -146,7 +146,7 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           set -euo pipefail
-          bash gradlew -p scripts/fixtures/consumer-ui-studio assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
+          python scripts/gradle_ci_retry.py -p scripts/fixtures/consumer-ui-studio assembleDebug verifyCurrentSourceDependency testDebugUnitTest \
             --tests '*UiStudioVisualTest' --no-daemon --stacktrace
           python scripts/ui_fixture_evidence.py --fixture studio --platform windows --commit "$GITHUB_SHA" \
             --module scripts/fixtures/consumer-ui-studio --output candidate-evidence/reports/consumer-ui-studio/windows
@@ -188,11 +188,11 @@ jobs:
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
       - name: 核验暮光阅读公开坐标、组装示例并运行单元测试
         run: |
-          bash gradlew -p examples/${{ matrix.consumer }} :core:verifyPublishedCoordinate :core:testDebugUnitTest :ui-modules:compileDebugKotlin :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
+          python3 scripts/gradle_ci_retry.py -p examples/${{ matrix.consumer }} :core:verifyPublishedCoordinate :core:testDebugUnitTest :ui-modules:compileDebugKotlin :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
 
       - name: 核验双库源码依赖，编译设备用例并运行业务与视觉单测
         run: |
-          bash gradlew -p examples/wanandroid -PduskPublicCoordinate= :core:verifyPublishedCoordinate \
+          python3 scripts/gradle_ci_retry.py -p examples/wanandroid -PduskPublicCoordinate= :core:verifyPublishedCoordinate \
             :core:testDebugUnitTest :app:testDebugUnitTest :ui-modules:testDebugUnitTest \
             :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin --no-daemon --stacktrace
 
@@ -229,8 +229,8 @@ jobs:
       - name: 验证启动模板构建、静态检查、页面替换与账号测试
         run: |
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
-          bash gradlew -p examples/starter :app:starterCheck --configuration-cache --no-daemon --stacktrace
-          bash gradlew -p examples/starter :app:assembleRelease --configuration-cache --no-daemon --stacktrace
+          python3 scripts/gradle_ci_retry.py -p examples/starter :app:starterCheck --configuration-cache --no-daemon --stacktrace
+          python3 scripts/gradle_ci_retry.py -p examples/starter :app:assembleRelease --configuration-cache --no-daemon --stacktrace
           python3 - <<'PY'
           from pathlib import Path
           from xml.etree import ElementTree as ET
@@ -261,21 +261,21 @@ jobs:
         run: |
           set -euo pipefail
           version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
-          bash gradlew :dusk:publishReleasePublicationToMavenLocal \
+          python3 scripts/gradle_ci_retry.py :dusk:publishReleasePublicationToMavenLocal \
             -PPUBLISH_GROUP_ID=com.github.asasa868 -PPUBLISH_ARTIFACT_ID=DuskMVX -PPUBLISH_VERSION="$version" \
             --no-daemon --stacktrace
       - name: 外部消费夹具 2.0 Debug、R8 与裁剪取证
         run: |
           set -euo pipefail
           version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
-          bash gradlew --project-dir scripts/fixtures/consumer-2.0 -PduskVersion="$version" \
+          python3 scripts/gradle_ci_retry.py --project-dir scripts/fixtures/consumer-2.0 -PduskVersion="$version" \
             testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
             verifyConsumerProguard verifyR8Trimming --no-daemon --stacktrace
       - name: 外部消费夹具 2.1 Debug、R8 与裁剪取证
         run: |
           set -euo pipefail
           version="$(python3 -c 'from pathlib import Path; print(next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.startswith("PUBLISH_VERSION=")))')"
-          bash gradlew --project-dir scripts/fixtures/consumer-2.1 -PduskVersion="$version" \
+          python3 scripts/gradle_ci_retry.py --project-dir scripts/fixtures/consumer-2.1 -PduskVersion="$version" \
             testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
             verifyConsumerProguard verifyR8Trimming --no-daemon --stacktrace
       - name: 保存消费者证据

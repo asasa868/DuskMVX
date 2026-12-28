@@ -492,9 +492,23 @@ tasks.matching { it.name == "publishReleasePublicationToCandidateRepository" }.c
     doFirst { BuildRecycle.send(directory) }
 }
 
+val verifyCandidateSignatures = tasks.register<Exec>("verifyCandidateSignatures") {
+    group = "verification"
+    description = "用可信公钥验证本地候选制品的分离签名"
+    mustRunAfter("publishReleasePublicationToCandidateRepository")
+    val relative = "${mavenGroupId.replace('.', '/')}/$mavenArtifactId/$publishVersion/$mavenArtifactId-$publishVersion"
+    val base = layout.buildDirectory.file("candidate-repository/$relative").get().asFile
+    val checker = rootProject.layout.projectDirectory.file("scripts/signature_gate.py").asFile
+    val defaultPython = if (providers.systemProperty("os.name").get().startsWith("Windows")) "python" else "python3"
+    val python = providers.environmentVariable("RELEASE_PYTHON").orElse(defaultPython).get()
+    commandLine(python, "-X", "utf8", checker.absolutePath, "local", "--base", base.absolutePath)
+    if (jitpack) args("--jitpack")
+}
+
 val verifyCandidate = tasks.register("verifyCandidate") {
     group = "verification"
     description = "检查主库与界面库候选制品、敏感信息、发布元数据与依赖边界"
+    if (providers.gradleProperty("signRelease").orNull == "true") dependsOn(verifyCandidateSignatures)
     dependsOn("publishReleasePublicationToCandidateRepository", verifyPackageBoundaries, duskApiCheck, ":dusk-ui:verifyCandidate")
     val uiBuild = project(":dusk-ui").layout.buildDirectory
     doLast {
@@ -506,7 +520,6 @@ val verifyCandidate = tasks.register("verifyCandidate") {
             jitpack, sentinel, readBytes = File::readBytes,
         )
         val dependencyCoordinates = checked.dependencies
-        val requiredSuffixes = checked.requiredSuffixes
         val runtimeCoordinates = configurations.getByName("releaseRuntimeClasspath").resolvedConfiguration.resolvedArtifacts.map {
             it.moduleVersion.id.toString()
         }.sorted()
@@ -523,12 +536,6 @@ val verifyCandidate = tasks.register("verifyCandidate") {
             val rules = zip.getEntry("proguard.txt")?.let { zip.getInputStream(it).bufferedReader().use { reader -> reader.readText() } }.orEmpty()
             check(listOf("-optimizationpasses", "BaseApplicationLifecycle", "eventbus", "com.lzq.dawn").none { rules.contains(it, ignoreCase = true) }) { "消费者规则包含禁用内容" }
             check(rules.contains("com.lzq.dusk.core.plugin.DuskPlugin")) { "消费者规则缺少插件契约" }
-        }
-        if (providers.gradleProperty("signRelease").orNull == "true") {
-            requiredSuffixes.forEach { suffix ->
-                val artifact = files.single { it.name.endsWith(suffix) }
-                check(files.any { it.name == artifact.name + ".asc" }) { "候选缺少签名：${artifact.name}.asc" }
-            }
         }
         val report = layout.buildDirectory.file("reports/candidate-validation.txt").get().asFile
         report.parentFile.mkdirs()

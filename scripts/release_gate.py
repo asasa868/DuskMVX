@@ -9,12 +9,15 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from zipfile import BadZipFile
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 try:
+    import performance_gate
     import ui_fixture_evidence as ui_evidence
 except ModuleNotFoundError:
+    from scripts import performance_gate
     from scripts import ui_fixture_evidence as ui_evidence
 
 REQUIRED_CHECKS = {"build", "tests", "lint", "candidate", "consumer", "ui-linux", "ui-windows", "runtime"}
@@ -24,6 +27,12 @@ VERSION_PATTERN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z][0-9A-Za
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 SINGLE_GROUP = "com.github.asasa868"
 SINGLE_ARTIFACT = "DuskMVX"
+CENTRAL_GROUP = "io.github.asasa868"
+JITPACK_MODULE_GROUP = SINGLE_GROUP + "." + SINGLE_ARTIFACT
+RELEASE_MODULES = {"dusk": "Dusk", "ui": "Dusk-ui"}
+RELEASE_SUFFIXES = (".aar", "-sources.jar", ".pom", ".module")
+JITPACK_REPOSITORY = "https://jitpack.io/com/github/asasa868/DuskMVX"
+MAX_CHANNEL_ARTIFACT = 64 * 1024 * 1024
 FORBIDDEN_CONSUMER_MARKERS = (
     "com.lzq.dawn", "auto-service-ksp", "com.google.devtools.ksp", "com.google.auto.service",
     "junit", "kotlinx-coroutines-test", "robolectric", "mockwebserver",
@@ -64,6 +73,32 @@ def file_hashes(root, manifest):
         if not any(name.endswith(suffix) for name in hashes):
             raise GateError("候选缺少必要产物：" + suffix)
     return hashes
+
+
+def release_artifacts(root, version):
+    """固定正式附件的双库布局，与工作流上传的后缀集合一致。"""
+    validate_version(version)
+    repository = Path(root) / "repository"
+    paths = {(module, suffix): repository / central_relative_path(artifact, version, suffix)
+             for module, artifact in RELEASE_MODULES.items() for suffix in RELEASE_SUFFIXES}
+    actual = {path for path in repository.rglob("*") if path.is_file()
+              and any(path.name.endswith(suffix) for suffix in RELEASE_SUFFIXES)}
+    if actual != set(paths.values()) or any(not path.stat().st_size for path in paths.values()):
+        raise GateError("正式附件必须完整包含双库的 AAR、源码包、POM 和模块元数据")
+    return paths
+
+
+def central_relative_path(artifact, version, suffix):
+    return f"{CENTRAL_GROUP.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}{suffix}"
+
+
+def performance_evidence(root, commit, version):
+    paths = release_artifacts(root, version)
+    try:
+        return performance_gate.verify_evidence(Path(root) / "reports/performance", commit,
+                                                {module: paths[module, ".aar"] for module in RELEASE_MODULES})
+    except (OSError, ValueError, TypeError, KeyError, ET.ParseError, BadZipFile) as error:
+        raise GateError("性能证据不完整或无效：" + str(error)) from error
 
 
 def count_tests(root):
@@ -112,13 +147,14 @@ def record_candidate(root, output, commit, checks, version):
     check_commit(commit)
     if set(checks) != REQUIRED_CHECKS or any(value != "passed" for value in checks.values()):
         raise GateError("构建、测试、静态检查、产物和消费者检查必须全部通过")
-    manifest = {"schema": 2, "commit": commit, "version": validate_version(version),
+    manifest = {"schema": 3, "commit": commit, "version": validate_version(version),
                 "checks": dict(checks),
                 "tests": count_tests(root), "consumerTests": count_consumer_tests(root),
                 "moduleTests": count_module_tests(root),
                 "consumer": consumer_evidence(root, version),
                 "uiConsumers": ui_consumer_evidence(root, commit),
                 "runtime": runtime_evidence(root, commit),
+                "performance": performance_evidence(root, commit, version),
                 "sha256": file_hashes(root, output)}
     Path(output).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return manifest
@@ -130,7 +166,7 @@ def verify_candidate(root, manifest_path, commit, version):
         manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise GateError("候选清单不可读取") from error
-    if not isinstance(manifest, dict) or manifest.get("schema") != 2 or manifest.get("commit") != commit:
+    if not isinstance(manifest, dict) or manifest.get("schema") != 3 or manifest.get("commit") != commit:
         raise GateError("候选提交与标签提交不一致")
     if manifest.get("version") != version:
         raise GateError("候选清单版本与本次发布版本不一致")
@@ -151,6 +187,8 @@ def verify_candidate(root, manifest_path, commit, version):
         raise GateError("界面消费证据与候选清单不一致")
     if manifest.get("runtime") != runtime_evidence(root, commit):
         raise GateError("运行观测证据与候选清单不一致")
+    if manifest.get("performance") != performance_evidence(root, commit, version):
+        raise GateError("性能证据与候选清单不一致")
     return manifest
 
 
@@ -592,6 +630,104 @@ def verify_aggregate_pom(data, version):
         raise GateError("聚合入口必须直接依赖同版主库与界面库归档")
 
 
+def normalized_module_pom(data, module, version, channel):
+    """保留发布元数据及依赖语义，仅归一化已知坐标和镜像制品名。"""
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as error:
+        raise GateError("模块 POM 格式错误") from error
+    for element in root.iter():
+        if element.tag.startswith("{http://maven.apache.org/POM/4.0.0}"):
+            element.tag = element.tag.split("}", 1)[1]
+
+    group = JITPACK_MODULE_GROUP if channel else CENTRAL_GROUP
+    artifact = module if channel else RELEASE_MODULES[module]
+
+    def coordinate(node):
+        fields = [node.findall(name) for name in ("groupId", "artifactId", "version")]
+        if any(len(matches) != 1 for matches in fields):
+            raise GateError("模块 POM 坐标缺失或重复")
+        return tuple((matches[0].text or "").strip() for matches in fields)
+
+    if root.tag != "project" or coordinate(root) != (group, artifact, version):
+        raise GateError("模块 POM 坐标不匹配")
+    if root.findtext("packaging", "").strip() != "aar":
+        raise GateError("模块 POM packaging 必须为 aar")
+    root.find("groupId").text = CENTRAL_GROUP
+    root.find("artifactId").text = RELEASE_MODULES[module]
+    for name in root.findall("name"):
+        if (name.text or "").strip() == artifact:
+            name.text = RELEASE_MODULES[module]
+    for dependency in root.iter("dependency"):
+        main = "dusk" if channel else RELEASE_MODULES["dusk"]
+        if (module == "ui" and dependency.findtext("groupId", "").strip() == group
+                and dependency.findtext("artifactId", "").strip() == main):
+            if coordinate(dependency) != (group, main, version):
+                raise GateError("模块 POM 主库依赖必须为同一发布版本")
+            dependency.find("groupId").text = CENTRAL_GROUP
+            dependency.find("artifactId").text = RELEASE_MODULES["dusk"]
+
+    def fields(element):
+        children = [fields(child) for child in element]
+        # 依赖与其他列表的成员顺序保留，因为它可能影响版本冲突的解析。
+        if element.tag in ("project", "dependency", "scm", "developer", "license", "exclusion"):
+            children.sort()
+        return (element.tag, (element.text or "").strip(), (element.tail or "").strip(),
+                tuple(sorted((key, value) for key, value in element.attrib.items()
+                             if key != "{http://www.w3.org/2001/XMLSchema-instance}schemaLocation")), tuple(children))
+
+    return fields(root)
+
+
+class NoArtifactRedirect(HTTPRedirectHandler):
+    """避免认证请求经过重定向时向其他服务发送凭据。"""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def artifact_data(url, headers=None, method="GET", retryable=False):
+    request = Request(url, method=method, headers={"User-Agent": "DuskMVX-release-gate", **(headers or {})})
+    try:
+        open_request = build_opener(NoArtifactRedirect()).open if headers else urlopen
+        with open_request(request, timeout=60) as response:
+            data = response.read(MAX_CHANNEL_ARTIFACT + 1)
+    except HTTPError as error:
+        with error:
+            if retryable and _retryable_http_status(error.code):
+                raise _RetryablePollingError(f"渠道文件尚不可读取，状态码：{error.code}") from error
+            raise GateError(f"渠道文件请求失败，状态码：{error.code}") from error
+    except (URLError, TimeoutError, OSError) as error:
+        kind = _RetryablePollingError if retryable else GateError
+        raise kind("渠道文件下载失败") from error
+    if not 0 < len(data) <= MAX_CHANNEL_ARTIFACT:
+        raise GateError("渠道文件为空或超过容量限制")
+    return data
+
+
+def verify_jitpack_artifacts(paths, version):
+    aggregate = f"{JITPACK_REPOSITORY}/{version}/DuskMVX-{version}.pom"
+    verify_aggregate_pom(artifact_data(aggregate, retryable=True), version)
+    evidence = {}
+    for module in RELEASE_MODULES:
+        evidence[module] = {}
+        for suffix in (".aar", "-sources.jar", ".pom"):
+            local = paths[module, suffix].read_bytes()
+            remote = artifact_data(f"{JITPACK_REPOSITORY}/{module}/{version}/{module}-{version}{suffix}", retryable=True)
+            local_hash, remote_hash = (hashlib.sha256(data).hexdigest() for data in (local, remote))
+            if suffix == ".pom":
+                matches = (normalized_module_pom(local, module, version, False) ==
+                           normalized_module_pom(remote, module, version, True))
+                comparison = "pom-fields"
+            else:
+                matches, comparison = local_hash == remote_hash, "sha256"
+            if not matches:
+                raise GateError(f"JitPack {module}{suffix} 与正式候选附件不一致")
+            evidence[module][suffix] = {"candidateSha256": local_hash, "jitpackSha256": remote_hash,
+                                        "comparison": comparison}
+    return evidence
+
+
 JITPACK_RETRYABLE_HTTP = {404, 408, 425, 429}
 JITPACK_STATUS_FAILED_SUFFIX = "error"
 JITPACK_STATUS_OK = "ok"
@@ -623,9 +759,9 @@ def _jitpack_failure(payload):
     return "发布渠道构建未成功，状态：" + _jitpack_status(payload) + ("，" + detail if detail else "")
 
 
-def fetch_jitpack(url, commit, tag, module=None, artifacts=(), timeout=0, interval=0):
+def fetch_jitpack(url, commit, tag, module=None, paths=None, timeout=0, interval=0):
     """轮询发布渠道；仅暂未就绪与网络类失败重试，身份/模块/POM 校验失败立即中止。"""
-    if not url.startswith("https://jitpack.io/api/builds/"):
+    if url != f"https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/{tag}":
         raise GateError("只允许查询指定发布渠道")
     deadline = time.monotonic() + timeout
     last_error = "尚未返回可下载产物"
@@ -655,26 +791,10 @@ def fetch_jitpack(url, commit, tag, module=None, artifacts=(), timeout=0, interv
             if status != JITPACK_STATUS_OK:
                 raise _RetryablePollingError("发布渠道构建尚未完成，状态：" + (status or "未返回"))
             result = validate_jitpack(200, body, commit, tag, module)
-            version = str(result.get("version", tag))
-            resolved = [artifact.replace("{version}", version).replace("{tag}", tag)
-                        for artifact in artifacts]
-            if not all(probe_url(artifact) for artifact in resolved):
-                raise _RetryablePollingError("构建产物尚不可下载")
-            if any("/ui/" in artifact for artifact in resolved):
-                if sorted(result["modules"]) != ["dusk", "ui"]:
+            if paths is not None:
+                if len(result["modules"]) != 2 or set(map(str, result["modules"])) != set(RELEASE_MODULES):
                     raise GateError("渠道模块清单不匹配")
-                aggregate = f"https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom"
-                try:
-                    with urlopen(aggregate, timeout=30) as response:
-                        aggregate_data = response.read()
-                except HTTPError as error:
-                    with error:
-                        if not _retryable_http_status(error.code):
-                            raise GateError("渠道聚合描述请求失败，状态码：" + str(error.code)) from error
-                        raise _RetryablePollingError("渠道聚合描述尚不可读取") from error
-                except (URLError, TimeoutError, OSError) as error:
-                    raise _RetryablePollingError("渠道聚合描述尚不可读取") from error
-                verify_aggregate_pom(aggregate_data, version)
+                result["artifacts"] = verify_jitpack_artifacts(paths, tag)
             return result
         except _RetryablePollingError as error:
             last_error = str(error)
@@ -747,7 +867,8 @@ def main(argv=None):
     channel.add_argument("--commit", required=True)
     channel.add_argument("--tag", required=True)
     channel.add_argument("--module")
-    channel.add_argument("--artifact-url", action="append", default=[])
+    channel.add_argument("--root", required=True)
+    channel.add_argument("--manifest", required=True)
     channel.add_argument("--timeout", type=int, default=1800)
     channel.add_argument("--interval", type=int, default=30)
     central = commands.add_parser("central")
@@ -792,8 +913,11 @@ def main(argv=None):
             verify_central(args.base_url, args.group, args.artifact, args.version,
                            args.timeout, args.interval)
         else:
-            fetch_jitpack(args.url, args.commit, args.tag, args.module,
-                          args.artifact_url, args.timeout, args.interval)
+            validate_version(args.tag)
+            verify_candidate(args.root, args.manifest, args.commit, args.tag)
+            channel_result = fetch_jitpack(args.url, args.commit, args.tag, args.module,
+                                           release_artifacts(args.root, args.tag), args.timeout, args.interval)
+            print(json.dumps(channel_result["artifacts"], ensure_ascii=False, indent=2))
         print("发布门禁通过")
     except GateError as error:
         print(str(error), file=sys.stderr)

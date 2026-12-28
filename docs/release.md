@@ -98,13 +98,15 @@ done
 
 发布门禁 `scripts/release_gate.py` 会在候选清单中绑定这些证据；篡改报告、映射或规则会直接失败。
 
+候选还保存启动基准的原始 JSON、JUnit、被测 APK 与 Release APK。`reports/performance/evidence.json` 记录本次候选提交和双库 AAR 的 SHA-256。写入和复验候选清单时均重新核对文件摘要与性能预算，缺失报告或摘要不一致时停止发布。CI 与发布候选的 Gradle 命令仅在失败摘要的末层原因均为 Maven Central 下载返回 HTTP 429 时重试，间隔 15 秒和 45 秒。混合故障或其他失败直接返回退出码。
+
 ### 3. 受控发布
 
 1. 负责人授权后提交并推送拟发布提交。
 2. 在 GitHub Actions 手动运行 `.github/workflows/release.yml`，`release_tag` 留空，仅验证候选。候选作业包含设备回归、候选产物检查、外部消费验证与候选清单绑定。
 3. 候选通过后再次运行，`release_tag` 填写与 `PUBLISH_VERSION` 完全一致的标签（版本号本身，例如 `2.11.0`；不接受 `v` 前缀或其他别名——JitPack 以标签名作为构建版本传入 `PUBLISH_VERSION`，带前缀会导致版本约束校验失败），经 `release` 环境人工审核。
 4. 工作流校验候选、提交、版本、发布环境人工审核与标签保护规则后，创建同提交标签并触发 JitPack。
-5. 门禁轮询 JitPack，确认版本、提交、聚合 POM 的两个同版直接依赖与双坐标 `.pom` / `.aar` / `-sources.jar` 均可下载后才创建 GitHub Release。轮询只对构建进行中、产物未就绪、网络错误与 404 / 5xx 重试；渠道返回确定失败（状态以 `error` 结尾，如 `gitError`）、仓库不存在或无权访问（401）等其他 4xx，以及提交、版本、模块清单、聚合 POM 与候选不一致时立即失败并输出原因，不再空等到超时。
+5. 门禁轮询 JitPack，核对版本、提交、模块清单及聚合 POM 的两个同版直接依赖。两个模块的 AAR 和源码包须与候选附件的 SHA-256 一致，模块 POM 仅归一化约定的渠道坐标及制品名称后按字段比对。任一不符立即失败。构建进行中、网络错误和 404、408、425、429、5xx 可继续轮询。验证通过后，工作流通过草稿先上传已核对的八个候选附件，再公开 Release，禁止更新已有正式 Release。
 6. 记录主库与 UI 公开 AAR 的 SHA-256，切换 `examples/wanandroid/gradle.properties` 的 `duskPublicCoordinate`（及按需引入的 UI 坐标）与文档入口。
 7. 预发布版本公开消费实测通过后，再按同样步骤发布正式版本；不要把预发布版本与正式版混用同一标签。
 
@@ -117,13 +119,7 @@ release_version="$(sed -n 's/^PUBLISH_VERSION=//p' gradle.properties)"
 python3 scripts/release_gate.py jitpack \
   --url "https://jitpack.io/api/builds/com.github.asasa868/DuskMVX/$release_version" \
   --commit "<同提交 SHA>" --tag "$release_version" \
-  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/{version}/DuskMVX-{version}.pom' \
-  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}.pom' \
-  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}.aar' \
-  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/dusk/{version}/dusk-{version}-sources.jar' \
-  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}.pom' \
-  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}.aar' \
-  --artifact-url 'https://jitpack.io/com/github/asasa868/DuskMVX/ui/{version}/ui-{version}-sources.jar'
+  --root candidate-evidence --manifest candidate-evidence/manifest.json
 ```
 
 外部消费夹具可用 `-PduskRepository=https://jitpack.io` 指向公开渠道复验同一双坐标：
@@ -143,11 +139,25 @@ done
 
 ## 四、Maven Central（配置目标，未核验）
 
+保留同提交受控构建的完整 `candidate-evidence` 目录。签名候选的两个模块均运行 `verifyCandidateSignatures`，验证各自 AAR、POM、源码包和 `.module` 的分离签名。常规 CI 和 JitPack 候选不启用签名。
+
+签名环境须具备 Python 3 与 GnuPG。设置 `RELEASE_GPG_KEYRING` 指向用 `gpg --export <完整主钥指纹> > release-trusted.gpg` 从独立可信来源导出的**二进制公钥环**，并将独立核对过的完整主钥指纹设为 `RELEASE_GPG_FINGERPRINT`。验签可接受可信主钥下的有效签名子钥。Windows 默认使用 `python`，其他平台默认使用 `python3`。可用 `RELEASE_PYTHON` 指定执行文件。缺任一配置、缺 GnuPG、缺签名或签名无效均停止。签名候选使用 `-PsignRelease=true` 和发布密钥配置。
+
+按原有授权创建 USER_MANAGED 部署后，从 Portal 获取部署 UUID。使用 `MAVEN_USERNAME`、`MAVEN_PASSWORD` 提供同命名空间的 Portal 令牌。在人工放行前执行这里的 staging 校验，确认输出的部署 UUID 与 Portal 中将放行的 UUID 一致。门禁要求部署为 `VALIDATED` 且恰好含同版双库，逐字节对照八个候选附件，并验证八份分离签名。验签脚本只读取部署，不执行放行。
+
 ```bash
 bash gradlew :dusk:publishReleasePublicationToCentralRepository \
   :dusk-ui:publishReleasePublicationToCentralRepository \
   -PallowRemotePublish=true -PsignRelease=true
 bash gradlew :dusk:centralManualUpload -PallowCentralStaging=true
+python3 scripts/signature_gate.py staging \
+  --root candidate-evidence --manifest candidate-evidence/manifest.json \
+  --commit "<同提交 SHA>" --version "$release_version" --deployment "<Portal 部署 UUID>"
+```
+
+验签通过后，按已有授权在 Portal 人工放行该 UUID。公开渠道可解析性检查在放行后执行。
+
+```bash
 python3 scripts/release_gate.py central \
   --group io.github.asasa868 --artifact Dusk --version "$release_version" \
   --timeout 1800 --interval 30
