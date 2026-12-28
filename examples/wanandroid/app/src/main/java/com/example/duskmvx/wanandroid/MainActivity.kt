@@ -14,6 +14,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.Window
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
@@ -57,10 +58,11 @@ class MainActivity : DuskComposeActivity() {
 
     internal var readerPageKeyHandler: ((KeyEvent) -> Boolean)? = null
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        readerPageKeyHandler?.invoke(event) == true || super.dispatchKeyEvent(event)
-
     override fun beforeSetContent(savedInstanceState: Bundle?) {
+        // 保留当前回调，未处理的事件直接交回它，避免绕回窗口重复分发。
+        window.callback = ReaderPageKeyCallback(checkNotNull(window.callback)) { event ->
+            readerPageKeyHandler?.invoke(event) == true
+        }
         pendingDeepLink = if (savedInstanceState == null) intent.readerDeepLink()
             else savedInstanceState.getString(PENDING_DEEP_LINK)?.let(Uri::parse)
         acceptDebugOptions(intent)
@@ -131,5 +133,17 @@ class MainActivity : DuskComposeActivity() {
             }
             }
         }
+    }
+}
+
+/** 在正文收到按键前尝试翻页，其余窗口事件原样交回原回调。 */
+internal class ReaderPageKeyCallback(
+    private val original: Window.Callback,
+    private val handlePageKey: (KeyEvent) -> Boolean,
+) : Window.Callback by original {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = when (event.keyCode) {
+        KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN ->
+            handlePageKey(event) || original.dispatchKeyEvent(event)
+        else -> original.dispatchKeyEvent(event)
     }
 }
