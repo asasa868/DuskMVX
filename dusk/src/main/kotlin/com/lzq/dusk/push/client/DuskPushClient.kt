@@ -20,11 +20,17 @@ import com.lzq.dusk.core.system.PermissionRequester
 import com.lzq.dusk.core.system.PermissionStatus
 import com.lzq.dusk.push.adapter.DuskPushChannelAdapter
 import com.lzq.dusk.push.event.DuskPushMessage
-import java.util.concurrent.CopyOnWriteArrayList
+import java.util.IdentityHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,8 +38,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** 日志标签；放在文件级避免内部常量进入公开 ABI。 */
 private const val TAG: String = "DuskPush"
@@ -43,6 +52,28 @@ private const val EVENT_BUFFER_CAPACITY: Int = 64
 
 /** 无订阅者期间待发队列容量，超出后丢弃最旧事件。 */
 private const val PENDING_EVENT_CAPACITY: Int = 64
+
+/** 同一个适配器实例必须先结束上一次注销，客户端重建时也一样。 */
+private object AdapterRegistrations {
+    private class Lease {
+        val mutex = Mutex()
+        var users = 0
+    }
+
+    private val leases = IdentityHashMap<DuskPushChannelAdapter, Lease>()
+
+    suspend fun run(adapter: DuskPushChannelAdapter, action: suspend () -> Unit) {
+        val lease = synchronized(leases) { leases.getOrPut(adapter, ::Lease).also { it.users++ } }
+        try {
+            lease.mutex.withLock { action() }
+        } finally {
+            synchronized(leases) {
+                lease.users--
+                if (lease.users == 0) leases.remove(adapter)
+            }
+        }
+    }
+}
 
 /**
  * 推送事件汇聚中心。
@@ -126,15 +157,16 @@ class DuskPushClient internal constructor(
     private val sdkInt: Int = Build.VERSION.SDK_INT,
     private val autoRouteClicks: Boolean = true,
 ) {
-    /** 单个通道的绑定关系与收集任务。 */
-    private class Binding(val adapter: DuskPushChannelAdapter) {
-        val jobs: MutableList<Job> = CopyOnWriteArrayList()
+    /** 先发布绑定身份，再启动协程，以支持同步重入和立即调度。 */
+    private inner class Binding(val id: String, val adapter: DuskPushChannelAdapter) {
+        val job: Job = scope.launch(start = CoroutineStart.LAZY) { bind(this@Binding) }
     }
 
     private val lock = Any()
     private val pending = LinkedHashMap<String, DuskPushChannelAdapter>()
     private val bindings = LinkedHashMap<String, Binding>()
     private var installed = false
+    private var closed = false
 
     private val mutableTokens = MutableStateFlow<Map<String, String>>(emptyMap())
 
@@ -158,29 +190,33 @@ class DuskPushClient internal constructor(
      * 同一标识重复注册时以最后一次为准（安装后重复注册保持首个绑定不变）。
      */
     fun register(adapter: DuskPushChannelAdapter) {
-        synchronized(lock) {
+        val id = adapter.id
+        val binding = synchronized(lock) {
+            if (closed) return
             if (!installed) {
-                pending[adapter.id] = adapter
+                pending[id] = adapter
                 return
             }
-            if (bindings.containsKey(adapter.id)) return
-            val binding = Binding(adapter)
-            bindings[adapter.id] = binding
-            bind(binding)
+            if (bindings.containsKey(id)) return
+            Binding(id, adapter).also { bindings[id] = it }
         }
+        binding.job.start()
     }
 
     /**
      * 注销一个通道。
      *
-     * 安装前调用只从排队队列移除；安装后取消全部收集、移除 Token 并调用
-     * `adapter.unregister()`。未注册的标识无动作。
+     * 安装前调用只从排队队列移除；安装后取消收集并移除令牌。
+     * 已开始注册的适配器会在注册退出后调用 `adapter.unregister()`。未注册的标识无动作。
      */
     fun unregister(adapterId: String) {
-        synchronized(lock) {
+        val binding = synchronized(lock) {
             if (pending.remove(adapterId) != null) return
+            val current = bindings[adapterId] ?: return
+            removeBinding(current)
+            current
         }
-        detach(adapterId, callUnregister = true)
+        binding.job.cancel()
     }
 
     /**
@@ -213,74 +249,110 @@ class DuskPushClient internal constructor(
 
     /** 激活排队中的通道；重复调用保持幂等。 */
     internal fun install() {
-        synchronized(lock) {
-            if (installed) return
+        val queued = synchronized(lock) {
+            if (installed || closed) return
             installed = true
-            val queued = pending.values.map { Binding(it) }
+            val queued = pending.map { (id, adapter) -> Binding(id, adapter) }
             pending.clear()
-            queued.forEach { binding ->
-                bindings[binding.adapter.id] = binding
-                bind(binding)
-            }
+            queued.forEach { bindings[it.id] = it }
+            queued
         }
+        queued.forEach { it.job.start() }
         // 宿主稍后才订阅时，把这段时间内到达的事件补发一次。
         messageHub.startWatching()
         clickHub.startWatching()
     }
 
-    /** 绑定一个通道：先启动汇聚，再执行注册，注册失败时整体解绑。 */
-    private fun bind(binding: Binding) {
+    /** 使旧客户端失效，并在各绑定退出时注销已开始注册的适配器。 */
+    internal fun close() {
+        synchronized(lock) {
+            if (closed) return
+            closed = true
+            pending.clear()
+            bindings.clear()
+            mutableTokens.value = emptyMap()
+        }
+        scope.cancel()
+    }
+
+    /** 先启动汇聚，再注册；绑定结束时等收集退出，并清理已尝试的注册。 */
+    private suspend fun bind(binding: Binding) {
+        AdapterRegistrations.run(binding.adapter) {
+            var attemptedRegistration = false
+            try {
+                supervisorScope {
+                    if (!isCurrent(binding)) return@supervisorScope
+                    try {
+                        collectEvents(binding)
+                        ensureActive()
+                        if (!isCurrent(binding)) return@supervisorScope
+                        attemptedRegistration = true
+                        try {
+                            binding.adapter.register()
+                        } catch (_: CancellationException) {
+                            // 适配器自行取消注册时保留绑定，客户端取消时退出并注销。
+                            ensureActive()
+                        } catch (error: Throwable) {
+                            synchronized(lock) { removeBinding(binding) }
+                            Log.w(TAG, "推送通道注册失败：${binding.id}", error)
+                            return@supervisorScope
+                        }
+                        awaitCancellation()
+                    } finally {
+                        coroutineContext.cancelChildren()
+                    }
+                }
+            } finally {
+                if (attemptedRegistration) withContext(NonCancellable) { unregisterAdapter(binding) }
+            }
+        }
+    }
+
+    private fun CoroutineScope.collectEvents(binding: Binding) {
         val adapter = binding.adapter
-        binding.jobs += scope.launch {
-            adapter.token.collect { token -> updateToken(adapter.id, token) }
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            adapter.token.collect { token -> updateToken(binding, token) }
         }
-        binding.jobs += scope.launch {
-            adapter.messages.collect { message -> messageHub.emit(message) }
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            adapter.messages.collect { message ->
+                if (isCurrent(binding)) messageHub.emit(message)
+            }
         }
-        binding.jobs += scope.launch {
+        launch(start = CoroutineStart.UNDISPATCHED) {
             adapter.clicks.collect { message ->
+                if (!isCurrent(binding)) return@collect
                 clickHub.emit(message)
-                if (autoRouteClicks) {
+                if (autoRouteClicks && isCurrent(binding)) {
                     message.clickUri?.let { uri -> val _ = runCatching { router(uri) } }
                 }
             }
         }
-        // 注册放在最后：失败时前面的收集任务已登记，可在 detach 中一并取消。
-        binding.jobs += scope.launch {
-            try {
-                adapter.register()
-            } catch (cancelled: CancellationException) {
-                // 协程取消必须继续传播，不能被当作注册失败触发解绑与日志。
-                throw cancelled
-            } catch (error: Throwable) {
-                Log.w(TAG, "推送通道注册失败：${adapter.id}", error)
-                detach(adapter.id, callUnregister = false)
-            }
+    }
+
+    private suspend fun unregisterAdapter(binding: Binding) {
+        try {
+            binding.adapter.unregister()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            Log.w(TAG, "推送通道注销失败：${binding.id}", error)
         }
     }
 
-    /** 解绑通道并可选地调用其注销方法。 */
-    private fun detach(adapterId: String, callUnregister: Boolean) {
-        val binding = synchronized(lock) { bindings.remove(adapterId) } ?: return
-        binding.jobs.forEach { it.cancel() }
-        updateToken(adapterId, null)
-        if (callUnregister) {
-            scope.launch {
-                try {
-                    binding.adapter.unregister()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Throwable) {
-                    Log.w(TAG, "推送通道注销失败：$adapterId", error)
-                }
-            }
-        }
+    private fun isCurrent(binding: Binding): Boolean = synchronized(lock) { bindings[binding.id] === binding }
+
+    /** 在持锁时一并移除绑定与其令牌，避免覆盖同标识的新绑定。 */
+    private fun removeBinding(binding: Binding) {
+        if (bindings[binding.id] !== binding) return
+        bindings.remove(binding.id)
+        mutableTokens.value = mutableTokens.value - binding.id
     }
 
-    /** 同步 Token 映射；空值与注销都表现为“缺席”。 */
-    private fun updateToken(adapterId: String, token: String?) {
-        mutableTokens.update { current ->
-            if (token == null) current - adapterId else current + (adapterId to token)
+    private fun updateToken(binding: Binding, token: String?) {
+        synchronized(lock) {
+            if (bindings[binding.id] !== binding) return
+            val current = mutableTokens.value
+            mutableTokens.value = if (token == null) current - binding.id else current + (binding.id to token)
         }
     }
 }

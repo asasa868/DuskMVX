@@ -20,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -109,6 +111,103 @@ class PushClientTest {
         healthy.emitToken("healthy-token")
         assertNull("注册失败的通道不得进入 Token 汇聚", client.tokens.value["broken"])
         assertEquals("healthy-token", client.tokens.value["healthy"])
+    }
+
+    @Test
+    fun immediateRegistrationFailureStopsCollectorsAndCleansPartialRegistrationOnce() {
+        val client = client()
+        val events = mutableListOf<DuskPushMessage>()
+        client.messages.collectInto(events)
+        client.clicks.collectInto(events)
+        client.install()
+        val broken = FakeAdapter("a", onRegister = {
+            emitToken("partial")
+            error("部分注册失败")
+        })
+
+        client.register(broken)
+        client.unregister(broken.id)
+        broken.emitMessage(DuskPushMessage(broken.id, body = "失效消息"))
+        broken.emitClick(DuskPushMessage(broken.id, clickUri = "dusk://article/stale"))
+
+        assertEquals(1, broken.registerCalls)
+        assertEquals(1, broken.unregisterCalls)
+        assertEquals(0, broken.messageSubscribers)
+        assertTrue(client.tokens.value.isEmpty())
+        assertTrue(events.isEmpty())
+        assertTrue(routed.isEmpty())
+    }
+
+    @Test
+    fun reentrantUnregisterDuringInstallPreventsQueuedRegistration() {
+        val client = client()
+        val queued = FakeAdapter("queued")
+        val first = FakeAdapter("first", onRegister = { client.unregister(queued.id) })
+        client.register(first)
+        client.register(queued)
+
+        client.install()
+
+        assertEquals(1, first.registerCalls)
+        assertEquals(0, queued.registerCalls)
+        assertEquals(0, queued.unregisterCalls)
+        assertEquals(0, queued.messageSubscribers)
+    }
+
+    @Test
+    fun lateRegistrationFailureCannotRemoveReplacementWithSameId() {
+        val client = client()
+        client.install()
+        val release = CompletableDeferred<Unit>()
+        val old = FakeAdapter("same", onRegister = {
+            emitToken("old")
+            withContext(NonCancellable) {
+                release.await()
+                emitToken("stale")
+                error("迟到的注册失败")
+            }
+        })
+        val replacement = FakeAdapter(old.id, onRegister = { emitToken("new") })
+        client.register(old)
+        assertEquals("old", client.tokens.value[old.id])
+
+        client.unregister(old.id)
+        client.register(replacement)
+        assertEquals("new", client.tokens.value[old.id])
+        assertEquals(0, old.unregisterCalls)
+        release.complete(Unit)
+
+        assertEquals("new", client.tokens.value[old.id])
+        assertEquals(1, old.unregisterCalls)
+        assertEquals(0, old.messageSubscribers)
+        assertEquals(0, replacement.unregisterCalls)
+        assertEquals(1, replacement.messageSubscribers)
+        replacement.emitToken("newer")
+        assertEquals("newer", client.tokens.value[old.id])
+    }
+
+    @Test
+    fun rebindingSameAdapterWaitsForPreviousUnregister() {
+        val client = client()
+        client.install()
+        val release = CompletableDeferred<Unit>()
+        val adapter = FakeAdapter("same", onRegister = { emitToken("token-$registerCalls") }, onUnregister = {
+            release.await()
+            emitToken(null)
+        })
+        client.register(adapter)
+
+        client.unregister(adapter.id)
+        client.register(adapter)
+
+        assertEquals(1, adapter.registerCalls)
+        assertEquals(1, adapter.unregisterCalls)
+        assertTrue(client.tokens.value.isEmpty())
+        release.complete(Unit)
+
+        assertEquals(2, adapter.registerCalls)
+        assertEquals(1, adapter.unregisterCalls)
+        assertEquals("token-2", client.tokens.value[adapter.id])
     }
 
     @Test
@@ -338,6 +437,8 @@ class PushClientTest {
         private val failRegister: Boolean = false,
         private val registerCancellation: Boolean = false,
         private val messageBufferCapacity: Int = 8,
+        private val onRegister: suspend FakeAdapter.() -> Unit = {},
+        private val onUnregister: suspend FakeAdapter.() -> Unit = {},
     ) : DuskPushChannelAdapter {
         private val mutableToken = MutableStateFlow<String?>(null)
         override val token: StateFlow<String?> = mutableToken
@@ -348,15 +449,18 @@ class PushClientTest {
 
         var registerCalls = 0
         var unregisterCalls = 0
+        val messageSubscribers: Int get() = mutableMessages.subscriptionCount.value
 
         override suspend fun register() {
             registerCalls += 1
             if (registerCancellation) throw CancellationException("协程取消")
             if (failRegister) throw IllegalStateException("通道不可用")
+            onRegister()
         }
 
         override suspend fun unregister() {
             unregisterCalls += 1
+            onUnregister()
         }
 
         fun emitToken(value: String?) {

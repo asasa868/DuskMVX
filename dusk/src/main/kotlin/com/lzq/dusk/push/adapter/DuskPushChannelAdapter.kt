@@ -28,9 +28,9 @@ interface DuskPushChannelAdapter {
     /** 点击事件流，由宿主通道回调转发。 */
     val clicks: SharedFlow<DuskPushMessage>
 
-    /** 向通道注册并开始接收消息；失败由客户端记录，不影响其它通道。 */
+    /** 向通道注册并开始接收消息。普通失败时客户端会调用 [unregister] 清理本次注册。 */
     suspend fun register()
 
-    /** 注销通道并停止接收消息。 */
+    /** 注销本实例的通道并停止接收消息，即使本次注册只完成了一部分也应能安全调用。 */
     suspend fun unregister()
 }

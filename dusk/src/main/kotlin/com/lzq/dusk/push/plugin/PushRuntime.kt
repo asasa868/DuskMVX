@@ -14,12 +14,10 @@ import com.lzq.dusk.push.client.DuskPushClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 
 /** 推送运行时登记表，仅包内与测试可见。 */
 internal object PushRuntime {
     private val lock = Any()
-    private var scope: CoroutineScope? = null
     private var client: DuskPushClient? = null
 
     /**
@@ -32,26 +30,32 @@ internal object PushRuntime {
     }
 
     /** 按配置创建客户端并激活排队通道；重复安装保持首个实例。 */
-    fun install(config: PushConfig) {
+    fun install(config: PushConfig, onRollback: (() -> Unit) -> Unit) {
         val created = synchronized(lock) {
             if (client != null) return
             val newScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-            scope = newScope
-            DuskCapabilityResetRegistry.register(this, ::reset)
-            DuskPushClient(newScope, autoRouteClicks = config.autoRouteClicks).also { client = it }
+            val newClient = DuskPushClient(newScope, autoRouteClicks = config.autoRouteClicks)
+            val resetClient = { reset(newClient) }
+            onRollback(resetClient)
+            DuskCapabilityResetRegistry.register(this, resetClient)
+            client = newClient
+            newClient
         }
         created.install()
     }
 
-    /** 取消收集并清空客户端，供插件回滚与测试隔离使用。 */
-    fun reset() {
-        val previousScope: CoroutineScope?
-        synchronized(lock) {
+    /** 取消收集并清空客户端，供测试隔离使用。 */
+    fun reset() = reset(null)
+
+    /** 回滚动作仅关闭登记时的客户端，重复执行也不会影响重试后的实例。 */
+    private fun reset(expected: DuskPushClient?) {
+        val previous = synchronized(lock) {
+            val current = client ?: return
+            if (expected != null && current !== expected) return
             DuskCapabilityResetRegistry.unregister(this)
-            previousScope = scope
-            scope = null
             client = null
+            current
         }
-        previousScope?.cancel()
+        previous.close()
     }
 }
