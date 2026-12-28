@@ -21,8 +21,12 @@ import android.view.Display
 import android.view.Surface
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
+import androidx.concurrent.futures.ResolvableFuture
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.camera.analyzer.DuskFrameAnalyzer
 import com.lzq.dusk.camera.config.DuskCameraOptions
@@ -94,6 +98,34 @@ class CameraXDuskCameraEngineTest {
     @After
     fun tearDown() {
         DuskContainer.reset()
+    }
+
+    @Test
+    fun lateProviderCannotBindAfterStopOrRelease() = runBlocking<Unit> {
+        // 取尚未初始化的进程级提供方，不启动真实相机。若代码尝试绑定，测试会观察到异常或残留引用。
+        val provider = ProcessCameraProvider::class.java.getDeclaredField("sAppInstance")
+            .apply { isAccessible = true }.get(null) as ProcessCameraProvider
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        for (release in listOf(false, true)) {
+            val pending = ResolvableFuture.create<ProcessCameraProvider>()
+            val options = DuskCameraOptions(95, DuskVideoQuality.HD, Executor { it.run() })
+            val waiting = CameraXDuskCameraEngine(context, options) { pending }
+            val startup = async(start = CoroutineStart.UNDISPATCHED) { waiting.start(owner, DuskLens.BACK) }
+            assertTrue("提供方尚未返回，启动应处于等待中", startup.isActive)
+
+            if (release) waiting.release() else waiting.stop()
+            assertFalse("终止本实例不能取消进程共享的提供方", pending.isCancelled)
+            pending.set(provider)
+            shadowOf(Looper.getMainLooper()).idle()
+            startup.await()
+
+            assertNull(waiting.privateField("provider"))
+            assertNull(waiting.privateField("lifecycleOwner"))
+            assertNull(waiting.privateField("camera"))
+            waiting.release()
+        }
     }
 
     /** 安装捕获日志的日志插件，返回收到的「级别 → 异常」列表。 */

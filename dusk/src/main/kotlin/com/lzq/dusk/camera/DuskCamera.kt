@@ -31,10 +31,18 @@ import com.lzq.dusk.camera.config.DuskLens
 import com.lzq.dusk.core.system.PermissionRequester
 import com.lzq.dusk.core.system.PermissionStatus
 import com.lzq.dusk.core.system.requestAwait
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 
 /**
  * 框架相机。
@@ -56,20 +64,22 @@ class DuskCamera internal constructor(
     private var zoomRatio: Float = 1f
     private var desiredZoomRatio: Float = DEFAULT_ZOOM_RATIO
     private var started: Boolean = false
-    private var starting: Boolean = false
+    // 每次启动拥有独立的协程任务。只有当前任务可以发布启动结果或清理绑定。
+    private var startup: Job? = null
     private var pendingLens: DuskLens? = null
 
-    @Volatile
-    private var released: Boolean = false
+    private val releaseRequested = AtomicBoolean(false)
+    private val released: Boolean get() = releaseRequested.get()
 
     private val engineListener = object : DuskCameraEngine.Listener {
         override fun onError(error: DuskCameraError, cause: Throwable?) {
+            if (released || (!started && startup == null)) return
             stateFlow.value = DuskCameraState.Error(error, cause)
         }
 
         override fun onZoomChanged(ratio: Float) {
             // 绑定期间内核会立刻回报当前倍率（通常为 1.0），此时尚未下发用户期望倍率，必须忽略。
-            if (!started || starting) return
+            if (!started || startup != null) return
             zoomRatio = ratio
             desiredZoomRatio = ratio
             val current = stateFlow.value
@@ -116,31 +126,7 @@ class DuskCamera internal constructor(
      * @param lens 期望的镜头方向，默认沿用最近一次 [setLens] 的选择。
      */
     suspend fun start(lifecycleOwner: LifecycleOwner, lens: DuskLens = this.lens) {
-        requireUsable()
-        if (!permissions.isGranted(Manifest.permission.CAMERA)) {
-            stateFlow.value = DuskCameraState.Error(DuskCameraError.PERMISSION_DENIED)
-            return
-        }
-        this.lens = lens
-        pendingLens = null
-        stateFlow.value = DuskCameraState.Starting
-        starting = true
-        try {
-            engine.start(lifecycleOwner, lens)
-        } catch (error: Throwable) {
-            if (error is CancellationException) throw error
-            stateFlow.value = DuskCameraState.Error(mapStartError(error), error)
-            return
-        } finally {
-            starting = false
-        }
-        started = true
-        val desiredZoom = clampZoom(desiredZoomRatio)
-        engine.setFlash(flash)
-        val _ = runCatching { engine.setZoom(desiredZoom) }
-        zoomRatio = desiredZoom
-        desiredZoomRatio = desiredZoom
-        stateFlow.value = DuskCameraState.Ready(this.lens, zoomRatio, flash)
+        startAttempt(lifecycleOwner, lens) { true }
     }
 
     /**
@@ -158,26 +144,91 @@ class DuskCamera internal constructor(
         lifecycleOwner: LifecycleOwner,
         lens: DuskLens = this.lens,
     ) {
-        requireUsable()
-        val result = requester.requestAwait(listOf(Manifest.permission.CAMERA))
-        if (result[Manifest.permission.CAMERA] != PermissionStatus.GRANTED) {
-            stateFlow.value = DuskCameraState.Error(DuskCameraError.PERMISSION_DENIED)
-            return
+        startAttempt(lifecycleOwner, lens) {
+            requester.requestAwait(listOf(Manifest.permission.CAMERA))[Manifest.permission.CAMERA] ==
+                PermissionStatus.GRANTED
         }
-        start(lifecycleOwner, lens)
+    }
+
+    private suspend fun startAttempt(
+        lifecycleOwner: LifecycleOwner,
+        lens: DuskLens,
+        requestPermission: suspend () -> Boolean,
+    ) = withContext(Dispatchers.Main.immediate) {
+        requireUsable()
+        val attempt = coroutineContext.job
+        val previous = startup
+        startup = attempt
+        previous?.cancel()
+        try {
+            val granted = requestPermission()
+            ensureCurrentStartup(attempt)
+            if (!granted || !permissions.isGranted(Manifest.permission.CAMERA)) {
+                stateFlow.value = DuskCameraState.Error(DuskCameraError.PERMISSION_DENIED)
+                return@withContext
+            }
+            this@DuskCamera.lens = lens
+            pendingLens = null
+            stateFlow.value = DuskCameraState.Starting
+            ensureCurrentStartup(attempt)
+            try {
+                engine.start(lifecycleOwner, lens)
+                ensureCurrentStartup(attempt)
+                if (this@DuskCamera.lens != lens) engine.setLens(this@DuskCamera.lens)
+                val desiredZoom = clampZoom(desiredZoomRatio)
+                engine.setFlash(flash)
+                val _ = runCatching { engine.setZoom(desiredZoom) }
+                zoomRatio = desiredZoom
+                desiredZoomRatio = desiredZoom
+                ensureCurrentStartup(attempt)
+                started = true
+                if (stateFlow.value == DuskCameraState.Starting) publishReady()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (startup === attempt) {
+                    stopSession(DuskCameraState.Error(mapStartError(error), error), cancelStartup = false)
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            withContext(NonCancellable) {
+                if (startup === attempt) stopSession(DuskCameraState.Idle, cancelStartup = false)
+            }
+            throw cancelled
+        } finally {
+            if (startup === attempt) startup = null
+        }
+    }
+
+    private fun ensureCurrentStartup(attempt: Job) {
+        attempt.ensureActive()
+        if (released || startup !== attempt) throw CancellationException("相机启动已终止")
     }
 
     /** 停止相机并回到 [DuskCameraState.Idle]；未启动时调用安全。 */
     suspend fun stop() {
-        requireUsable()
-        if (!started) {
-            stateFlow.value = DuskCameraState.Idle
-            return
+        withContext(Dispatchers.Main.immediate + NonCancellable) {
+            requireUsable()
+            stopSession(DuskCameraState.Idle, cancelStartup = true)
         }
-        engine.stop()
+    }
+
+    private suspend fun stopSession(state: DuskCameraState, cancelStartup: Boolean) {
+        val attempt = startup
+        val shouldStop = started || attempt != null
+        clearSession()
+        try {
+            if (shouldStop) engine.stop()
+        } finally {
+            if (startup == null && !started && !released) stateFlow.value = state
+            if (cancelStartup) attempt?.cancel()
+        }
+    }
+
+    private fun clearSession() {
+        startup = null
         started = false
         pendingLens = null
-        stateFlow.value = DuskCameraState.Idle
     }
 
     /**
@@ -334,17 +385,28 @@ class DuskCamera internal constructor(
     /**
      * 释放相机、分析线程与取景绑定。
      *
-     * 幂等；释放后本实例的任何相机方法都会抛出异常。
+     * 幂等。调用后本实例立即停用，资源在主线程释放。
      */
     fun release() {
-        if (released) return
-        released = true
-        engine.setFrameAnalyzer(null)
-        engine.setListener(null)
-        engine.release()
-        started = false
-        pendingLens = null
-        stateFlow.value = DuskCameraState.Idle
+        if (!releaseRequested.compareAndSet(false, true)) return
+        val main = Dispatchers.Main.immediate
+        if (main.isDispatchNeeded(EmptyCoroutineContext)) {
+            main.dispatch(EmptyCoroutineContext, Runnable(::releaseOnMain))
+        } else {
+            releaseOnMain()
+        }
+    }
+
+    private fun releaseOnMain() {
+        val attempt = startup
+        clearSession()
+        try {
+            engine.setListener(null)
+            engine.release()
+        } finally {
+            attempt?.cancel()
+            stateFlow.value = DuskCameraState.Idle
+        }
     }
 
     private fun requirePermission(permission: String) {

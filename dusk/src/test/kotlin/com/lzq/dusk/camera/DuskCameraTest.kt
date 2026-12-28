@@ -33,7 +33,13 @@ import com.lzq.dusk.camera.config.DuskVideoQuality
 import com.lzq.dusk.core.system.PermissionRequester
 import com.lzq.dusk.core.system.PermissionStatus
 import java.util.concurrent.Executor
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -84,6 +90,122 @@ class DuskCameraTest {
 
         assertEquals(DuskCameraState.Idle, camera.state.value)
         assertEquals(0, engine.stopCalls)
+    }
+
+    @Test
+    fun stopDuringStartupTerminatesEngineAndKeepsIdleAfterLateReturn() = runTest {
+        val (camera, engine) = newCamera()
+        val gate = CompletableDeferred<Unit>()
+        engine.beforeStart = { gate.await() }
+        val startup = launch(start = CoroutineStart.UNDISPATCHED) { camera.start(owner) }
+
+        camera.stop()
+        gate.complete(Unit)
+        startup.join()
+
+        assertEquals(1, engine.stopCalls)
+        assertEquals(DuskCameraState.Idle, camera.state.value)
+        assertNull(engine.lastZoom)
+    }
+
+    @Test
+    fun releaseDuringStartupKeepsResourcesReleasedAndIgnoresLateReturn() = runTest {
+        val (camera, engine) = newCamera()
+        val gate = CompletableDeferred<Unit>()
+        engine.beforeStart = { gate.await() }
+        val startup = launch(start = CoroutineStart.UNDISPATCHED) { camera.start(owner) }
+        camera.setFrameAnalyzer { }
+
+        camera.release()
+        gate.complete(Unit)
+        startup.join()
+
+        assertTrue(engine.released)
+        assertNull(engine.analyzer)
+        assertEquals(DuskCameraState.Idle, camera.state.value)
+        assertNull(engine.lastZoom)
+    }
+
+    @Test
+    fun callerCancellationDuringStartupStopsEngineAndAllowsRestart() = runTest {
+        val (camera, engine) = newCamera()
+        val gate = CompletableDeferred<Unit>()
+        engine.beforeStart = { gate.await() }
+        val startup = launch(start = CoroutineStart.UNDISPATCHED) { camera.start(owner) }
+
+        startup.cancelAndJoin()
+
+        assertTrue(startup.isCancelled)
+        assertEquals(1, engine.stopCalls)
+        assertEquals(DuskCameraState.Idle, camera.state.value)
+        engine.beforeStart = {}
+        camera.start(owner, DuskLens.FRONT)
+        assertEquals(DuskCameraState.Ready(DuskLens.FRONT, 1f, DuskFlashMode.OFF), camera.state.value)
+    }
+
+    @Test
+    fun stopDuringPermissionRequestCancelsStartupBeforeBinding() = runTest {
+        val (camera, engine) = newCamera()
+        val callback = CompletableDeferred<(Map<String, PermissionStatus>) -> Unit>()
+        val requester = object : PermissionRequester {
+            override fun request(permissions: List<String>, onResult: (Map<String, PermissionStatus>) -> Unit) {
+                callback.complete(onResult)
+            }
+        }
+        val startup = launch(start = CoroutineStart.UNDISPATCHED) {
+            camera.startWithPermission(requester, owner)
+        }
+
+        val deliverPermission = callback.await()
+        camera.stop()
+        deliverPermission(mapOf(Manifest.permission.CAMERA to PermissionStatus.GRANTED))
+        startup.join()
+
+        assertEquals("权限回调迟到不能再启动相机", 0, engine.startCalls)
+        assertEquals(DuskCameraState.Idle, camera.state.value)
+        assertEquals("挂起启动被终止时应清理内核", 1, engine.stopCalls)
+    }
+
+    @Test
+    fun lateStartupFailureDoesNotChangeReadyStateAfterRapidRestart() = runTest {
+        val (camera, engine) = newCamera()
+        val gate = CompletableDeferred<Unit>()
+        var lateFailureDelivered = false
+        engine.beforeStart = {
+            withContext(NonCancellable) {
+                gate.await()
+                lateFailureDelivered = true
+                error("旧启动失败")
+            }
+        }
+        val startup = launch(start = CoroutineStart.UNDISPATCHED) { camera.start(owner, DuskLens.BACK) }
+
+        camera.stop()
+        engine.beforeStart = {}
+        camera.start(owner, DuskLens.FRONT)
+        gate.complete(Unit)
+        startup.join()
+
+        assertTrue("旧启动必须实际返回失败", lateFailureDelivered)
+        assertEquals(DuskCameraState.Ready(DuskLens.FRONT, 1f, DuskFlashMode.OFF), camera.state.value)
+        assertEquals(listOf(DuskLens.FRONT), engine.startedLenses)
+        assertEquals(1, engine.stopCalls)
+    }
+
+    @Test
+    fun lensSelectedDuringStartupIsAppliedBeforeReady() = runTest {
+        val (camera, engine) = newCamera()
+        val gate = CompletableDeferred<Unit>()
+        engine.beforeStart = { gate.await() }
+        val startup = launch(start = CoroutineStart.UNDISPATCHED) { camera.start(owner, DuskLens.BACK) }
+
+        assertEquals(DuskCameraState.Starting, camera.state.value)
+        camera.setLens(DuskLens.FRONT)
+        gate.complete(Unit)
+        startup.join()
+
+        assertEquals(listOf(DuskLens.FRONT), engine.lensChanges)
+        assertEquals(DuskCameraState.Ready(DuskLens.FRONT, 1f, DuskFlashMode.OFF), camera.state.value)
     }
 
     @Test

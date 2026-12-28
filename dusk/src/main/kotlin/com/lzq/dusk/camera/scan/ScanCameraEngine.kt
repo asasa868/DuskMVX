@@ -137,6 +137,7 @@ internal class ScanCameraEngine(
         try {
             unbind()
         } finally {
+            analysis.clearAnalyzer()
             ownedExecutor?.shutdown()
         }
     }

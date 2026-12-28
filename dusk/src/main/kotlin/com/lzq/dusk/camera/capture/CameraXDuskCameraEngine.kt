@@ -62,6 +62,7 @@ import com.lzq.dusk.camera.config.DuskFlashMode
 import com.lzq.dusk.camera.config.DuskLens
 import com.lzq.dusk.camera.config.DuskVideoQuality
 import com.lzq.dusk.core.plugin.builtin.DuskLog
+import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -71,6 +72,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
@@ -78,6 +80,7 @@ import kotlinx.coroutines.withContext
 internal class CameraXDuskCameraEngine(
     private val context: Context,
     private val options: DuskCameraOptions,
+    private val providerFuture: () -> ListenableFuture<ProcessCameraProvider> = { ProcessCameraProvider.getInstance(context) },
 ) : DuskCameraEngine {
     private val mainExecutor: Executor = ContextCompat.getMainExecutor(context)
     private val contentResolver: ContentResolver = context.contentResolver
@@ -87,6 +90,8 @@ internal class CameraXDuskCameraEngine(
 
     private var listener: DuskCameraEngine.Listener? = null
     private var provider: ProcessCameraProvider? = null
+    private var startupGeneration = 0L
+    private var released = false
     private var lifecycleOwner: LifecycleOwner? = null
     private var previewView: PreviewView? = null
     // 当前 Preview 用例上已设置的取景控件。已绑定的 Preview 重复设置 SurfaceProvider 会让 CameraX
@@ -142,6 +147,7 @@ internal class CameraXDuskCameraEngine(
 
     override fun attachPreview(previewView: PreviewView) {
         runOnMain {
+            if (released) return@runOnMain
             if (this.previewView !== previewView) {
                 detachPreviewListeners()
                 this.previewView = previewView
@@ -167,13 +173,27 @@ internal class CameraXDuskCameraEngine(
     }
 
     override suspend fun start(lifecycleOwner: LifecycleOwner, lens: DuskLens) {
-        val cameraProvider = awaitProvider()
         withContext(Dispatchers.Main.immediate) {
-            provider = cameraProvider
-            this@CameraXDuskCameraEngine.lifecycleOwner = lifecycleOwner
-            this@CameraXDuskCameraEngine.lens = lens
-            recording.clearRebindRequests()
-            bindUseCases()
+            check(!released) { "相机内核已释放" }
+            val generation = ++startupGeneration
+            try {
+                val cameraProvider = awaitProvider()
+                ensureActive()
+                // 相机提供方在进程内共享。停止时只作废本实例的启动，不能取消提供方初始化。
+                if (generation != startupGeneration) return@withContext
+                provider = cameraProvider
+                this@CameraXDuskCameraEngine.lifecycleOwner = lifecycleOwner
+                this@CameraXDuskCameraEngine.lens = lens
+                recording.clearRebindRequests()
+                bindUseCases()
+            } catch (error: Exception) {
+                if (generation != startupGeneration) {
+                    ensureActive()
+                    return@withContext
+                }
+                terminate(released = false)
+                throw error
+            }
         }
     }
 
@@ -398,7 +418,7 @@ internal class CameraXDuskCameraEngine(
     }
 
     override fun release() {
-        terminate(released = true)
+        runOnMain { terminate(released = true) }
     }
 
     /**
@@ -412,6 +432,10 @@ internal class CameraXDuskCameraEngine(
      * @param released 是否为释放终态；释放之后内核不可复用。
      */
     private fun terminate(released: Boolean) {
+        if (this.released) return
+        this.released = released
+        startupGeneration++
+        lifecycleOwner = null
         recording.abort(released = released)
         if (released) {
             detachPreviewListeners()
@@ -421,7 +445,8 @@ internal class CameraXDuskCameraEngine(
         boundRecordingStarter = null
         camera?.cameraInfo?.zoomState?.removeObserver(zoomObserver)
         bindings.release()
-        // 先解绑再清空订阅：已绑定的分析用例被清空分析器会让 CameraX 刷新一次用例，紧接着的解绑已经涵盖这次变化。
+        provider = null
+        // 先解绑再清空订阅，避免清空分析器时刷新仍在运行的相机会话。
         imageAnalysis?.clearAnalyzer()
         imageAnalysis = null
         if (released) {
@@ -624,9 +649,10 @@ internal class CameraXDuskCameraEngine(
     private suspend fun awaitProvider(): ProcessCameraProvider {
         provider?.let { return it }
         return suspendCancellableCoroutine { continuation ->
-            val future = ProcessCameraProvider.getInstance(context)
+            val future = providerFuture()
             future.addListener(
                 {
+                    if (!continuation.isActive) return@addListener
                     try {
                         continuation.resume(future.get())
                     } catch (error: Throwable) {

@@ -82,6 +82,7 @@ internal class FakeDuskCameraEngine : DuskCameraEngine {
         private set
 
     var startError: Throwable? = null
+    var beforeStart: suspend () -> Unit = {}
 
     /** 启动绑定期间模拟内核立即回报的当前缩放倍率。 */
     var zoomCallbackOnStart: Float? = null
@@ -106,6 +107,7 @@ internal class FakeDuskCameraEngine : DuskCameraEngine {
 
     override suspend fun start(lifecycleOwner: LifecycleOwner, lens: DuskLens) {
         startCalls++
+        beforeStart()
         startError?.let { throw it }
         this.lifecycleOwner = lifecycleOwner
         this.lens = lens
@@ -163,6 +165,7 @@ internal class FakeDuskCameraEngine : DuskCameraEngine {
     override fun release() {
         released = true
         started = false
+        analyzer = null
     }
 
     /** 模拟录像进度回报。 */
