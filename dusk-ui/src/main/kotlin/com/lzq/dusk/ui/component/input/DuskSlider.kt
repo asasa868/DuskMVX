@@ -17,17 +17,17 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -83,6 +83,7 @@ fun DuskSlider(
     val glassEnabled = LocalDuskGlassThemeEnabled.current
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
+    val isRtl = layoutDirection == LayoutDirection.Rtl
     val horizontalPadding = 14.dp
     val thumbSize = 26.dp
     val activeSteps = steps.coerceAtLeast(0)
@@ -113,6 +114,8 @@ fun DuskSlider(
 
     val paddingPx = with(density) { horizontalPadding.toPx() }
     val thumbPx = with(density) { thumbSize.toPx() }
+    fun mirrorIfRtl(position: Float): Float = if (isRtl) 1f - position else position
+
     val semanticsModifier = modifier.semantics {
         if (contentDescription != null) this.contentDescription = contentDescription
         progressBarRangeInfo = ProgressBarRangeInfo(clamped, range)
@@ -134,7 +137,7 @@ fun DuskSlider(
                 if (!enabled || event.type != KeyEventType.KeyDown) {
                     false
                 } else {
-                    val direction = if (layoutDirection == LayoutDirection.Rtl) -1 else 1
+                    val direction = if (isRtl) -1 else 1
                     when (event.key) {
                         Key.DirectionRight, Key.DirectionUp -> { adjust(direction); true }
                         Key.DirectionLeft, Key.DirectionDown -> { adjust(-direction); true }
@@ -143,11 +146,12 @@ fun DuskSlider(
                 }
             }
             .focusable(enabled),
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = AbsoluteAlignment.CenterLeft,
     ) {
-        val trackWidth = (maxWidth - horizontalPadding * 2).coerceAtLeast(1.dp)
-        val trackWidthPx = with(density) { trackWidth.toPx() }
-        val thumbCenter = paddingPx + trackWidthPx * if (layoutDirection == LayoutDirection.Ltr) fraction else 1f - fraction
+        val trackWidthPx = (constraints.maxWidth - paddingPx * 2).coerceAtLeast(1f)
+        fun physicalX(progress: Float): Float = paddingPx + trackWidthPx * mirrorIfRtl(progress)
+
+        val thumbCenter = physicalX(fraction)
         val thumbOffset = (thumbCenter - thumbPx / 2f).roundToInt()
         val thumbFeedback = if (glassEnabled) {
             Modifier.duskPressEffect(interactionSource, enabled)
@@ -157,12 +161,11 @@ fun DuskSlider(
         val trackModifier = Modifier
             .fillMaxWidth()
             .height(duskThemeTokens().density.minimumTouch)
-            .pointerInput(enabled, range, activeSteps, layoutDirection, paddingPx, trackWidthPx) {
+            .pointerInput(enabled, range, activeSteps, isRtl, paddingPx, trackWidthPx) {
                 if (!enabled) return@pointerInput
                 fun emitAt(x: Float) {
                     val raw = ((x - paddingPx) / trackWidthPx).coerceIn(0f, 1f)
-                    val directional = if (layoutDirection == LayoutDirection.Rtl) 1f - raw else raw
-                    latestOnValueChange.value(snap(directional))
+                    latestOnValueChange.value(snap(mirrorIfRtl(raw)))
                 }
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -190,19 +193,17 @@ fun DuskSlider(
                 }
             }
         Canvas(trackModifier) {
-            val startX = paddingPx
-            val usable = (size.width - paddingPx * 2).coerceAtLeast(1f)
             val centerY = size.height / 2f
             val trackHeight = 6.dp.toPx()
             val radius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
             drawRoundRect(
                 color = scheme.surfaceContainerHighest,
-                topLeft = Offset(startX, centerY - trackHeight / 2f),
-                size = Size(usable, trackHeight),
+                topLeft = Offset(paddingPx, centerY - trackHeight / 2f),
+                size = Size(trackWidthPx, trackHeight),
                 cornerRadius = radius,
             )
-            val activeWidth = usable * fraction
-            val activeX = if (layoutDirection == LayoutDirection.Ltr) startX else size.width - startX - activeWidth
+            val activeWidth = trackWidthPx * fraction
+            val activeX = if (isRtl) thumbCenter else paddingPx
             drawRoundRect(
                 color = scheme.primary,
                 topLeft = Offset(activeX, centerY - trackHeight / 2f),
@@ -211,19 +212,16 @@ fun DuskSlider(
             )
             if (activeSteps > 0) {
                 repeat(activeSteps) { index ->
-                    val raw = (index + 1f) / (activeSteps + 1)
-                    val logical = if (layoutDirection == LayoutDirection.Ltr) raw else 1f - raw
                     drawCircle(
                         color = scheme.surface.copy(alpha = 0.86f),
                         radius = 1.5.dp.toPx(),
-                        center = Offset(startX + usable * logical, centerY),
+                        center = Offset(physicalX((index + 1f) / (activeSteps + 1)), centerY),
                     )
                 }
             }
         }
         DuskSurface(
-            modifier = Modifier.align(Alignment.CenterStart)
-                .offset { IntOffset(thumbOffset, 0) }
+            modifier = Modifier.absoluteOffset { IntOffset(thumbOffset, 0) }
                 .then(thumbFeedback)
                 .size(thumbSize),
             shape = CircleShape,

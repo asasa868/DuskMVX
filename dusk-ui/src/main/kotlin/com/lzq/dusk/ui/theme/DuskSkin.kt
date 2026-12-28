@@ -30,7 +30,7 @@ import com.lzq.dusk.ui.token.*
  * @param light 完整亮色方案。
  * @param dark 完整暗色方案。
  * @param tokens 整套结构令牌。
- * @throws IllegalArgumentException 标识、颜色角色或玻璃可读性不合法时抛出。
+ * @throws IllegalArgumentException 标识、颜色角色或玻璃可读性不合法，或高对比度计算的底色透明时抛出。
  */
 @Immutable
 class DuskSkin(val id: String, val light: ColorScheme, val dark: ColorScheme, val tokens: DuskTokenSet = DuskTokenSet.Default) {
@@ -39,6 +39,10 @@ class DuskSkin(val id: String, val light: ColorScheme, val dark: ColorScheme, va
         listOf("light" to light, "dark" to dark).forEach { (mode, scheme) ->
             duskColorRoles(scheme).forEach { (role, color) ->
                 require(color.isSpecified && listOf(color.red, color.green, color.blue, color.alpha).all { it.isFinite() }) { "dusk.color.$role 缺失或非法：$mode" }
+                when (role) {
+                    "surface", "background", "surfaceVariant", "primary", "primaryContainer", "secondaryContainer" ->
+                        require(color.alpha == 1f) { "dusk.color.$role 必须不透明才能计算高对比度：$mode" }
+                }
             }
             DuskGlassMaterial.entries.forEach { material ->
                 resolveDuskGlassColors(material, scheme, false, tokens.glass)

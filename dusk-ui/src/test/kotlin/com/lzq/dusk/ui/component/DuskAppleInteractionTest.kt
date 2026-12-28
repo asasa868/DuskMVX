@@ -10,18 +10,26 @@
 package com.lzq.dusk.ui.component
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -39,6 +47,7 @@ import com.lzq.dusk.ui.component.scaffold.DuskBottomBar
 import com.lzq.dusk.ui.component.scaffold.DuskBottomBarItem
 import com.lzq.dusk.ui.icon.DuskIcons
 import com.lzq.dusk.ui.theme.DuskTheme
+import com.lzq.dusk.ui.theme.DuskLightColorScheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -47,6 +56,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -93,6 +103,60 @@ class DuskAppleInteractionTest {
         compose.onNodeWithContentDescription("阅读字号")
             .performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> val _ = setProgress(200f) }
         assertEquals(145f, values.last(), 0.01f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w420dp-h1000dp-normal-port-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun sliderThumbFollowsTrackTouchesAndHorizontalKeysInBothDirections() {
+        var value by mutableStateOf(0f)
+        var direction by mutableStateOf(LayoutDirection.Rtl)
+        val requester = FocusRequester()
+        compose.setContent {
+            DuskTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    DuskSlider(value, { value = it }, Modifier.width(200.dp).background(Color.Magenta).focusRequester(requester),
+                        contentDescription = "滑块位置")
+                }
+            }
+        }
+        val slider = compose.onNodeWithContentDescription("滑块位置")
+        val scheme = DuskLightColorScheme
+        val left = 14f
+        val right = 186f
+
+        fun assertPosition(expected: Float, center: Float, active: Boolean) {
+            assertEquals(expected, compose.runOnIdle { value }, 0.001f)
+            slider.assertRangeInfoEquals(ProgressBarRangeInfo(expected, 0f..1f))
+            val pixels = slider.captureToImage().toPixelMap()
+            val thumbRow = pixels.height / 2 + 8
+            val thumbPixels = (0 until pixels.width).filter { pixels[it, thumbRow] == scheme.surface }
+            assertTrue("滑块应有可见拇指，方向 $direction，进度 $expected", thumbPixels.isNotEmpty())
+            val actualCenter = (thumbPixels.first() + thumbPixels.last() + 1) / 2f
+            assertEquals("拇指中心应对齐轨道，方向 $direction，进度 $expected", center, actualCenter, 1f)
+            assertEquals(if (active) scheme.primary else scheme.surfaceContainerHighest,
+                pixels[pixels.width / 2, pixels.height / 2])
+        }
+
+        for (layout in listOf(LayoutDirection.Rtl, LayoutDirection.Ltr)) {
+            val rtl = layout == LayoutDirection.Rtl
+            val start = if (rtl) right else left
+            val end = if (rtl) left else right
+            compose.runOnIdle { direction = layout }
+            slider.performTouchInput { click(Offset(start, center.y)) }
+            assertPosition(0f, start, active = false)
+            slider.performTouchInput { click(Offset(end, center.y)) }
+            assertPosition(1f, end, active = true)
+            slider.performTouchInput { click(Offset(start + (end - start) * 0.25f, center.y)) }
+            assertPosition(0.25f, start + (end - start) * 0.25f, active = false)
+
+            compose.runOnIdle { requester.requestFocus() }
+            slider.assertIsFocused()
+            slider.performKeyInput { pressKey(if (rtl) Key.DirectionLeft else Key.DirectionRight) }
+            assertPosition(0.3f, start + (end - start) * 0.3f, active = false)
+            slider.performKeyInput { pressKey(if (rtl) Key.DirectionRight else Key.DirectionLeft) }
+            assertPosition(0.25f, start + (end - start) * 0.25f, active = false)
+        }
     }
 
     @Test

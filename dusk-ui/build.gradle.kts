@@ -328,9 +328,23 @@ tasks.matching { it.name == "publishReleasePublicationToCandidateRepository" }.c
     doFirst { BuildRecycle.send(directory) }
 }
 
+val verifyCandidateSignatures = tasks.register<Exec>("verifyCandidateSignatures") {
+    group = "verification"
+    description = "用可信公钥验证本地候选制品的分离签名"
+    mustRunAfter("publishReleasePublicationToCandidateRepository")
+    val relative = "${uiGroupId.replace('.', '/')}/$mavenArtifactId/$publishVersion/$mavenArtifactId-$publishVersion"
+    val base = layout.buildDirectory.file("candidate-repository/$relative").get().asFile
+    val checker = rootProject.layout.projectDirectory.file("scripts/signature_gate.py").asFile
+    val defaultPython = if (providers.systemProperty("os.name").get().startsWith("Windows")) "python" else "python3"
+    val python = providers.environmentVariable("RELEASE_PYTHON").orElse(defaultPython).get()
+    commandLine(python, "-X", "utf8", checker.absolutePath, "local", "--base", base.absolutePath)
+    if (jitpack) args("--jitpack")
+}
+
 val verifyCandidate = tasks.register("verifyCandidate") {
     group = "verification"
     description = "检查 UI 候选制品、敏感信息、发布元数据与主库依赖坐标"
+    if (providers.gradleProperty("signRelease").orNull == "true") dependsOn(verifyCandidateSignatures)
     dependsOn("publishReleasePublicationToCandidateRepository", verifyPackageBoundaries, duskApiCheck)
     doLast {
         val candidate = layout.buildDirectory.dir("candidate-repository").get().asFile
