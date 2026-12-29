@@ -34,9 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** 调试运行时，仅包内与测试可见。 */
@@ -52,7 +50,7 @@ internal object DebugRuntime {
     private const val MAX_FLAG_VALUE_LENGTH = 512
     private const val MAX_CAPTURE_PAYLOAD_BYTES = 8L * 1024 * 1024
     private const val MAX_EXPORT_BODY_CHARS = 2048
-    private const val DATA_STORE_COUNT_TIMEOUT_MILLIS = 2_000L
+    private const val DATA_STORE_COUNT_NOT_READY = "未就绪"
 
     private val lock = Any()
     private val nextId = AtomicLong(0)
@@ -298,7 +296,8 @@ internal object DebugRuntime {
             val storeNames = dataStoreNames()
             appendLine("DataStore：${storeNames.size} 个")
             storeNames.forEach { name ->
-                appendLine("- $name | 键数=${dataStoreEntryCount(name)}")
+                // 同步导出不读取磁盘；调用方改走异步本地数据读取时可获得真实计数。
+                appendLine("- $name | 键数=$DATA_STORE_COUNT_NOT_READY")
             }
             val databaseNames = roomDatabaseNames()
             appendLine("Room：${databaseNames.size} 个")
@@ -311,15 +310,6 @@ internal object DebugRuntime {
 
     /** 当前是否是需要打码的敏感键名。 */
     internal fun isSensitiveKey(name: String): Boolean = DiagnosticsRedactor.isSensitiveKey(name)
-
-    private fun dataStoreEntryCount(name: String): Int {
-        val store = DuskStorageRuntime.dataStoreSnapshot()[name] ?: return 0
-        return runCatching {
-            runBlocking(Dispatchers.IO) {
-                withTimeoutOrNull(DATA_STORE_COUNT_TIMEOUT_MILLIS) { store.data.first().asMap().size }
-            }
-        }.getOrNull() ?: 0
-    }
 
     private fun dataStoreText(value: Any): String = when (value) {
         is Set<*> -> value.joinToString(",")

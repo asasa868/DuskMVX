@@ -10,7 +10,9 @@
 package com.lzq.dusk.debug
 
 import android.app.Application
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -25,7 +27,11 @@ import com.lzq.dusk.debug.plugin.DebugPlugin
 import com.lzq.dusk.debug.plugin.DebugRuntime
 import com.lzq.dusk.storage.plugin.DuskStorageRuntime
 import com.lzq.dusk.storage.plugin.StoragePlugin
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -230,6 +236,8 @@ class DebugLocalDataTest {
 
             assertTrue(text.contains("[本地数据]"))
             assertTrue(text.contains("debug-export"))
+            assertTrue(text.contains("- debug-export | 键数=未就绪"))
+            assertFalse("同步导出不得把未读取的 DataStore 误报为空库", text.contains("键数=0"))
             assertTrue(text.contains("debug-db"))
             assertTrue(text.contains("debug_rows"))
             assertFalse("DataStore 原始值不得进入导出", text.contains("raw-token-value"))
@@ -239,6 +247,34 @@ class DebugLocalDataTest {
         } finally {
             database.close()
         }
+    }
+
+    @Test
+    fun exportDiagnosticsDoesNotBlockOrHideUnreadyDataStoreAsZero() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        installStorage {
+            dataStoreFactory = { _, _ ->
+                object : DataStore<Preferences> {
+                    override val data: Flow<Preferences> = flow {
+                        gate.await()
+                        throw IOException("DataStore 不可读")
+                    }
+
+                    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                        throw IOException("DataStore 不可写")
+                }
+            }
+        }
+        DuskStorageRuntime.dataStore(application, "unready-export")
+        installDebug(isDebug = true)
+
+        val startedAt = System.nanoTime()
+        val text = DuskDebug.exportDiagnostics()
+        val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000
+
+        assertTrue("同步诊断导出不得等待 DataStore，实际耗时 ${elapsedMillis}ms", elapsedMillis < 500)
+        assertTrue(text.contains("- unready-export | 键数=未就绪"))
+        assertFalse("读取失败或未读取不得显示为 0", text.contains("键数=0"))
     }
 
     private suspend fun seedDataStore(name: String, block: (MutablePreferences) -> Unit) {
@@ -251,7 +287,8 @@ class DebugLocalDataTest {
             .allowMainThreadQueries()
             .build()
 
-    private fun installStorage() {
+    private fun installStorage(configure: com.lzq.dusk.storage.plugin.StorageConfig.() -> Unit = {}) {
+        val config = StoragePlugin.createConfig().apply(configure)
         StoragePlugin.install(
             object : DuskPluginContext {
                 override val application: Application = this@DebugLocalDataTest.application
@@ -260,7 +297,7 @@ class DebugLocalDataTest {
                 override val isMainProcess: Boolean = true
                 override fun onRollback(action: () -> Unit) = Unit
             },
-            StoragePlugin.createConfig(),
+            config,
         )
     }
 
