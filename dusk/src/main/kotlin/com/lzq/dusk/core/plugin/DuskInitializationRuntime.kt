@@ -193,6 +193,9 @@ class DuskInitializationRuntime private constructor(
         /** 返回当前生效的运行时，未初始化时为空。 */
         internal fun current(): DuskInitializationRuntime? = active
 
+        /** 在同一进程级锁下执行跨运行时状态操作，供容器与测试基座串行化重置和快照。 */
+        internal fun <T> withGlobalStateLock(block: () -> T): T = synchronized(globalLock, block)
+
         /**
          * 执行初始化。
          *
@@ -225,11 +228,13 @@ class DuskInitializationRuntime private constructor(
         }
 
         /** 返回当前快照，未初始化时返回空快照。 */
-        fun snapshot(): DuskInitializationSnapshot = active?.snapshot() ?: DuskInitializationSnapshot.EMPTY
+        fun snapshot(): DuskInitializationSnapshot = withGlobalStateLock {
+            active?.snapshot() ?: DuskInitializationSnapshot.EMPTY
+        }
 
         /** 复位全局初始化状态，供容器重置与测试隔离使用。 */
         internal fun resetGlobal() {
-            synchronized(globalLock) { active = null }
+            withGlobalStateLock { active = null }
         }
     }
 

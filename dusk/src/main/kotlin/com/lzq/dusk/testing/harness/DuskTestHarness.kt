@@ -24,6 +24,7 @@ import com.lzq.dusk.navigation.config.DuskNavigationRuntime
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 import com.lzq.dusk.storage.plugin.DuskStorageRuntime
 import com.lzq.dusk.webview.core.DuskWebViewRuntime
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,9 @@ import kotlinx.coroutines.launch
 /**
  * 测试基座。
  *
+ * 重置、关闭与快照共用进程级互斥锁，并与框架初始化串行；
+ * 全局运行时一次只应由一个基座持有，多个实例不得并发隔离同一进程状态。
+ *
  * @param dispatcher 内部订阅使用的调度器，测试可传入确定性调度器。
  * @param resetCapabilityRuntimes 是否同时重置直接依赖的能力运行时及插件登记的重置动作。
  */
@@ -51,6 +55,8 @@ class DuskTestHarness(
     private val dialogRecorder = DuskEventRecorder<DuskDialogRequest>()
     private val loadingRecorder = DuskEventRecorder<DuskLoadingState>()
     private val loadingFlow = MutableStateFlow(DuskLoadingState())
+    private val stateLock = Any()
+    private val stateVersion = AtomicLong(0)
 
     private var subscription: Job? = null
 
@@ -80,15 +86,23 @@ class DuskTestHarness(
      * 相机、媒体、后台任务、认证、调试、推送与埋点等能力包，在安装时登记到内核重置表，这里逐个调用。
      */
     fun reset(): DuskTestHarness {
-        subscription?.cancel()
-        subscription = null
-        DuskContainer.reset()
-        if (resetCapabilityRuntimes) resetCapabilityRuntimesNow()
-        snackbarRecorder.clear()
-        dialogRecorder.clear()
-        loadingRecorder.clear()
-        loadingFlow.value = DuskLoadingState()
-        subscribe()
+        val failures = FailureCollector()
+        DuskInitializationRuntime.withGlobalStateLock {
+            val nextVersion = synchronized(stateLock) {
+                val version = stateVersion.incrementAndGet()
+                snackbarRecorder.clear()
+                dialogRecorder.clear()
+                loadingRecorder.clear()
+                loadingFlow.value = DuskLoadingState()
+                version
+            }
+            failures.run { subscription?.cancel() }
+            subscription = null
+            failures.run { DuskContainer.reset() }
+            if (resetCapabilityRuntimes) failures.run { resetCapabilityRuntimesNow() }
+            failures.run { subscribe(nextVersion) }
+        }
+        failures.throwIfAny()
         return this
     }
 
@@ -105,15 +119,24 @@ class DuskTestHarness(
     fun scope(): CoroutineScope = scope
 
     /** 返回当前初始化快照。 */
-    fun snapshot(): DuskInitializationSnapshot = DuskInitializationRuntime.snapshot()
+    fun snapshot(): DuskInitializationSnapshot = DuskInitializationRuntime.withGlobalStateLock {
+        DuskInitializationRuntime.snapshot()
+    }
 
     /** 取消订阅并重置全部状态；调用后该基座不再复用。 */
     fun close() {
-        subscription?.cancel()
-        subscription = null
-        scope.cancel()
-        DuskContainer.reset()
-        if (resetCapabilityRuntimes) resetCapabilityRuntimesNow()
+        val failures = FailureCollector()
+        DuskInitializationRuntime.withGlobalStateLock {
+            synchronized(stateLock) {
+                stateVersion.incrementAndGet()
+            }
+            failures.run { subscription?.cancel() }
+            subscription = null
+            failures.run { scope.cancel() }
+            failures.run { DuskContainer.reset() }
+            if (resetCapabilityRuntimes) failures.run { resetCapabilityRuntimesNow() }
+        }
+        failures.throwIfAny()
     }
 
     /**
@@ -123,26 +146,61 @@ class DuskTestHarness(
      * 相机、媒体等通过内核重置表登记的动作在这里逐个执行，未安装时登记表为空、不产生任何调用。
      */
     private fun resetCapabilityRuntimesNow() {
-        DuskNetworkRuntime.reset()
-        DuskStorageRuntime.reset()
-        DuskWebViewRuntime.reset()
-        DuskNavigationRuntime.reset()
-        DuskCapabilityResetRegistry.resetAll()
+        val failures = FailureCollector()
+        failures.run { DuskNetworkRuntime.reset() }
+        failures.run { DuskStorageRuntime.reset() }
+        failures.run { DuskWebViewRuntime.reset() }
+        failures.run { DuskNavigationRuntime.reset() }
+        failures.run { DuskCapabilityResetRegistry.resetAll() }
+        failures.throwIfAny()
     }
 
-    private fun subscribe() {
+    private fun subscribe(expectedVersion: Long) {
         val controller = DuskContainer.current().overlayController
         subscription = scope.launch {
             coroutineScope {
-                launch { controller.snackbarEvents.collect { snackbarRecorder.record(it) } }
-                launch { controller.dialogEvents.collect { dialogRecorder.record(it) } }
+                launch {
+                    controller.snackbarEvents.collect {
+                        synchronized(stateLock) {
+                            if (stateVersion.get() == expectedVersion) snackbarRecorder.record(it)
+                        }
+                    }
+                }
+                launch {
+                    controller.dialogEvents.collect {
+                        synchronized(stateLock) {
+                            if (stateVersion.get() == expectedVersion) dialogRecorder.record(it)
+                        }
+                    }
+                }
                 launch {
                     controller.loadingState.collect {
-                        loadingFlow.value = it
-                        loadingRecorder.record(it)
+                        synchronized(stateLock) {
+                            if (stateVersion.get() == expectedVersion) {
+                                loadingFlow.value = it
+                                loadingRecorder.record(it)
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+
+    private class FailureCollector {
+        private var first: Throwable? = null
+
+        fun run(action: () -> Unit) {
+            try {
+                action()
+            } catch (error: Throwable) {
+                val existing = first
+                if (existing == null) first = error else existing.addSuppressed(error)
+            }
+        }
+
+        fun throwIfAny() {
+            first?.let { throw it }
         }
     }
 }

@@ -150,13 +150,15 @@ class DuskContainer(
 
         /** 直接安装当前容器，供初始化引擎在装配开始时切换。 */
         internal fun installCurrent(container: DuskContainer) {
-            currentRef.set(container)
+            DuskInitializationRuntime.withGlobalStateLock { currentRef.set(container) }
         }
 
         /** 整体替换当前容器，仅用于测试隔离。 */
         fun replaceForTesting(container: DuskContainer) {
-            currentRef.set(container)
-            DuskInitializationRuntime.resetGlobal()
+            DuskInitializationRuntime.withGlobalStateLock {
+                currentRef.set(container)
+                DuskInitializationRuntime.resetGlobal()
+            }
         }
 
         /**
@@ -165,10 +167,30 @@ class DuskContainer(
          * 重置后 `DuskMVX` 视为从未初始化，可在同一条测试流程里重新执行初始化。
          */
         fun reset() {
-            val previous = currentRef.getAndSet(DuskContainer())
-            previous.resetState()
-            DuskInitializationRuntime.resetGlobal()
-            DuskDefaultPlugins.reset()
+            DuskInitializationRuntime.withGlobalStateLock {
+                val previous = currentRef.getAndSet(DuskContainer())
+                var failure: Throwable? = null
+                fun record(error: Throwable) {
+                    val existing = failure
+                    if (existing == null) failure = error else existing.addSuppressed(error)
+                }
+                try {
+                    previous.resetState()
+                } catch (error: Throwable) {
+                    record(error)
+                }
+                try {
+                    DuskInitializationRuntime.resetGlobal()
+                } catch (error: Throwable) {
+                    record(error)
+                }
+                try {
+                    DuskDefaultPlugins.reset()
+                } catch (error: Throwable) {
+                    record(error)
+                }
+                failure?.let { throw it }
+            }
         }
     }
 }
