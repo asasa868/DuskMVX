@@ -640,6 +640,11 @@ def normalized_module_pom(data, module, version, channel):
         if element.tag.startswith("{http://maven.apache.org/POM/4.0.0}"):
             element.tag = element.tag.split("}", 1)[1]
 
+    if channel:
+        # JitPack 会重写模块 POM 并注入 inceptionYear，仅该渠道忽略此元数据。
+        for element in root.findall("inceptionYear"):
+            root.remove(element)
+
     group = JITPACK_MODULE_GROUP if channel else CENTRAL_GROUP
     artifact = module if channel else RELEASE_MODULES[module]
 

@@ -44,9 +44,10 @@ def pom(module, jitpack):
     group = gate.JITPACK_MODULE_GROUP if jitpack else gate.CENTRAL_GROUP
     name = module if jitpack else gate.RELEASE_MODULES[module]
     main = dependency(group, "dusk" if jitpack else "Dusk") if module == "ui" else ""
+    inception_year = "<inceptionYear>2023</inceptionYear>" if jitpack else ""
     return (f'<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>'
             f'<groupId>{group}</groupId><artifactId>{name}</artifactId><version>{VERSION}</version>'
-            f'<name>{name}</name><packaging>aar</packaging><description>候选</description>'
+            f'<name>{name}</name><packaging>aar</packaging>{inception_year}<description>候选</description>'
             f'<dependencies>{main}{dependency("androidx.compose", "runtime")}</dependencies></project>').encode()
 
 
@@ -137,6 +138,34 @@ class ReleaseTrustTest(RecycledTestCase):
                        valid.replace(b"<packaging>aar", b"<packaging>jar")):
             with self.assertRaises(gate.GateError):
                 gate.normalized_module_pom(broken, "ui", VERSION, True)
+
+    def test_jitpack_pom_ignores_injected_inception_year(self):
+        candidate = pom("dusk", False)
+        jitpack = pom("dusk", True)
+        self.assertIn(b"<inceptionYear>2023</inceptionYear>", jitpack)
+
+        self.assertEqual(gate.normalized_module_pom(candidate, "dusk", VERSION, False),
+                         gate.normalized_module_pom(jitpack, "dusk", VERSION, True))
+
+    def test_central_pom_keeps_inception_year_strict(self):
+        candidate = pom("dusk", False)
+        with_year = candidate.replace(b"<description>",
+                                      b"<inceptionYear>2023</inceptionYear><description>")
+
+        self.assertNotEqual(gate.normalized_module_pom(candidate, "dusk", VERSION, False),
+                            gate.normalized_module_pom(with_year, "dusk", VERSION, False))
+
+    def test_jitpack_pom_rejects_other_field_or_dependency_changes(self):
+        url = f"{gate.JITPACK_REPOSITORY}/dusk/{VERSION}/dusk-{VERSION}.pom"
+        for original, changed in (
+                ("<description>候选</description>", "<description>已重写</description>"),
+                ("androidx.compose", "other.group")):
+            with self.subTest(changed=changed):
+                responses = self.jitpack_responses()
+                responses[url] = responses[url].replace(original.encode(), changed.encode())
+                with patch.object(gate, "artifact_data", side_effect=lambda requested, **_: responses[requested]):
+                    with self.assertRaises(gate.GateError):
+                        gate.verify_jitpack_artifacts(self.paths, VERSION)
 
     def test_candidate_manifest_records_and_reverifies_original_performance(self):
         manifest_path = self.root / "manifest.json"
