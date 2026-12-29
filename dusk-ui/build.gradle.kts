@@ -294,7 +294,7 @@ val verifyPackageBoundaries = tasks.register("verifyPackageBoundaries") {
             }
         }
         val facadeRoot = "com.lzq.dusk.ui"
-        val allowedRootTypes = setOf("DuskUi")
+        val allowedRootTypes = setOf("DuskUi", "DuskUiErrorText")
         val typeDeclaration = Regex(
             "(?m)^(?:@[^\\n]*\\n)*(?:(?:public|internal|private|protected|abstract|open|final|sealed|data|enum|value|annotation|inner)\\s+)*" +
                 "(?:fun\\s+)?(?:class|interface|object|typealias)\\s+([A-Za-z_]\\w*)"

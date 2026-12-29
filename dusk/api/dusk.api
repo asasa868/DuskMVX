@@ -398,11 +398,14 @@ public final class com/lzq/dusk/camera/capture/DuskCameraError : java/lang/Enum 
 	public static fun values ()[Lcom/lzq/dusk/camera/capture/DuskCameraError;
 }
 
-public final class com/lzq/dusk/camera/capture/DuskCameraException : java/lang/IllegalStateException {
+public final class com/lzq/dusk/camera/capture/DuskCameraException : java/lang/IllegalStateException, com/lzq/dusk/core/i18n/DuskLocalizedException {
 	public static final field $stable I
 	public fun <init> (Lcom/lzq/dusk/camera/capture/DuskCameraError;Ljava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Lcom/lzq/dusk/camera/capture/DuskCameraError;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getError ()Lcom/lzq/dusk/camera/capture/DuskCameraError;
+	public fun getErrorKey ()Ljava/lang/String;
+	public synthetic fun getErrorKey-scbQQLU ()Ljava/lang/String;
+	public fun localizedMessage (Landroid/content/Context;)Ljava/lang/String;
 }
 
 public abstract interface class com/lzq/dusk/camera/capture/DuskCameraState {
@@ -904,6 +907,37 @@ public final class com/lzq/dusk/core/di/DuskDI {
 
 public final class com/lzq/dusk/core/di/DuskDI$Companion {
 	public final fun scopeKeyOf (Landroidx/lifecycle/LifecycleOwner;)Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/core/i18n/DuskErrorKey {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/lzq/dusk/core/i18n/DuskErrorKey;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/core/i18n/DuskErrorText {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/lzq/dusk/core/i18n/DuskErrorText;
+	public static final fun resolve (Landroid/content/Context;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
+	public static synthetic fun resolve$default (Landroid/content/Context;Ljava/lang/String;[Ljava/lang/Object;ILjava/lang/Object;)Ljava/lang/String;
+}
+
+public abstract interface class com/lzq/dusk/core/i18n/DuskLocalizedException {
+	public abstract fun getErrorKey-scbQQLU ()Ljava/lang/String;
+	public abstract fun localizedMessage (Landroid/content/Context;)Ljava/lang/String;
+	public static synthetic fun localizedMessage$default (Lcom/lzq/dusk/core/i18n/DuskLocalizedException;Landroid/content/Context;ILjava/lang/Object;)Ljava/lang/String;
+}
+
+public final class com/lzq/dusk/core/i18n/DuskLocalizedException$DefaultImpls {
+	public static synthetic fun localizedMessage$default (Lcom/lzq/dusk/core/i18n/DuskLocalizedException;Landroid/content/Context;ILjava/lang/Object;)Ljava/lang/String;
 }
 
 public abstract interface class com/lzq/dusk/core/image/DuskImageSource {
@@ -1845,11 +1879,14 @@ public final class com/lzq/dusk/core/update/DuskUpdateError : java/lang/Enum {
 	public static fun values ()[Lcom/lzq/dusk/core/update/DuskUpdateError;
 }
 
-public final class com/lzq/dusk/core/update/DuskUpdateException : java/lang/Exception {
+public final class com/lzq/dusk/core/update/DuskUpdateException : java/lang/Exception, com/lzq/dusk/core/i18n/DuskLocalizedException {
 	public static final field $stable I
 	public fun <init> (Lcom/lzq/dusk/core/update/DuskUpdateError;Ljava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Lcom/lzq/dusk/core/update/DuskUpdateError;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getErrorKey ()Ljava/lang/String;
+	public synthetic fun getErrorKey-scbQQLU ()Ljava/lang/String;
 	public final fun getReason ()Lcom/lzq/dusk/core/update/DuskUpdateError;
+	public fun localizedMessage (Landroid/content/Context;)Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/core/update/DuskUpdateInfo {
@@ -2205,10 +2242,13 @@ public final class com/lzq/dusk/media/player/DuskMediaError : java/lang/Enum {
 	public static fun values ()[Lcom/lzq/dusk/media/player/DuskMediaError;
 }
 
-public final class com/lzq/dusk/media/player/DuskMediaException : java/lang/IllegalStateException {
+public final class com/lzq/dusk/media/player/DuskMediaException : java/lang/IllegalStateException, com/lzq/dusk/core/i18n/DuskLocalizedException {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getErrorKey ()Ljava/lang/String;
+	public synthetic fun getErrorKey-scbQQLU ()Ljava/lang/String;
+	public fun localizedMessage (Landroid/content/Context;)Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/media/player/DuskMediaItem {
@@ -3112,11 +3152,14 @@ public final class com/lzq/dusk/network/http/DuskHttpResults {
 	public static synthetic fun parseEnvelope$default (Lcom/lzq/dusk/network/http/DuskHttpResults;Ljava/lang/String;Lkotlinx/serialization/KSerializer;Ljava/util/Set;Lkotlinx/serialization/json/Json;ILcom/lzq/dusk/network/http/DuskEnvelopeFields;ZILjava/lang/Object;)Lcom/lzq/dusk/network/http/DuskHttpResult;
 }
 
-public final class com/lzq/dusk/network/http/DuskHttpStatusException : java/io/IOException {
+public final class com/lzq/dusk/network/http/DuskHttpStatusException : java/io/IOException, com/lzq/dusk/core/i18n/DuskLocalizedException {
 	public static final field $stable I
 	public fun <init> (ILjava/lang/String;)V
 	public synthetic fun <init> (ILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getErrorKey ()Ljava/lang/String;
+	public synthetic fun getErrorKey-scbQQLU ()Ljava/lang/String;
 	public final fun getStatusCode ()I
+	public fun localizedMessage (Landroid/content/Context;)Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/network/http/DuskNetwork {
@@ -3197,10 +3240,13 @@ public final class com/lzq/dusk/network/http/DuskNetworkRuntime {
 	public final fun reset ()V
 }
 
-public final class com/lzq/dusk/network/http/DuskNetworkTimeoutException : java/io/IOException {
+public final class com/lzq/dusk/network/http/DuskNetworkTimeoutException : java/io/IOException, com/lzq/dusk/core/i18n/DuskLocalizedException {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getErrorKey ()Ljava/lang/String;
+	public synthetic fun getErrorKey-scbQQLU ()Ljava/lang/String;
+	public fun localizedMessage (Landroid/content/Context;)Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/network/http/DuskNetworkTimeouts {
@@ -3501,10 +3547,13 @@ public final class com/lzq/dusk/session/DuskSession {
 	public static synthetic fun encrypted$default (Lcom/lzq/dusk/session/DuskSession;Landroid/content/Context;Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;ILjava/lang/Object;)Lcom/lzq/dusk/session/DuskCookieJar;
 }
 
-public abstract class com/lzq/dusk/storage/crypto/DuskCryptoException : java/lang/Exception {
+public abstract class com/lzq/dusk/storage/crypto/DuskCryptoException : java/lang/Exception, com/lzq/dusk/core/i18n/DuskLocalizedException {
 	public static final field $stable I
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public abstract fun getErrorKey-scbQQLU ()Ljava/lang/String;
+	public fun getMessage ()Ljava/lang/String;
+	public fun localizedMessage (Landroid/content/Context;)Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/storage/crypto/DuskCryptoException$CorruptedPayload : com/lzq/dusk/storage/crypto/DuskCryptoException {
@@ -3512,6 +3561,8 @@ public final class com/lzq/dusk/storage/crypto/DuskCryptoException$CorruptedPayl
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getErrorKey ()Ljava/lang/String;
+	public synthetic fun getErrorKey-scbQQLU ()Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/storage/crypto/DuskCryptoException$DecryptFailed : com/lzq/dusk/storage/crypto/DuskCryptoException {
@@ -3519,6 +3570,8 @@ public final class com/lzq/dusk/storage/crypto/DuskCryptoException$DecryptFailed
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getErrorKey ()Ljava/lang/String;
+	public synthetic fun getErrorKey-scbQQLU ()Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/storage/crypto/DuskCryptoException$EncryptFailed : com/lzq/dusk/storage/crypto/DuskCryptoException {
@@ -3526,6 +3579,8 @@ public final class com/lzq/dusk/storage/crypto/DuskCryptoException$EncryptFailed
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getErrorKey ()Ljava/lang/String;
+	public synthetic fun getErrorKey-scbQQLU ()Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/storage/crypto/DuskCryptoException$KeysetUnavailable : com/lzq/dusk/storage/crypto/DuskCryptoException {
@@ -3533,6 +3588,8 @@ public final class com/lzq/dusk/storage/crypto/DuskCryptoException$KeysetUnavail
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getErrorKey ()Ljava/lang/String;
+	public synthetic fun getErrorKey-scbQQLU ()Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/storage/crypto/DuskTink {
@@ -3587,11 +3644,14 @@ public final class com/lzq/dusk/storage/keyvalue/KeyValueCodecs {
 	public final fun getString ()Lcom/lzq/dusk/storage/keyvalue/KeyValueCodec;
 }
 
-public final class com/lzq/dusk/storage/keyvalue/KeyValueDecodeException : java/lang/IllegalStateException {
+public final class com/lzq/dusk/storage/keyvalue/KeyValueDecodeException : java/lang/IllegalStateException, com/lzq/dusk/core/i18n/DuskLocalizedException {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public fun getErrorKey ()Ljava/lang/String;
+	public synthetic fun getErrorKey-scbQQLU ()Ljava/lang/String;
 	public final fun getKey ()Ljava/lang/String;
 	public final fun getRaw ()Ljava/lang/String;
+	public fun localizedMessage (Landroid/content/Context;)Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/storage/keyvalue/KeyValueKey {
@@ -4337,10 +4397,13 @@ public final class com/lzq/dusk/work/runtime/DuskForegroundServiceType : java/la
 	public static fun values ()[Lcom/lzq/dusk/work/runtime/DuskForegroundServiceType;
 }
 
-public final class com/lzq/dusk/work/runtime/DuskWorkException : java/lang/IllegalStateException {
+public final class com/lzq/dusk/work/runtime/DuskWorkException : java/lang/IllegalStateException, com/lzq/dusk/core/i18n/DuskLocalizedException {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getErrorKey ()Ljava/lang/String;
+	public synthetic fun getErrorKey-scbQQLU ()Ljava/lang/String;
+	public fun localizedMessage (Landroid/content/Context;)Ljava/lang/String;
 }
 
 public final class com/lzq/dusk/work/runtime/DuskWorkRuntime {

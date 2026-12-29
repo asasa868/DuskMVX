@@ -10,8 +10,14 @@
  */
 package com.lzq.dusk.storage.keyvalue
 
+import android.content.Context
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
+import com.lzq.dusk.core.i18n.DuskLocalizedException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+
+private val KEY_VALUE_DECODE_ERROR_KEY = DuskErrorKey("dusk_error_storage_cannot_decode_value_key")
 
 /** 类型化值的编解码器。 */
 interface KeyValueCodec<T> {
@@ -109,4 +115,15 @@ class KeyValueDecodeException(
     /** 无法解码的原始文本，仅供程序内排查，不要整体写入日志。 */
     val raw: String,
     cause: Throwable,
-) : IllegalStateException("键 $key 的值无法解码", cause)
+) : IllegalStateException(
+    DuskErrorText.resolveMessage(KEY_VALUE_DECODE_ERROR_KEY, key),
+    cause,
+), DuskLocalizedException {
+    /** 稳定的解码失败资源键。 */
+    @get:JvmName("getErrorKey")
+    override val errorKey: DuskErrorKey = KEY_VALUE_DECODE_ERROR_KEY
+
+    /** 按当前语言重新解析解码失败文案，仍只携带键名，不暴露原始文本。 */
+    override fun localizedMessage(context: Context?): String =
+        DuskErrorText.resolve(context, errorKey, key)
+}

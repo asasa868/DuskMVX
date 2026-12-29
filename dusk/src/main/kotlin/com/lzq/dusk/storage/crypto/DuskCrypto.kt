@@ -18,25 +18,133 @@ import com.google.crypto.tink.RegistryConfiguration
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.aead.PredefinedAeadParameters
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
+import com.lzq.dusk.core.i18n.DuskLocalizedException
 import java.io.IOException
 import java.security.GeneralSecurityException
+
+private val EMPTY_CRYPTO_ARGS: Array<out Any?> = emptyArray()
 
 /** 加密失败分类。 */
 sealed class DuskCryptoException(
     message: String,
     cause: Throwable? = null,
-) : Exception(message, cause) {
+) : Exception(message, cause), DuskLocalizedException {
+    private var keyOverride: DuskErrorKey? = null
+    private var formatArgs: Array<out Any?> = EMPTY_CRYPTO_ARGS
+    private var messageSnapshot: String? = null
+
+    /** 构造时文案快照；内部工厂可注入本地化结果，公共构造保留原有中文说明。 */
+    override val message: String?
+        get() = messageSnapshot ?: super.message
+
+    /** 稳定资源键；由具体子类提供对应资源键。 */
+    abstract override val errorKey: DuskErrorKey
+
+    override fun localizedMessage(context: Context?): String =
+        DuskErrorText.resolve(context, errorKey, *formatArgs)
+
+    internal fun resolvedErrorKey(default: DuskErrorKey): DuskErrorKey =
+        keyOverride ?: default
+
+    internal fun applyLocalized(
+        errorKey: DuskErrorKey,
+        message: String,
+        args: Array<out Any?> = EMPTY_CRYPTO_ARGS,
+    ) {
+        keyOverride = errorKey
+        messageSnapshot = message
+        formatArgs = args
+    }
+
     /** 密钥集不可用，通常是 Keystore 初始化失败。 */
-    class KeysetUnavailable(cause: Throwable? = null) : DuskCryptoException("加密密钥集不可用", cause)
+    class KeysetUnavailable(cause: Throwable? = null) : DuskCryptoException(PUBLIC_MESSAGE, cause) {
+        @get:JvmName("getErrorKey")
+        override val errorKey: DuskErrorKey
+            get() = resolvedErrorKey(ERROR_KEY)
+
+        internal companion object {
+            private const val PUBLIC_MESSAGE = "加密密钥集不可用"
+            private val ERROR_KEY = DuskErrorKey("dusk_error_crypto_encryption_keyset_unavailable")
+
+            internal fun fromKey(
+                errorKey: DuskErrorKey = ERROR_KEY,
+                cause: Throwable? = null,
+                context: Context? = null,
+            ): KeysetUnavailable = KeysetUnavailable(
+                cause = cause,
+            ).apply {
+                applyLocalized(errorKey, DuskErrorText.resolveMessage(context, errorKey))
+            }
+        }
+    }
 
     /** 加密失败。 */
-    class EncryptFailed(cause: Throwable? = null) : DuskCryptoException("敏感数据加密失败", cause)
+    class EncryptFailed(cause: Throwable? = null) : DuskCryptoException(PUBLIC_MESSAGE, cause) {
+        @get:JvmName("getErrorKey")
+        override val errorKey: DuskErrorKey
+            get() = resolvedErrorKey(ERROR_KEY)
+
+        internal companion object {
+            private const val PUBLIC_MESSAGE = "敏感数据加密失败"
+            private val ERROR_KEY = DuskErrorKey("dusk_error_crypto_failed_encrypt_sensitive_data")
+
+            internal fun fromKey(
+                errorKey: DuskErrorKey = ERROR_KEY,
+                cause: Throwable? = null,
+                context: Context? = null,
+            ): EncryptFailed = EncryptFailed(
+                cause = cause,
+            ).apply {
+                applyLocalized(errorKey, DuskErrorText.resolveMessage(context, errorKey))
+            }
+        }
+    }
 
     /** 解密失败，通常是密钥不匹配或密文被篡改。 */
-    class DecryptFailed(cause: Throwable? = null) : DuskCryptoException("敏感数据解密失败", cause)
+    class DecryptFailed(cause: Throwable? = null) : DuskCryptoException(PUBLIC_MESSAGE, cause) {
+        @get:JvmName("getErrorKey")
+        override val errorKey: DuskErrorKey
+            get() = resolvedErrorKey(ERROR_KEY)
+
+        internal companion object {
+            private const val PUBLIC_MESSAGE = "敏感数据解密失败"
+            private val ERROR_KEY = DuskErrorKey("dusk_error_crypto_failed_decrypt_sensitive_data")
+
+            internal fun fromKey(
+                errorKey: DuskErrorKey = ERROR_KEY,
+                cause: Throwable? = null,
+                context: Context? = null,
+            ): DecryptFailed = DecryptFailed(
+                cause = cause,
+            ).apply {
+                applyLocalized(errorKey, DuskErrorText.resolveMessage(context, errorKey))
+            }
+        }
+    }
 
     /** 密文格式损坏，无法完成 Base64 解码。 */
-    class CorruptedPayload(cause: Throwable? = null) : DuskCryptoException("敏感数据密文已损坏", cause)
+    class CorruptedPayload(cause: Throwable? = null) : DuskCryptoException(PUBLIC_MESSAGE, cause) {
+        @get:JvmName("getErrorKey")
+        override val errorKey: DuskErrorKey
+            get() = resolvedErrorKey(ERROR_KEY)
+
+        internal companion object {
+            private const val PUBLIC_MESSAGE = "敏感数据密文已损坏"
+            private val ERROR_KEY = DuskErrorKey("dusk_error_crypto_encrypted_sensitive_data_corrupted")
+
+            internal fun fromKey(
+                errorKey: DuskErrorKey = ERROR_KEY,
+                cause: Throwable? = null,
+                context: Context? = null,
+            ): CorruptedPayload = CorruptedPayload(
+                cause = cause,
+            ).apply {
+                applyLocalized(errorKey, DuskErrorText.resolveMessage(context, errorKey))
+            }
+        }
+    }
 }
 
 /** Tink 原语工厂。 */
