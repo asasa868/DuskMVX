@@ -44,7 +44,7 @@ dependencies {
     testImplementation(libs.junit4)
 }
 
-val candidateArchive by configurations.creating {
+val candidateArchive = configurations.create("candidateArchive") {
     isCanBeConsumed = false
     isCanBeResolved = true
     isTransitive = false

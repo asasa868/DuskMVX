@@ -55,12 +55,12 @@ dependencies {
 }
 
 // 直接解析单坐标的归档与 POM，取证不依赖工程内部模块或手工补充的处理器依赖。
-val duskArchive by configurations.creating {
+val duskArchive = configurations.create("duskArchive") {
     isCanBeConsumed = false
     isCanBeResolved = true
     isTransitive = false
 }
-val duskPom by configurations.creating {
+val duskPom = configurations.create("duskPom") {
     isCanBeConsumed = false
     isCanBeResolved = true
     isTransitive = false

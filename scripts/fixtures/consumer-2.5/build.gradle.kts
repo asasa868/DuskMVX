@@ -82,23 +82,23 @@ dependencies {
 }
 
 // 直接解析单坐标的归档与 POM，取证不依赖工程内部模块或手工补充的处理器依赖。
-val duskArchive by configurations.creating {
+val duskArchive = configurations.create("duskArchive") {
     isCanBeConsumed = false
     isCanBeResolved = true
     isTransitive = false
 }
-val duskPom by configurations.creating {
+val duskPom = configurations.create("duskPom") {
     isCanBeConsumed = false
     isCanBeResolved = true
     isTransitive = false
 }
 // UI 制品单独解析归档与 POM，用来核对它对主库依赖的实际坐标。
-val duskUiArchive by configurations.creating {
+val duskUiArchive = configurations.create("duskUiArchive") {
     isCanBeConsumed = false
     isCanBeResolved = true
     isTransitive = false
 }
-val duskUiPom by configurations.creating {
+val duskUiPom = configurations.create("duskUiPom") {
     isCanBeConsumed = false
     isCanBeResolved = true
     isTransitive = false

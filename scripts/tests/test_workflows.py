@@ -146,5 +146,15 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertIn('"-PPUBLISH_VERSION=$VERSION"', jitpack)
 
 
+class FixtureBuildScriptTest(unittest.TestCase):
+    def test_historical_fixtures_use_current_configuration_api(self):
+        fixtures = sorted((ROOT / "scripts/fixtures").rglob("build.gradle.kts"))
+        self.assertTrue(fixtures)
+        for path in fixtures:
+            with self.subTest(path=path.relative_to(ROOT).as_posix()):
+                script = path.read_text(encoding="utf-8")
+                self.assertNotRegex(script, r"\bby\s+configurations\.creating\b")
+
+
 if __name__ == "__main__":
     unittest.main()
