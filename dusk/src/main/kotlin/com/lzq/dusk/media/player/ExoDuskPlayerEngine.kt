@@ -5,8 +5,9 @@
  * @version 2.3.0
  * @description: Media3 播放内核实现
  *
- * 数据源固定走宿主 `OkHttpClient`（默认取网络插件登记的单例客户端），
- * 以 [DuskMediaItem.headers] 透传认证头；`SimpleCache` 由运行时以单例提供，
+ * 数据源默认走网络插件统一有效调用工厂（含容灾与调试 Base URL 覆盖），
+ * 显式配置的宿主 `OkHttpClient` 保持最高优先级，以 [DuskMediaItem.headers] 透传认证头；
+ * `SimpleCache` 由运行时以单例提供，
  * 因此边播边缓与请求配置在整个进程内保持一致。
  */
 package com.lzq.dusk.media.player
@@ -19,6 +20,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -27,6 +29,22 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.lzq.dusk.media.config.DuskMediaOptions
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 
+/** 媒体 HTTP 数据源工厂，集中处理统一调用工厂与请求头，便于播放内核复用和测试。 */
+internal class DuskMediaHttpDataSourceFactory(
+    options: DuskMediaOptions,
+) : HttpDataSource.Factory {
+    private val delegate = OkHttpDataSource.Factory(
+        options.okHttpClient ?: DuskNetworkRuntime.network().effectiveCallFactory,
+    )
+
+    override fun setDefaultRequestProperties(properties: Map<String, String>): HttpDataSource.Factory {
+        delegate.setDefaultRequestProperties(properties)
+        return this
+    }
+
+    override fun createDataSource(): HttpDataSource = delegate.createDataSource()
+}
+
 /** 基于 `ExoPlayer` 的播放内核。 */
 @OptIn(markerClass = [UnstableApi::class])
 internal class ExoDuskPlayerEngine(
@@ -34,9 +52,7 @@ internal class ExoDuskPlayerEngine(
     options: DuskMediaOptions,
     cache: SimpleCache,
 ) : DuskPlayerEngine {
-    private val httpDataSourceFactory = OkHttpDataSource.Factory(
-        options.okHttpClient ?: DuskNetworkRuntime.network().client,
-    )
+    private val httpDataSourceFactory = DuskMediaHttpDataSourceFactory(options)
 
     private val dataSourceFactory = CacheDataSource.Factory()
         .setCache(cache)
