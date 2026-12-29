@@ -34,7 +34,7 @@ object AuthPlugin : DuskPlugin<DuskAuthConfig> {
     override fun install(context: DuskPluginContext, config: DuskAuthConfig) {
         val options = config.snapshot()
         val container = context.container
-        val activityProvider = { container.activityTracker.topActivity }
+        val activityProvider = { container.activityTracker.foregroundActivity }
         val auth = DuskAuth(
             AndroidDuskCredentialGateway(context.application, options, activityProvider),
             options,

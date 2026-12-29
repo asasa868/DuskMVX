@@ -30,6 +30,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class DuskActivityTracker : Application.ActivityLifecycleCallbacks {
     private val stack = CopyOnWriteArrayList<WeakReference<Activity>>()
     private val started = CopyOnWriteArrayList<WeakReference<Activity>>()
+    private val resumed = CopyOnWriteArrayList<WeakReference<Activity>>()
     private val foreground = MutableStateFlow(false)
 
     @Volatile
@@ -41,6 +42,13 @@ class DuskActivityTracker : Application.ActivityLifecycleCallbacks {
     /** 当前栈顶活动，栈空或已被回收时返回空值。 */
     val topActivity: Activity?
         get() = stack.lastOrNull { it.get() != null }?.get()
+
+    /** 当前已恢复且未结束、未销毁的 Activity；供认证等系统 UI 在内部判断前台宿主。 */
+    internal val foregroundActivity: Activity?
+        get() = resumed.lastOrNull { reference ->
+            val activity = reference.get()
+            activity != null && !activity.isFinishing && !activity.isDestroyed
+        }?.get()
 
     /** 当前存活的活动数量。 */
     val activeCount: Int
@@ -71,6 +79,7 @@ class DuskActivityTracker : Application.ActivityLifecycleCallbacks {
     fun unregister(activity: Activity) {
         stack.removeAll { it.get() == null || it.get() === activity }
         started.removeAll { it.get() == null || it.get() === activity }
+        resumed.removeAll { it.get() == null || it.get() === activity }
         refreshForeground()
     }
 
@@ -114,6 +123,7 @@ class DuskActivityTracker : Application.ActivityLifecycleCallbacks {
     internal fun reset() {
         stack.clear()
         started.clear()
+        resumed.clear()
         foreground.value = false
     }
 
@@ -127,12 +137,18 @@ class DuskActivityTracker : Application.ActivityLifecycleCallbacks {
         refreshForeground()
     }
 
-    override fun onActivityResumed(activity: Activity) = Unit
+    override fun onActivityResumed(activity: Activity) {
+        resumed.removeAll { it.get() == null }
+        if (resumed.none { it.get() === activity }) resumed.add(WeakReference(activity))
+    }
 
-    override fun onActivityPaused(activity: Activity) = Unit
+    override fun onActivityPaused(activity: Activity) {
+        resumed.removeAll { it.get() == null || it.get() === activity }
+    }
 
     override fun onActivityStopped(activity: Activity) {
         started.removeAll { it.get() == null || it.get() === activity }
+        resumed.removeAll { it.get() == null || it.get() === activity }
         refreshForeground()
     }
 

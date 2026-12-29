@@ -94,7 +94,7 @@ sealed interface DuskBiometricResult {
     /** 多次失败后被系统锁定。 */
     data object Lockout : DuskBiometricResult
 
-    /** 没有硬件、未录入或当前不可用。 */
+    /** 没有硬件、未录入、当前不可用，或没有可承载系统弹窗的前台页面。 */
     data object Unavailable : DuskBiometricResult
 
     /** 其它失败，[cause] 仅用于宿主诊断。 */
@@ -104,7 +104,8 @@ sealed interface DuskBiometricResult {
 /**
  * 生物识别门面，由 `dusk.auth` 插件安装后通过 [com.lzq.dusk.Dusk.biometric] 获取。
  *
- * 认证会使用容器里当前栈顶的 Activity 作为弹窗宿主，因此调用时应用必须处于前台。
+ * 认证会使用容器里当前可承载系统弹窗的前台 Activity；宿主暂停、正在结束或已销毁时
+ * 返回 [DuskBiometricResult.Unavailable]，不会使用应用上下文或旧 Activity 拉起弹窗。
  */
 class DuskBiometric internal constructor(
     private val gateway: DuskBiometricGateway,
@@ -113,7 +114,7 @@ class DuskBiometric internal constructor(
     /** 查询当前设备的生物识别可用性，不触发任何弹窗。 */
     fun canAuthenticate(): DuskBiometricAvailability = gateway.availability()
 
-    /** 发起一次认证，参数留空的字段用 [DuskAuthConfig] 补齐。 */
+    /** 发起一次认证，参数留空的字段用 [DuskAuthConfig] 补齐；无可用前台页面时返回 [DuskBiometricResult.Unavailable]。 */
     suspend fun authenticate(prompt: DuskBiometricPrompt = DuskBiometricPrompt()): DuskBiometricResult =
         gateway.authenticate(prompt.withDefaults(options))
 }

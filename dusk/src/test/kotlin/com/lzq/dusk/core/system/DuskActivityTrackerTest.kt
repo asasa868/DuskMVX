@@ -58,6 +58,28 @@ class DuskActivityTrackerTest {
     }
 
     @Test
+    fun foregroundActivityRequiresResumedAndUsableActivity() {
+        val tracker = DuskActivityTracker()
+        val first = newActivity()
+        val second = newActivity()
+
+        tracker.onActivityCreated(first, null)
+        tracker.onActivityResumed(first)
+        assertSame(first, tracker.foregroundActivity)
+
+        tracker.onActivityCreated(second, null)
+        assertSame("仅创建的新栈顶不能替代已恢复的前台页面", second, tracker.topActivity)
+        assertSame(first, tracker.foregroundActivity)
+
+        tracker.onActivityPaused(first)
+        assertNull(tracker.foregroundActivity)
+
+        tracker.onActivityResumed(first)
+        first.finish()
+        assertNull("正在结束的 Activity 不得作为系统 UI 宿主", tracker.foregroundActivity)
+    }
+
+    @Test
     fun finishAllAndFinishAllExceptTopCloseExpectedPages() {
         val tracker = DuskActivityTracker()
         val first = newActivity()

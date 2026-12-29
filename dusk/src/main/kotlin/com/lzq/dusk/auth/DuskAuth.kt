@@ -30,7 +30,8 @@ class DuskAuth internal constructor(
      * 请求一次登录。
      *
      * Passkey 登录必须携带服务端下发的请求 JSON，缺失时直接返回 [DuskAuthResult.Failed]，
-     * 不会触碰系统服务。
+     * 不会触碰系统服务。调用时没有可承载系统界面的前台 Activity 时返回
+     * [DuskAuthResult.Unavailable]，不会退化为应用上下文拉起选择器。
      */
     suspend fun signIn(request: DuskSignInRequest): DuskAuthResult {
         if (request.kind == DuskCredentialKind.PASSKEY && request.requestJson.isNullOrBlank()) {

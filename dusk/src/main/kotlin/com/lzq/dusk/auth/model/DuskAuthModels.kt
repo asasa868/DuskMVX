@@ -73,7 +73,7 @@ sealed interface DuskAuthResult {
     /** 没有可用凭据。 */
     data object NoCredential : DuskAuthResult
 
-    /** 系统不支持或没有凭据提供方。 */
+    /** 系统不支持、没有凭据提供方，或当前没有可承载系统界面的前台页面。 */
     data object Unavailable : DuskAuthResult
 
     /** 其它失败，[cause] 仅用于宿主诊断，不应直接展示给用户。 */
