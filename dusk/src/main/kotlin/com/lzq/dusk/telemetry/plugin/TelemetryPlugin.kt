@@ -27,12 +27,24 @@ object TelemetryPlugin : DuskPlugin<TelemetryConfig> {
 
     override fun install(context: DuskPluginContext, config: TelemetryConfig) {
         val tracker = context.container.activityTracker
-        context.onRollback { TelemetryRuntime.reset() }
+        val crashRecoveryReporter: (Map<String, String>) -> Unit = { fields ->
+            TelemetryRuntime.current().reportCrash(
+                IllegalStateException(fields.getValue("exceptionType")),
+                fields,
+            )
+        }
+        context.onRollback {
+            if (context.container.crashRecoveryReporter === crashRecoveryReporter) {
+                context.container.crashRecoveryReporter = null
+            }
+            TelemetryRuntime.reset()
+        }
         TelemetryRuntime.install(
             application = context.application,
             config = config,
             currentActivity = { tracker.topActivity },
             isForeground = { tracker.isAppForeground.value },
         )
+        context.container.crashRecoveryReporter = crashRecoveryReporter
     }
 }

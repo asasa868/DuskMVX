@@ -53,7 +53,6 @@ import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
-import com.lzq.dusk.Dusk
 import com.lzq.dusk.camera.DEFAULT_ZOOM_RATIO
 import com.lzq.dusk.camera.analyzer.DuskFrame
 import com.lzq.dusk.camera.analyzer.DuskFrameAnalyzer

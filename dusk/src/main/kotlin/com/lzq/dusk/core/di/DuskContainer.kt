@@ -52,6 +52,8 @@ class DuskContainer(
     networkMonitor: NetworkMonitor = InactiveNetworkMonitor(),
 ) {
     internal var crashRecovery: CrashRecovery? = null
+    /** 崩溃恢复页上报回调，由遥测插件安装时注入；未安装时为空。 */
+    internal var crashRecoveryReporter: ((Map<String, String>) -> Unit)? = null
 
     /** 依赖容器。 */
     var di: DuskDI = di
@@ -132,6 +134,7 @@ class DuskContainer(
         toastEnabled = true
         application = null
         logState = null
+        crashRecoveryReporter = null
         featureFlags = null
     }
 

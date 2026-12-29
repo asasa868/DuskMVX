@@ -23,6 +23,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.system.ActivityResultPermissionRequester
 import com.lzq.dusk.core.system.PermissionRequester
 import com.lzq.dusk.compose.overlay.DuskOverlayHost
@@ -106,7 +107,7 @@ abstract class DuskComposeActivity : ComponentActivity(), ActivityResultCaller {
             override fun onPreDraw(): Boolean {
                 if (!isReadyForContent()) {
                     // 只有崩溃恢复待处理才允许超时放行：普通启动下首帧停留完全由宿主决定。
-                    val recoveryPending = com.lzq.dusk.Dusk.container().crashRecovery?.pending?.value != null
+                    val recoveryPending = DuskContainer.current().crashRecovery?.pending?.value != null
                     if (!recoveryPending || SystemClock.uptimeMillis() - heldSince < CRASH_RECOVERY_HOLD_LIMIT_MILLIS) {
                         return false
                     }

@@ -19,7 +19,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
-import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.media.audio.DuskAudioFocusController

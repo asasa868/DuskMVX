@@ -25,13 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.lzq.dusk.Dusk
 import com.lzq.dusk.R
+import com.lzq.dusk.core.di.DuskContainer
 
 /** 在业务内容之前显示恢复操作，非框架活动也可直接复用。 */
 @Composable
 fun DuskCrashRecoveryHost(content: @Composable () -> Unit) {
-    val recovery = Dusk.container().crashRecovery
+    val container = DuskContainer.current()
+    val recovery = container.crashRecovery
     val value = recovery?.pending?.collectAsState()?.value
     if (recovery == null || value == null) {
         content()
@@ -45,7 +46,7 @@ fun DuskCrashRecoveryHost(content: @Composable () -> Unit) {
         Text(stringResource(R.string.dusk_recovery_message))
         Button(onClick = {
             recovery.finish(value) { fields ->
-                Dusk.telemetry().reportCrash(IllegalStateException(fields.getValue("exceptionType")), fields)
+                container.crashRecoveryReporter?.invoke(fields)
             }
         }) { Text(stringResource(R.string.dusk_recovery_report)) }
         TextButton(onClick = { recovery.finish(value, null) }) { Text(stringResource(R.string.dusk_recovery_skip)) }

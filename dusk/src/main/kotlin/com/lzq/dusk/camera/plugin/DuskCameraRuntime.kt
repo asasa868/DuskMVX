@@ -13,7 +13,6 @@ package com.lzq.dusk.camera.plugin
 import android.app.Application
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
-import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.camera.DuskCamera
 import com.lzq.dusk.camera.capture.CameraXDuskCameraEngine
 import com.lzq.dusk.camera.capture.DuskCameraError

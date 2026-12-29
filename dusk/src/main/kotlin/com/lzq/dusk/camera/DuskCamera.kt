@@ -17,7 +17,6 @@ import androidx.camera.core.CameraUnavailableException
 import androidx.camera.core.InitializationException
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
-import com.lzq.dusk.Dusk
 import com.lzq.dusk.camera.analyzer.DuskFrameAnalyzer
 import com.lzq.dusk.camera.capture.DuskCameraEngine
 import com.lzq.dusk.camera.capture.DuskCameraError

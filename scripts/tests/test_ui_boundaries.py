@@ -142,6 +142,59 @@ class UiBoundaryTest(RecycledTestCase):
         self.write("dusk/src/debug/" + path, source + "val extra = com.lzq.dusk.debug.plugin.DebugPlugin")
         self.assert_violation("RuntimeLocalData.kt:3 storage → debug")
 
+    def test_removed_root_facade_debts_are_rejected_at_original_paths(self):
+        cases = (
+            ("dusk/src/main/kotlin/com/lzq/dusk/core/plugin/builtin/LoggingPlugin.kt",
+             "package com.lzq.dusk.core.plugin.builtin\n",
+             "import com.lzq.dusk.Dusk\n", "core", "LoggingPlugin.kt"),
+            ("dusk/src/main/kotlin/com/lzq/dusk/camera/DuskCamera.kt",
+             "package com.lzq.dusk.camera\n",
+             "import com.lzq.dusk.Dusk\n", "camera", "DuskCamera.kt"),
+            ("dusk/src/main/kotlin/com/lzq/dusk/camera/capture/CameraXDuskCameraEngine.kt",
+             "package com.lzq.dusk.camera.capture\n",
+             "import com.lzq.dusk.Dusk\n", "camera", "CameraXDuskCameraEngine.kt"),
+            ("dusk/src/main/kotlin/com/lzq/dusk/camera/plugin/DuskCameraRuntime.kt",
+             "package com.lzq.dusk.camera.plugin\n",
+             "import com.lzq.dusk.DuskMVX\n", "camera", "DuskCameraRuntime.kt"),
+            ("dusk/src/main/kotlin/com/lzq/dusk/compose/activity/DuskComposeActivity.kt",
+             "package com.lzq.dusk.compose.activity\n",
+             "val pending = com.lzq.dusk.Dusk.container()\n", "compose", "DuskComposeActivity.kt"),
+            ("dusk/src/main/kotlin/com/lzq/dusk/compose/overlay/DuskCrashRecoveryHost.kt",
+             "package com.lzq.dusk.compose.overlay\n",
+             "import com.lzq.dusk.Dusk\n", "compose", "DuskCrashRecoveryHost.kt"),
+            ("dusk/src/main/kotlin/com/lzq/dusk/media/config/DuskMediaRuntime.kt",
+             "package com.lzq.dusk.media.config\n",
+             "import com.lzq.dusk.DuskMVX\n", "media", "DuskMediaRuntime.kt"),
+            ("dusk/src/main/kotlin/com/lzq/dusk/media/player/DuskPlayer.kt",
+             "package com.lzq.dusk.media.player\n",
+             "import com.lzq.dusk.Dusk\n", "media", "DuskPlayer.kt"),
+            ("dusk/src/main/kotlin/com/lzq/dusk/work/runtime/DuskWorkRuntime.kt",
+             "package com.lzq.dusk.work.runtime\n",
+             "import com.lzq.dusk.DuskMVX\n", "work", "DuskWorkRuntime.kt"),
+        )
+        for path, package, reference, source, filename in cases:
+            with self.subTest(filename=filename):
+                self.write(path, package + "internal object Probe\n")
+                self.assertEqual([], boundaries.check(self.root))
+                self.write(path, package + reference)
+                self.assert_violation(f"{filename}:2 {source} → root")
+                self.write(path, package + "internal object Probe\n")
+
+    def test_root_wildcard_fails_while_narrow_core_container_access_passes(self):
+        self.write(
+            "dusk/src/main/kotlin/com/lzq/dusk/compose/overlay/RuntimeProbe.kt",
+            "package com.lzq.dusk.compose.overlay\n"
+            "import com.lzq.dusk.core.di.DuskContainer\n"
+            "val container = DuskContainer.current()\n",
+        )
+        self.assertEqual([], boundaries.check(self.root))
+        self.write(
+            "dusk/src/main/kotlin/com/lzq/dusk/compose/overlay/RuntimeProbe.kt",
+            "package com.lzq.dusk.compose.overlay\n"
+            "import com.lzq.dusk.*\n",
+        )
+        self.assert_violation("RuntimeProbe.kt:2 compose → root")
+
     def test_removed_telemetry_debts_are_rejected(self):
         path = "dusk/src/debug/kotlin/com/lzq/dusk/telemetry/jank/DebugPerformance.kt"
         package = "package com.lzq.dusk.telemetry.jank\n"

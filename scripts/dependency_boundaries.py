@@ -40,20 +40,6 @@ ALLOWED = {
 MAIN = "dusk/src/main/kotlin/com/lzq/dusk/"
 DEBUG = "dusk/src/debug/kotlin/com/lzq/dusk/"
 UI = "dusk-ui/src/main/kotlin/com/lzq/dusk/ui/"
-# 各项仅容许原文件中一次现有引用。清偿后随对应工作包移除，不能扩大到同包或其他变体。
-DEBT = {
-    # 第五工作包由主库装配维护者逐项复核根门面引用，导入本身不代表运行时调用。
-    MAIN + "core/plugin/builtin/LoggingPlugin.kt": {"Dusk"},
-    MAIN + "camera/DuskCamera.kt": {"Dusk"},
-    MAIN + "camera/capture/CameraXDuskCameraEngine.kt": {"Dusk"},
-    MAIN + "camera/plugin/DuskCameraRuntime.kt": {"DuskMVX"},
-    MAIN + "compose/activity/DuskComposeActivity.kt": {"Dusk.container"},
-    MAIN + "compose/overlay/DuskCrashRecoveryHost.kt": {"Dusk"},
-    MAIN + "media/config/DuskMediaRuntime.kt": {"DuskMVX"},
-    MAIN + "media/player/DuskPlayer.kt": {"Dusk"},
-    MAIN + "work/runtime/DuskWorkRuntime.kt": {"DuskMVX"},
-}
-
 # 两库构建脚本只检查导入，这里按相同包前缀补查全限定使用。
 GLOBAL = (
     "androidx.appcompat", "androidx.fragment", "com.google.gson", "io.reactivex", "org.greenrobot.eventbus",
@@ -105,7 +91,6 @@ def violations(relative, code):
     if is_ui != source.startswith("ui."):
         yield f"{relative} 声明包与制品不符 {declared}"
     forbidden = GLOBAL + (UI_LIBRARIES if is_ui else RESTRICTED.get(source, ()))
-    remaining = set(DEBT.get(relative, ()))
     for match in REFERENCE.finditer(code):
         if package and match.start() == package.start(1):
             continue
@@ -118,9 +103,6 @@ def violations(relative, code):
             if symbol == resources or symbol.startswith(resources + "."):
                 continue
             if target == source or target in ALLOWED.get(source, ()):
-                continue
-            if symbol in remaining and relative.split("/com/lzq/dusk/")[-1].split("/")[0] == source.split(".")[0]:
-                remaining.remove(symbol)
                 continue
         else:
             target = next((p for p in forbidden if name == p or name.startswith(p + ".")), None)

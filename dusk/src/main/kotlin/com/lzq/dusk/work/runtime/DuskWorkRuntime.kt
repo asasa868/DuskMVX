@@ -20,7 +20,6 @@ import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
-import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.work.DuskWork
