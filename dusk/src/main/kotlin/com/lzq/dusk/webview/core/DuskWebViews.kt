@@ -32,26 +32,6 @@ import com.lzq.dusk.webview.bridge.DuskJsBridge
 import java.util.Collections
 import java.util.WeakHashMap
 
-/** WebView 安全设置。 */
-class DuskWebViewSettings(
-    /** 是否启用 JavaScript，默认开启以承载现代页面。 */
-    val javaScriptEnabled: Boolean = true,
-    /** 是否启用 DOM Storage。 */
-    val domStorageEnabled: Boolean = true,
-    /** 是否允许访问本地文件，默认关闭。 */
-    val allowFileAccess: Boolean = false,
-    /** 是否允许访问内容提供者，默认关闭。 */
-    val allowContentAccess: Boolean = false,
-    /** 自定义 User-Agent，空值表示系统默认。 */
-    val userAgent: String? = null,
-    /** 正文缩放百分比，默认一百。 */
-    val textZoom: Int = 100,
-    /** 是否自动加载图片，默认开启。 */
-    val loadsImagesAutomatically: Boolean = true,
-    /** 是否拦截网络图片，默认不拦截。 */
-    val blockNetworkImage: Boolean = false,
-)
-
 /** 安全 WebView 工厂。 */
 object DuskWebViews {
     /** 清理阶段仍要接管渲染进程退出，避免死进程回调让应用进程崩溃。 */
@@ -460,42 +440,5 @@ object DuskWebViews {
             super.setWebChromeClient(null)
             super.destroy()
         }
-    }
-}
-
-/**
- * 渲染进程崩溃恢复预算。
- *
- * 在单次成功加载之前累计恢复次数；达到 `maxRecoveries` 后拒绝继续重建，
- * 与 [DuskWebViewController] 的恢复上限语义保持一致。
- */
-internal class DuskWebViewRecoveryBudget(
-    private val maxRecoveries: Int = DuskWebViewController.DEFAULT_MAX_RECOVERIES,
-) {
-    private var recoveries = 0
-    private var viewGeneration = 0L
-
-    init {
-        require(maxRecoveries >= 0) { "最大恢复次数不得为负数" }
-    }
-
-    /** 已消耗的恢复次数。 */
-    val used: Int
-        get() = recoveries
-
-    fun registerView(): Long = ++viewGeneration
-
-    fun exhaustedFor(generation: Long): Boolean = generation == viewGeneration && recoveries >= maxRecoveries
-
-    /** 尝试占用一次恢复预算；预算用尽返回 `false`。 */
-    fun tryRecover(): Boolean {
-        if (recoveries >= maxRecoveries) return false
-        recoveries += 1
-        return true
-    }
-
-    /** 页面成功加载后清零，只有连续崩溃才会触发上限。 */
-    fun reset() {
-        recoveries = 0
     }
 }

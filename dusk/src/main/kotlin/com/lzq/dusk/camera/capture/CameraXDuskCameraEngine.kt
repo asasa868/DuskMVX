@@ -13,17 +13,12 @@
 package com.lzq.dusk.camera.capture
 
 import android.Manifest
-import android.content.ContentResolver
-import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
-import android.provider.MediaStore
 import android.view.Display
 import android.view.Surface
 import android.view.View
@@ -40,8 +35,6 @@ import androidx.camera.core.UseCase
 import androidx.camera.core.ZoomState
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
-import androidx.camera.video.FileOutputOptions
-import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
@@ -49,8 +42,6 @@ import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
-import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
 import com.lzq.dusk.camera.DEFAULT_ZOOM_RATIO
@@ -84,10 +75,9 @@ internal class CameraXDuskCameraEngine(
     private val providerFuture: () -> ListenableFuture<ProcessCameraProvider> = { ProcessCameraProvider.getInstance(context) },
 ) : DuskCameraEngine {
     private val mainExecutor: Executor = ContextCompat.getMainExecutor(context)
-    private val contentResolver: ContentResolver = context.contentResolver
+    private val captureOutput: DuskCameraCaptureOutput = DuskCameraCaptureOutput(context)
     private val analysisExecutor: Executor = options.analyzerExecutor ?: Executors.newSingleThreadExecutor()
     private val ownsAnalysisExecutor: Boolean = options.analyzerExecutor == null
-    private val fileProviderAuthority: String = context.packageName + FILE_PROVIDER_SUFFIX
 
     private var listener: DuskCameraEngine.Listener? = null
     private var provider: ProcessCameraProvider? = null
@@ -255,7 +245,7 @@ internal class CameraXDuskCameraEngine(
                 DuskErrorKey("dusk_error_camera_not_ready_cannot_take_photo"),
                 context = context,
             )
-        val output = photoOutput()
+        val output = captureOutput.photoOutput()
         val expectedOrientation = expectedOrientationDegrees()
         val uri = suspendCancellableCoroutine<Uri> { continuation ->
             capture.takePicture(
@@ -264,7 +254,7 @@ internal class CameraXDuskCameraEngine(
                 object : ImageCapture.OnImageSavedCallback {
                     override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
                         val saved = outputFileResults.savedUri
-                            ?: output.legacyFile?.let { FileProvider.getUriForFile(context, fileProviderAuthority, it) }
+                            ?: output.legacyFile?.let(captureOutput::uriForFile)
                         if (saved == null) {
                             if (continuation.isActive) {
                                 continuation.resumeWithException(
@@ -286,7 +276,7 @@ internal class CameraXDuskCameraEngine(
                 },
             )
         }
-        fixMissingOrientation(uri, expectedOrientation)
+        captureOutput.fixMissingOrientation(uri, expectedOrientation)
         return DuskCapturedPhoto(uri)
     }
 
@@ -311,11 +301,13 @@ internal class CameraXDuskCameraEngine(
      * @return 交给状态机保管的录像句柄。
      */
     private fun launchRecording(capture: VideoCapture<Recorder>, ticket: RecordingSession.Ticket): RecordingHandle {
-        val output = videoOutput()
-        val legacyFile = (output as? VideoOutput.LegacyFileOutput)?.file
+        val output = captureOutput.videoOutput()
+        val legacyFile = (output as? DuskCameraCaptureOutput.VideoOutput.LegacyFileOutput)?.file
         val pending = when (output) {
-            is VideoOutput.MediaStoreOutput -> capture.output.prepareRecording(context, output.options)
-            is VideoOutput.LegacyFileOutput -> capture.output.prepareRecording(context, output.options)
+            is DuskCameraCaptureOutput.VideoOutput.MediaStoreOutput ->
+                capture.output.prepareRecording(context, output.options)
+            is DuskCameraCaptureOutput.VideoOutput.LegacyFileOutput ->
+                capture.output.prepareRecording(context, output.options)
         }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             pending.withAudioEnabled()
@@ -376,7 +368,7 @@ internal class CameraXDuskCameraEngine(
     ) {
         // 低版本回退文件转 content:// 可能因路径配置失败，此时退回系统给的输出地址。
         val legacyUri = legacyFile?.let {
-            runCatching { FileProvider.getUriForFile(context, fileProviderAuthority, it) }.getOrNull()
+            runCatching { captureOutput.uriForFile(it) }.getOrNull()
         }
         val result = when {
             failed -> RecordingSession.Result.Failed(
@@ -700,73 +692,11 @@ internal class CameraXDuskCameraEngine(
         }
     }
 
-    /** 构造拍照输出选项；API 29 起写 MediaStore，更低版本写应用专属目录。 */
-    private fun photoOutput(): PhotoOutput {
-        val name = "Dusk_" + System.currentTimeMillis() + ".jpg"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, name)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Dusk")
-                put(MediaStore.Images.Media.IS_PENDING, 1)
-            }
-            val options = ImageCapture.OutputFileOptions.Builder(
-                contentResolver,
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                values,
-            ).build()
-            return PhotoOutput(options, legacyFile = null)
-        }
-        val file = File(mediaDirectory(Environment.DIRECTORY_PICTURES), name)
-        return PhotoOutput(ImageCapture.OutputFileOptions.Builder(file).build(), legacyFile = file)
-    }
-
-    /** 构造录像输出选项；API 29 起写 MediaStore，更低版本写应用专属目录。 */
-    private fun videoOutput(): VideoOutput {
-        val name = "Dusk_" + System.currentTimeMillis() + ".mp4"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply {
-                put(MediaStore.Video.Media.DISPLAY_NAME, name)
-                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Dusk")
-            }
-            val options = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
-                .setContentValues(values)
-                .build()
-            return VideoOutput.MediaStoreOutput(options)
-        }
-        val file = File(mediaDirectory(Environment.DIRECTORY_MOVIES), name)
-        return VideoOutput.LegacyFileOutput(FileOutputOptions.Builder(file).build(), file)
-    }
-
-    /** 应用专属外部目录下的 Dusk 子目录，无存储权限也能写入。 */
-    private fun mediaDirectory(kind: String): File {
-        val base = context.getExternalFilesDir(kind) ?: File(context.filesDir, kind)
-        return File(base, "Dusk").apply { mkdirs() }
-    }
-
     /** 计算照片应有的 EXIF 方向。 */
     private fun expectedOrientationDegrees(): Int {
         val sensor = camera?.cameraInfo?.sensorRotationDegrees ?: 0
         val target = imageCapture?.targetRotation ?: targetRotation
         return DuskExifOrientation.rotationDegrees(sensor, target, lens == DuskLens.FRONT)
-    }
-
-    /** 仅在照片缺少 EXIF 方向时补齐，避免对已正确写入的文件重复旋转。 */
-    private suspend fun fixMissingOrientation(uri: Uri, expectedDegrees: Int) {
-        if (expectedDegrees == 0) return
-        withContext(Dispatchers.IO) {
-            runCatching {
-                contentResolver.openFileDescriptor(uri, "rw")?.use { descriptor ->
-                    val exif = ExifInterface(descriptor.fileDescriptor)
-                    val current = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED)
-                    if (current == ExifInterface.ORIENTATION_UNDEFINED) {
-                        exif.setAttribute(ExifInterface.TAG_ORIENTATION, DuskExifOrientation.exifValue(expectedDegrees).toString())
-                        exif.saveAttributes()
-                    }
-                }
-            }
-        }
     }
 
     private fun runOnMain(block: () -> Unit) {
@@ -786,53 +716,11 @@ internal class CameraXDuskCameraEngine(
         DuskVideoQuality.UHD -> Quality.UHD
     }
 
-    /** 录像输出选项，API 29 前后分别使用 MediaStore 与应用专属文件。 */
-    private sealed interface VideoOutput {
-        class MediaStoreOutput(val options: MediaStoreOutputOptions) : VideoOutput
-        class LegacyFileOutput(val options: FileOutputOptions, val file: File) : VideoOutput
-    }
-
-    /** 拍照输出选项与低版本回退文件。 */
-    private class PhotoOutput(
-        val options: ImageCapture.OutputFileOptions,
-        val legacyFile: File?,
-    )
-
     private companion object {
-        /** FileProvider 授权后缀，与库清单中的 `${applicationId}.dusk.media` 对应。 */
-        const val FILE_PROVIDER_SUFFIX: String = ".dusk.media"
-
         /** 一毫秒对应的纳秒数。 */
         const val NANOS_PER_MILLI: Long = 1_000_000L
 
         /** 日志标签。 */
         const val LOG_TAG: String = "DuskCamera"
     }
-}
-
-/**
- * 按引擎实例记录已绑定的用例。
- *
- * `ProcessCameraProvider.unbindAll()` 会解绑整个进程在该 Provider 上的全部用例，
- * 两个 [com.lzq.dusk.camera.DuskCamera] 同时存在时互相关闭。这里只记住本次成功绑定的
- * 用例，解绑时只摘除自己的部分；没有绑定记录时不触发任何解绑。
- */
-internal class DuskUseCaseBinding<T>(private val unbind: (List<T>) -> Unit) {
-    private var bound: List<T> = emptyList()
-
-    /** 记录一次成功绑定，覆盖上一次的登记。 */
-    fun record(useCases: List<T>) {
-        bound = useCases
-    }
-
-    /** 解绑当前登记的用例；无登记或重复调用都不会再次解绑。 */
-    fun release() {
-        if (bound.isEmpty()) return
-        val own = bound
-        bound = emptyList()
-        unbind(own)
-    }
-
-    /** 当前登记的用例快照。 */
-    fun current(): List<T> = bound
 }
