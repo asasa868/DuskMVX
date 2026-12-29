@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocal
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import java.util.concurrent.atomic.AtomicReference
 
@@ -53,11 +54,18 @@ fun duskThemeTokens(): DuskTokenSet = LocalDuskResolvedTokens.current
 
 /**
  * 按当前皮肤参数、最终配色及高对比策略解析玻璃颜色。
+ * 输入不变时复用同一解析结果，避免相邻组件重复计算对比度搜索。
  * @param material 材质类型，默认为磨砂。
  * @return 与当前绘制参数一致的填充、内容、边缘及高度。
  * @throws IllegalArgumentException 当前材质无法满足固定可读性约束时抛出。
  */
 @Composable
-fun duskThemeGlassColors(material: DuskGlassMaterial = DuskGlassMaterial.FROSTED): DuskGlassColors =
-    resolveDuskGlassColors(material, MaterialTheme.colorScheme, duskThemeGlassPolicy().highContrast, duskThemeTokens().glass)
+fun duskThemeGlassColors(material: DuskGlassMaterial = DuskGlassMaterial.FROSTED): DuskGlassColors {
+    val scheme = MaterialTheme.colorScheme
+    val policy = duskThemeGlassPolicy()
+    val glass = duskThemeTokens().glass
+    return remember(material, scheme, policy.highContrast, glass) {
+        resolveDuskGlassColors(material, scheme, policy.highContrast, glass)
+    }
+}
 

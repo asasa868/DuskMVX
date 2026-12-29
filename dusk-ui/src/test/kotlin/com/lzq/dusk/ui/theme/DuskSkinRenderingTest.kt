@@ -43,6 +43,68 @@ import org.robolectric.annotation.GraphicsMode
 class DuskSkinRenderingTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun themeGlassColorsAreReusedUntilContrastOrTokensChange() {
+        val firstSkin = DuskSkin(
+            "glass-cache-a",
+            DuskLightColorScheme,
+            DuskDarkColorScheme,
+            DuskTokenSet(
+                glass = DuskGlassTokens.Default.copy(
+                    tinted = DuskGlassTokens.Default.tinted.copy(elevation = 7.dp),
+                ),
+            ),
+        )
+        val nextSkin = DuskSkin(
+            "glass-cache-b",
+            DuskLightColorScheme,
+            DuskDarkColorScheme,
+            DuskTokenSet(
+                glass = DuskGlassTokens.Default.copy(
+                    tinted = DuskGlassTokens.Default.tinted.copy(elevation = 13.dp),
+                ),
+            ),
+        )
+        var revision by mutableStateOf(0)
+        var high by mutableStateOf(false)
+        var skin by mutableStateOf(firstSkin)
+        val samples = mutableListOf<DuskGlassColors>()
+        compose.setContent {
+            CompositionLocalProvider(LocalDuskThemeOptions provides DuskThemeOptions(highContrast = high)) {
+                DuskSkinTheme(skin, false) {
+                    val colors = duskThemeGlassColors(DuskGlassMaterial.TINTED)
+                    SideEffect { samples += colors }
+                    Box(Modifier.size((100 + revision).dp))
+                }
+            }
+        }
+        compose.waitForIdle()
+        val initial = samples.last()
+
+        val beforeRecompose = samples.size
+        compose.runOnIdle { revision++ }
+        compose.waitForIdle()
+        assertTrue("主题输入未变时也必须完成重组验证", samples.size > beforeRecompose)
+        assertSame("主题输入未变时必须复用已解析玻璃颜色", initial, samples.last())
+
+        compose.runOnIdle { high = true }
+        compose.waitForIdle()
+        val highContrast = samples.last()
+        assertNotSame("高对比策略变化后必须重新解析", initial, highContrast)
+        assertEquals(
+            resolveDuskGlassColors(DuskGlassMaterial.TINTED, firstSkin.light, true, firstSkin.tokens.glass),
+            highContrast,
+        )
+
+        compose.runOnIdle { skin = nextSkin }
+        compose.waitForIdle()
+        val custom = samples.last()
+        assertNotSame("令牌变化后必须重新解析", highContrast, custom)
+        assertEquals(
+            resolveDuskGlassColors(DuskGlassMaterial.TINTED, nextSkin.light, true, nextSkin.tokens.glass),
+            custom,
+        )
+    }
+
     @Test fun customGlassUsesSameResolvedInkInButtonAndHostDrawing() {
         val tokens = DuskTokenSet(glass = DuskGlassTokens(
             tinted = DuskGlassMaterialTokens(DuskGlassBase.SURFACE, 1f, 1f, 17.dp),

@@ -78,6 +78,7 @@ import com.lzq.dusk.ui.component.glass.duskGlass
 import com.lzq.dusk.ui.icon.DuskVectorIcon
 import com.lzq.dusk.ui.theme.LocalDuskGlassThemeEnabled
 import com.lzq.dusk.ui.token.DuskGlassMaterial
+import com.lzq.dusk.ui.token.duskThemeGlassColors
 import com.lzq.dusk.ui.token.duskReducedMotion
 
 /**
@@ -167,12 +168,12 @@ internal fun DuskSurface(
 ) {
     val material = glassMaterial
     val glass = if (material != null && LocalDuskGlassThemeEnabled.current) {
-        com.lzq.dusk.ui.token.duskThemeGlassColors(material)
+        duskThemeGlassColors(material)
     } else {
         null
     }
     val resolved = if (material != null && glass != null) {
-        modifier.duskGlass(material, shape, glassElevated)
+        modifier.duskGlass(glass, shape, glassElevated)
             .then(if (border != null) Modifier.border(border, shape) else Modifier)
     } else {
         val elevated = if (shadowElevation > 0.dp) {

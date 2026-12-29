@@ -15,7 +15,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,11 +87,17 @@ fun Modifier.duskGlass(
     material: DuskGlassMaterial = DuskGlassMaterial.FROSTED,
     shape: Shape = duskThemeTokens().shapes.material.large,
     elevated: Boolean = false,
+): Modifier = duskGlass(duskThemeGlassColors(material), shape, elevated)
+
+/** 使用已解析的玻璃颜色绘制，避免调用方重复执行对比度搜索。 */
+@Composable
+internal fun Modifier.duskGlass(
+    colors: DuskGlassColors,
+    shape: Shape,
+    elevated: Boolean,
 ): Modifier {
     val policy = duskThemeGlassPolicy()
-    val scheme = MaterialTheme.colorScheme
     val glass = duskThemeTokens().glass
-    val colors = remember(material, scheme, policy.highContrast, glass) { resolveDuskGlassColors(material, scheme, policy.highContrast, glass) }
     val backdrop = LocalBackdrop.current
     val live = duskGlassUsesBackdrop(Build.VERSION.SDK_INT, LocalView.current.isHardwareAccelerated, backdrop != null, duskReducedMotion(), policy)
     val sampled = if (live) rememberGraphicsLayer() else null
