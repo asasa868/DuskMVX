@@ -55,6 +55,7 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -65,6 +66,8 @@ import java.util.concurrent.TimeUnit
 /** 暮光阅读宿主应用。 */
 class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val startupLock = Any()
+    private var startupJob: Job? = null
     internal val startupCoordinator = WanStartupCoordinator()
 
     /** 本地明文存储：设置、搜索与浏览记录。 */
@@ -173,28 +176,48 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
         // 登记到依赖容器，调试面板才能读取并写入功能开关覆盖。
         Dusk.put(FeatureFlags::class, featureFlags.delegate)
         registerFavoriteHandler()
-        // 启动时一次性水合，保证首屏读取到的就是上次退出前的快照。
-        runBlocking(Dispatchers.IO) {
-            startupCoordinator.restore {
-                storage.hydrate()
-                // region snippet:sample.cookie-hydrate
-                cookies.hydrate()
-                // endregion
-                collectionIds.hydrate()
-                favoriteGateway.hydrate()
-                val generation = favoriteGateway.sessionGeneration()
-                favoriteGateway.bindSession(generation, storage.user.value.id.takeIf { it > 0 }, base)
-                favoriteGateway.sessionGeneration()
-            }
-        }
-        // 设置页的选择是最高优先级的调试覆盖，水合完成后再应用；远端配置随后异步拉取。
-        featureFlags.setOfflineReading(storage.settings.value.offlineReading)
-        appScope.launch { featureFlags.load() }
         Dusk.lazyPut<WanStorage> { storage }
         Dusk.lazyPut<DuskCookieJar> { cookies }
         // 请求入口跟随服务地址变化，必须按需创建；缓存单例会在调试地址切换后继续打旧地址。
         Dusk.factory<WanClient> { client }
         Dusk.factory<ArticleRepository> { WanRepository(gateway()) }
+        startStartupRestore()
+    }
+
+    /** 首屏只观察启动状态；水合、绑定和开关恢复全部在应用作用域完成。 */
+    private fun startStartupRestore(markRestoring: Boolean = false) {
+        synchronized(startupLock) {
+            if (startupJob?.isActive == true) return
+            if (markRestoring) startupCoordinator.markRestoring()
+            val job = appScope.launch {
+                startupCoordinator.restore {
+                    restoreWanStartup(
+                        storage = storage,
+                        cookies = cookies,
+                        collectionIds = collectionIds,
+                        favoriteGateway = favoriteGateway,
+                        environment = { base },
+                    ) { settings ->
+                        featureFlags.setOfflineReading(settings.offlineReading)
+                    }
+                }
+                if (startupCoordinator.state.value is WanStartupState.Ready) {
+                    appScope.launch { featureFlags.load() }
+                }
+            }
+            startupJob = job
+            job.invokeOnCompletion {
+                synchronized(startupLock) {
+                    if (startupJob === job) startupJob = null
+                }
+            }
+        }
+    }
+
+    /** 失败页重试入口；保持原会话代次，只有恢复成功后 Worker 才会继续执行。 */
+    internal fun retryStartup() {
+        if (startupCoordinator.state.value !is WanStartupState.Failed) return
+        startStartupRestore(markRestoring = true)
     }
 
     /**

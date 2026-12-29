@@ -21,6 +21,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.UiDevice
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.rules.TestRule
 import org.junit.runner.Description
@@ -226,9 +227,20 @@ class DeviceGuardRule(private val timeoutMs:Long=300000):TestRule {
                 Thread({SystemClock.sleep(10000);android.os.Process.killProcess(android.os.Process.myPid())},"device-guard-exit").apply{isDaemon=true;start()}
                 InstrumentationRegistry.getInstrumentation().finish(Activity.RESULT_CANCELED,Bundle().apply{putString("stream","\n$message\n");putString("shortMsg",message);putString("longMsg",message)})
             }
-            // 每个用例开始前清空离线收藏队列，避免上一轮任务在本轮的服务地址上重放。
-            val _=runCatching{(InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as? WanApplication)?.resetFavoriteQueueForTest()}
-            try{base.evaluate()}finally{guard.close();DeviceEvidence.armed=false;DeviceEvidence.testThread=null}
+            try{
+                val app=InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as? WanApplication
+                if(app!=null){
+                    // 启动恢复改为异步后，用例依赖的存储与队列必须先进入确定状态。
+                    when(val startup=runBlocking{app.startupCoordinator.awaitReady()}){
+                        is WanStartupState.Failed->throw AssertionError("应用启动恢复失败："+startupFailureReason(startup.error),startup.error)
+                        WanStartupState.Restoring->throw AssertionError("应用启动恢复未结束")
+                        is WanStartupState.Ready->Unit
+                    }
+                }
+                // 每个用例开始前清空离线收藏队列，避免上一轮任务在本轮的服务地址上重放。
+                val _=runCatching{app?.resetFavoriteQueueForTest()}
+                base.evaluate()
+            }finally{guard.close();DeviceEvidence.armed=false;DeviceEvidence.testThread=null}
         }
     }
 }

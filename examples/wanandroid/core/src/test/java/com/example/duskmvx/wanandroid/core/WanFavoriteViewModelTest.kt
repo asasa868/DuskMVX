@@ -317,4 +317,15 @@ class WanFavoriteViewModelTest {
         assertNotNull(notice.undo)
         assertEquals(2, calls.count { it.first == "collections" })
     }
+
+    @Test
+    fun restoredSessionPublishesPersistedCollectedIdsBeforeFirstScreen() = scenario {
+        model.storage.saveUser(User(id = 99, collectIds = listOf(7, 8)))
+        assertEquals(emptySet<Int>(), model.state.value.collected)
+
+        model.applyRestoredSession(3L)
+
+        assertEquals(setOf(7, 8), model.state.value.collected)
+        assertEquals(3L, model.state.value.session)
+    }
 }

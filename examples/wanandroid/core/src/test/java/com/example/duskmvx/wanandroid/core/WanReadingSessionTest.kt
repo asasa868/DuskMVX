@@ -12,6 +12,9 @@ package com.example.duskmvx.wanandroid.core
 
 import com.lzq.dusk.testing.harness.DuskTestHarness
 import com.lzq.dusk.testing.fakes.FakeKeyValueStore
+import com.lzq.dusk.storage.keyvalue.KeyValueDecodeException
+import com.lzq.dusk.storage.keyvalue.KeyValueStore
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -122,5 +125,38 @@ class WanReadingSessionTest {
 
             assertNull("损坏或文章地址无法打开的记录不能被执行", restored.readingSession.value)
         }
+    }
+
+    @Test
+    fun strictHydrateReportsCorruptionInsteadOfTreatingItAsEmpty() = runBlocking {
+        val plain = FakeKeyValueStore(mapOf("reading-session" to "{"))
+        val storage = testStorage(plain)
+
+        val failure = runCatching { storage.hydrateOrThrow() }.exceptionOrNull()
+
+        assertTrue(failure is KeyValueDecodeException)
+        assertNull(storage.readingSession.value)
+    }
+
+    @Test
+    fun strictHydrateDoesNotPublishPartialSnapshotWhenLaterReadFails() = runBlocking {
+        val plain = FakeKeyValueStore()
+        val seed = testStorage(plain)
+        seed.updateSettings { it.copy(darkMode = "dark") }
+        seed.saveUser(User(id = 42))
+        seed.flush()
+        val failing = object : KeyValueStore by plain {
+            override suspend fun read(key: String): String? {
+                if (key == "reading-session") throw IOException("读取失败")
+                return plain.read(key)
+            }
+        }
+        val storage = testStorage(failing)
+
+        val failure = runCatching { storage.hydrateOrThrow() }.exceptionOrNull()
+
+        assertTrue(failure is IOException)
+        assertEquals(WanSettings(), storage.settings.value)
+        assertEquals(0, storage.user.value.id)
     }
 }

@@ -12,6 +12,8 @@
 package com.example.duskmvx.wanandroid.core
 
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
+import com.lzq.dusk.storage.keyvalue.KeyValueKey
+import com.lzq.dusk.storage.keyvalue.read
 import com.lzq.dusk.storage.keyvalue.remove
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -76,15 +78,43 @@ class WanStorage(
 
     /** 从持久化存储恢复全部快照，应用启动时调用一次。 */
     suspend fun hydrate() {
-        keyValueStore.restore(KEY_SETTINGS)?.let { settingsFlow.value = it }
-        keyValueStore.restore(KEY_USER)?.let { userFlow.value = it }
-        keyValueStore.restore(KEY_HISTORY)?.let { historyFlow.value = it.filter { article -> safeWebUrl(article.link) }.map(::normalizeIdentity) }
-        keyValueStore.restore(KEY_SEARCHES)?.let { searchesFlow.value = it }
-        keyValueStore.restore(KEY_READING_SESSION)?.takeIf { it.isRestorable }?.let { session ->
+        applySnapshot(restoreSnapshot(strict = false))
+    }
+
+    /** 启动关键路径：任一记录读取或解码失败都抛给启动协调器，不把失败显示成空数据。 */
+    suspend fun hydrateOrThrow() {
+        applySnapshot(restoreSnapshot(strict = true))
+    }
+
+    private suspend fun restoreSnapshot(strict: Boolean): RestoredSnapshot = RestoredSnapshot(
+        settings = readKey(KEY_SETTINGS, strict),
+        user = readKey(KEY_USER, strict),
+        history = readKey(KEY_HISTORY, strict),
+        searches = readKey(KEY_SEARCHES, strict),
+        readingSession = readKey(KEY_READING_SESSION, strict),
+    )
+
+    private suspend fun <T> readKey(key: KeyValueKey<T>, strict: Boolean): T? =
+        if (strict) keyValueStore.read(key) else keyValueStore.restore(key)
+
+    private fun applySnapshot(snapshot: RestoredSnapshot) {
+        snapshot.settings?.let { settingsFlow.value = it }
+        snapshot.user?.let { userFlow.value = it }
+        snapshot.history?.let { historyFlow.value = it.filter { article -> safeWebUrl(article.link) }.map(::normalizeIdentity) }
+        snapshot.searches?.let { searchesFlow.value = it }
+        snapshot.readingSession?.takeIf { it.isRestorable }?.let { session ->
             sessionFlow.value = session
             sessionOnDisk = true
         }
     }
+
+    private data class RestoredSnapshot(
+        val settings: WanSettings?,
+        val user: User?,
+        val history: List<Article>?,
+        val searches: List<String>?,
+        val readingSession: ReadingSession?,
+    )
 
     /** 保存未结束的阅读会话：内存立即生效，随后按写入顺序落盘。 */
     fun saveReadingSession(session: ReadingSession) {

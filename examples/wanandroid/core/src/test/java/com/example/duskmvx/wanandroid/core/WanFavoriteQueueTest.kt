@@ -23,6 +23,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,6 +90,30 @@ class WanFavoriteQueueTest {
         }
         val gateway = DuskFavoriteGateway(interrupted, backgroundScope, { })
         assertEquals(cancelled, runCatching { gateway.hydrate() }.exceptionOrNull())
+    }
+
+    @Test
+    fun strictGatewayHydrateReportsStorageFailure() = runTest {
+        val failure = IOException("收藏队列恢复失败")
+        val interrupted = object : KeyValueStore by store {
+            override suspend fun read(key: String): String? {
+                if (key == "favorite-pending") throw failure
+                return store.read(key)
+            }
+        }
+        val gateway = DuskFavoriteGateway(interrupted, backgroundScope, { })
+
+        assertSame(failure, runCatching { gateway.hydrateOrThrow() }.exceptionOrNull())
+    }
+
+    @Test
+    fun strictCollectionIdHydrateReportsDecodeFailure() = runTest {
+        val corrupted = FakeKeyValueStore(mapOf("favorite-collection-ids" to "{"))
+        val ids = FavoriteCollectionIds(corrupted, backgroundScope)
+
+        val failure = runCatching { ids.hydrateOrThrow() }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
     }
 
     @Test

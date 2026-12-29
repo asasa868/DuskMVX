@@ -123,6 +123,16 @@ class WanViewModel(
     /** 当前生效的功能开关快照。 */
     val featureValues: StateFlow<Map<String, String>> get() = flags.values
 
+    /** 启动恢复完成后同步会话代次与已收藏记录，首屏不得继续使用水合前的默认值。 */
+    fun applyRestoredSession(generation: Long) {
+        require(generation >= 0L)
+        val collected = storage.user.value.collectIds.orEmpty().toSet()
+        favoriteGeneration = queue?.sessionGeneration() ?: generation
+        if (sessionRevision == generation && state.value.session == generation && state.value.collected == collected) return
+        sessionRevision = generation
+        updateState { it.copy(session = generation, collected = collected) }
+    }
+
     /** 离线阅读是否开启；关闭后阅读页回到纯网络模式。 */
     fun offlineReadingEnabled(snapshot: Map<String, String> = flags.values.value): Boolean = flags.offlineReading(snapshot)
 

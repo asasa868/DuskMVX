@@ -186,14 +186,27 @@ class FavoriteCollectionIds(
     fun session(): Long = generation
 
     /** 从持久化存储恢复；读取期间若已切换会话则丢弃结果。 */
-    suspend fun hydrate() {
+    suspend fun hydrate() = hydrate(strict = false)
+
+    /** 启动关键路径：读取或解码失败直接上抛，不把损坏数据当作空映射。 */
+    suspend fun hydrateOrThrow() = hydrate(strict = true)
+
+    private suspend fun hydrate(strict: Boolean) {
         val target = store ?: return
         val session = generation
         // 先等已排队的清理写入落盘，避免读到切换账号前的旧文件。
         flush()
         if (session != generation) return
-        val raw = runCatching { target.read(KEY) }.getOrNull() ?: return
-        val restored = runCatching { WanJson.decodeFromString(MAP_SERIALIZER, raw) }.getOrDefault(emptyMap())
+        val raw = if (strict) {
+            target.read(KEY)
+        } else {
+            runCatching { target.read(KEY) }.getOrNull()
+        } ?: return
+        val restored = if (strict) {
+            WanJson.decodeFromString(MAP_SERIALIZER, raw)
+        } else {
+            runCatching { WanJson.decodeFromString(MAP_SERIALIZER, raw) }.getOrDefault(emptyMap())
+        }
         synchronized(lock) {
             if (session != generation) return
             // 同会话内已保存的编号优先于落盘快照，避免覆盖读取期间的新结果。
@@ -444,7 +457,12 @@ class DuskFavoriteGateway(
         session.generation
     }
 
-    suspend fun hydrate(): Unit = changes.withLock {
+    suspend fun hydrate(): Unit = changes.withLock { hydrateLocked(throwOnFailure = false) }
+
+    /** 启动关键路径：恢复失败时把存储异常交给启动协调器，不静默等待重试。 */
+    suspend fun hydrateOrThrow(): Unit = changes.withLock { hydrateLocked(throwOnFailure = true) }
+
+    private suspend fun hydrateLocked(throwOnFailure: Boolean) {
         flush()
         val before = synchronized(lock) { mutation }
         val saved: List<FavoritePending>
@@ -458,6 +476,7 @@ class DuskFavoriteGateway(
             if (error is CancellationException) throw error
             if (error is KeyValueDecodeException && error.cause is CancellationException) throw error.cause!!
             synchronized(lock) { if (mutation == before) restoreFailure = error }
+            if (throwOnFailure) throw error
             reportStorageFailure(error)
             return
         }
