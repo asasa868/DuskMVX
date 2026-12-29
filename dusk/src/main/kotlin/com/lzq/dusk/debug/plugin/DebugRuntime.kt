@@ -24,18 +24,11 @@ import com.lzq.dusk.network.http.DuskNetworkDebugHooks
 import com.lzq.dusk.network.http.DuskNetworkDebugObserver
 import com.lzq.dusk.network.http.DuskNetworkDebugPhase
 import com.lzq.dusk.network.http.DuskNetworkRuntime
-import com.lzq.dusk.storage.plugin.DuskStorageRuntime
-import java.text.SimpleDateFormat
 import java.util.Collections
-import java.util.Date
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** 调试运行时，仅包内与测试可见。 */
@@ -44,13 +37,10 @@ internal object DebugRuntime {
     private const val MAX_PREVIEW_BYTES = 64 * 1024
     private const val DEFAULT_CAPTURE_LIMIT = 200
     private const val DEFAULT_PREVIEW_BYTES = 1024
-    private const val DEFAULT_ROW_LIMIT = 100
-    private const val MAX_ROW_LIMIT = 500
     private const val MAX_FLAG_ENTRIES = 200
     private const val MAX_FLAG_KEY_LENGTH = 128
     private const val MAX_FLAG_VALUE_LENGTH = 512
     private const val MAX_CAPTURE_PAYLOAD_BYTES = 8L * 1024 * 1024
-    private const val MAX_EXPORT_BODY_CHARS = 2048
 
     private val lock = Any()
     private val nextId = AtomicLong(0)
@@ -190,39 +180,17 @@ internal object DebugRuntime {
     }
 
     /** 已创建的 DataStore 名称；未启用时为空。 */
-    fun dataStoreNames(): List<String> = when {
-        !effective -> emptyList()
-        else -> DuskStorageRuntime.dataStoreSnapshot().keys.toList()
-    }
+    fun dataStoreNames(): List<String> = DebugStorageInspector.dataStoreNames(effective)
 
     /** 读取指定 DataStore 的全部键值；未启用或名称不存在时为空。 */
-    suspend fun dataStoreEntries(name: String): List<DuskDataStoreEntry> {
-        if (!effective) return emptyList()
-        val store = DuskStorageRuntime.dataStoreSnapshot()[name] ?: return emptyList()
-        return withContext(Dispatchers.IO) {
-            store.data.first().asMap()
-                .map { (key, value) ->
-                    DuskDataStoreEntry(
-                        key = key.name,
-                        value = dataStoreText(value),
-                        type = dataStoreType(value),
-                    )
-                }
-                .sortedBy { it.key }
-        }
-    }
+    suspend fun dataStoreEntries(name: String): List<DuskDataStoreEntry> =
+        DebugStorageInspector.dataStoreEntries(effective, name)
 
     /** 已登记的 Room 数据库名称；未启用时为空。 */
-    fun roomDatabaseNames(): List<String> = when {
-        !effective -> emptyList()
-        else -> DuskStorageRuntime.databaseSnapshot().keys.toList()
-    }
+    fun roomDatabaseNames(): List<String> = DebugStorageInspector.roomDatabaseNames(effective)
 
     /** 指定数据库的业务表；未启用或数据库未登记时为空。 */
-    fun roomTables(name: String): List<String> {
-        if (!effective) return emptyList()
-        return runCatching { DuskStorageRuntime.debugTables(name) }.getOrDefault(emptyList())
-    }
+    fun roomTables(name: String): List<String> = DebugStorageInspector.roomTables(effective, name)
 
     /**
      * 读取指定表的前 [limit] 行。
@@ -230,129 +198,37 @@ internal object DebugRuntime {
      * BLOB 只显示字节数，NULL 显示为 `null`；表名必须来自 sqlite_master 枚举结果，
      * 避免把外部输入直接拼进 SQL。
      */
-    fun roomRows(name: String, table: String, limit: Int = DEFAULT_ROW_LIMIT): List<Map<String, String?>> {
-        if (!effective) return emptyList()
-        val bounded = when {
-            limit <= 0 -> DEFAULT_ROW_LIMIT
-            else -> limit.coerceAtMost(MAX_ROW_LIMIT)
-        }
-        return runCatching { DuskStorageRuntime.debugRows(name, table, bounded) }.getOrDefault(emptyList())
-    }
+    fun roomRows(
+        name: String,
+        table: String,
+        limit: Int = DebugStorageInspector.DEFAULT_ROW_LIMIT,
+    ): List<Map<String, String?>> = DebugStorageInspector.roomRows(effective, name, table, limit)
 
     /** 导出脱敏诊断文本。 */
     fun exportDiagnostics(): String {
-        fun message(key: String, vararg args: Any?): String = DuskErrorText.resolveKey(key, *args)
-        if (!effective) return message("dusk_text_debug_export_duskmvx_debugging_disabled_n")
+        if (!effective) return DuskErrorText.resolveKey("dusk_text_debug_export_duskmvx_debugging_disabled_n")
+        val exportedAtMillis = System.currentTimeMillis()
         val snapshot = DuskInitializationRuntime.snapshot()
         val bindings = diBindings()
         val flags = featureFlagOverrides()
         val records = mutableRecords.value
-        return buildString {
-            appendLine(message("dusk_text_debug_export_duskmvx_diagnostic_report"))
-            appendLine(message("dusk_text_debug_export_exported", timeText(System.currentTimeMillis())))
-            appendLine(message("dusk_text_debug_export_debugging_enabled_yes"))
-            appendLine(message("dusk_text_debug_export_capture_active", captureActive))
-            appendLine()
-            appendLine(message("dusk_text_debug_export_plugins"))
-            snapshot.plugins.values.sortedBy { it.id }.forEach { plugin ->
-                appendLine("${plugin.id} | ${plugin.stage} | ${plugin.source} | ${plugin.state} | ${plugin.durationMs}ms")
-            }
-            appendLine()
-            appendLine(message("dusk_text_debug_export_di_bindings", bindings.size))
-            bindings.forEach { binding ->
-                appendLine("${binding.type} | tag=${binding.tag ?: "-"} | ${binding.kind}")
-            }
-            appendLine()
-            appendLine(message("dusk_text_debug_export_featureflags_overrides"))
-            if (flags.isEmpty()) {
-                appendLine(message("dusk_text_debug_export_none"))
-            } else {
-                flags.toSortedMap().forEach { (key, value) ->
-                    appendLine("${DiagnosticsRedactor.maskName(key)} = ${DiagnosticsRedactor.maskValue(value)}")
-                }
-            }
-            appendLine()
-            appendLine(message("dusk_text_debug_export_network_capture_records", records.size))
-            records.forEach { record ->
-                appendLine("#${record.id} ${record.method} ${DiagnosticsRedactor.maskUrl(record.url)}")
-                appendLine(
-                    message(
-                        "dusk_text_debug_export_status_duration_ms_time",
-                        record.statusCode ?: message("dusk_text_debug_export_failed"),
-                        record.durationMillis,
-                        timeText(record.atMillis),
-                    ),
-                )
-                if (record.requestHeaders.isNotEmpty()) {
-                    appendLine(message("dusk_text_debug_export_request_headers"))
-                    record.requestHeaders.toSortedMap().forEach { (name, value) ->
-                        appendLine("  ${DiagnosticsRedactor.maskName(name)}: ${DiagnosticsRedactor.maskHeaderValue(name, value)}")
-                    }
-                }
-                if (record.responseHeaders.isNotEmpty()) {
-                    appendLine(message("dusk_text_debug_export_response_headers"))
-                    record.responseHeaders.toSortedMap().forEach { (name, value) ->
-                        appendLine("  ${DiagnosticsRedactor.maskName(name)}: ${DiagnosticsRedactor.maskHeaderValue(name, value)}")
-                    }
-                }
-                record.bodyPreview?.let { preview ->
-                    appendLine(
-                        message(
-                            "dusk_text_debug_export_response_preview",
-                            DiagnosticsRedactor.maskBody(preview).take(MAX_EXPORT_BODY_CHARS),
-                        ),
-                    )
-                }
-                appendLine()
-            }
-            appendLine(message("dusk_text_debug_export_local_data_names_table_names_counts_only"))
-            val storeNames = dataStoreNames()
-            appendLine(message("dusk_text_debug_export_datastore_stores", storeNames.size))
-            storeNames.forEach { name ->
-                // 同步导出不读取磁盘；调用方改走异步本地数据读取时可获得真实计数。
-                appendLine(
-                    message(
-                        "dusk_text_debug_export_keys",
-                        name,
-                        message("dusk_text_debug_export_not_ready"),
-                    ),
-                )
-            }
-            val databaseNames = roomDatabaseNames()
-            appendLine(message("dusk_text_debug_export_room_databases", databaseNames.size))
-            databaseNames.forEach { name ->
-                val tables = runCatching { DuskStorageRuntime.debugTables(name) }.getOrDefault(emptyList())
-                appendLine(
-                    message(
-                        "dusk_text_debug_export_tables_names",
-                        name,
-                        tables.size,
-                        tables.joinToString(","),
-                    ),
-                )
-            }
-        }
+        val captureActive = captureActive
+        val storeNames = dataStoreNames()
+        val databaseTables = roomDatabaseNames().associateWith(DebugStorageInspector::tableNames)
+        return DebugDiagnosticsExporter.export(
+            snapshot = snapshot,
+            bindings = bindings,
+            flags = flags,
+            records = records,
+            captureActive = captureActive,
+            dataStoreNames = storeNames,
+            databaseTables = databaseTables,
+            exportedAtMillis = exportedAtMillis,
+        )
     }
 
     /** 当前是否是需要打码的敏感键名。 */
     internal fun isSensitiveKey(name: String): Boolean = DiagnosticsRedactor.isSensitiveKey(name)
-
-    private fun dataStoreText(value: Any): String = when (value) {
-        is Set<*> -> value.joinToString(",")
-        else -> value.toString()
-    }
-
-    private fun dataStoreType(value: Any): String = when (value) {
-        is Boolean -> "Boolean"
-        is Int -> "Int"
-        is Long -> "Long"
-        is Float -> "Float"
-        is Double -> "Double"
-        is String -> "String"
-        is Set<*> -> "Set"
-        else -> value::class.simpleName ?: "Unknown"
-    }
-
 
     private fun resetInternal() {
         DuskCapabilityResetRegistry.unregister(this)
@@ -418,11 +294,6 @@ internal object DebugRuntime {
         val normalized = parsed.toString()
         return if (normalized.endsWith("/")) normalized else "$normalized/"
     }
-
-    private fun timeText(atMillis: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT).format(Date(atMillis))
-
-
 }
 
 /** 抓包缓冲数值；载荷字节仅为字符串的编码估算。 */
