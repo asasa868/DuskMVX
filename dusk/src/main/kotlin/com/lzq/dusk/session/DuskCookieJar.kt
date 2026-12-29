@@ -11,6 +11,7 @@
 package com.lzq.dusk.session
 
 import android.os.Looper
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import com.lzq.dusk.storage.keyvalue.editKeys
@@ -36,7 +37,7 @@ import okhttp3.HttpUrl
 /**
  * 持久化 Cookie 容器。
  *
- * 线程安全：读走内存快照，写异步落盘；按域、路径、名称合并。
+ * 线程安全：读走内存快照，写异步落盘；按域、路径、名称合并，全部公开入口可跨线程调用。
  * 构造时立即在后台开始一次水合，[loadForRequest] 与 [saveFromResponse] 在后台请求线程按需等待，
  * 主线程不阻塞：读取只返回已就绪快照，写入先登记并在水合完成后按原顺序合并落盘。
  * [hydrate] 可重复调用，[flush] 用于关闭前确认待写快照已落盘。
@@ -52,6 +53,7 @@ import okhttp3.HttpUrl
  * @param scope 异步落盘使用的作用域，推荐与应用同生命周期；只借用其生命周期，落盘固定在 IO 线程执行。
  * @param now 当前时间毫秒值，测试可注入确定性时钟。
  */
+@AnyThread
 class DuskCookieJar(
     private val store: KeyValueStore,
     private val scope: CoroutineScope,
@@ -287,6 +289,7 @@ class DuskCookieJar(
      * 只返回与请求地址匹配且未过期的 Cookie。
      *
      * 读取路径不抛异常：任何存储或解析故障都退化为当前内存快照，避免拖垮真实请求。
+     * 可在任意线程（含主线程）调用；初始水合未完成时只读当前快照，不阻塞等待磁盘。
      */
     override fun loadForRequest(url: HttpUrl): List<Cookie> = runCatching {
         ensureHydrated()
@@ -312,6 +315,8 @@ class DuskCookieJar(
      *
      * 名称与值合计超过 4096 字节的单条直接拒绝，不覆盖已有同名记录；
      * 写入后超出单域或总数上限时按记录先后淘汰最旧的条目，一次保存只记一条警告日志。
+     * 可在任意线程（含主线程）调用；主线程在初始水合完成前只登记写入，
+     * 由后台队列在水合完成后按原顺序合并落盘。
      */
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         if (cookies.isEmpty()) return

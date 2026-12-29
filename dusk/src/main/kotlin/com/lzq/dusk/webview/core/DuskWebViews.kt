@@ -24,6 +24,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.lzq.dusk.core.i18n.DuskErrorText
@@ -32,7 +34,11 @@ import com.lzq.dusk.webview.bridge.DuskJsBridge
 import java.util.Collections
 import java.util.WeakHashMap
 
-/** 安全 WebView 工厂。 */
+/**
+ * 安全 WebView 工厂。
+ *
+ * 真实 WebView 的创建、设置与释放必须在 Android 主线程执行；策略关联查询与错误文案读取可跨线程调用。
+ */
 object DuskWebViews {
     /** 清理阶段仍要接管渲染进程退出，避免死进程回调让应用进程崩溃。 */
     private val disposedClient = object : WebViewClient() {
@@ -57,7 +63,12 @@ object DuskWebViews {
      *
      * 渲染进程连续崩溃且期间没有页面成功加载时，恢复次数达到上限后不再回调 `onRenderProcessGone`，
      * 改为通过 `onPageError` 通知，避免同一页面无限重建。
+     *
+     * 配置 [DuskWebViewHooks.fileChooser] 时，处理器在主线程回调；交给宿主的结果回调绑定当前视图实例
+     * 且只能结算一次。同一视图的新请求、替换 `WebChromeClient`、释放或销毁视图时，框架会先以 `null`
+     * 结算底层 WebView 请求，之后宿主的迟到回调不再触达 WebView。
      */
+    @MainThread
     fun create(
         context: Context,
         policy: DuskWebViewPolicy = DuskWebViewRuntime.policy(),
@@ -89,6 +100,7 @@ object DuskWebViews {
      * @param onPageStarted 主文档开始加载回调，参数为本次主文档地址。
      * @param onPageFinished 主文档加载完成回调，参数为本次主文档地址。
      */
+    @MainThread
     internal fun createManaged(
         context: Context,
         policyProvider: () -> DuskWebViewPolicy,
@@ -148,16 +160,20 @@ object DuskWebViews {
      * 把安全设置应用到已有实例。
      *
      * 阅读器调整字号或图片开关时只重建设置，不重建 WebView，网页历史得以保留。
+     * 必须在主线程调用。
      */
+    @MainThread
     fun applySettings(view: WebView, settings: DuskWebViewSettings) {
         applySettings(view, settings, policyFor(view))
     }
 
-    /** 返回与该视图关联的策略；未经本工厂创建的视图回退到当前运行时策略。 */
+    /** 返回与该视图关联的策略；未经本工厂创建的视图回退到当前运行时策略。可跨线程读取。 */
+    @AnyThread
     internal fun policyFor(view: WebView): DuskWebViewPolicy =
         viewPolicies[view] ?: DuskWebViewRuntime.policy()
 
-    /** 按显式策略应用设置并更新视图关联的策略，供 Compose 承载在策略变化后调用。 */
+    /** 按显式策略应用设置并更新视图关联的策略，供 Compose 承载在策略变化后调用；必须在主线程调用。 */
+    @MainThread
     internal fun applySettings(view: WebView, settings: DuskWebViewSettings, policy: DuskWebViewPolicy) {
         viewPolicies[view] = policy
         val night = (view.context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -169,7 +185,9 @@ object DuskWebViews {
      *
      * 销毁流程会加载空白页并继续回调页面事件；不先摘掉客户端的话，宿主会在离开组合后
      * 收到 `onPageStarted`，把刚展示的错误状态清空并重建页面，形成错误页反复刷新的循环。
+     * 必须在主线程调用。
      */
+    @MainThread
     internal fun release(view: WebView) {
         dispose(view, crashed = false)
     }
@@ -362,6 +380,7 @@ object DuskWebViews {
      * 保留该入口供现有承载方读取；新控制流应比较 [RECOVERY_EXHAUSTED_KEY] 或独立失败标识，
      * 不要把本地化文案当作业务分支条件。
      */
+    @get:AnyThread
     internal val RECOVERY_EXHAUSTED_MESSAGE: String
         get() = DuskErrorText.resolveKey(RECOVERY_EXHAUSTED_KEY)
 

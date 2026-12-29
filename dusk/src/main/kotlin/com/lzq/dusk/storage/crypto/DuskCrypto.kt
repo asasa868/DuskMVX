@@ -11,6 +11,7 @@
 package com.lzq.dusk.storage.crypto
 
 import android.content.Context
+import androidx.annotation.AnyThread
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeyTemplates
 import com.google.crypto.tink.KeysetHandle
@@ -147,7 +148,14 @@ sealed class DuskCryptoException(
     }
 }
 
-/** Tink 原语工厂。 */
+/**
+ * Tink 原语工厂。
+ *
+ * 注册、原语构造与密钥集打开入口可跨线程调用；Tink 注册与 AndroidKeysetManager 的读取/生成
+ * 由内部串行化。首次访问 Android Keystore 或 SharedPreferences 可能阻塞，阻塞敏感路径可由宿主
+ * 调度到后台线程；返回的 [Aead] 与 [KeysetHandle] 可在同一进程内跨线程复用。
+ */
+@AnyThread
 object DuskTink {
     @Volatile
     private var registered = false

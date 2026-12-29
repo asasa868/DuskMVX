@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.navigation.h5
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.webview.bridge.DuskJsBridge
 import com.lzq.dusk.webview.core.DuskWebViewPolicy
 import java.net.URI
@@ -30,10 +31,13 @@ internal enum class DuskH5Decision {
 /**
  * H5 访问策略：把宿主白名单与 WebView 安全策略取交集。
  *
+ * 构造后只保留不可变集合，判定不修改状态，可跨线程复用。
+ *
  * @param allowedHosts 宿主配置与下发规则合并后的主机白名单。
  * @param webPolicy WebView 安全策略，决定协议与地址合法性。
  * @param externalPolicy 域外跳转策略，默认拒绝。
  */
+@AnyThread
 internal class DuskH5AccessPolicy(
     allowedHosts: Set<String>,
     private val webPolicy: DuskWebViewPolicy,

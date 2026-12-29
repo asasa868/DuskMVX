@@ -6,16 +6,19 @@
 
 | 标注 | 含义 | 典型入口 |
 | --- | --- | --- |
-| `@AnyThread` | 可在任意线程调用；要么实现本身线程安全，要么对象是不可变只读快照 | `DuskMVX.initialize`、`DuskDI`、`DuskDefaultPlugins`、`DuskUriRouters`、`DuskCallCancellation`、`DuskPushClient`、`MemoryKeyValueStore`、`DuskErrorText`、`DuskUiErrorText` |
-| `@MainThread` | 必须从 Android 主线程调用，通常与 Activity、生命周期、系统弹窗或主线程状态机绑定 | `DuskApplication`、`DuskComposeActivity`、`PermissionRequester`、`DuskCamera`、`DuskPlayer`、`DuskNavController`、`DuskWebViewController`、`DuskAuth` 的凭据调用 |
+| `@AnyThread` | 可在任意线程调用；要么实现本身线程安全，要么对象是不可变只读快照 | `DuskMVX.initialize`、`DuskDI`、`DuskDefaultPlugins`、`DuskUriRouters`、`DuskCallCancellation`、`DuskPushClient`、`DuskStorageRuntime`、`DuskStorageOptions`、`DuskSession`、`DuskCookieJar`、`DuskTink`、`DuskRoomFactory`、`DuskWebViewSettings`、`DuskH5AccessPolicy`、`MemoryKeyValueStore`、`DuskErrorText`、`DuskUiErrorText` |
+| `@MainThread` | 必须从 Android 主线程调用，通常与 Activity、生命周期、系统弹窗或主线程状态机绑定 | `DuskApplication`、`DuskComposeActivity`、`PermissionRequester`、`DuskCamera`、`DuskPlayer`、`DuskNavController`、`DuskWebViewController`、`DuskWebViews` 的真实 WebView 操作、`DuskAuth` 的凭据调用 |
 | `@UiThread` | 必须在 Android UI 线程调用；Compose 组合入口统一使用该标注 | `DuskAppTheme`、`DuskSafeWebView`、`DuskH5Destination`，以及 `:dusk-ui` 中全部公开与内部 `@Composable` 函数 |
-| `@WorkerThread` | 需要后台线程，或框架明确在后台串行执行期回调 | `DuskUpdater.install`、`DuskImages.readExif`、`DuskFrameAnalyzer.analyze`、`DuskOperationHandler.execute`、`DuskDebug.roomTables/roomRows`、日志与埋点下游回调 |
+| `@WorkerThread` | 需要后台线程，或框架明确在后台串行执行期回调 | `DuskUpdater.install`、`DuskImages.readExif`、`DuskFrameAnalyzer.analyze`、`DuskOperationHandler.execute`、`DuskDebug.roomTables/roomRows`、`DuskStorageRuntime.debugTables/debugRows`、日志与埋点下游回调 |
 
 公开配置对象和构建器不是线程安全对象时，不添加 `@AnyThread`：
 
 - `DuskConfiguration.Builder`、`DuskNetwork.Builder`、`NetworkConfig` 以及各插件配置类只能在单一线程串行修改。
 - `build()`、`snapshot()`、`install()` 读取配置后生成不可变快照；此后继续修改原 Builder 或配置对象，不会改变已构建客户端或已安装运行时。
+- `DuskRoomFactory` 与 `DuskStorageRuntime.roomBuilder` 本身无状态，可按任意线程调用；它们传入、返回或经 `DuskStorageRuntime.configureRoom` 操作的 `RoomDatabase.Builder` 必须由单一线程串行持有，不能把 Builder 误当成跨线程共享对象。
 - 多线程共享的应是构建产物、配置快照或只读数据对象，不应共享正在修改的 Builder。
+
+`@AnyThread` 只描述线程安全边界，不承诺非阻塞。`DuskStorageRuntime.dataStore/keyValueStore` 首次取用可能创建目录与 DataStore，`DuskSession.encrypted` 与 `DuskTink.openAndroidKeyset` 首次访问 Android Keystore/SharedPreferences 也可能阻塞；对首帧或主线程延迟敏感时，宿主应把首次创建调度到后台线程，之后的实例可按各自契约复用。
 
 ### suspend 与 Flow
 
@@ -62,14 +65,14 @@
 | --- | --- |
 | 根门面与 DI | `Dusk.container/di`、DI 注册/查找/移除、`activateDeferred/snapshot` 可任意线程调用。Activity 跳转与返回、全局 Toast/浮层投递、主题与语言设置作为 UI 门面要求主线程；底层事件流与内部 Toast 兜底本身支持跨线程安全投递。 |
 | 初始化与注册表 | `DuskMVX`、`DuskDefaultPlugins`、`DuskInitializationSnapshot`、`DuskCapabilityResetRegistry` 可任意线程读取或调用；插件配置 Builder 不属于线程安全对象。 |
-| 存储 | `MemoryKeyValueStore`、`DataStoreKeyValueStore`、`EncryptedKeyValueStore` 可跨线程调用；`KeyValueStore` 的挂起与 Flow 入口不固定线程。`ScopedStorageUriHelper` 的同步查询/拷贝必须后台调用；Room 在 Release 禁止主线程查询。 |
-| 会话 | `DuskCookieJar` 契约线程安全：内存快照读取、异步落盘、`loadForRequest/saveFromResponse` 与多域清除可并发；挂起 `hydrate/flush` 用于确定性水合与关闭前确认。`DuskSession.encrypted` 创建独立会话容器，不共享内存 Cookie。 |
+| 存储 | `DuskStorageRuntime` 的策略查询、`keyValueStore/dataStore` 缓存获取、登记与 `reset` 使用进程内锁/原子量协调，可在任意线程调用；`DuskStorageOptions` 为不可变快照。`MemoryKeyValueStore`、`DataStoreKeyValueStore`、`EncryptedKeyValueStore` 可跨线程调用；`KeyValueStore` 的挂起与 Flow 入口不固定线程。`debugTables/debugRows` 同步读取 Room，标为 `@WorkerThread`；Room Builder 仍须单线程持有，Release 禁止主线程查询。`DuskTink` 的注册与原语/密钥集入口可跨线程调用。`ScopedStorageUriHelper` 的同步查询/拷贝必须后台调用。 |
+| 会话 | `DuskCookieJar` 标为 `@AnyThread`，契约线程安全：内存快照读取、异步落盘、`loadForRequest/saveFromResponse` 与多域清除可并发；`loadForRequest/saveFromResponse` 在主线程不等待磁盘水合，挂起 `hydrate/flush` 用于确定性水合与关闭前确认。`DuskSession.encrypted` 可跨线程调用并创建独立会话容器，不共享内存 Cookie；首次打开 Keystore/DataStore 可能阻塞。 |
 | 网络与流式 | `DuskNetwork`、`DuskNetworkOptions`、`DuskNetworkRuntime`、`DuskTokenAuthenticator`、`DuskSseClient`、`DuskWebSocketClient`、`DuskFileTransfer`、`DuskOkHttpUpdateDownloader` 可任意线程调用。HTTP 同步执行、SSE 读取、WebSocket 投递与文件传输的阻塞部分由内部或配置的 IO 调度器承担；取消从收集协程传播到连接。 |
 | 安全与更新 | 更新编排器的 `check/download` 是挂起入口；`DuskUpdater.install(file[, info])` 会同步重算整包摘要并读取包信息，必须 `@WorkerThread`。校验失败只清理框架自有下载文件，宿主传入文件保持原样。 |
 | 媒体 | `DuskMedia.createPlayer` 与 `DuskPlayer` 状态机方法要求主线程；`DuskPlayerSurface`、`DuskPlayerControls` 与 `DuskScanPage` 等 Compose 入口为 `@UiThread`。播放状态通过线程安全 `StateFlow` 发布。 |
-| 相机 | `DuskCameraProvider.createCamera` 与 `DuskCamera` 的启动、停止、镜头、闪光、缩放、对焦、拍照、录像、分析器切换要求主线程；`DuskFrameAnalyzer.analyze` 在配置的分析执行器线程回调，标为 `@WorkerThread`。相机状态通过 `StateFlow` 发布。 |
-| 导航 | `DuskNavigation` 的解析、配置刷新、配置状态与注册表查询可任意线程调用；挂载控制器、深链分发与 `DuskNavController` 返回栈操作遵守主线程约定。`DuskNavHost`、`rememberDuskNavController` 为 `@UiThread`。守卫在控制器的主线程协程作用域内串行执行，迟到结果按栈版本与关闭状态丢弃。 |
-| WebView | `DuskWebViews.create/applySettings/release` 等真实 WebView 操作按主线程约定执行；`DuskSafeWebView` 等 Compose 入口为 `@UiThread`。JS 桥消息、文件选择与下载钩子回到主线程；`DuskWebViewPolicy` 为不可变线程安全策略。 |
+| 相机 | `DuskCameraProvider.createCamera` 与 `DuskCamera` 的启动、停止、镜头、闪光、缩放、对焦、拍照、录像、分析器切换要求主线程；内部 `CameraXDuskCameraEngine` 与 `DuskUseCaseBinding` 的主线程状态由引擎独占，`DuskCameraCaptureOutput` 的输出选项与地址转换沿用主线程路径，EXIF 补齐挂起函数不绑定线程并在内部切到 IO。`DuskFrameAnalyzer.analyze` 在配置的分析执行器线程回调，标为 `@WorkerThread`。相机状态通过 `StateFlow` 发布。 |
+| 导航 | `DuskNavigation` 的解析、配置刷新、配置状态与注册表查询可任意线程调用；挂载控制器、深链分发与 `DuskNavController` 返回栈操作遵守主线程约定。`DuskNavHost`、`rememberDuskNavController` 为 `@UiThread`；`DuskH5Destination` 等 Compose 入口统一为 `@UiThread`，`DuskH5AccessPolicy` 为不可变 `@AnyThread` 策略，`createDuskH5Bridge` 及其处理器在主线程执行。守卫在控制器的主线程协程作用域内串行执行，迟到结果按栈版本与关闭状态丢弃。 |
+| WebView | `DuskWebViews.create/applySettings/release` 与内部 `createManaged` 的真实 WebView 操作必须在主线程执行；`policyFor` 可任意线程读取。`DuskSafeWebView` 等 Compose 入口为 `@UiThread`；JS 桥消息、文件选择与下载钩子回到主线程；`DuskWebViewPolicy` 与不可变 `DuskWebViewSettings` 为 `@AnyThread`，`DuskWebViewRecoveryBudget` 仅由主线程访问。 |
 | 认证 | `DuskAuth.signIn/signOut` 与 `DuskBiometric.authenticate` 需要主线程和可用前台 Activity；`DuskBiometric.canAuthenticate` 可任意线程查询。`DuskAuthRuntime` 注册表可任意线程读取，未安装时返回安全不可用实现。 |
 | 推送 | `DuskPush`、`DuskPushClient` 与 `PushRuntime` 可任意线程调用；注册、注销、令牌更新和关闭由锁保护。适配器 `register/unregister` 在主线程协程作用域执行；消息、点击事件通过 `Flow` 发布，回调线程由收集方调度器决定。 |
 | 埋点 | `DuskTelemetry` 与 `TelemetryRuntime` 可任意线程调用；同意门控、代次与队列关闭保证旧状态不继续派发。`DuskAnalyticsSink.track` 与 `DuskCrashReporter.report` 在后台串行队列执行，标为 `@WorkerThread`，单出口异常不会阻断后续事件。 |
@@ -91,6 +94,8 @@
 | `DuskFrameAnalyzer.analyze` | `DuskCameraConfig.analyzerExecutor` 或框架单线程分析执行器，标为 `@WorkerThread` |
 | `DuskPushChannelAdapter.register/unregister` | 主线程协程作用域，标为 `@MainThread`；具体挂起实现可自行切线程 |
 | `PermissionRequester.request/onResult` | 主线程，与 `ActivityResultLauncher` 约束一致 |
+| `DuskWebViewFileChooserHandler.onShowFileChooser` | 主线程；交给宿主的结果回调绑定当前视图实例且只能结算一次，新请求、替换客户端、释放或销毁会先以 `null` 结算底层 WebView 请求，迟到调用被忽略 |
+| `DuskWebViewDownloadHandler.onDownloadRequest` | 主线程，与 `WebView.setDownloadListener` 回调一致 |
 | `DuskNavGuard.intercept`、导航事件回调 | 控制器主线程协程上下文；回调抛错不破坏导航事务 |
 | `DuskAuth` / `DuskBiometric` 系统交互 | 主线程发起，结果回到调用协程 |
 | `DuskSseClient` / `DuskWebSocketClient` / `DuskFileTransfer` | 事件由冷流发射，收集线程由调用方上下文决定 |
@@ -135,6 +140,6 @@ WBUILD_OWNER=<会话唯一标识> WBUILD_XMX=2g WBUILD_WORKERS=3 WBUILD_DAEMON_I
 
 ## 六、多进程边界
 
-线程安全只解决**同一进程内**的并发访问，不等于跨进程共享内存。框架默认按进程隔离存储、会话密钥集与 DataStore 实例；`ProcessPolicy.MAIN_ONLY` 的插件不会在子进程重复装配。详细隔离路径、`DuskCookieJar` 的进程边界和 WorkManager 约束见[多进程边界与默认存储隔离](multi-process.zh-CN.md)。
+线程安全只解决**同一进程内**的并发访问，不等于跨进程共享内存。`DuskStorageRuntime`、`DuskSession`、`DuskCookieJar` 与 `DuskTink` 的 `@AnyThread` 契约都只在当前进程内有效；框架默认按进程隔离存储、会话密钥集与 DataStore 实例，`ProcessPolicy.MAIN_ONLY` 的插件不会在子进程重复装配。非主进程隔离路径、宿主自定义工厂责任、`DuskCookieJar` 的进程边界与 WorkManager 约束见[多进程边界与默认存储隔离](multi-process.zh-CN.md)。
 
 跨进程共享登录态、配置或数据库时，应由主进程作为唯一所有者，通过 Binder/AIDL、`Messenger`、`ContentProvider` 或其他 IPC 路由请求；不要多个进程同时打开同一个 Preferences DataStore、Cookie 密文文件或 Room 数据库。

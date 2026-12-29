@@ -21,7 +21,12 @@ import com.lzq.dusk.core.plugin.DuskPluginContext
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import com.lzq.dusk.storage.room.DuskJournalMode
 
-/** 存储插件配置。 */
+/**
+ * 存储插件配置。
+ *
+ * 配置对象不是线程安全对象，安装前只能在单一线程串行修改；安装时复制为不可变的
+ * [DuskStorageOptions]，之后修改不会影响运行时。
+ */
 class StorageConfig {
     /** 是否启用 Release 安全守卫，空值表示跟随 `Core.debug` 自动推导。 */
     var enforceReleaseSafety: Boolean? = null
@@ -65,7 +70,7 @@ class StorageConfig {
     }
 }
 
-/** 内置存储插件。 */
+/** 内置存储插件；遵循 [DuskPlugin] 的跨线程安装契约，安装时只冻结策略，不打开 DataStore 或 Room。 */
 object StoragePlugin : DuskPlugin<StorageConfig> {
     override val id: String = BuiltInPluginIds.STORAGE
 

@@ -9,12 +9,16 @@
  */
 package com.lzq.dusk.webview.core
 
+import androidx.annotation.MainThread
+
 /**
  * 渲染进程崩溃恢复预算。
  *
  * 在单次成功加载之前累计恢复次数；达到 `maxRecoveries` 后拒绝继续重建，
  * 与 [DuskWebViewController] 的恢复上限语义保持一致。
+ * 由 [DuskWebViews] 在生命周期回调中独占访问，不提供跨线程同步。
  */
+@MainThread
 internal class DuskWebViewRecoveryBudget(
     private val maxRecoveries: Int = DuskWebViewController.DEFAULT_MAX_RECOVERIES,
 ) {

@@ -11,6 +11,7 @@
 package com.lzq.dusk.session
 
 import android.content.Context
+import androidx.annotation.AnyThread
 import com.google.crypto.tink.KeysetHandle
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.system.DuskProcessDetector
@@ -29,7 +30,11 @@ import kotlinx.coroutines.CoroutineScope
  * 明确非主进程同时隔离 DataStore 目录、密钥集名称、偏好文件与 Keystore 主密钥别名；
  * 无法判定进程名时回退主进程。会话实例本身只在创建它的进程内共享，不提供跨进程同步。
  * 宿主自定义 DataStore 工厂时，跨进程文件隔离由宿主负责。
+ *
+ * 线程边界：[encrypted] 可跨线程调用，每次返回独立内存容器；首次打开 Android Keystore 与 DataStore
+ * 可能阻塞，阻塞敏感路径可由宿主调度到后台线程。返回的 [DuskCookieJar] 可在同一进程内跨线程共享。
  */
+@AnyThread
 object DuskSession {
     /**
      * 创建默认加密会话容器。

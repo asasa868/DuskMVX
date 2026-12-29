@@ -12,6 +12,8 @@ package com.lzq.dusk.storage.plugin
 
 import android.app.Application
 import android.content.Context
+import androidx.annotation.AnyThread
+import androidx.annotation.WorkerThread
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -48,6 +50,8 @@ import com.lzq.dusk.storage.room.DuskRoomSafetyConfig
 /**
  * 冻结后的存储策略。
  *
+ * 构造后不可变，可跨线程读取；安装时由 [StoragePlugin] 生成并交由运行时冻结。
+ *
  * @param enforceReleaseSafety 是否启用 Release 安全守卫。
  * @param allowMainThreadQueriesInDebug 调试构建是否允许主线程查询。
  * @param defaultJournalMode 默认 Room 日志模式。
@@ -57,6 +61,7 @@ import com.lzq.dusk.storage.room.DuskRoomSafetyConfig
  * @param roomBuilderFactory 宿主自定义 Room 构建器工厂；跨进程访问与多实例失效由宿主负责。
  * @param sqliteDriverInstaller 宿主注入 SQLiteDriver 的安装器。
  */
+@AnyThread
 class DuskStorageOptions(
     val enforceReleaseSafety: Boolean,
     val allowMainThreadQueriesInDebug: Boolean,
@@ -71,7 +76,9 @@ class DuskStorageOptions(
 /**
  * 存储能力运行时登记表。
  *
- * 线程边界：实例缓存与关闭屏障在进程内串行协调，DataStore 写入由各自作用域执行。
+ * 线程边界：实例缓存、登记表与关闭屏障在进程内串行协调，公开查询、获取与重置入口可跨线程调用；
+ * DataStore 写入由各自内部作用域执行。Room Builder 不是线程安全对象，[roomBuilder] 的返回值与
+ * [configureRoom] 的入参必须由单一线程串行持有；[debugTables] 与 [debugRows] 同步读取 Room，要求后台线程。
  * 进程边界：默认存储按当前进程隔离，主进程沿用 `filesDir/dusk/<name>.preferences_pb`；
  * 明确非主进程使用 `filesDir/dusk/process-<sanitized>/<name>.preferences_pb`；
  * 无法识别进程名时回退主进程路径。宿主自定义工厂不会被框架重写。
@@ -100,14 +107,17 @@ object DuskStorageRuntime {
     private var processIdentity: DuskProcessIdentity? = null
 
     /** 是否已由插件完成策略冻结。 */
+    @get:AnyThread
     val isInstalled: Boolean
         get() = synchronized(lock) { options != null }
 
     /** 已创建的键值存储实例数量，冷启动必须为零。 */
+    @get:AnyThread
     val storeCreations: Int
         get() = creations.get()
 
     /** 返回冻结后的策略，未安装时为空。 */
+    @AnyThread
     fun options(): DuskStorageOptions? = synchronized(lock) { options }
 
     /**
@@ -117,6 +127,7 @@ object DuskStorageRuntime {
      * @param application 宿主应用上下文，用于识别当前进程。
      * @param processIdentity 显式进程判定，供内部测试与受控装配覆盖。
      */
+    @AnyThread
     internal fun install(
         value: DuskStorageOptions,
         application: Application? = null,
@@ -137,7 +148,12 @@ object DuskStorageRuntime {
         closing.forEach(::scheduleClose)
     }
 
-    /** 返回默认键值存储，首次调用时才创建并缓存。 */
+    /**
+     * 返回默认键值存储，首次调用时才创建并缓存。
+     *
+     * 可跨线程调用；首次创建可能在调用线程初始化 DataStore 目录，阻塞敏感路径可由宿主放到后台线程。
+     */
+    @AnyThread
     fun keyValueStore(context: Context): KeyValueStore = synchronized(lock) {
         cachedStore ?: createStore(context).also { cachedStore = it }
     }
@@ -148,11 +164,14 @@ object DuskStorageRuntime {
      * 同一进程内同名只允许存在一个活跃实例：DataStore 对同一文件重复创建会在读取时
      * 抛出 `IllegalStateException`，因此按名称、宿主上下文、工厂来源与进程隔离段缓存实例。
      * 主进程默认文件保持 `filesDir/dusk/<name>.preferences_pb`，非主进程自动切到独立子目录。
+     * 可跨线程调用；首次创建可能触碰文件目录，之后读写由 DataStore 内部作用域调度。
      */
+    @AnyThread
     fun dataStore(context: Context, name: String = DEFAULT_DATA_STORE_NAME): DataStore<Preferences> =
         dataStoreInternal(context, name, currentProcessIdentity(context))
 
     /** 按显式进程判定创建 DataStore，供会话装配与进程隔离测试复用。 */
+    @AnyThread
     internal fun dataStoreForProcess(
         context: Context,
         name: String,
@@ -160,6 +179,7 @@ object DuskStorageRuntime {
     ): DataStore<Preferences> = dataStoreInternal(context, name, processIdentity)
 
     /** 返回默认 DataStore 的最终文件路径；主进程与未知回退保持旧路径。 */
+    @AnyThread
     internal fun defaultDataStoreFile(
         context: Context,
         name: String,
@@ -215,12 +235,14 @@ object DuskStorageRuntime {
      * 持有强引用，避免调试期间数据库被回收；[reset] 时统一清空。
      * 同名重复登记以最后一次为准。
      */
+    @AnyThread
     fun registerDatabase(name: String, database: RoomDatabase) {
         require(name.isNotBlank()) { DuskErrorText.resolveKey("dusk_error_storage_database_name_must_not_blank") }
         synchronized(lock) { databases[name] = database }
     }
 
     /** 已创建的 DataStore 只读快照：名称 → 实例，供调试枚举；不会触发新实例创建。 */
+    @AnyThread
     internal fun dataStoreSnapshot(): Map<String, DataStore<Preferences>> = synchronized(lock) {
         dataStores.entries
             .sortedBy { it.key.name }
@@ -228,6 +250,7 @@ object DuskStorageRuntime {
     }
 
     /** 已登记数据库的只读快照：名称 → 实例，按名称排序。 */
+    @AnyThread
     internal fun databaseSnapshot(): Map<String, RoomDatabase> = synchronized(lock) {
         databases.toSortedMap()
     }
@@ -237,6 +260,7 @@ object DuskStorageRuntime {
      *
      * Room 类型只出现在存储侧，调试包只消费字符串结果，公开 API 不暴露 `androidx.room`。
      */
+    @WorkerThread
     internal fun debugTables(name: String): List<String> {
         val database = databaseSnapshot()[name] ?: return emptyList()
         // 已关闭的数据库不重开，避免只读观测触发建库或迁移。
@@ -250,6 +274,7 @@ object DuskStorageRuntime {
      * 只读读取已打开实例；超长文本在 SQL 侧截断到 [DEBUG_CELL_MAX_CHARS] 个字符，
      * 避免把大字段整块装入内存。
      */
+    @WorkerThread
     internal fun debugRows(name: String, table: String, limit: Int): List<Map<String, String?>> {
         val database = databaseSnapshot()[name] ?: return emptyList()
         if (!database.isOpen) return emptyList()
@@ -305,7 +330,12 @@ object DuskStorageRuntime {
 
     private fun quoteIdentifier(name: String): String = "\"" + name.replace("\"", "\"\"") + "\""
 
-    /** 创建宿主数据库的 Room 构建器，未配置工厂时给出明确错误。 */
+    /**
+     * 创建宿主数据库的 Room 构建器，未配置工厂时给出明确错误。
+     *
+     * 本方法可跨线程读取冻结策略；返回的 Builder 不是线程安全对象，必须由单一线程串行使用。
+     */
+    @AnyThread
     fun roomBuilder(context: Context, databaseClass: Class<out RoomDatabase>, name: String): RoomDatabase.Builder<*> {
         val factory = options()?.roomBuilderFactory
             ?: throw IllegalStateException(
@@ -317,9 +347,12 @@ object DuskStorageRuntime {
     /**
      * 应用默认日志模式、安全守卫与 SQLiteDriver 扩展点。
      *
+     * 本方法可跨线程读取冻结策略；入参与返回的 Room Builder 不是线程安全对象，必须由单一线程串行配置。
+     *
      * @param allowMainThreadQueries 宿主是否请求主线程查询，仅调试构建可放开。
      */
     @OptIn(ExperimentalRoomApi::class)
+    @AnyThread
     fun <T : RoomDatabase> configureRoom(
         builder: RoomDatabase.Builder<T>,
         isDebug: Boolean,
@@ -353,6 +386,7 @@ object DuskStorageRuntime {
      * 框架创建的默认 DataStore 会连同内部作用域一起取消，关闭等待在后台完成；
      * 同名文件重开时先等待关闭，避免两个活跃实例冲突。宿主自定义工厂返回的实例由宿主自行管理生命周期。
      */
+    @AnyThread
     fun reset() {
         val closing = synchronized(lock) {
             val pending = closeDefaultDataStoresLocked()
@@ -467,7 +501,8 @@ object DuskStorageRuntime {
     )
 }
 
-/** 等待同名默认 DataStore 关闭后，再在首次访问时创建替代实例。 */
+/** 等待同名默认 DataStore 关闭后，再在首次访问时创建替代实例；内部以互斥量协调，可跨线程访问。 */
+@AnyThread
 internal class AwaitingDefaultDataStore(
     private val ready: Deferred<Unit>,
     private val create: () -> DataStore<Preferences>,

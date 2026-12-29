@@ -22,6 +22,7 @@ import android.os.Looper
 import android.view.Display
 import android.view.Surface
 import android.view.View
+import androidx.annotation.MainThread
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
@@ -68,7 +69,13 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-/** 基于 CameraX 的相机内核。 */
+/**
+ * 基于 CameraX 的相机内核。
+ *
+ * 除 CameraX 帧分析回调在分析执行器线程执行外，内核状态与公开控制入口只在主线程访问；
+ * 公开相机门面的主线程契约依赖此约束。
+ */
+@MainThread
 internal class CameraXDuskCameraEngine(
     private val context: Context,
     private val options: DuskCameraOptions,

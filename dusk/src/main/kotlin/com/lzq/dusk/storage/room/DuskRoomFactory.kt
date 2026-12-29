@@ -11,13 +11,15 @@
  */
 package com.lzq.dusk.storage.room
 
+import androidx.annotation.AnyThread
 import androidx.room.RoomDatabase
 import com.lzq.dusk.core.i18n.DuskErrorText
 
 /** 日志模式，默认使用 WAL；仅暴露 Android 平台真实支持的三种模式。 */
 enum class DuskJournalMode { AUTOMATIC, TRUNCATE, WAL }
 
-/** Room 安全约束配置。 */
+/** Room 安全约束配置；构造后不可变，可跨线程读取。 */
+@AnyThread
 data class DuskRoomSafetyConfig(
     /** 是否处于调试构建。 */
     val isDebug: Boolean,
@@ -46,7 +48,8 @@ enum class DuskRoomViolation(
         get() = DuskErrorText.resolveKey(messageKey)
 }
 
-/** Room 安全守卫。 */
+/** Room 安全守卫；只读配置，可跨线程调用。 */
+@AnyThread
 object DuskRoomSafety {
     /** 返回当前配置下的全部违规项；Release 且启用守卫时才可能非空。 */
     fun violations(config: DuskRoomSafetyConfig): List<DuskRoomViolation> {
@@ -75,10 +78,16 @@ object DuskRoomSafety {
  * 进程边界：这里只应用日志模式、安全守卫与 SQLiteDriver，不改变 Room 的单进程访问模型，
  * 也不会自动启用跨进程失效通知。宿主若让多个进程访问同一数据库，必须自行指定唯一写入方、
  * 配置适用的多实例失效策略，或通过 IPC 把访问路由到同一进程。
+ * 线程边界：工厂对象无状态，可在任意线程调用；但 `RoomDatabase.Builder` 不是线程安全对象，
+ * [configure] 与 [build] 必须由持有该 Builder 的单一线程串行调用，[configure] 返回的同一 Builder
+ * 也不得跨线程并发修改。
  */
+@AnyThread
 object DuskRoomFactory {
     /**
      * 应用默认日志模式与安全守卫。
+     *
+     * 调用方必须独占 [builder]，不可与其他线程并发修改。
      *
      * @param builder 宿主创建的 Room 构建器。
      * @param config 安全配置。
@@ -101,7 +110,7 @@ object DuskRoomFactory {
         return builder
     }
 
-    /** 应用默认配置并构建数据库。 */
+    /** 应用默认配置并构建数据库；调用方必须独占 [builder]，不可与其他线程并发修改。 */
     fun <T : RoomDatabase> build(
         builder: RoomDatabase.Builder<T>,
         config: DuskRoomSafetyConfig,

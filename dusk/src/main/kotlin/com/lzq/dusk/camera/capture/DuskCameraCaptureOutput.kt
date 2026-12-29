@@ -17,6 +17,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.annotation.MainThread
 import androidx.camera.core.ImageCapture
 import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.MediaStoreOutputOptions
@@ -26,7 +27,12 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 拍照与录像的输出选项、低版本文件地址及 EXIF 方向补齐策略。 */
+/**
+ * 拍照与录像的输出选项、低版本文件地址及 EXIF 方向补齐策略。
+ *
+ * 输出选项构造与地址转换沿用相机引擎的主线程调用路径；EXIF 补齐为挂起入口，
+ * 不绑定调用线程，并在内部切到 IO 执行。
+ */
 internal class DuskCameraCaptureOutput(
     private val context: Context,
 ) {
@@ -34,6 +40,7 @@ internal class DuskCameraCaptureOutput(
     private val fileProviderAuthority: String = context.packageName + FILE_PROVIDER_SUFFIX
 
     /** 构造拍照输出选项；API 29 起写 MediaStore，更低版本写应用专属目录。 */
+    @MainThread
     fun photoOutput(): PhotoOutput {
         val name = "Dusk_" + System.currentTimeMillis() + ".jpg"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -55,6 +62,7 @@ internal class DuskCameraCaptureOutput(
     }
 
     /** 构造录像输出选项；API 29 起写 MediaStore，更低版本写应用专属目录。 */
+    @MainThread
     fun videoOutput(): VideoOutput {
         val name = "Dusk_" + System.currentTimeMillis() + ".mp4"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -73,9 +81,10 @@ internal class DuskCameraCaptureOutput(
     }
 
     /** 把低版本回退文件转换为 FileProvider 内容地址。 */
+    @MainThread
     fun uriForFile(file: File): Uri = FileProvider.getUriForFile(context, fileProviderAuthority, file)
 
-    /** 仅在照片缺少 EXIF 方向时补齐，避免对已正确写入的文件重复旋转。 */
+    /** 仅在照片缺少 EXIF 方向时补齐，避免对已正确写入的文件重复旋转；挂起入口不绑定调用线程，内部切到 IO。 */
     suspend fun fixMissingOrientation(uri: Uri, expectedDegrees: Int) {
         if (expectedDegrees == 0) return
         withContext(Dispatchers.IO) {

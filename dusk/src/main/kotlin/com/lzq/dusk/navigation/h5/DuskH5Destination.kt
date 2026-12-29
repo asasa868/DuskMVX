@@ -13,6 +13,8 @@ package com.lzq.dusk.navigation.h5
 import android.content.Intent
 import android.net.Uri
 import android.webkit.WebView
+import androidx.annotation.AnyThread
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +53,7 @@ private data class DuskH5Blocked(val url: String, val decision: DuskH5Decision)
  * @param controller 当前导航控制器，用于 JS 发起的导航与结果回传。
  * @param modifier 容器修饰符。
  */
+@UiThread
 @Composable
 fun DuskH5Destination(
     route: DuskH5Route,
@@ -191,6 +194,7 @@ internal sealed interface DuskH5PageFailure {
  * WebView 当前只通过字符串回调传递失败信息；这里识别稳定资源键、当前语言资源结果与旧版常量，
  * 控制流只依赖分类结果，避免在不同语言下比较本地化文案。
  */
+@AnyThread
 internal fun classifyDuskH5PageFailure(message: String): DuskH5PageFailure =
     if (
         message == DUSK_H5_RECOVERY_EXHAUSTED_KEY ||
@@ -203,6 +207,7 @@ internal fun classifyDuskH5PageFailure(message: String): DuskH5PageFailure =
     }
 
 /** 页面无法继续承载时展示的占位内容。 */
+@UiThread
 @Composable
 private fun DuskH5Placeholder(modifier: Modifier, message: String) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

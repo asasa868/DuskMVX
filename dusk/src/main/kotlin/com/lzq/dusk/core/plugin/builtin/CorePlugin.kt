@@ -27,6 +27,7 @@ import com.lzq.dusk.core.util.DuskDispatchers
  *
  * [debug] 未显式赋值时由安装阶段根据 `ApplicationInfo.FLAG_DEBUGGABLE` 推导，
  * 因此宿主只需在需要强制覆盖时写一行 `debug = BuildConfig.DEBUG`。
+ * 配置对象不是线程安全对象，安装前只能在单一线程串行修改。
  */
 class CoreConfig {
     internal var debugExplicit: Boolean = false
@@ -61,6 +62,7 @@ class CoreConfig {
  * 内核内置插件。
  *
  * 安装顺序由依赖排序保证最先执行，因此后续插件可以直接使用已经接好的容器基础设施。
+ * 遵循 [DuskPlugin] 的跨线程安装契约；安装动作读取并冻结配置，不在调用线程之外缓存配置对象。
  */
 object CorePlugin : DuskPlugin<CoreConfig> {
     override val id: String = BuiltInPluginIds.CORE

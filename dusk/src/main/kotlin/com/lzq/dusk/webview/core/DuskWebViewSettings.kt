@@ -9,7 +9,14 @@
  */
 package com.lzq.dusk.webview.core
 
-/** WebView 安全设置。 */
+import androidx.annotation.AnyThread
+
+/**
+ * WebView 安全设置。
+ *
+ * 构造后不可变，可跨线程读取；写入真实 WebSettings 时由 [DuskWebViews] 在主线程应用。
+ */
+@AnyThread
 class DuskWebViewSettings(
     /** 是否启用 JavaScript，默认开启以承载现代页面。 */
     val javaScriptEnabled: Boolean = true,

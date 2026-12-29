@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.navigation.h5
 
+import androidx.annotation.MainThread
 import com.lzq.dusk.navigation.DuskNavigation
 import com.lzq.dusk.navigation.controller.DuskNavController
 import com.lzq.dusk.navigation.controller.DuskNavEvent
@@ -29,7 +30,9 @@ internal const val H5_MESSAGE_FINISH: String = "dusk.finish"
  * 构造 H5 页面的 JSBridge。
  *
  * 只接受白名单来源；`dusk.navigate` 走页面指令解析与守卫链，`dusk.finish` 走结果回传。
+ * 必须在主线程构造；返回桥的处理器随 [DuskJsBridge.onMessage] 在主线程执行导航与事件通知。
  */
+@MainThread
 internal fun createDuskH5Bridge(
     controller: DuskNavController,
     policy: DuskH5AccessPolicy,
