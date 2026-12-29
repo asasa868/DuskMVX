@@ -152,7 +152,7 @@ object DuskWebViews {
             onPageError = onPageError,
         )
         webView.install(client)
-        webView.webChromeClient = createChromeClient(hooks)
+        webView.webChromeClient = createChromeClient(webView.lifecycle, hooks)
         hooks.download?.let { handler ->
             webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, contentLength ->
                 handler.onDownloadRequest(
@@ -335,7 +335,7 @@ object DuskWebViews {
         }
     }
 
-    private fun createChromeClient(hooks: DuskWebViewHooks): WebChromeClient = object : WebChromeClient() {
+    private fun createChromeClient(lifecycle: DuskWebViewLifecycle, hooks: DuskWebViewHooks): WebChromeClient = object : WebChromeClient() {
         override fun onShowFileChooser(
             webView: WebView,
             filePathCallback: ValueCallback<Array<Uri>>,
@@ -343,9 +343,8 @@ object DuskWebViews {
         ): Boolean {
             val handler = hooks.fileChooser ?: return false
             val allowMultiple = fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE
-            return handler.onShowFileChooser(fileChooserParams.acceptTypes.toList(), allowMultiple) { uris ->
-                // 官方契约：取消选择时回传 null；宿主给出空列表同样视为取消。
-                filePathCallback.onReceiveValue(uris.takeIf { it.isNotEmpty() }?.toTypedArray())
+            return lifecycle.openFileChooser(filePathCallback) { onResult ->
+                handler.onShowFileChooser(fileChooserParams.acceptTypes.toList(), allowMultiple, onResult)
             }
         }
 
@@ -383,6 +382,11 @@ object DuskWebViews {
         override fun setWebViewClient(client: WebViewClient) {
             if (!lifecycle.isReleased && client !== webViewClient) lifecycle.close()
             super.setWebViewClient(client)
+        }
+
+        override fun setWebChromeClient(client: WebChromeClient?) {
+            if (client !== webChromeClient) lifecycle.cancelFileChooser()
+            super.setWebChromeClient(client)
         }
 
         override fun stopLoading() {

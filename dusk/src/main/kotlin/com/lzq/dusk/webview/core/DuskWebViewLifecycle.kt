@@ -9,15 +9,21 @@
  */
 package com.lzq.dusk.webview.core
 
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.webkit.ValueCallback
 import android.webkit.WebView
+import com.lzq.dusk.core.plugin.builtin.DuskLog
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal class DuskWebViewLifecycle(private val budget: DuskWebViewRecoveryBudget) {
     private val viewGeneration = budget.registerView()
     private val handler = Handler(Looper.getMainLooper())
+    private val fileChooserLock = Any()
     private var currentView: WebView? = null
     private var timeout: Runnable? = null
+    private var pendingFileChooser: PendingFileChooser? = null
     private var generation = 0L
     private var pageFailed = true
     private var recovered = false
@@ -67,11 +73,77 @@ internal class DuskWebViewLifecycle(private val budget: DuskWebViewRecoveryBudge
         cancelTimeout()
     }
 
+    /**
+     * 接管一次文件选择请求。
+     *
+     * 同一视图只保留一个挂起请求：新请求会先以 `null` 结算旧请求。宿主返回 `false` 时
+     * 立即失效包装器，避免已交出的回调在系统默认回退后继续触达 WebView。
+     */
+    fun openFileChooser(
+        callback: ValueCallback<Array<Uri>>,
+        show: ((List<Uri>) -> Unit) -> Boolean,
+    ): Boolean {
+        if (isReleased) return true
+        val previous = synchronized(fileChooserLock) {
+            pendingFileChooser.also { pendingFileChooser = null }
+        }
+        previous?.let(::cancelChooser)
+        if (isReleased) return true
+
+        val request = PendingFileChooser(callback)
+        synchronized(fileChooserLock) {
+            if (isReleased) {
+                request.settle()
+                return true
+            }
+            pendingFileChooser = request
+        }
+        val accepted = try {
+            show { uris -> completeChooser(request, uris) }
+        } catch (error: Throwable) {
+            completeChooser(request, emptyList())
+            throw error
+        }
+        if (!accepted) discardChooser(request)
+        return accepted
+    }
+
+    /** 取消当前挂起的文件选择；官方契约要求回传 `null` 而非空数组。 */
+    fun cancelFileChooser() {
+        val pending = synchronized(fileChooserLock) {
+            pendingFileChooser.also { pendingFileChooser = null }
+        }
+        pending?.let(::cancelChooser)
+    }
+
     fun close() {
         recovered = false
         if (isReleased) return
         isReleased = true
         stop()
+        cancelFileChooser()
+    }
+
+    private fun completeChooser(request: PendingFileChooser, uris: List<Uri>) {
+        if (!request.settle()) return
+        clearChooser(request)
+        request.deliver(uris)
+    }
+
+    private fun discardChooser(request: PendingFileChooser) {
+        if (!request.settle()) return
+        clearChooser(request)
+    }
+
+    private fun cancelChooser(request: PendingFileChooser) {
+        if (!request.settle()) return
+        request.deliver(emptyList())
+    }
+
+    private fun clearChooser(request: PendingFileChooser) {
+        synchronized(fileChooserLock) {
+            if (pendingFileChooser === request) pendingFileChooser = null
+        }
     }
 
     private fun cancelTimeout() {
@@ -79,5 +151,24 @@ internal class DuskWebViewLifecycle(private val budget: DuskWebViewRecoveryBudge
         timeout?.let(handler::removeCallbacks)
         timeout = null
         currentView = null
+    }
+
+    private class PendingFileChooser(private val callback: ValueCallback<Array<Uri>>) {
+        private val settled = AtomicBoolean(false)
+
+        fun settle(): Boolean = settled.compareAndSet(false, true)
+
+        fun deliver(uris: List<Uri>) {
+            val payload = uris.takeIf { it.isNotEmpty() }?.toTypedArray()
+            try {
+                callback.onReceiveValue(payload)
+            } catch (error: Throwable) {
+                DuskLog.w(TAG, "文件选择回调投递失败", error)
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG: String = "DuskWebView"
     }
 }
