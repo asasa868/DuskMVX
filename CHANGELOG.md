@@ -1,8 +1,10 @@
 # Changelog
 
-当前开发版本为 2.11.5（待发布）；当前公开版本为 [2.11.4](https://github.com/asasa868/DuskMVX/releases/tag/2.11.4)，可从 JitPack 获取。Maven Central 渠道仍未核验。
+当前公开版本为 [2.11.5](https://github.com/asasa868/DuskMVX/releases/tag/2.11.5)，可从 JitPack 获取。Maven Central 渠道仍未核验。
 
-## 2.11.5 — 待发布
+## 2.11.5 — 2026-12-29
+
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.5) 于 2026-12-29T03:40:36Z（北京时间 2026-12-29 11:40）完成，非草稿、非预发布、最新 Release，归档 8 个附件。标签 `2.11.5` 指向 `7ccc17f5fd78bee192e10db5c29c08f219f70e89`（当前 master 在其后含门禁修复提交 `b4647ae0`）。[受控发布工作流 52432172145](https://github.com/asasa868/DuskMVX/actions/runs/52432172145)（提交 `7ccc17f5`）的 candidate-linux、ui-consumers-windows、starter、candidate 作业均成功，`release` 环境人工审批通过；release 作业创建同提交标签后，因门禁尚未忽略 JitPack 注入的 `inceptionYear` 元数据而在模块 POM 字段比对处失败。标签受规则集保护且已指向候选提交 `7ccc17f5`，未移动标签；修复提交 `b4647ae0`（`fix(release): 忽略 JitPack 注入的 POM 起始年份`）修正归一化与测试后，使用修复后的 `release_gate.py jitpack` 对同一候选证据和标签 `2.11.5` 复核通过，随后通过草稿上传 8 个候选附件并公开 Release，附件 SHA-256 与候选逐字节一致。JitPack 构建状态 `ok`，模块 `dusk`、`ui`；两个 AAR 与源码包和 Release 附件逐字节一致。详见[发布记录](docs/release.md#2115--2026-12-29)。
 
 本次补丁收口 2.11.x 的正确性与发布可信度，公开 API/ABI 不变。
 

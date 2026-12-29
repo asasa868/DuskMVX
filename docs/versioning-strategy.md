@@ -4,9 +4,11 @@
 
 ## 已核实的基线
 
-- 2.5 起同一版本线发布两个制品：主库 `:dusk`（JitPack `com.github.asasa868.DuskMVX:dusk:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk:<版本>`，命名空间 `com.lzq.dusk`）与可选 UI 制品 `:dusk-ui`（JitPack `com.github.asasa868.DuskMVX:ui:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk-ui:<版本>`，命名空间 `com.lzq.dusk.ui`）；2.4 及以前只有 `:dusk` 单制品。JitPack 的 2.5.0、2.6.0、2.7.0、2.8.0、2.9.0、2.10.0、2.11.0、2.11.1、2.11.2 和 2.11.3 正式标签、聚合入口及两个模块均已核验，Maven Central 的上传、解析与产物字节尚未核验。
+- 2.5 起同一版本线发布两个制品：主库 `:dusk`（JitPack `com.github.asasa868.DuskMVX:dusk:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk:<版本>`，命名空间 `com.lzq.dusk`）与可选 UI 制品 `:dusk-ui`（JitPack `com.github.asasa868.DuskMVX:ui:<版本>`，Maven Central 目标 `io.github.asasa868:Dusk-ui:<版本>`，命名空间 `com.lzq.dusk.ui`）；2.4 及以前只有 `:dusk` 单制品。JitPack 的 2.5.0、2.6.0、2.7.0、2.8.0、2.9.0、2.10.0、2.11.0、2.11.1、2.11.2、2.11.3、2.11.4 和 2.11.5 正式标签、聚合入口及两个模块均已核验，Maven Central 的上传、解析与产物字节尚未核验。
 - JitPack 多模块仓库的仓库级坐标 `com.github.asasa868:DuskMVX:<版本>` 自 2.5 起是聚合 POM（本体为 265 字节空 jar，依赖 `dusk` 与 `ui` 两个模块）；纯坐标声明实测可编译运行，但会连带引入 UI 制品，只依赖主库时应改用模块坐标 `com.github.asasa868.DuskMVX:dusk:<版本>`（实测：空 jar + 两个 AAR 上类路径，16 个消费用例通过）。
-- 当前公开版本为 [2.11.3](release.md#2113--2026-12-25)，暮光阅读示例默认使用同版 JitPack 聚合入口。
+- 当前公开版本为 [2.11.5](release.md#2115--2026-12-29)，暮光阅读示例默认使用同版 JitPack 聚合入口。
+- [2.11.5](release.md#2115--2026-12-29) 已发布并完成标签与 JitPack 核验。此版本收口会话与存储、相机与后台任务、插件与推送、示例离线与阅读恢复、界面库 RTL 滑块与高对比皮肤及发布可信度；公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.4 兼容。
+- [2.11.4](release.md#2114--2026-12-28) 已发布并完成标签与 JitPack 核验。此版本汇总方案 A 内部重构，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.3 兼容。
 - [2.11.3](release.md#2113--2026-12-25) 已完成标签与 JitPack 核验。此版本修复缺陷并更新 Retrofit 与示例写法，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.2 兼容。
 - 2.11.2 已发布并完成标签与 JitPack 核验。此版本清理了 2.11.1 的编译告警，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.1 兼容。记录见[发布手册](release.md#2112--2026-12-25)。
 - 2.11.1 已发布并完成标签与公开渠道核验：2.11.0 的缺陷修复与行为收紧，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.0 兼容；沿用 `:dusk` 与 `:dusk-ui` 双制品，不新增模块或坐标。记录见[发布手册](release.md#2111--2026-12-24)。
@@ -18,7 +20,7 @@
 
 ## 2.11 范围与后续路线
 
-2.11.3 已发布，PUBLISH_VERSION 与示例默认坐标均为 2.11.3；沿用 :dusk 与 :dusk-ui 双制品，不新增模块/坐标或升大版本。
+2.11.5 已发布，PUBLISH_VERSION 与示例默认坐标均为 2.11.5；沿用 :dusk 与 :dusk-ui 双制品，不新增模块/坐标或升大版本。
 
 - A 线：主库[运行观测](dusk-2.11-runtime-observation.zh-CN.md)，新增面板及 Room 最近行排序元数据登记；只读、会话遮罩、复用已有来源，Release ABI 保留且零激活。
 - B 线：[整套皮肤](ui/theme.md)、[结构令牌/双格式导出](ui/tokens.md)、[固定预览](ui/preview.md)与独立非阅读 studio 消费夹具；旧入口、旧 data class 构造器与默认行为保留，无 BCV 例外。私有视觉细节不变成任意可配置承诺。

@@ -2,7 +2,7 @@
 
 > 版本兼容与演进规则见[版本演进策略](versioning-strategy.md)。
 
-DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.11.4` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
+DuskMVX 2.5 起同一版本线发布两个制品。已核验 JitPack 正式标签 `2.11.5` 的两个模块与聚合入口，后续版本须按各自标签重新核验。
 
 | 写法 | 坐标 | 实际内容 |
 |---|---|---|
@@ -178,7 +178,7 @@ python3 scripts/release_gate.py central \
 
 ## 六、渠道记录
 
-当前公开版本见 [2.11.4 发布与验证记录](#2114--2026-12-28)。
+当前公开版本见 [2.11.5 发布与验证记录](#2115--2026-12-29)。
 
 ### 2.0.0 — 2026-12-11
 
@@ -266,9 +266,36 @@ python3 scripts/release_gate.py central \
 
 [升级演练](../scripts/fixtures/consumer-2.6/verify.sh) 使用公开 JitPack 仓库通过 2.4 旧宿主与 2.5 聚合、双模块两种接入方式的验证。暮光阅读默认使用公开聚合入口，联调与回退见[升级指南](dusk-2.6-upgrade-from-2.5.zh-CN.md)。
 
-### 2.11.5 — 待发布
+### 2.11.5 — 2026-12-29
 
-本次拟发布 2.11.x 质量收口：会话落盘、相机启动终止、Work 回执、插件进程依赖、推送解绑/回滚、阅读恢复归属、离线判定加固、dusk-ui 视觉修复，以及候选同物校验、验签、性能证据绑定与 Maven 429 重试。双库公开 API/ABI 与 2.11.4 一致。根版本与合规快照已更新至 2.11.5，示例默认坐标暂留 2.11.4，正式发布并核验 JitPack 后再切换。
+[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.5) 于 2026-12-29T03:40:36Z（北京时间 2026-12-29 11:40）完成，非草稿、非预发布、最新 Release，归档 8 个附件。标签 `2.11.5` 指向 `7ccc17f5fd78bee192e10db5c29c08f219f70e89`（当前 master 在其后含门禁修复提交 `b4647ae0`）。
+
+[受控发布工作流 52432172145](https://github.com/asasa868/DuskMVX/actions/runs/52432172145)（提交 `7ccc17f5`）的 candidate-linux、ui-consumers-windows、starter、candidate 作业均成功，`release` 环境人工审批通过。release 作业创建同提交标签后，因 `scripts/release_gate.py` 尚未忽略 JitPack 注入的 `inceptionYear` 元数据，在模块 POM 字段比对处失败。标签受规则集保护且已指向候选提交 `7ccc17f5`，未移动标签；修复提交 `b4647ae0`（`fix(release): 忽略 JitPack 注入的 POM 起始年份`）修正归一化与测试后，使用修复后的 `release_gate.py jitpack` 对同一候选证据（提交 `7ccc17f5`）和标签 `2.11.5` 复核通过，随后通过草稿上传 8 个候选附件并公开 Release，附件 SHA-256 与候选逐字节一致。
+
+**候选验证**
+
+候选清单记录 2827 项测试；设备门禁按 136 条清单执行（相机权限逐条重装双包 + 自检）。性能与体积门禁均通过：
+
+| 指标 | 实测 / 预算 |
+| --- | ---: |
+| 主库 AAR | 1,829,726 / 1,900,000 字节 |
+| UI AAR | 873,403 / 950,000 字节 |
+| Release APK | 7,040,375 / 7,500,000 字节 |
+| startupJitOnly 中位 | 2216.29 / 3400 ms |
+| startupWithBaselineProfile 中位 | 2410.78 / 3200 ms |
+| 峰值匿名 RSS（JIT / Baseline） | 72,956 / 74,136 KB（预算 98,304 KB） |
+
+**JitPack 制品**
+
+| JitPack 制品 | 大小（字节） | SHA-256 |
+| --- | ---: | --- |
+| `com.github.asasa868:DuskMVX:2.11.5` 聚合 POM | 791 | `c7dad6995702a34f7afa60dd81be9749dbf4ff2e50d275b25d36ae7a520ad2f0` |
+| `com.github.asasa868.DuskMVX:dusk:2.11.5` AAR | 1829726 | `10db0fd6d5e4b8f569e0055f95c96ead4a8aa1c1d030bdc0c9bae281819652e5` |
+| `dusk` 源码包 | 442524 | `ee84ce66835485cccb85c05bb2a653a4bb22d2c565f7b24184f1b6257bc4f2c8` |
+| `com.github.asasa868.DuskMVX:ui:2.11.5` AAR | 873403 | `ac9664b97f758d1ee07e0d96b5daef29230ead2fb71953190272049aaaf8702a` |
+| `ui` 源码包 | 139661 | `632464f6eb7dc10fe300f61015ddf3fbf6efa8ac7d29426624a875db07fc5a13` |
+
+JitPack 构建状态 `ok`，模块 `dusk`、`ui`；两个 AAR 与两个源码包均与 Release 附件逐字节一致。Release 其余 4 个附件为 `Dusk-2.11.5.pom`（11772 字节）、`Dusk-2.11.5.module`（16135 字节）、`Dusk-ui-2.11.5.pom`（2938 字节）、`Dusk-ui-2.11.5.module`（5079 字节）。JitPack 模块 POM 因坐标改写与注入 `inceptionYear` 元数据与 Release 附件不同，由发布门禁归一化后按字段核对。
 
 ### 2.11.4 — 2026-12-28
 
