@@ -11,14 +11,25 @@
 package com.lzq.dusk.session
 
 import android.content.Context
+import com.google.crypto.tink.KeysetHandle
 import com.lzq.dusk.core.i18n.DuskErrorText
+import com.lzq.dusk.core.system.DuskProcessDetector
+import com.lzq.dusk.core.system.DuskProcessIdentity
+import com.lzq.dusk.session.crypto.DuskSessionKeyset
 import com.lzq.dusk.storage.crypto.DuskTink
 import com.lzq.dusk.storage.keyvalue.DataStoreKeyValueStore
 import com.lzq.dusk.storage.keyvalue.EncryptedKeyValueStore
 import com.lzq.dusk.storage.plugin.DuskStorageRuntime
 import kotlinx.coroutines.CoroutineScope
 
-/** 加密 Cookie 会话入口。 */
+/**
+ * 加密 Cookie 会话入口。
+ *
+ * 进程边界：主进程保持原有 DataStore 路径与 `${name}_keyset` 密钥集名称；
+ * 明确非主进程同时隔离 DataStore 目录、密钥集名称、偏好文件与 Keystore 主密钥别名；
+ * 无法判定进程名时回退主进程。会话实例本身只在创建它的进程内共享，不提供跨进程同步。
+ * 宿主自定义 DataStore 工厂时，跨进程文件隔离由宿主负责。
+ */
 object DuskSession {
     /**
      * 创建默认加密会话容器。
@@ -31,12 +42,45 @@ object DuskSession {
      * @param name 会话存储名称，同时决定 DataStore 文件名与密钥集名称。
      */
     fun encrypted(context: Context, scope: CoroutineScope, name: String = "dusk.cookies"): DuskCookieJar {
+        requireValidName(context, name)
+        val application = context.applicationContext ?: context
+        val processIdentity = DuskProcessDetector.resolve(application)
+        val store = DataStoreKeyValueStore(
+            DuskStorageRuntime.dataStoreForProcess(application, name, processIdentity),
+        )
+        val keysetSpec = DuskSessionKeyset.resolve(name, processIdentity)
+        val keyset = DuskTink.openAndroidKeyset(
+            application,
+            keysetSpec.keysetName,
+            keysetSpec.prefFileName,
+            keysetSpec.masterKeyUri,
+        )
+        return DuskCookieJar(EncryptedKeyValueStore(store, keyset), scope)
+    }
+
+    /**
+     * 使用注入的内存密钥集创建同路径会话，供 Robolectric 覆盖加密读写与进程路径隔离。
+     *
+     * Android Keystore 在 Robolectric 中不可用，生产入口仍固定使用 Android Keystore。
+     */
+    internal fun encryptedWithKeyset(
+        context: Context,
+        scope: CoroutineScope,
+        name: String,
+        processIdentity: DuskProcessIdentity,
+        keyset: KeysetHandle,
+    ): DuskCookieJar {
+        requireValidName(context, name)
+        val application = context.applicationContext ?: context
+        val store = DataStoreKeyValueStore(
+            DuskStorageRuntime.dataStoreForProcess(application, name, processIdentity),
+        )
+        return DuskCookieJar(EncryptedKeyValueStore(store, keyset), scope)
+    }
+
+    private fun requireValidName(context: Context, name: String) {
         require(name.isNotBlank()) {
             DuskErrorText.resolveKey(context, "dusk_error_session_storage_name_must_not_blank")
         }
-        val application = context.applicationContext ?: context
-        val store = DataStoreKeyValueStore(DuskStorageRuntime.dataStore(application, name))
-        val keyset = DuskTink.openAndroidKeyset(application, "${name}_keyset")
-        return DuskCookieJar(EncryptedKeyValueStore(store, keyset), scope)
     }
 }

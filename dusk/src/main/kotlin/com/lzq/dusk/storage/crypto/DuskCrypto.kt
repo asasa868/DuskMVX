@@ -184,13 +184,26 @@ object DuskTink {
      * @param context 宿主上下文。
      * @param keysetName 密钥集名称，同一应用内应保持稳定。
      */
-    fun openAndroidKeyset(context: Context, keysetName: String = DEFAULT_KEYSET_NAME): KeysetHandle {
+    fun openAndroidKeyset(context: Context, keysetName: String = DEFAULT_KEYSET_NAME): KeysetHandle =
+        openAndroidKeyset(context, keysetName, PREF_FILE_NAME, ANDROID_MASTER_KEY_URI)
+
+    /**
+     * 按显式偏好文件名与主密钥 URI 打开密钥集。
+     *
+     * 供会话层对非主进程做存储隔离；主进程仍通过公开重载使用默认常量，保持原有密钥集兼容。
+     */
+    internal fun openAndroidKeyset(
+        context: Context,
+        keysetName: String,
+        prefFileName: String,
+        masterKeyUri: String,
+    ): KeysetHandle {
         ensureRegistered()
         return try {
             AndroidKeysetManager.Builder()
-                .withSharedPref(context, keysetName, PREF_FILE_NAME)
+                .withSharedPref(context, keysetName, prefFileName)
                 .withKeyTemplate(KeyTemplates.get("AES256_GCM"))
-                .withMasterKeyUri(ANDROID_MASTER_KEY_URI)
+                .withMasterKeyUri(masterKeyUri)
                 .build()
                 .keysetHandle
         } catch (error: GeneralSecurityException) {

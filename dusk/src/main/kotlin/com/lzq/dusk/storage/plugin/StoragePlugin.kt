@@ -35,13 +35,13 @@ class StorageConfig {
     /** 自动关闭超时毫秒数，零表示不自动关闭。 */
     var autoCloseTimeoutMillis: Long = 0L
 
-    /** 宿主自定义键值存储工厂。 */
+    /** 宿主自定义键值存储工厂；框架不会重写其跨进程路径与锁策略。 */
     var keyValueStoreFactory: (() -> KeyValueStore)? = null
 
-    /** 宿主自定义 DataStore 工厂。 */
+    /** 宿主自定义 DataStore 工厂；名称原样传入，跨进程隔离由宿主负责。 */
     var dataStoreFactory: ((Context, String) -> DataStore<Preferences>)? = null
 
-    /** 宿主自定义 Room 构建器工厂。 */
+    /** 宿主自定义 Room 构建器工厂；多进程访问模型由宿主负责。 */
     var roomBuilderFactory: ((Context, Class<*>, String) -> RoomDatabase.Builder<*>)? = null
 
     /** 宿主注入 SQLiteDriver 的安装器。 */
@@ -75,7 +75,7 @@ object StoragePlugin : DuskPlugin<StorageConfig> {
 
     override fun install(context: DuskPluginContext, config: StorageConfig) {
         val enforceSafety = config.enforceReleaseSafety ?: !context.container.isDebug
-        DuskStorageRuntime.install(config.snapshot(enforceSafety))
+        DuskStorageRuntime.install(config.snapshot(enforceSafety), context.application)
         context.onRollback { DuskStorageRuntime.reset() }
     }
 }

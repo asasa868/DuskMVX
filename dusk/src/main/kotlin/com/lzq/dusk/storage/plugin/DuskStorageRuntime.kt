@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.storage.plugin
 
+import android.app.Application
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -18,6 +19,8 @@ import androidx.room.ExperimentalRoomApi
 import androidx.room.RoomDatabase
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.builtin.DuskLog
+import com.lzq.dusk.core.system.DuskProcessDetector
+import com.lzq.dusk.core.system.DuskProcessIdentity
 import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -49,9 +52,9 @@ import com.lzq.dusk.storage.room.DuskRoomSafetyConfig
  * @param allowMainThreadQueriesInDebug 调试构建是否允许主线程查询。
  * @param defaultJournalMode 默认 Room 日志模式。
  * @param autoCloseTimeoutMillis 自动关闭超时，零表示不自动关闭。
- * @param keyValueStoreFactory 宿主自定义键值存储工厂。
- * @param dataStoreFactory 宿主自定义 DataStore 工厂。
- * @param roomBuilderFactory 宿主自定义 Room 构建器工厂。
+ * @param keyValueStoreFactory 宿主自定义键值存储工厂；框架不重写其进程路径隔离。
+ * @param dataStoreFactory 宿主自定义 DataStore 工厂；名称原样传入，跨进程隔离由宿主负责。
+ * @param roomBuilderFactory 宿主自定义 Room 构建器工厂；跨进程访问与多实例失效由宿主负责。
  * @param sqliteDriverInstaller 宿主注入 SQLiteDriver 的安装器。
  */
 class DuskStorageOptions(
@@ -65,7 +68,14 @@ class DuskStorageOptions(
     val sqliteDriverInstaller: ((RoomDatabase.Builder<*>) -> Unit)?,
 )
 
-/** 存储能力运行时登记表。 */
+/**
+ * 存储能力运行时登记表。
+ *
+ * 线程边界：实例缓存与关闭屏障在进程内串行协调，DataStore 写入由各自作用域执行。
+ * 进程边界：默认存储按当前进程隔离，主进程沿用 `filesDir/dusk/<name>.preferences_pb`；
+ * 明确非主进程使用 `filesDir/dusk/process-<sanitized>/<name>.preferences_pb`；
+ * 无法识别进程名时回退主进程路径。宿主自定义工厂不会被框架重写。
+ */
 object DuskStorageRuntime {
     /** 默认 DataStore 名称。 */
     const val DEFAULT_DATA_STORE_NAME: String = "dusk_preferences"
@@ -74,6 +84,7 @@ object DuskStorageRuntime {
     internal const val DEBUG_CELL_MAX_CHARS: Int = 1024
 
     private const val DATA_STORE_CLOSE_TIMEOUT_MILLIS: Long = 2_000L
+    private const val DATA_STORE_DIRECTORY: String = "dusk"
     private const val TAG_LOG: String = "DuskStorageRuntime"
 
     private val lock = Any()
@@ -86,6 +97,7 @@ object DuskStorageRuntime {
     private val databases = LinkedHashMap<String, RoomDatabase>()
     private val creations = AtomicInteger(0)
     private var configurationGeneration: Long = 0L
+    private var processIdentity: DuskProcessIdentity? = null
 
     /** 是否已由插件完成策略冻结。 */
     val isInstalled: Boolean
@@ -98,13 +110,25 @@ object DuskStorageRuntime {
     /** 返回冻结后的策略，未安装时为空。 */
     fun options(): DuskStorageOptions? = synchronized(lock) { options }
 
-    /** 冻结插件配置，不创建任何存储实例。 */
-    internal fun install(value: DuskStorageOptions) {
+    /**
+     * 冻结插件配置，不创建任何存储实例。
+     *
+     * @param value 冻结后的存储策略。
+     * @param application 宿主应用上下文，用于识别当前进程。
+     * @param processIdentity 显式进程判定，供内部测试与受控装配覆盖。
+     */
+    internal fun install(
+        value: DuskStorageOptions,
+        application: Application? = null,
+        processIdentity: DuskProcessIdentity? = null,
+    ) {
+        val resolvedIdentity = processIdentity ?: application?.let(DuskProcessDetector::resolve)
         val closing = synchronized(lock) {
             // 策略可能更换工厂，旧缓存必须丢弃，否则新配置读到的仍是旧实例；
             // 框架创建的默认 DataStore 要先取消内部作用域，释放同名文件占用。
             val pending = closeDefaultDataStoresLocked()
             options = value
+            this.processIdentity = resolvedIdentity
             cachedStore = null
             dataStores.clear()
             configurationGeneration += 1
@@ -122,30 +146,68 @@ object DuskStorageRuntime {
      * 创建或返回指定名称的 DataStore。
      *
      * 同一进程内同名只允许存在一个活跃实例：DataStore 对同一文件重复创建会在读取时
-     * 抛出 `IllegalStateException`，因此按名称、宿主上下文与工厂来源缓存实例。
+     * 抛出 `IllegalStateException`，因此按名称、宿主上下文、工厂来源与进程隔离段缓存实例。
+     * 主进程默认文件保持 `filesDir/dusk/<name>.preferences_pb`，非主进程自动切到独立子目录。
      */
-    fun dataStore(context: Context, name: String = DEFAULT_DATA_STORE_NAME): DataStore<Preferences> {
+    fun dataStore(context: Context, name: String = DEFAULT_DATA_STORE_NAME): DataStore<Preferences> =
+        dataStoreInternal(context, name, currentProcessIdentity(context))
+
+    /** 按显式进程判定创建 DataStore，供会话装配与进程隔离测试复用。 */
+    internal fun dataStoreForProcess(
+        context: Context,
+        name: String,
+        processIdentity: DuskProcessIdentity,
+    ): DataStore<Preferences> = dataStoreInternal(context, name, processIdentity)
+
+    /** 返回默认 DataStore 的最终文件路径；主进程与未知回退保持旧路径。 */
+    internal fun defaultDataStoreFile(
+        context: Context,
+        name: String,
+        processIdentity: DuskProcessIdentity,
+    ): File {
+        val root = File(context.filesDir, DATA_STORE_DIRECTORY)
+        val parent = if (processIdentity.isMainProcess) {
+            root
+        } else {
+            File(root, DuskProcessDetector.sanitizedProcessDirectoryName(processIdentity.processName))
+        }
+        return File(parent, "$name.preferences_pb")
+    }
+
+    private fun dataStoreInternal(
+        context: Context,
+        name: String,
+        processIdentity: DuskProcessIdentity,
+    ): DataStore<Preferences> {
         val host = context.applicationContext ?: context
         return synchronized(lock) {
             val factory = options?.dataStoreFactory
-            val key = DataStoreKey(context = host, name = name, factoryId = factory?.let(System::identityHashCode))
+            val key = DataStoreKey(
+                context = host,
+                name = name,
+                factoryId = factory?.let(System::identityHashCode),
+                processScope = processIdentity.isolationKey,
+            )
             dataStores.getOrPut(key) {
                 if (factory != null) {
                     factory.invoke(host, name)
                 } else {
                     val closing = closingStores[key]
                     if (closing == null) {
-                        createDefaultDataStore(host, name, key)
+                        createDefaultDataStore(host, name, processIdentity, key)
                     } else {
                         val expectedGeneration = configurationGeneration
                         AwaitingDefaultDataStore(closing) {
-                            createDefaultDataStore(host, name, key, expectedGeneration)
+                            createDefaultDataStore(host, name, processIdentity, key, expectedGeneration)
                         }
                     }
                 }
             }
         }
     }
+
+    private fun currentProcessIdentity(context: Context): DuskProcessIdentity =
+        synchronized(lock) { processIdentity } ?: DuskProcessDetector.resolve(context)
 
     /**
      * 登记一个已打开的数据库，调试能力据此枚举表与行。
@@ -295,6 +357,7 @@ object DuskStorageRuntime {
         val closing = synchronized(lock) {
             val pending = closeDefaultDataStoresLocked()
             options = null
+            processIdentity = null
             cachedStore = null
             dataStores.clear()
             databases.clear()
@@ -354,14 +417,15 @@ object DuskStorageRuntime {
         return DataStoreKeyValueStore(dataStore(context))
     }
 
-    /** 创建框架默认的 Preferences DataStore，文件固定在 `filesDir/dusk/<name>.preferences_pb`。 */
+    /** 创建框架默认的 Preferences DataStore，按进程判定落到主进程或隔离子目录。 */
     private fun createDefaultDataStore(
         context: Context,
         name: String,
+        processIdentity: DuskProcessIdentity,
         key: DataStoreKey,
         expectedGeneration: Long? = null,
     ): DataStore<Preferences> {
-        val file = File(File(context.filesDir, "dusk"), "$name.preferences_pb")
+        val file = defaultDataStoreFile(context, name, processIdentity)
         file.parentFile?.mkdirs()
         // 使用可控作用域，重装/重置时取消旧实例，避免同名文件被判为多个活跃 DataStore。
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -388,11 +452,12 @@ object DuskStorageRuntime {
         }
     }
 
-    /** DataStore 缓存键：名称相同但宿主或工厂不同时必须各自独立。 */
+    /** DataStore 缓存键：名称相同但宿主、工厂或进程隔离段不同时必须各自独立。 */
     private data class DataStoreKey(
         val context: Context,
         val name: String,
         val factoryId: Int?,
+        val processScope: String?,
     )
 
     private class PendingStoreClose(
