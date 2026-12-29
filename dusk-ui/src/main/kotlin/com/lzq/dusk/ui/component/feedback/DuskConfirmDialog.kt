@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import androidx.annotation.UiThread
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,6 +31,7 @@ import com.lzq.dusk.ui.component.button.DuskButtonVariant
  * @param destructive 是否为危险操作（确认按钮使用错误色）。
  * @param dismissible 是否允许点击外部或返回键关闭。
  */
+@UiThread
 @Composable
 fun DuskConfirmDialog(
     message: String,

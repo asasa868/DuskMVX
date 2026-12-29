@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.network.http
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorKey
 import com.lzq.dusk.network.DuskCallCancellation
 import com.lzq.dusk.core.update.DuskUpdateDownloader
@@ -42,6 +43,7 @@ import okhttp3.Request
  * @param connectTimeoutMillis 建立连接超时毫秒数。
  * @param readTimeoutMillis 单次读取超时毫秒数。
  */
+@AnyThread
 class DuskOkHttpUpdateDownloader(
     private val clientProvider: () -> OkHttpClient = { DuskNetworkRuntime.network().client },
     private val connectTimeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS,

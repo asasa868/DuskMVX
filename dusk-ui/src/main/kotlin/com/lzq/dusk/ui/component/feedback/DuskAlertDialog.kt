@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import androidx.annotation.UiThread
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.lzq.dusk.ui.component.button.DuskButton
@@ -28,6 +29,7 @@ import com.lzq.dusk.ui.component.button.DuskButtonVariant
  * @param onDismissClick 次要按钮回调，为空时复用 [onDismiss]。
  * @param dismissible 是否允许点击外部或返回键关闭。
  */
+@UiThread
 @Composable
 fun DuskAlertDialog(
     message: String,

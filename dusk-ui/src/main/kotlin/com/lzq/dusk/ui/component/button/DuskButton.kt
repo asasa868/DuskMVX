@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.button
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -69,6 +70,7 @@ enum class DuskButtonVariant {
  * @param loading 是否展示加载态。
  * @param variant 视觉层级。
  */
+@UiThread
 @Composable
 fun DuskButton(
     text: String,
@@ -161,6 +163,7 @@ fun DuskButton(
 }
 
 @Preview(showBackground = true, name = "DuskButton")
+@UiThread
 @Composable
 private fun DuskButtonPreview() {
     DuskTheme {

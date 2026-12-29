@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.compose.overlay
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import com.lzq.dusk.R
 import com.lzq.dusk.core.di.DuskContainer
 
 /** 在业务内容之前显示恢复操作，非框架活动也可直接复用。 */
+@UiThread
 @Composable
 fun DuskCrashRecoveryHost(content: @Composable () -> Unit) {
     val container = DuskContainer.current()

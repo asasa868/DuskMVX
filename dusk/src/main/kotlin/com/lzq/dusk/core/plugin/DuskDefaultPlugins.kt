@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.core.plugin
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import java.util.Collections
 import java.util.concurrent.locks.ReentrantLock
@@ -20,6 +21,7 @@ import com.lzq.dusk.core.plugin.builtin.CrashPlugin
 import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
 
 /** 暴露稳定顺序的默认插件清单，并允许后续版本追加内置插件。 */
+@AnyThread
 object DuskDefaultPlugins {
     private val lock = ReentrantLock()
     private val builtIns: List<DuskPlugin<*>> = listOf(CorePlugin, LoggingPlugin, CrashPlugin)

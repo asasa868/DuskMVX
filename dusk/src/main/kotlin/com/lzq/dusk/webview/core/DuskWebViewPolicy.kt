@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.webview.core
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import java.net.URI
 import java.util.Collections
@@ -41,6 +42,7 @@ enum class DuskSslDecision {
  * @param darkMode 算法暗色策略。
  * @param dataDirectorySuffix 多进程数据目录后缀，空值表示不设置。
  */
+@AnyThread
 class DuskWebViewPolicy(
     allowedSchemes: Set<String> = setOf("https", "http"),
     val timeoutSeconds: Long = 20L,

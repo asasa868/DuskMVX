@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.testing.fakes
 
+import androidx.annotation.MainThread
 import com.lzq.dusk.core.system.PermissionRequester
 import com.lzq.dusk.core.system.PermissionStatus
 
@@ -19,6 +20,7 @@ import com.lzq.dusk.core.system.PermissionStatus
  * @param defaultStatus 未显式配置时的默认状态。
  * @param autoComplete 是否在请求时立即回调结果。
  */
+@MainThread
 class FakePermissionRequester(
     private val defaultStatus: PermissionStatus = PermissionStatus.GRANTED,
     private val autoComplete: Boolean = true,

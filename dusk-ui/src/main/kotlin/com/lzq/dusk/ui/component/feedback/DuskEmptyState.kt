@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import com.lzq.dusk.ui.component.button.DuskButtonVariant
  * @param actionText 操作文案，为空时不渲染操作。
  * @param onActionClick 操作回调。
  */
+@UiThread
 @Composable
 fun DuskEmptyState(
     message: String,

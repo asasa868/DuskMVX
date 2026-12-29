@@ -9,11 +9,13 @@
  */
 package com.lzq.dusk.testing.fakes
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.util.DuskClock
 import java.util.concurrent.atomic.AtomicLong
 
 /** 仅由显式推进改变时间，支持并发调用且拒绝倒退和溢出。 */
+@AnyThread
 class FakeDuskClock(initialTimeMillis: Long = 0L) : DuskClock {
     private val current = AtomicLong(initialTimeMillis)
 

@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.update.DuskUpdateSource
@@ -28,6 +29,7 @@ object DuskUpdate {
      * @return 装配好的更新编排器。
      * @throws IllegalStateException 框架尚未初始化，无法取得应用上下文。
      */
+    @AnyThread
     fun updater(source: DuskUpdateSource): DuskUpdater {
         val application = DuskContainer.current().application
             ?: throw IllegalStateException(

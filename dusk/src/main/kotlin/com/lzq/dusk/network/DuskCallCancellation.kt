@@ -7,6 +7,7 @@
  */
 package com.lzq.dusk.network
 
+import androidx.annotation.AnyThread
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -14,6 +15,7 @@ import kotlinx.coroutines.job
 import okhttp3.Call
 
 /** 管理可并发登记、解除和触发的取消回调。 */
+@AnyThread
 internal class DuskCallCancellation {
     private val cancelled = AtomicBoolean(false)
     private val lock = Any()

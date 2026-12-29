@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.network.http
 
+import androidx.annotation.AnyThread
+
 /** 一次抓包事件的阶段。 */
 internal enum class DuskNetworkDebugPhase {
     /** 请求即将发出。 */
@@ -41,6 +43,7 @@ internal fun interface DuskNetworkDebugObserver {
 }
 
 /** 网络调试钩子的进程级登记表。 */
+@AnyThread
 internal object DuskNetworkDebugHooks {
     /** 当前抓包观察者；为空表示不挂载拦截器。 */
     @Volatile

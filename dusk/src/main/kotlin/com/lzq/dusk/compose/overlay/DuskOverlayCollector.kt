@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.compose.overlay
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.ui.DuskDialogRequest
 import com.lzq.dusk.core.ui.DuskLoadingState
 import com.lzq.dusk.core.ui.DuskOverlayController
@@ -31,6 +32,7 @@ class DuskOverlayCollector(private val controller: DuskOverlayController) {
      *
      * @return 订阅任务；取消该任务即解除全部订阅，不留残余协程。
      */
+    @AnyThread
     fun launch(
         scope: CoroutineScope,
         onSnackbar: (DuskSnackbarRequest) -> Unit = {},

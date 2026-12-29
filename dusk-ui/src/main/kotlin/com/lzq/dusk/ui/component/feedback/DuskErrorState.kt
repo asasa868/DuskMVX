@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import com.lzq.dusk.ui.component.button.DuskButtonVariant
  * @param retryText 重试文案，为空时不渲染重试。
  * @param onRetry 重试回调。
  */
+@UiThread
 @Composable
 fun DuskErrorState(
     message: String,

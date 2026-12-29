@@ -10,10 +10,12 @@
  */
 package com.lzq.dusk.core.util
 
+import androidx.annotation.AnyThread
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
 /** 暴露框架需要的四类调度器。 */
+@AnyThread
 interface DuskDispatchers {
     /** 主线程调度器，允许从任意线程投递。 */
     val main: CoroutineDispatcher
@@ -34,6 +36,7 @@ interface DuskDispatchers {
  * 所有属性都是惰性取值：仅构造该实现不会触碰主线程 Looper，
  * 因此可以在纯 JVM 单元测试里安全地创建容器。
  */
+@AnyThread
 class DefaultDuskDispatchers : DuskDispatchers {
     override val main: CoroutineDispatcher get() = Dispatchers.Main
     override val mainImmediate: CoroutineDispatcher get() = Dispatchers.Main.immediate

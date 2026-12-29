@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.button
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -48,6 +49,7 @@ import com.lzq.dusk.ui.token.duskThemeGlassColors
  * @param actions 动作及可用状态，空列表不展示操作组。
  * @param modifier 外部布局修饰符。
  */
+@UiThread
 @Composable
 fun DuskButtonGroup(actions: List<DuskAction>, modifier: Modifier = Modifier) {
     if (actions.isEmpty()) return

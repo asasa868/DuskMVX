@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.theme
 
+import androidx.annotation.UiThread
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -28,6 +29,7 @@ internal val LocalDuskGlassThemeEnabled = staticCompositionLocalOf { false }
  * @param enabled 是否启用玻璃组件外观，默认启用。
  * @param content 页面内容。
  */
+@UiThread
 @Composable
 fun DuskGlassTheme(enabled: Boolean = true, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDuskGlassThemeEnabled provides enabled, content = content)

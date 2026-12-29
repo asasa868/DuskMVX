@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.page
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,6 +35,7 @@ import com.lzq.dusk.ui.icon.DuskIcons
  * @param bottomBar 底部操作栏，为空时不渲染。
  * @param content 详情内容，纵向滚动。
  */
+@UiThread
 @Composable
 fun DuskDetailPageScaffold(
     title: String,

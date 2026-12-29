@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.button
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -49,6 +50,7 @@ import com.lzq.dusk.ui.icon.DuskVectorIcon
  * @param extendedText 扩展形态的文本，为空时渲染圆形按钮。
  * @param enabled 是否可用。
  */
+@UiThread
 @Composable
 fun DuskFloatingActionButton(
     icon: ImageVector,

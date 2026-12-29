@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.preview
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.ColorScheme
@@ -64,6 +65,7 @@ data class DuskThemePreviewConfig(
  * @param content 画布内容，默认展示内部令牌与组件画廊。
  * @throws IllegalArgumentException 显式动态方案包含非法颜色时抛出。
  */
+@UiThread
 @Composable
 fun DuskThemePreview(
     skin: DuskSkin,

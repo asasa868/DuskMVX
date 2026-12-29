@@ -16,6 +16,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Bundle
+import androidx.annotation.AnyThread
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 enum class DuskNetworkType { UNKNOWN, NONE, WIFI, CELLULAR, ETHERNET, VPN, OTHER }
 
 /** 网络状态读取契约，测试可提供确定性替身。 */
+@AnyThread
 interface NetworkMonitor {
     /** 当前是否存在可用网络。 */
     val isConnected: StateFlow<Boolean>
@@ -62,6 +64,7 @@ internal class InactiveNetworkMonitor : NetworkMonitor {
  * 构造过程不注册任何回调，必须显式调用 [start] 才会订阅系统事件；
  * 注册失败时退化为「未知网络」而不是抛出异常打断应用启动。
  */
+@AnyThread
 class AndroidNetworkMonitor(private val application: Application) : NetworkMonitor {
     private val connected = MutableStateFlow(false)
     private val type = MutableStateFlow(DuskNetworkType.UNKNOWN)

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,7 @@ enum class DuskTagVariant {
  * @param modifier 外部修饰符。
  * @param variant 视觉层级。
  */
+@UiThread
 @Composable
 fun DuskTag(
     text: String,

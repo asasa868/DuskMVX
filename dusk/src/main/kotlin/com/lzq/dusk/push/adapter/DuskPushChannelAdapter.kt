@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.push.adapter
 
+import androidx.annotation.MainThread
 import com.lzq.dusk.push.event.DuskPushMessage
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,8 +30,10 @@ interface DuskPushChannelAdapter {
     val clicks: SharedFlow<DuskPushMessage>
 
     /** 向通道注册并开始接收消息。普通失败时客户端会调用 [unregister] 清理本次注册。 */
+    @MainThread
     suspend fun register()
 
     /** 注销本实例的通道并停止接收消息，即使本次注册只完成了一部分也应能安全调用。 */
+    @MainThread
     suspend fun unregister()
 }

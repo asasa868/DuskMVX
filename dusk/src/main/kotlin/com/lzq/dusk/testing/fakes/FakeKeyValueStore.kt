@@ -10,12 +10,14 @@
  */
 package com.lzq.dusk.testing.fakes
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import com.lzq.dusk.storage.keyvalue.MemoryKeyValueStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /** 内存键值存储替身。 */
+@AnyThread
 class FakeKeyValueStore(initialValues: Map<String, String> = emptyMap()) : KeyValueStore {
     private val delegate = MemoryKeyValueStore(initialValues)
 

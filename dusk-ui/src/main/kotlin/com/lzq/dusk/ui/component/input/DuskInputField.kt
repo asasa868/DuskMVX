@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -75,6 +76,7 @@ import com.lzq.dusk.ui.token.DuskGlassMaterial
  * @param keyboardActions 键盘动作。
  * @param outputTransformation 展示变换，例如密码掩码；不改变内部真实文本。
  */
+@UiThread
 @Composable
 internal fun DuskInputField(
     value: String,

@@ -12,6 +12,7 @@ package com.lzq.dusk.navigation.host
 
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
+import androidx.annotation.UiThread
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -44,6 +45,7 @@ val LocalDuskNavController = staticCompositionLocalOf<DuskNavController?> { null
  * @param entryProvider 目的地注册块，按路由类型或实例提供内容。
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@UiThread
 @Composable
 fun DuskNavHost(
     controller: DuskNavController,
@@ -89,6 +91,7 @@ fun DuskNavHost(
  *
  * @param initial 初始返回栈，至少需要一个根目的地。
  */
+@UiThread
 @Composable
 fun rememberDuskNavController(vararg initial: DuskRoute): DuskNavController {
     val rawStack = rememberNavBackStack(*initial)

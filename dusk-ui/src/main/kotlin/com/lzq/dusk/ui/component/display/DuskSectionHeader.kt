@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,7 @@ import com.lzq.dusk.ui.component.button.DuskButtonVariant
  * @param onActionClick 右侧操作回调，为空时不渲染操作。
  * @param actionContentDescription 右侧操作的无障碍描述，可传空复用可见文案。
  */
+@UiThread
 @Composable
 fun DuskSectionHeader(
     title: String,

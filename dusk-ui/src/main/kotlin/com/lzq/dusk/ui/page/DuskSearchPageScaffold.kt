@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.page
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -44,6 +45,7 @@ import com.lzq.dusk.ui.icon.DuskIcons
  * @param retry 错误态重试回调。
  * @param content 结果内容，为空时只渲染状态区。
  */
+@UiThread
 @Composable
 fun DuskSearchPageScaffold(
     title: String,

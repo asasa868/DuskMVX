@@ -17,10 +17,12 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.annotation.RequiresPermission
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.i18n.DuskErrorText
 
 /** 只负责格式和渠道，不隐式申请权限。 */
+@AnyThread
 object DuskNotifications {
     private val app: Context get() = checkNotNull(DuskContainer.current().application) {
         DuskErrorText.resolveKey("dusk_error_notification_initialize_core_plugin_first")

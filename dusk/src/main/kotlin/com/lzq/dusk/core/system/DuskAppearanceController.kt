@@ -19,6 +19,8 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
+import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,18 +44,23 @@ class DuskAppearanceController(
     private val systemLocaleFlow = MutableStateFlow(Locale.getDefault().toLanguageTag())
 
     /** 宿主期望的主题模式。 */
+    @get:AnyThread
     val themeMode: StateFlow<DuskThemeMode> = themeFlow.asStateFlow()
 
     /** 宿主期望的语言列表，空列表表示跟随系统；第一个元素是界面主语言。 */
+    @get:AnyThread
     val appLocales: StateFlow<List<String>> = appLocalesFlow.asStateFlow()
 
     /** 主语言标签，空值表示跟随系统；等价于 [appLocales] 的第一个元素。 */
+    @get:AnyThread
     val localeTag: StateFlow<String?> = localeFlow.asStateFlow()
 
     /** 系统当前是否处于深色模式，供界面层在跟随系统时决定配色。 */
+    @get:AnyThread
     val systemDark: StateFlow<Boolean> = systemDarkFlow.asStateFlow()
 
     /** 系统当前语言标签。 */
+    @get:AnyThread
     val systemLocaleTag: StateFlow<String> = systemLocaleFlow.asStateFlow()
 
     @Volatile
@@ -86,6 +93,7 @@ class DuskAppearanceController(
     }
 
     /** 设置主题模式，仅记录宿主意图，实际配色由界面层读取。 */
+    @MainThread
     fun setThemeMode(mode: DuskThemeMode) {
         themeFlow.value = mode
     }
@@ -95,6 +103,7 @@ class DuskAppearanceController(
      *
      * @param tag BCP 47 语言标签；传空值表示恢复跟随系统。
      */
+    @MainThread
     fun setLocale(tag: String?) {
         setAppLocales(if (tag.isNullOrBlank()) emptyList() else listOf(tag))
     }
@@ -107,6 +116,7 @@ class DuskAppearanceController(
      *
      * @param tags BCP 47 语言标签列表；空列表表示恢复跟随系统。
      */
+    @MainThread
     fun setAppLocales(tags: List<String>) {
         val normalized = normalizeTags(tags)
         val host = application
@@ -120,6 +130,7 @@ class DuskAppearanceController(
      * 系统默认语言始终跟随系统更新：自定义语言期间系统语言也可能变化，
      * 清空偏好时必须恢复到最新的系统语言，而不是设置自定义语言之前的旧值。
      */
+    @MainThread
     fun onConfigurationChanged(configuration: Configuration) {
         systemDarkFlow.value = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES

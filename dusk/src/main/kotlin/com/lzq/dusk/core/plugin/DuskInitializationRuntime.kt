@@ -11,6 +11,7 @@
 package com.lzq.dusk.core.plugin
 
 import android.app.Application
+import androidx.annotation.AnyThread
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import com.lzq.dusk.core.di.DuskContainer
@@ -25,6 +26,7 @@ import com.lzq.dusk.core.plugin.builtin.CorePlugin
  * 全局只允许存在一个生效实例，通过 [Companion] 的静态入口访问；
  * 实例本身不对外暴露，外部只能拿到脱敏快照。
  */
+@AnyThread
 class DuskInitializationRuntime private constructor(
     private val application: Application,
     private val container: DuskContainer,

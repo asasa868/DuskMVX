@@ -13,6 +13,8 @@ package com.lzq.dusk.compose.theme
 import android.content.res.Configuration
 import android.text.TextUtils
 import android.view.View
+import androidx.annotation.AnyThread
+import androidx.annotation.UiThread
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -35,6 +37,7 @@ import java.util.Locale
  * @param themeMode 宿主期望的主题模式。
  * @param systemDark 系统当前是否深色。
  */
+@AnyThread
 fun resolveDuskDark(themeMode: DuskThemeMode, systemDark: Boolean): Boolean = when (themeMode) {
     DuskThemeMode.SYSTEM -> systemDark
     DuskThemeMode.LIGHT -> false
@@ -49,6 +52,7 @@ fun resolveDuskDark(themeMode: DuskThemeMode, systemDark: Boolean): Boolean = wh
  * @param localeTag 语言标签，空值表示跟随系统。
  * @param content 页面内容。
  */
+@UiThread
 @Composable
 fun DuskAppTheme(
     themeMode: DuskThemeMode = DuskContainer.current().appearanceController.themeMode
@@ -90,6 +94,7 @@ fun DuskAppTheme(
  *
  * @param localeTag BCP 47 语言标签，空值或空白表示跟随系统。
  */
+@AnyThread
 internal fun resolveDuskLayoutDirection(localeTag: String?): LayoutDirection? {
     val tag = localeTag?.takeIf { it.isNotBlank() } ?: return null
     val platformDirection = TextUtils.getLayoutDirectionFromLocale(Locale.forLanguageTag(tag))
@@ -97,6 +102,7 @@ internal fun resolveDuskLayoutDirection(localeTag: String?): LayoutDirection? {
 }
 
 /** 只负责配色，语言上下文由调用处决定。 */
+@UiThread
 @Composable
 private fun DuskThemeColors(dark: Boolean, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme(), content = content)

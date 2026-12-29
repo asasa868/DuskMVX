@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import com.lzq.dusk.ui.component.base.DuskText
  * @param maxCount 显示上限，超过时展示 `maxCount+`。
  * @param contentDescription 无障碍描述，建议由宿主传入「N 条未读」这类完整说法。
  */
+@UiThread
 @Composable
 fun DuskBadge(
     modifier: Modifier = Modifier,

@@ -14,6 +14,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.AnyThread
 import androidx.core.content.FileProvider
 import com.lzq.dusk.core.i18n.DuskErrorText
 import java.io.File
@@ -26,6 +27,7 @@ import java.io.IOException
  * 目录之外的任何路径（包括经 `..` 穿越到该目录之外的路径、目录本身、不存在的文件）都会抛出
  * [IllegalArgumentException]，避免误把应用私有文件暴露出去。
  */
+@AnyThread
 object DuskShare {
     /** authority 后缀，前缀为宿主 applicationId。 */
     private const val AUTHORITY_SUFFIX = ".dusk.share"

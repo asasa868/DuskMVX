@@ -12,6 +12,7 @@
  */
 package com.lzq.dusk.network.stream
 
+import androidx.annotation.AnyThread
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
@@ -46,6 +47,7 @@ sealed interface DuskWebSocketEvent {
 }
 
 /** WebSocket 客户端。 */
+@AnyThread
 class DuskWebSocketClient(private val network: DuskNetwork) {
     /** 建立连接并持续投递帧事件；取消收集即关闭连接。 */
     fun connect(request: Request): Flow<DuskWebSocketEvent> = callbackFlow {

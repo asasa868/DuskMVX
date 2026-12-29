@@ -15,6 +15,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.MainThread
 import androidx.browser.customtabs.CustomTabsIntent
 import com.lzq.dusk.webview.core.DuskWebViewPolicy
 import com.lzq.dusk.webview.core.DuskWebViewRuntime
@@ -26,6 +27,7 @@ object DuskCustomTabs {
      *
      * @return 是否成功发起打开；地址被策略拒绝或没有可用浏览器时返回 `false`。
      */
+    @MainThread
     fun open(
         context: Context,
         uri: Uri,

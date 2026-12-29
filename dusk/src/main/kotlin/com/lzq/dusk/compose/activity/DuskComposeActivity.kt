@@ -22,6 +22,8 @@ import androidx.activity.result.ActivityResultCaller
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.MainThread
+import androidx.annotation.UiThread
 import androidx.compose.runtime.Composable
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.system.ActivityResultPermissionRequester
@@ -39,6 +41,7 @@ import com.lzq.dusk.compose.theme.DuskAppTheme
 internal const val CRASH_RECOVERY_HOLD_LIMIT_MILLIS: Long = 2_000L
 
 /** 单层 Compose 页面基类。 */
+@MainThread
 abstract class DuskComposeActivity : ComponentActivity(), ActivityResultCaller {
     private lateinit var permissionRequesterImpl: ActivityResultPermissionRequester
 
@@ -68,6 +71,7 @@ abstract class DuskComposeActivity : ComponentActivity(), ActivityResultCaller {
     }
 
     /** 宿主页面内容。 */
+    @UiThread
     @Composable
     protected abstract fun content()
 
@@ -77,6 +81,7 @@ abstract class DuskComposeActivity : ComponentActivity(), ActivityResultCaller {
      * 在 `setContent` 之前调用，宿主可在此完成服务地址覆盖、页面模型创建等准备工作；
      * 默认空实现，子类覆写时无需也不应再调用 `setContent`。
      */
+    @MainThread
     protected open fun beforeSetContent(savedInstanceState: Bundle?) = Unit
 
     /**
@@ -85,9 +90,11 @@ abstract class DuskComposeActivity : ComponentActivity(), ActivityResultCaller {
      * 存在崩溃恢复待处理项时同样遵守本门闩，但最多等待 [CRASH_RECOVERY_HOLD_LIMIT_MILLIS] 毫秒，
      * 超时后首帧照常放行并回调 [onSplashScreenDismissed]。
      */
+    @MainThread
     protected open fun isReadyForContent(): Boolean = true
 
     /** 启动画面退场回调，宿主可在此开始首屏动画或埋点。 */
+    @MainThread
     protected open fun onSplashScreenDismissed() = Unit
 
     /**
@@ -127,6 +134,7 @@ abstract class DuskComposeActivity : ComponentActivity(), ActivityResultCaller {
      *
      * 必须在页面进入 `STARTED` 之前调用，通常放在字段初始化或 `onCreate` 前段。
      */
+    @MainThread
     protected fun <I, O> registerControlledLauncher(
         contract: ActivityResultContract<I, O>,
         onResult: (O) -> Unit,

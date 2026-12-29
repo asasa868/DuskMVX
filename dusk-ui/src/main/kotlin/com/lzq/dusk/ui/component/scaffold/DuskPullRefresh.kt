@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.scaffold
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -44,6 +45,7 @@ import com.lzq.dusk.ui.component.base.DuskCircularSpinner
  * @param enabled 是否启用下拉手势。
  * @param content 可滚动内容。
  */
+@UiThread
 @Composable
 fun DuskPullRefresh(
     isRefreshing: Boolean,

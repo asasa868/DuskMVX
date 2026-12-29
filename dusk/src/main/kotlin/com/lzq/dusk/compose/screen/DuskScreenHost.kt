@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.compose.screen
 
+import androidx.annotation.AnyThread
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +28,7 @@ import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 
 /** 页面曝光去重器，同一键只返回一次 `true`。 */
+@AnyThread
 class DuskExposureTracker {
     private val exposed: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
 
@@ -52,6 +55,7 @@ class DuskExposureTracker {
  * @param onEffect 一次性效果消费回调。
  * @param content 状态渲染内容。
  */
+@UiThread
 @Composable
 fun <S : Any, E : Any> DuskScreenHost(
     controller: PageController<S, E>,

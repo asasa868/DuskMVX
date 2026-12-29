@@ -13,6 +13,7 @@
 package com.lzq.dusk.camera
 
 import android.Manifest
+import androidx.annotation.MainThread
 import androidx.camera.core.CameraUnavailableException
 import androidx.camera.core.InitializationException
 import androidx.camera.view.PreviewView
@@ -51,6 +52,7 @@ import kotlinx.coroutines.withContext
  * 由 [DuskCameraProvider.createCamera] 创建，每个实例独占一个相机内核；
  * 同一实例可以反复 [start]/[stop]，但一旦 [release] 就不能再复用。
  */
+@MainThread
 class DuskCamera internal constructor(
     private val engine: DuskCameraEngine,
     private val permissions: DuskCameraPermissionChecker,

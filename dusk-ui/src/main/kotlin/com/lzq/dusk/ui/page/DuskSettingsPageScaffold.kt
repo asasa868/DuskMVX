@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.page
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,7 @@ import com.lzq.dusk.ui.icon.DuskIcons
  * @param actions 顶栏右侧操作槽。
  * @param content 设置列表，通常是一个 `LazyColumn`。
  */
+@UiThread
 @Composable
 fun DuskSettingsPageScaffold(
     title: String,

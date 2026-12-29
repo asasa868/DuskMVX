@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.page
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import com.lzq.dusk.ui.component.button.DuskButtonVariant
  * @param onSecondaryClick 次操作回调。
  * @param content 表单内容槽。
  */
+@UiThread
 @Composable
 fun DuskLoginPageScaffold(
     title: String,

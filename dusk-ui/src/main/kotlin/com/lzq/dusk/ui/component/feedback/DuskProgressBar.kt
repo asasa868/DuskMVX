@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import com.lzq.dusk.ui.component.base.DuskLinearProgress
  * @param progress 进度，范围 0..1；为空时渲染不确定进度。
  * @param contentDescription 无障碍描述，说明该进度代表的含义。
  */
+@UiThread
 @Composable
 fun DuskProgressBar(
     modifier: Modifier = Modifier,

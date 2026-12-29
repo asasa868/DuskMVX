@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.media.ui
 
+import androidx.annotation.UiThread
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -29,6 +30,7 @@ import com.lzq.dusk.media.player.DuskPlayer
  * @param modifier 画面修饰符，尺寸由调用方约束。
  * @param showControls 是否显示 Media3 内置控制条，默认关闭交给宿主自绘。
  */
+@UiThread
 @Composable
 fun DuskPlayerSurface(
     player: DuskPlayer,

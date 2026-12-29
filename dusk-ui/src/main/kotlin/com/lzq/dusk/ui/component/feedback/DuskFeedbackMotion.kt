@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import androidx.annotation.UiThread
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
@@ -19,6 +20,7 @@ import com.lzq.dusk.ui.token.duskThemeTokens
 import com.lzq.dusk.ui.token.duskReducedMotion
 
 /** 浮层使用共享弹簧，减少动效时所有过渡立即落定。 */
+@UiThread
 @Composable
 internal fun DuskFeedbackMotion(content: @Composable () -> Unit) {
     val reduced = duskReducedMotion()

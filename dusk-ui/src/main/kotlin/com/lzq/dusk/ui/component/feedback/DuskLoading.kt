@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import com.lzq.dusk.ui.component.base.DuskText
  * @param text 文案，为空时不显示。
  * @param size 圆环直径。
  */
+@UiThread
 @Composable
 fun DuskLoading(
     modifier: Modifier = Modifier,

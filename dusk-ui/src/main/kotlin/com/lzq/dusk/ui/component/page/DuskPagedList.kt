@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.page
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
@@ -35,6 +36,7 @@ import com.lzq.dusk.core.state.PageListController
  * @param itemKey 条目稳定键。
  * @param itemContent 条目渲染。
  */
+@UiThread
 @Composable
 fun <T> DuskPagedList(
     controller: PageListController<T>,

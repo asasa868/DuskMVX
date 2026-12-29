@@ -8,6 +8,7 @@
 package com.lzq.dusk.ui
 
 import android.content.Context
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorKey
 import com.lzq.dusk.ui.token.resolveDuskUiError
 
@@ -16,6 +17,7 @@ import com.lzq.dusk.ui.token.resolveDuskUiError
  *
  * 复用主库的 [DuskErrorKey]，但只读取界面库自己的资源表；每个调用按当前语言重新解析，不缓存最终字符串。
  */
+@AnyThread
 object DuskUiErrorText {
     /**
      * 解析界面库资源键。

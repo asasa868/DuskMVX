@@ -12,6 +12,7 @@ package com.lzq.dusk.network.transfer
 
 import android.content.ContentResolver
 import android.net.Uri
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorKey
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.util.writeDownloadFile
@@ -57,6 +58,7 @@ data class DuskTransferProgress(
  * @param client 复用的 OkHttp 客户端。
  * @param ioDispatcher 阻塞读写使用的调度器。
  */
+@AnyThread
 class DuskFileTransfer(
     private val client: OkHttpClient,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,

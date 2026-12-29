@@ -15,6 +15,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.os.Build
 import android.util.Log
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.system.DuskUriRouters
 import com.lzq.dusk.core.system.PermissionRequester
 import com.lzq.dusk.core.system.PermissionStatus
@@ -151,6 +152,7 @@ private class EventHub<T>(private val scope: CoroutineScope) {
  *
  * 线程安全：注册、注销与安装可在任意线程调用，内部状态由同一把锁保护。
  */
+@AnyThread
 class DuskPushClient internal constructor(
     private val scope: CoroutineScope,
     private val router: (String) -> Boolean = DuskUriRouters::route,

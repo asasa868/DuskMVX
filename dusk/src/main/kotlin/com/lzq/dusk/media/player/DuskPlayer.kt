@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.media.player
 
+import androidx.annotation.MainThread
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -36,6 +37,7 @@ import kotlinx.coroutines.launch
  * 由 [DuskMedia.createPlayer] 创建，每个实例独占一个播放内核；同一实例可以反复
  * [prepare] 切换媒体，但一旦 [release] 就不能再复用。
  */
+@MainThread
 class DuskPlayer internal constructor(
     private val engine: DuskPlayerEngine,
     private val audioFocusController: DuskAudioFocusController?,

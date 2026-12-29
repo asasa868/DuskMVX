@@ -10,7 +10,10 @@
  */
 package com.lzq.dusk.core.plugin
 
+import androidx.annotation.AnyThread
+
 /** 单个插件的安装结果。 */
+@AnyThread
 data class DuskPluginSnapshot(
     /** 插件标识。 */
     val id: String,
@@ -25,6 +28,7 @@ data class DuskPluginSnapshot(
 )
 
 /** 一次初始化流程的脱敏结果。 */
+@AnyThread
 data class DuskInitializationSnapshot(
     /** 启动阶段是否已完成。 */
     val isInitialized: Boolean = false,

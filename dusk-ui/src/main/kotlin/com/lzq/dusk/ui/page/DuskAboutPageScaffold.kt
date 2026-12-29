@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.page
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import com.lzq.dusk.ui.icon.DuskIcons
  * @param footer 页脚内容槽。
  * @param content 条目内容槽（协议、开源许可等），同时作为尾随 lambda。
  */
+@UiThread
 @Composable
 fun DuskAboutPageScaffold(
     title: String,

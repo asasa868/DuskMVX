@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.theme.export
 
+import androidx.annotation.AnyThread
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
@@ -55,6 +56,7 @@ internal val DuskFontToken.designName: String
  * 快照由导出入口创建，不提供任意节点或可变映射的公开构造器。
  */
 @Immutable
+@AnyThread
 class DuskThemeSnapshot internal constructor(
     internal val resolved: DuskResolvedTheme,
     val glassEnabled: Boolean,
@@ -78,6 +80,7 @@ class DuskThemeSnapshot internal constructor(
 }
 
 /** 无上下文、无输入输出副作用的设计快照及双格式转换入口。 */
+@AnyThread
 object DuskThemeExport {
     /**
      * 生成与运行时使用同一解析链的设计快照，不读取系统动态色或设备设置。

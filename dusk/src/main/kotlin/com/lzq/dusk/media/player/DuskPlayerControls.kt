@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.media.player
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +24,7 @@ import com.lzq.dusk.R
 import java.util.Locale
 
 /** 播放器由宿主创建和释放。扩展槽可放字幕、清晰度和倍速菜单。 */
+@UiThread
 @Composable
 fun DuskPlayerControls(
     player: DuskPlayer,
@@ -45,6 +47,7 @@ fun DuskPlayerControls(
 }
 
 /** 拖动中只更新预览，松手后才向内核提交一次定位。未知时长禁用定位。 */
+@UiThread
 @Composable
 fun DuskPlaybackControls(
     snapshot: DuskPlaybackSnapshot,

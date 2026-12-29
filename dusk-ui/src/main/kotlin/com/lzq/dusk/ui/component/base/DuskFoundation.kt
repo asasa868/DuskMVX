@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.base
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -58,6 +59,7 @@ import com.lzq.dusk.ui.token.duskReducedMotion
  * @param textAlign 对齐方式。
  * @param softWrap 是否自动换行。
  */
+@UiThread
 @Composable
 internal fun DuskText(
     text: String,
@@ -91,6 +93,7 @@ internal fun DuskText(
  * @param modifier 外部修饰符。
  * @param tint 图标着色。
  */
+@UiThread
 @Composable
 internal fun DuskIcon(
     imageVector: ImageVector,
@@ -118,6 +121,7 @@ internal fun DuskIcon(
  * @param contentAlignment 内容对齐。
  * @param content 内容槽。
  */
+@UiThread
 @Composable
 internal fun DuskSurface(
     modifier: Modifier = Modifier,
@@ -168,6 +172,7 @@ internal fun DuskSurface(
  * @param pressedScale 按下时的缩放比例。
  * @param focusShape 焦点环形状。
  */
+@UiThread
 @Composable
 internal fun Modifier.duskPressFeedback(
     interactionSource: MutableInteractionSource,

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.compose.adaptive
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 
 /** 仅对当前内容生效。即使限制了字体，仍按用户原始字号决定是否纵向重排。 */
+@UiThread
 @Composable
 fun DuskFontScaleLayout(
     modifier: Modifier = Modifier,

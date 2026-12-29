@@ -14,8 +14,10 @@ import android.app.Application
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import androidx.annotation.AnyThread
 
 /** 系统 Toast 的内部执行入口，是否展示由门面按 `toastEnabled` 决定。 */
+@AnyThread
 internal object DuskToast {
     /** 主线程处理器，首次使用时创建并复用。 */
     private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }

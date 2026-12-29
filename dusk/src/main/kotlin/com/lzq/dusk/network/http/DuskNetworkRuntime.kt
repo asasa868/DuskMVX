@@ -11,9 +11,11 @@
  */
 package com.lzq.dusk.network.http
 
+import androidx.annotation.AnyThread
 import java.util.concurrent.atomic.AtomicInteger
 
 /** 网络能力的运行时登记表。 */
+@AnyThread
 object DuskNetworkRuntime {
     private val lock = Any()
     private var options: DuskNetworkOptions? = null

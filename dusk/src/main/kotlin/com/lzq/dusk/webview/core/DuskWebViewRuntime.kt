@@ -12,10 +12,12 @@ package com.lzq.dusk.webview.core
 
 import android.os.Build
 import android.webkit.WebView
+import androidx.annotation.AnyThread
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /** WebView 能力运行时登记表。 */
+@AnyThread
 object DuskWebViewRuntime {
     private val lock = Any()
     private var installedPolicy: DuskWebViewPolicy? = null

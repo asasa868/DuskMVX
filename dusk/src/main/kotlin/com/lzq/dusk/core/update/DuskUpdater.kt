@@ -16,6 +16,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.annotation.AnyThread
+import androidx.annotation.WorkerThread
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.CancellationException
@@ -220,6 +222,7 @@ class DuskUpdater internal constructor(
      * @param file [download] 返回的安装包。
      * @throws DuskUpdateException 无下载记录、包名不符、版本过低或安装器缺失。
      */
+    @WorkerThread
     fun install(file: File) {
         val recordKey = canonicalFileOrNull(file)?.absolutePath
         val info = synchronized(recordLock) { recordKey?.let(installRecords::get) }
@@ -246,6 +249,7 @@ class DuskUpdater internal constructor(
      * @param info 该安装包对应的更新信息。
      * @throws DuskUpdateException 校验失败、摘要不符、包名不符、版本过低或安装器缺失。
      */
+    @WorkerThread
     fun install(file: File, info: DuskUpdateInfo) {
         installInternal(file, info, deleteOnFailure = false)
     }
@@ -288,9 +292,11 @@ class DuskUpdater internal constructor(
     }
 
     /** 返回最近一次成功调用 [check] 的毫秒时间，从未调用时为空。 */
+    @AnyThread
     fun lastCheckAtMillis(): Long? = lastCheck
 
     /** 返回最近一次成功调用 [download] 的毫秒时间，从未成功下载时为空。 */
+    @AnyThread
     fun lastDownloadAtMillis(): Long? = lastDownload
 
     /** 构造安装包的 FileProvider Uri；目录不在共享路径内时抛出 [IllegalArgumentException]。 */

@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.LocaleList
+import androidx.annotation.AnyThread
 import com.lzq.dusk.R
 import com.lzq.dusk.core.di.DuskContainer
 
@@ -27,6 +28,7 @@ value class DuskErrorKey(val value: String)
  *
  * [localizedMessage] 每次调用都会重新选择语言资源，不受异常构造时 `message` 快照影响。
  */
+@AnyThread
 interface DuskLocalizedException {
     /** 稳定的资源键。 */
     val errorKey: DuskErrorKey
@@ -45,6 +47,7 @@ interface DuskLocalizedException {
  *
  * 每次调用按当前语言重新解析，不缓存最终字符串；只读取主库自己的资源表。
  */
+@AnyThread
 object DuskErrorText {
     /** 初始化配置冻结期间的临时应用上下文，只对当前线程生效。 */
     private val initializationContext = ThreadLocal<Context?>()

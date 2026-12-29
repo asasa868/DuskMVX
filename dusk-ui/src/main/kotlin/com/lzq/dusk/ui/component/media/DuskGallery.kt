@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.media
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
@@ -59,6 +60,7 @@ data class DuskGalleryImage(val source: String, val contentDescription: String, 
 }
 
 /** 单张图片查看器。空图片展示空态，保存与分享均使用加载后的完整位图。 */
+@UiThread
 @Composable
 fun DuskImageViewer(image: DuskGalleryImage?, loader: DuskImageSource, modifier: Modifier = Modifier) {
     DuskGallery(listOfNotNull(image), loader, modifier)
@@ -70,6 +72,7 @@ fun DuskImageViewer(image: DuskGalleryImage?, loader: DuskImageSource, modifier:
  * 宿主可用修饰符约束高度。在纵向滚动容器中默认高 420 个密度无关像素。
  * 加载器须能从主线程安全调用，耗时解码由加载器切换线程，位图所有权仍属于加载器。
  */
+@UiThread
 @Composable
 fun DuskGallery(
     images: List<DuskGalleryImage>,
@@ -102,6 +105,7 @@ fun DuskGallery(
     }
 }
 
+@UiThread
 @Composable
 private fun GalleryNavigation(index: Int, count: Int, move: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = duskThemeTokens().density.row).padding(horizontal = duskThemeTokens().spacing.sm),
@@ -118,6 +122,7 @@ private fun GalleryNavigation(index: Int, count: Int, move: (Int) -> Unit) {
     }
 }
 
+@UiThread
 @Composable
 private fun GalleryPage(image: DuskGalleryImage, loader: DuskImageSource) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
@@ -170,12 +175,14 @@ private fun GalleryPage(image: DuskGalleryImage, loader: DuskImageSource) {
     }
 }
 
+@UiThread
 @Composable
 internal fun GalleryButton(label: String, enabled: Boolean, action: () -> Unit) {
     DuskButton(text = label, onClick = action, enabled = enabled, variant = DuskButtonVariant.SECONDARY,
         modifier = Modifier.sizeIn(minWidth = duskThemeTokens().density.minimumTouch, minHeight = duskThemeTokens().density.minimumTouch))
 }
 
+@UiThread
 @Composable
 private fun GalleryPicture(bitmap: Bitmap, description: String, transform: GalleryTransform) {
     val scaleText = stringResource(R.string.dusk_ui_gallery_scale, (transform.scale * 100).roundToInt())

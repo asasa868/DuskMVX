@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.page
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +33,7 @@ import com.lzq.dusk.ui.token.duskThemeTokens
  * @param submitting 是否提交中（按钮展示加载态并禁用）。
  * @param content 表单内容，纵向滚动。
  */
+@UiThread
 @Composable
 fun DuskFormPageScaffold(
     title: String,

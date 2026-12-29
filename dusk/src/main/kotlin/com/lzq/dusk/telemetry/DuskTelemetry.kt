@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.telemetry
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.telemetry.crash.DuskCrashReporter
 import com.lzq.dusk.telemetry.event.DuskAnalyticsSink
 import com.lzq.dusk.telemetry.plugin.TelemetryState
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * 插件未激活、未启用或未同意时，所有发送方法都静默丢弃，不抛异常。
  */
+@AnyThread
 class DuskTelemetry internal constructor(
     private val state: TelemetryState,
 ) {

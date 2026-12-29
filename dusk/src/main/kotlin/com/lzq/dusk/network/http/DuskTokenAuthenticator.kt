@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.network.http
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +28,7 @@ import java.util.concurrent.atomic.AtomicReference
  * @param onSessionExpired 刷新失败时的会话过期回调，每个失败周期只触发一次。
  * @param maxRefreshAttempts 同一次请求允许的最大刷新次数，默认一次，超过后直接返回最后一次结果。
  */
+@AnyThread
 class DuskTokenAuthenticator(
     private val refreshToken: suspend (staleToken: String?) -> String?,
     initialToken: String? = null,

@@ -9,11 +9,13 @@
  */
 package com.lzq.dusk.testing.harness
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 
 /** 记录事件序列并支持等待断言。 */
+@AnyThread
 class DuskEventRecorder<E> {
     private val lock = Any()
     private val events = mutableListOf<E>()
@@ -57,6 +59,7 @@ class DuskEventRecorder<E> {
 }
 
 /** 状态序列断言辅助，不依赖断言库。 */
+@AnyThread
 object DuskSequenceAssertions {
     /**
      * 断言实际序列等于期望序列。

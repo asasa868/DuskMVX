@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.widget
 
+import androidx.annotation.UiThread
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -74,6 +75,7 @@ class DuskWidgetLink @JvmOverloads constructor(
     }
 }
 
+@UiThread
 @Composable
 private fun LinkCard(link: DuskWidgetLink) {
     val background = link.backgroundColor?.let { ColorProvider(it) } ?: GlanceTheme.colors.surface

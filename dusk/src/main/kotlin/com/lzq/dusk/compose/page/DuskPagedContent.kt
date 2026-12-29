@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.compose.page
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,6 +67,7 @@ private const val LoadMoreThreshold = 3
  * @param itemKey 条目稳定键，为空时按位置复用。
  * @param itemContent 条目渲染。
  */
+@UiThread
 @Composable
 fun <T> DuskPagedContent(
     controller: PageListController<T>,

@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -52,6 +53,7 @@ enum class DuskCardVariant {
  * @param enabled 可点击卡片是否可用。
  * @param content 卡片内容。
  */
+@UiThread
 @Composable
 fun DuskCard(
     modifier: Modifier = Modifier,

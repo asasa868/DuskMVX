@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.preview
 
+import androidx.annotation.UiThread
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -34,6 +35,7 @@ import com.lzq.dusk.ui.theme.duskColorRoles
 import com.lzq.dusk.ui.theme.export.designColor
 import com.lzq.dusk.ui.token.*
 
+@UiThread
 @Composable
 internal fun DuskThemeTokenGallery() {
     var page by remember { mutableIntStateOf(0) }
@@ -67,6 +69,7 @@ internal fun DuskThemeTokenGallery() {
     }
 }
 
+@UiThread
 @Composable
 private fun ColorGallery() {
     val colors = duskColorRoles(MaterialTheme.colorScheme)
@@ -92,6 +95,7 @@ private fun ColorGallery() {
     }
 }
 
+@UiThread
 @Composable
 private fun TypographyGallery() {
     val roles = duskThemeTokens().typography.roles
@@ -105,6 +109,7 @@ private fun TypographyGallery() {
     }
 }
 
+@UiThread
 @Composable
 private fun DimensionGallery() {
     val tokens = duskThemeTokens()
@@ -124,6 +129,7 @@ private fun DimensionGallery() {
     }
 }
 
+@UiThread
 @Composable
 private fun MotionGallery() {
     val motion = duskThemeTokens().motion
@@ -147,6 +153,7 @@ private fun MotionGallery() {
     }
 }
 
+@UiThread
 @Composable
 private fun MotionBars(progress: Float, immediate: Float) {
     DuskText(stringResource(R.string.dusk_ui_text_preview_gallery_play))
@@ -155,6 +162,7 @@ private fun MotionBars(progress: Float, immediate: Float) {
     Box(Modifier.width((20 + 120 * immediate).dp).height(12.dp).background(MaterialTheme.colorScheme.secondary))
 }
 
+@UiThread
 @Composable
 private fun GlassGallery() {
     val enabled = LocalDuskGlassThemeEnabled.current
@@ -187,6 +195,7 @@ private fun GlassGallery() {
     }
 }
 
+@UiThread
 @Composable
 private fun ComponentGallery() {
     val previewText = stringResource(R.string.dusk_ui_text_preview_gallery_preview_text)
@@ -229,6 +238,7 @@ private fun ComponentGallery() {
     }
 }
 
+@UiThread
 @Composable
 private fun FormGallery() {
     var text by remember { mutableStateOf("") }
@@ -254,6 +264,7 @@ private fun FormGallery() {
     }
 }
 
+@UiThread
 @Composable
 private fun SettingsGallery() {
     var checked by remember { mutableStateOf(true) }

@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.compose.page
 
+import androidx.annotation.UiThread
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
@@ -45,6 +46,7 @@ private const val LogTag = "DuskPageSavedState"
  * @param saver 编解码器，默认按 Compose 自动保存规则处理。
  * @param initial 句柄中没有可用值时的初始值。
  */
+@UiThread
 @Composable
 fun <T> rememberDuskPageState(
     key: String,

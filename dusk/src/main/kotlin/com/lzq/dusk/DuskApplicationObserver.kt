@@ -13,6 +13,7 @@ package com.lzq.dusk
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
+import androidx.annotation.MainThread
 import com.lzq.dusk.core.plugin.DuskConfiguration
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
@@ -27,6 +28,7 @@ object DuskApplicationObserver {
      *
      * 重复挂载同一应用时只替换回调，不会重复执行插件。
      */
+    @MainThread
     fun attach(
         application: Application,
         configure: DuskConfiguration.Builder.() -> Unit = {},
@@ -51,6 +53,7 @@ object DuskApplicationObserver {
     }
 
     /** 卸载等效托管回调。 */
+    @MainThread
     fun detach(application: Application) {
         callbacks.remove(application)?.let { application.unregisterComponentCallbacks(it) }
     }

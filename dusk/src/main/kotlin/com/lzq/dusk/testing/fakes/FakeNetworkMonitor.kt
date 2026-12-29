@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.testing.fakes
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.system.DuskNetworkType
 import com.lzq.dusk.core.system.NetworkMonitor
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicInteger
 
 /** 可控网络状态监视器。 */
+@AnyThread
 class FakeNetworkMonitor(
     initialConnected: Boolean = true,
     initialType: DuskNetworkType = if (initialConnected) DuskNetworkType.WIFI else DuskNetworkType.NONE,

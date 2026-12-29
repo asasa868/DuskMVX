@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -62,6 +63,7 @@ data class DuskRadioOption<T>(
  * @param modifier 外部修饰符。
  * @param enabled 整组是否可用。
  */
+@UiThread
 @Composable
 fun <T> DuskRadioGroup(
     options: List<DuskRadioOption<T>>,

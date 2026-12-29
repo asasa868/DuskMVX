@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.media
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -21,6 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** 上传中禁用按钮，离开组合后取消正在执行的任务。 */
+@UiThread
 @Composable
 fun DuskUpload(source: Uri?, label: String, transfer: suspend (Uri) -> Unit, onError: (Exception) -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
@@ -45,6 +47,7 @@ fun DuskUpload(source: Uri?, label: String, transfer: suspend (Uri) -> Unit, onE
 }
 
 /** 仅展示前九项，末行补空位保持等宽，图片内容和描述由宿主提供。 */
+@UiThread
 @Composable
 fun <T> DuskImageGrid(items: List<T>, modifier: Modifier = Modifier, image: @Composable BoxScope.(T) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.sm)) {

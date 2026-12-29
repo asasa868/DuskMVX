@@ -10,9 +10,11 @@
  */
 package com.lzq.dusk.core.system
 
+import androidx.annotation.AnyThread
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** 单条 URI 路由：返回 true 表示已消费该 URI。 */
+@AnyThread
 fun interface DuskUriRouter {
     /**
      * 尝试路由一个 URI。
@@ -28,6 +30,7 @@ fun interface DuskUriRouter {
  * 注册与注销可在任意线程进行，同一实例重复注册保持幂等。单条路由抛出的异常会被
  * 吞掉并继续尝试后续路由，避免一条失效路由阻断整条链路。
  */
+@AnyThread
 object DuskUriRouters {
     private val routers = CopyOnWriteArrayList<DuskUriRouter>()
 

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.base
 
+import androidx.annotation.UiThread
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -42,6 +43,7 @@ import com.lzq.dusk.ui.token.duskThemeTokens
  * @param color 前景色。
  * @param trackColor 轨道色。
  */
+@UiThread
 @Composable
 internal fun DuskCircularSpinner(
     modifier: Modifier = Modifier,
@@ -99,6 +101,7 @@ internal fun DuskCircularSpinner(
  * @param color 已加载部分颜色。
  * @param trackColor 轨道颜色。
  */
+@UiThread
 @Composable
 internal fun DuskLinearProgress(
     progress: Float?,

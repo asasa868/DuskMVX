@@ -13,10 +13,12 @@ package com.lzq.dusk.core.system
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.annotation.WorkerThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import java.io.OutputStream
 
 /** 以 `Uri` 为唯一入口的存储辅助工具。 */
+@WorkerThread
 object ScopedStorageUriHelper {
     /** 查询文件显示名，缺失时返回空值。 */
     fun queryDisplayName(resolver: ContentResolver, uri: Uri): String? =

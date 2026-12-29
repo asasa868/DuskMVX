@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.network.http
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.network.failover.DuskFailoverPolicy
 import kotlinx.coroutines.CoroutineDispatcher
@@ -68,6 +69,7 @@ enum class DuskNetworkLogLevel { NONE, BASIC, HEADERS, BODY }
  * @param successCodes 视为成功的业务码集合，默认零与二百。
  * @param allowNullData 成功业务码下是否允许业务数据为空，默认关闭。
  */
+@AnyThread
 class DuskNetworkOptions(
     val baseUrl: String = "",
     val timeouts: DuskNetworkTimeouts = DuskNetworkTimeouts(),
@@ -98,7 +100,7 @@ class DuskNetworkOptions(
      * 持久化 Cookie 容器；为空表示不持久化会话。
      *
      * 作为独立属性而不是构造参数，是为了保持既有构造器签名不变（二进制兼容）；
-     * 由 [DuskNetwork.Builder] 在冻结阶段写入一次，运行期不再修改。
+     * 由 [DuskNetwork.Builder] 在冻结阶段写入一次，运行期不再修改；构建器本身不是线程安全对象。
      */
     var cookieJar: CookieJar? = null
         internal set

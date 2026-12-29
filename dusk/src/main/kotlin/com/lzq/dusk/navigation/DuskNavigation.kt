@@ -10,6 +10,8 @@
 package com.lzq.dusk.navigation
 
 import android.net.Uri
+import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import androidx.navigation3.runtime.NavBackStack
 import com.lzq.dusk.navigation.config.DuskNavigationRuntime
 import com.lzq.dusk.navigation.config.DuskRouteConfigState
@@ -31,6 +33,7 @@ object DuskNavigation {
      *
      * @return 命中的路由；未命中、URI 非法或构造返回空值时返回空值。
      */
+    @AnyThread
     fun parseDeepLink(uri: Uri): DuskRoute? {
         val options = DuskNavigationRuntime.options()
         val candidates = options.deepLinks + DuskNavigationRuntime.resolver().configDeepLinks()
@@ -49,6 +52,7 @@ object DuskNavigation {
      *
      * @return 是否命中并已发起导航。
      */
+    @MainThread
     fun handleDeepLink(uri: Uri): Boolean {
         val route = parseDeepLink(uri) ?: return false
         val controller = DuskNavigationRuntime.activeController
@@ -61,9 +65,11 @@ object DuskNavigation {
     }
 
     /** 解析一条后端页面指令，不执行导航。 */
+    @AnyThread
     fun resolve(raw: String): DuskRouteResolution = DuskNavigationRuntime.resolver().resolve(raw)
 
     /** 解析一条已解码的页面指令，不执行导航。 */
+    @AnyThread
     fun resolve(payload: DuskRoutePayload): DuskRouteResolution = DuskNavigationRuntime.resolver().resolve(payload)
 
     /**
@@ -71,10 +77,12 @@ object DuskNavigation {
      *
      * @return 是否解析成功且已发起导航。
      */
+    @MainThread
     fun navigateByPayload(raw: String): Boolean =
         navigateByPayload(raw, DuskNavigationRuntime.activeController)
 
     /** 供 H5 桥等已持有控制器的场景使用，避免依赖全局挂载状态。 */
+    @MainThread
     internal fun navigateByPayload(raw: String, controller: DuskNavController?): Boolean {
         val resolution = resolve(raw)
         val route = (resolution as? DuskRouteResolution.Resolved)?.route ?: return false
@@ -84,15 +92,19 @@ object DuskNavigation {
     }
 
     /** 在后台刷新一次远端路由配置，失败自动回退缓存或默认值。 */
+    @AnyThread
     fun refreshRouteConfig() = DuskNavigationRuntime.refresh()
 
     /** 观察当前路由配置来源、刷新时间与最近错误。 */
+    @AnyThread
     fun routeConfigState(): StateFlow<DuskRouteConfigState> = DuskNavigationRuntime.routeConfigState()
 
     /** 返回页面注册表，宿主可随时追加或覆盖页面解码器。 */
+    @AnyThread
     fun registry(): DuskRouteRegistry = DuskNavigationRuntime.registry()
 
     /** 用已安装的配置创建控制器；插件未安装时使用空配置。 */
+    @MainThread
     fun controller(backStack: NavBackStack<DuskRoute>): DuskNavController {
         val options = DuskNavigationRuntime.options()
         return DuskNavController(

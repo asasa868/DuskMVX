@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.network.http
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,7 @@ import okhttp3.Request
 import java.io.IOException
 
 /** 响应信封解析与请求执行入口。 */
+@AnyThread
 object DuskHttpResults {
     /** 默认视为成功的业务码。 */
     val DEFAULT_SUCCESS_CODES: Set<Int> = setOf(0, 200)

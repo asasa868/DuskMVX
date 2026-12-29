@@ -16,6 +16,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
+import androidx.annotation.WorkerThread
 import androidx.exifinterface.media.ExifInterface
 import com.lzq.dusk.core.i18n.DuskErrorText
 import java.io.File
@@ -33,6 +34,7 @@ object DuskImages {
 
     /**
      * 压缩图片并校正 EXIF 方向，输出到 `cache/dusk-images`。
+     * 协程入口可在任意线程调用，实际编解码与写盘会自动切到 IO 调度器。
      *
      * @return 新文件的 `file://` Uri。
      * @throws IllegalArgumentException 源地址无法解码或不是图片。
@@ -49,6 +51,7 @@ object DuskImages {
      *
      * 方向与拍摄时间来自 EXIF，宽高来自实际解码边界，因此没有 EXIF 的有效图片也会返回结果。
      */
+    @WorkerThread
     fun readExif(context: Context, source: Uri): DuskExif? {
         val bounds = readBounds(context, source) ?: return null
         val exif = openExif(context, source)
@@ -71,6 +74,7 @@ object DuskImages {
 
     /**
      * 按 EXIF 方向校正并输出新文件，缩放与编码参数同 [compress]。
+     * 协程入口可在任意线程调用，实际编解码与写盘会自动切到 IO 调度器。
      *
      * @throws IllegalArgumentException 源地址无法解码或不是图片。
      * @throws IOException 输出编码或写盘失败。

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.glass
 
+import androidx.annotation.UiThread
 import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,6 +49,7 @@ private val LocalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
  * @param background 只包含背景图案或图片，不包含前景文字及玻璃控件。
  * @param content 前景内容，不会被递归录入背景。
  */
+@UiThread
 @Composable
 fun DuskGlassBackdrop(
     modifier: Modifier = Modifier,
@@ -82,6 +84,7 @@ fun DuskGlassBackdrop(
  * @param shape 外轮廓，默认沿用主题大圆角。
  * @param elevated 是否绘制软阴影；长列表建议关闭。
  */
+@UiThread
 @Composable
 fun Modifier.duskGlass(
     material: DuskGlassMaterial = DuskGlassMaterial.FROSTED,
@@ -90,6 +93,7 @@ fun Modifier.duskGlass(
 ): Modifier = duskGlass(duskThemeGlassColors(material), shape, elevated)
 
 /** 使用已解析的玻璃颜色绘制，避免调用方重复执行对比度搜索。 */
+@UiThread
 @Composable
 internal fun Modifier.duskGlass(
     colors: DuskGlassColors,
@@ -132,6 +136,7 @@ internal fun Modifier.duskGlass(
  * @param interactionSource 与实际点击控件共享的交互源。
  * @param enabled 禁用和加载时关闭膨胀。
  */
+@UiThread
 @Composable
 fun Modifier.duskPressEffect(interactionSource: MutableInteractionSource, enabled: Boolean = true): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()

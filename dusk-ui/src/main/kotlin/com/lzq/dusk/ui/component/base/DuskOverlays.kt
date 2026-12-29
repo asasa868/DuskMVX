@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.base
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,6 +57,7 @@ import com.lzq.dusk.ui.token.duskThemeTokens
  * @param modifier 面板外部修饰符。
  * @param content 菜单内容。
  */
+@UiThread
 @Composable
 internal fun DuskMenuPopup(
     expanded: Boolean,
@@ -99,6 +101,7 @@ internal fun DuskMenuPopup(
  * @param destructive 是否使用危险色。
  * @param onClick 点击回调。
  */
+@UiThread
 @Composable
 internal fun DuskMenuItem(
     text: String,
@@ -143,6 +146,7 @@ internal fun DuskMenuItem(
  * @param glassMaterial 玻璃主题启用时的材质类型；传空时保持纯中性表面。
  * @param content 面板内容。
  */
+@UiThread
 @Composable
 internal fun DuskDialog(
     onDismissRequest: () -> Unit,

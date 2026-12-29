@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.token
 
+import androidx.annotation.UiThread
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocal
@@ -44,6 +45,7 @@ internal fun bindDuskGlassPolicy(key: CompositionLocal<DuskGlassPolicy>) {
     }
 }
 
+@UiThread
 @Composable
 internal fun duskThemeGlassPolicy(): DuskGlassPolicy = glassPolicyKey.get().current
 
@@ -51,6 +53,7 @@ internal fun duskThemeGlassPolicy(): DuskGlassPolicy = glassPolicyKey.get().curr
  * 读取最近主题作用域中解析后的整套令牌。
  * @return 当前皮肤令牌，无皮肤时为默认集合。
  */
+@UiThread
 @Composable
 fun duskThemeTokens(): DuskTokenSet = LocalDuskResolvedTokens.current
 
@@ -61,6 +64,7 @@ fun duskThemeTokens(): DuskTokenSet = LocalDuskResolvedTokens.current
  * @return 与当前绘制参数一致的填充、内容、边缘及高度。
  * @throws IllegalArgumentException 当前材质无法满足固定可读性约束时抛出。
  */
+@UiThread
 @Composable
 fun duskThemeGlassColors(material: DuskGlassMaterial = DuskGlassMaterial.FROSTED): DuskGlassColors {
     val scheme = MaterialTheme.colorScheme

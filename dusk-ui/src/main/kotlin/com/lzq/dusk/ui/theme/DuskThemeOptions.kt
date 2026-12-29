@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.theme
 
+import androidx.annotation.UiThread
 import android.database.ContentObserver
 import android.os.Build
 import android.os.Handler
@@ -39,6 +40,7 @@ val LocalDuskThemeOptions = compositionLocalOf { DuskThemeOptions() }.also { opt
 internal fun resolveDuskHighContrast(options: DuskThemeOptions, policy: DuskGlassPolicy, required: Boolean): Boolean =
     options.highContrast || policy.highContrast || required
 
+@UiThread
 @Composable
 internal fun duskColorScheme(dark: Boolean): ColorScheme {
     val context = LocalContext.current
@@ -47,6 +49,7 @@ internal fun duskColorScheme(dark: Boolean): ColorScheme {
     } else if (dark) DuskDarkColorScheme else DuskLightColorScheme
 }
 
+@UiThread
 @Composable
 internal fun DuskRuntimeTheme(
     skin: DuskSkin,
@@ -76,6 +79,7 @@ internal fun DuskRuntimeTheme(
     DuskThemeContent(resolved, content)
 }
 
+@UiThread
 @Composable
 internal fun DuskThemeContent(resolved: DuskResolvedTheme, content: @Composable () -> Unit) {
     val policy = LocalDuskGlassPolicy.current

@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.core.util
 
+import androidx.annotation.AnyThread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -20,6 +21,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
+@AnyThread
 internal class DuskSerialTaskQueue(
     dispatcher: CoroutineDispatcher,
     capacity: Int,

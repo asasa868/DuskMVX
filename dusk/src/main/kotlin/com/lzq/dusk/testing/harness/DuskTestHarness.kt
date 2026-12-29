@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.testing.harness
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.core.plugin.DuskInitializationRuntime
@@ -46,6 +47,7 @@ import kotlinx.coroutines.launch
  * @param dispatcher 内部订阅使用的调度器，测试可传入确定性调度器。
  * @param resetCapabilityRuntimes 是否同时重置直接依赖的能力运行时及插件登记的重置动作。
  */
+@AnyThread
 class DuskTestHarness(
     val dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
     private val resetCapabilityRuntimes: Boolean = true,

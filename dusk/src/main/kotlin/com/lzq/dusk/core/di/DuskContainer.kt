@@ -11,6 +11,7 @@
 package com.lzq.dusk.core.di
 
 import android.app.Application
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.plugin.builtin.CrashRecovery
 import com.lzq.dusk.core.plugin.DuskDefaultPlugins
 import com.lzq.dusk.core.plugin.DuskInitializationRuntime
@@ -107,9 +108,11 @@ class DuskContainer(
     )
 
     /** 内存压力事件流，投递系统 `onTrimMemory` 等级。 */
+    @get:AnyThread
     val memoryTrimEvents: SharedFlow<Int> = memoryTrimFlow.asSharedFlow()
 
     /** 发布一次内存压力事件，供 `DuskApplication` 与观察者转发。 */
+    @AnyThread
     internal fun publishMemoryTrim(level: Int) {
         memoryTrimFlow.tryEmit(level)
     }
@@ -146,6 +149,7 @@ class DuskContainer(
         private val currentRef = AtomicReference(DuskContainer())
 
         /** 返回当前生效的容器，未初始化时返回安全的空容器。 */
+        @AnyThread
         fun current(): DuskContainer = currentRef.get()
 
         /** 直接安装当前容器，供初始化引擎在装配开始时切换。 */
@@ -154,6 +158,7 @@ class DuskContainer(
         }
 
         /** 整体替换当前容器，仅用于测试隔离。 */
+        @AnyThread
         fun replaceForTesting(container: DuskContainer) {
             DuskInitializationRuntime.withGlobalStateLock {
                 currentRef.set(container)
@@ -166,6 +171,7 @@ class DuskContainer(
          *
          * 重置后 `DuskMVX` 视为从未初始化，可在同一条测试流程里重新执行初始化。
          */
+        @AnyThread
         fun reset() {
             DuskInitializationRuntime.withGlobalStateLock {
                 val previous = currentRef.getAndSet(DuskContainer())

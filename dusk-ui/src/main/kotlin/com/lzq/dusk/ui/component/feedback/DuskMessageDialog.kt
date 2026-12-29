@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import com.lzq.dusk.ui.component.base.DuskDialog
 import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.token.duskThemeTokens
 
+@UiThread
 @Composable
 internal fun DuskMessageDialog(
     message: String,

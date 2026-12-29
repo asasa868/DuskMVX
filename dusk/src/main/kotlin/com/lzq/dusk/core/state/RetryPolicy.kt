@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.core.state
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -30,6 +31,7 @@ import kotlin.random.Random
  * @param jitterRatio 抖动比例，取值 0.0..1.0，0 表示不抖动。
  * @param isRetryable 判定异常是否值得重试，返回 false 时立即抛出。
  */
+@AnyThread
 class RetryPolicy(
     val maxAttempts: Int = 3,
     val initialDelayMillis: Long = 500L,

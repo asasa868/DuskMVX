@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.network.http
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.network.failover.DuskFailoverCallFactory
 import com.lzq.dusk.network.failover.DuskFailoverInterceptor
@@ -27,7 +28,8 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import kotlin.reflect.KClass
 
-/** 组合式网络客户端。 */
+/** 组合式网络客户端，配置在构造时冻结，客户端与 Retrofit 均可跨线程安全复用。 */
+@AnyThread
 class DuskNetwork internal constructor(
     private val options: DuskNetworkOptions,
     private val onClientInitialized: (() -> Unit)? = null,
@@ -179,7 +181,7 @@ class DuskNetwork internal constructor(
         allowNullData = options.allowNullData,
     )
 
-    /** 以当前配置创建新的构建器，便于派生不同 BaseUrl 的客户端。 */
+    /** 以当前配置创建新的构建器，便于派生不同 BaseUrl 的客户端；返回的构建器不是线程安全对象。 */
     fun newBuilder(): Builder = Builder(options)
 
     private fun buildClient(): OkHttpClient = OkHttpClient.Builder()
@@ -216,7 +218,12 @@ class DuskNetwork internal constructor(
             .build()
     }
 
-    /** 组合式构建器。 */
+    /**
+     * 组合式构建器。
+     *
+     * 构建器不是线程安全对象，只能在单一线程串行修改；[build] 返回独立快照，
+     * 构建后继续修改构建器或传入的可变集合不会影响已构建客户端。
+     */
     class Builder internal constructor(options: DuskNetworkOptions?) {
         /** 创建独立构建器，不读取插件登记的配置。 */
         constructor() : this(null)
@@ -297,7 +304,8 @@ class DuskNetwork internal constructor(
             explicitNulls = false
         }
 
-        /** 创建组合式构建器。 */
+        /** 创建组合式构建器；每次调用都返回独立实例，可在任意线程调用。 */
+        @AnyThread
         fun builder(): Builder = Builder()
     }
 }

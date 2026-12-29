@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.navigation.controller
 
+import androidx.annotation.MainThread
 import androidx.navigation3.runtime.NavBackStack
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.builtin.DuskLog
@@ -40,6 +41,7 @@ import kotlinx.serialization.json.Json
  *
  * 实例由 [DuskNavigation.controller] 或 `rememberDuskNavController()` 创建，宿主不应自行构造。
  */
+@MainThread
 class DuskNavController internal constructor(
     private val backStack: NavBackStack<DuskRoute>,
     private val resultStore: DuskNavResultStore = DuskNavResultStore(),

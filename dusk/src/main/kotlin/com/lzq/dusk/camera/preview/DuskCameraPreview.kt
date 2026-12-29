@@ -11,6 +11,7 @@
 package com.lzq.dusk.camera.preview
 
 import androidx.camera.view.PreviewView
+import androidx.annotation.UiThread
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +32,7 @@ import com.lzq.dusk.camera.DuskCamera
  * @param camera 目标相机。
  * @param modifier 画面修饰符，尺寸由调用方约束。
  */
+@UiThread
 @Composable
 fun DuskCameraPreview(camera: DuskCamera, modifier: Modifier = Modifier) {
     val currentCamera by rememberUpdatedState(camera)

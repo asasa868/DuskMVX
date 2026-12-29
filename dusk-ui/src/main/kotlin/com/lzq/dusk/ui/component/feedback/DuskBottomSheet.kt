@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ import com.lzq.dusk.ui.token.DuskGlassMaterial
  * @param title 标题，为空时不渲染。
  * @param content 弹层内容。
  */
+@UiThread
 @Composable
 fun DuskBottomSheet(
     onDismissRequest: () -> Unit,

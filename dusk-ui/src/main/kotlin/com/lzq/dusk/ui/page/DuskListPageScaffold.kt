@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.page
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
@@ -28,10 +29,12 @@ import com.lzq.dusk.ui.component.scaffold.DuskTopAppBar
 import com.lzq.dusk.ui.icon.DuskIcons
 
 /** 模板共享素净画布，内容和交互仍由原槽位及状态协议承载。 */
+@UiThread
 @Composable
 internal fun Modifier.duskPageCanvas(): Modifier = background(MaterialTheme.colorScheme.background)
 
 /** 列表沿用原模板的状态和下拉刷新，详情独立承载标题、返回与滚动状态。 */
+@UiThread
 @Composable
 fun DuskListDetailPageScaffold(
     title: String,
@@ -71,6 +74,7 @@ fun DuskListDetailPageScaffold(
  * @param retryText 重试按钮文案。
  * @param content 列表内容，通常是一个 `LazyColumn`。
  */
+@UiThread
 @Composable
 fun DuskListPageScaffold(
     title: String,

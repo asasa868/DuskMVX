@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.scaffold
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
@@ -65,6 +66,7 @@ data class DuskBottomBarItem(
  * @param items 条目列表，为空时渲染空导航栏。
  * @param modifier 外部修饰符。
  */
+@UiThread
 @Composable
 fun DuskBottomBar(
     items: List<DuskBottomBarItem>,

@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -71,6 +72,7 @@ data class DuskDropdownOption<T>(
  * @param placeholder 未选中时展示的占位文案，由宿主传入。
  * @param enabled 是否可用。
  */
+@UiThread
 @Composable
 fun <T> DuskDropdown(
     options: List<DuskDropdownOption<T>>,

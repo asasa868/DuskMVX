@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.core.plugin
 
+import androidx.annotation.AnyThread
+
 /**
  * 能力运行时重置登记表。
  *
@@ -23,6 +25,7 @@ package com.lzq.dusk.core.plugin
  * - 某个动作抛出异常时不阻断其余动作，全部执行完后抛出首个异常，其余作为被抑制异常附上；
  * - 没有任何登记项时 [resetAll] 什么都不做，对应运行时未安装时不会产生任何副作用。
  */
+@AnyThread
 internal object DuskCapabilityResetRegistry {
     private val lock = Any()
     private val entries = LinkedHashMap<Any, () -> Unit>()

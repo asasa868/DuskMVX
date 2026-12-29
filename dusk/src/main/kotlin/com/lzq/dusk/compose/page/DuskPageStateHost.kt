@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.compose.page
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,7 @@ internal object DuskPageTags {
  * @param retryLabel 重试按钮文案，为空时不渲染重试入口（即使状态携带了重试动作）。
  * @param content 内容态要渲染的页面主体。
  */
+@UiThread
 @Composable
 fun DuskPageStateHost(
     state: DuskPageState,
@@ -75,12 +77,14 @@ fun DuskPageStateHost(
 }
 
 /** 默认加载件。 */
+@UiThread
 @Composable
 internal fun DuskPageLoadingIndicator(modifier: Modifier = Modifier) {
     CircularProgressIndicator(modifier = modifier.testTag(DuskPageTags.Loading))
 }
 
 /** 默认空态件；文案为空时只占位不显示文字。 */
+@UiThread
 @Composable
 internal fun DuskPageEmptyMessage(text: String?, modifier: Modifier = Modifier) {
     Text(
@@ -92,6 +96,7 @@ internal fun DuskPageEmptyMessage(text: String?, modifier: Modifier = Modifier) 
 }
 
 /** 默认错误态件：文案与重试入口都按宿主传参决定是否出现。 */
+@UiThread
 @Composable
 internal fun DuskPageErrorMessage(
     message: String?,

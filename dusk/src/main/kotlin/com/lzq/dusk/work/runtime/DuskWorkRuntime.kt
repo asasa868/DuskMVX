@@ -16,6 +16,7 @@ package com.lzq.dusk.work.runtime
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.util.Log
+import androidx.annotation.AnyThread
 import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -47,6 +48,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** 后台能力运行时登记表。 */
+@AnyThread
 object DuskWorkRuntime {
     private val lock = Any()
     private var options: DuskWorkOptions? = null

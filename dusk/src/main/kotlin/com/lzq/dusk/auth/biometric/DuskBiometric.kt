@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.auth.biometric
 
+import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import com.lzq.dusk.auth.credential.DuskAuthOptions
 import com.lzq.dusk.auth.credential.DuskBiometricGateway
 import com.lzq.dusk.auth.model.DuskAuthError
@@ -113,9 +115,14 @@ class DuskBiometric internal constructor(
     private val options: DuskAuthOptions,
 ) {
     /** 查询当前设备的生物识别可用性，不触发任何弹窗。 */
+    @AnyThread
     fun canAuthenticate(): DuskBiometricAvailability = gateway.availability()
 
-    /** 发起一次认证，参数留空的字段用 [DuskAuthConfig] 补齐；无可用前台页面时返回 [DuskBiometricResult.Unavailable]。 */
+    /**
+     * 发起一次认证，参数留空的字段用 [DuskAuthConfig] 补齐；无可用前台页面时返回
+     * [DuskBiometricResult.Unavailable]。系统弹窗需从主线程发起。
+     */
+    @MainThread
     suspend fun authenticate(prompt: DuskBiometricPrompt = DuskBiometricPrompt()): DuskBiometricResult =
         gateway.authenticate(prompt.withDefaults(options))
 }

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
@@ -53,6 +54,7 @@ import com.lzq.dusk.ui.token.duskReducedMotion
  * @param label 行内文案，由宿主传入。
  * @param enabled 是否可用。
  */
+@UiThread
 @Composable
 fun DuskSwitch(
     checked: Boolean,

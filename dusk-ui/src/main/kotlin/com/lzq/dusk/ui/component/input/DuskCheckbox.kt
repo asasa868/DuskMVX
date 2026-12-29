@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,6 +49,7 @@ import com.lzq.dusk.ui.token.DuskGlassMaterial
  * @param label 行内文案，由宿主传入。
  * @param enabled 是否可用。
  */
+@UiThread
 @Composable
 fun DuskCheckbox(
     checked: Boolean,

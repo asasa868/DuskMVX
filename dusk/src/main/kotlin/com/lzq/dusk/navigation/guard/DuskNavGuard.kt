@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.navigation.guard
 
+import androidx.annotation.MainThread
 import com.lzq.dusk.navigation.controller.DuskNavEvent
 import com.lzq.dusk.navigation.route.DuskRoute
 import kotlinx.coroutines.CancellationException
@@ -27,6 +28,7 @@ interface DuskNavGuard {
      * @param target 本次准备进入的目的地（重定向后为新目标）。
      * @param from 导航发起时所在的当前目的地，空值表示栈内还没有页面。
      */
+    @MainThread
     suspend fun intercept(target: DuskRoute, from: DuskRoute?): DuskNavGuardResult
 }
 

@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -30,6 +31,7 @@ import com.lzq.dusk.ui.icon.DuskIcons
  * @param clearContentDescription 清空按钮的无障碍描述，为空时不渲染清空按钮。
  * @param onClear 清空回调，为空时不渲染清空按钮。
  */
+@UiThread
 @Composable
 fun DuskSearchBar(
     value: String,

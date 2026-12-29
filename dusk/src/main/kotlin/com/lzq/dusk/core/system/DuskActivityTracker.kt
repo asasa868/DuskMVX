@@ -15,6 +15,8 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,9 +39,11 @@ class DuskActivityTracker : Application.ActivityLifecycleCallbacks {
     private var hostContext: Context? = null
 
     /** 应用当前是否处于前台。 */
+    @get:AnyThread
     val isAppForeground: StateFlow<Boolean> = foreground.asStateFlow()
 
     /** 当前栈顶活动，栈空或已被回收时返回空值。 */
+    @get:AnyThread
     val topActivity: Activity?
         get() = stack.lastOrNull { it.get() != null }?.get()
 
@@ -51,16 +55,19 @@ class DuskActivityTracker : Application.ActivityLifecycleCallbacks {
         }?.get()
 
     /** 当前存活的活动数量。 */
+    @get:AnyThread
     val activeCount: Int
         get() = stack.count { it.get() != null }
 
     /** 挂载到宿主应用，开始自动追踪活动生命周期。 */
+    @AnyThread
     fun attach(application: Application) {
         hostContext = application.applicationContext
         application.registerActivityLifecycleCallbacks(this)
     }
 
     /** 从宿主应用卸载，停止自动追踪。 */
+    @AnyThread
     fun detach(application: Application) {
         application.unregisterActivityLifecycleCallbacks(this)
         hostContext = null
@@ -68,6 +75,7 @@ class DuskActivityTracker : Application.ActivityLifecycleCallbacks {
     }
 
     /** 手工登记一个活动，重复登记自动忽略。 */
+    @AnyThread
     fun register(activity: Activity) {
         stack.removeAll { it.get() == null }
         if (stack.any { it.get() === activity }) return
@@ -76,6 +84,7 @@ class DuskActivityTracker : Application.ActivityLifecycleCallbacks {
     }
 
     /** 手工注销一个活动。 */
+    @AnyThread
     fun unregister(activity: Activity) {
         stack.removeAll { it.get() == null || it.get() === activity }
         started.removeAll { it.get() == null || it.get() === activity }
@@ -84,23 +93,27 @@ class DuskActivityTracker : Application.ActivityLifecycleCallbacks {
     }
 
     /** 关闭全部活动，忽略已销毁活动抛出的异常。 */
+    @MainThread
     fun finishAll() {
         snapshotActivities().asReversed().forEach { finishQuietly(it) }
     }
 
     /** 关闭除栈顶之外的全部活动。 */
+    @MainThread
     fun finishAllExceptTop() {
         val top = topActivity
         snapshotActivities().asReversed().forEach { if (it !== top) finishQuietly(it) }
     }
 
     /** 关闭栈顶活动，返回是否确实关闭了某个活动。 */
+    @MainThread
     fun finishTop(): Boolean {
         val top = topActivity ?: return false
         return finishQuietly(top)
     }
 
     /** 以强类型契约启动目标页面，返回是否成功发起跳转。 */
+    @MainThread
     fun <I : Any, O : Any> start(contract: DuskActivityContract<I, O>, input: I): Boolean {
         val activity = topActivity ?: return false
         return runCatching { activity.startActivity(contract.createIntent(activity, input)) }.isSuccess
@@ -111,6 +124,7 @@ class DuskActivityTracker : Application.ActivityLifecycleCallbacks {
      *
      * 使用新任务 + 清栈标记，避免旧页面残留在返回栈中。
      */
+    @MainThread
     fun <I : Any, O : Any> startAndClearStack(contract: DuskActivityContract<I, O>, input: I): Boolean {
         val context = hostContext ?: topActivity ?: return false
         val intent = contract.createIntent(context, input)

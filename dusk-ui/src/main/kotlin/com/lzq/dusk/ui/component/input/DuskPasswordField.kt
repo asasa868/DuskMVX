@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import com.lzq.dusk.ui.icon.DuskIcons
  * @param initiallyVisible 初始是否明文展示。
  * @param onVisibilityChange 可见性变化回调，便于宿主上报或联动。
  */
+@UiThread
 @Composable
 fun DuskPasswordField(
     value: String,

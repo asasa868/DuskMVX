@@ -10,8 +10,11 @@
  */
 package com.lzq.dusk.telemetry.crash
 
+import androidx.annotation.WorkerThread
+
 /** 崩溃上报实现，由宿主接入自有崩溃平台。 */
 interface DuskCrashReporter {
-    /** 上报一次崩溃，[context] 为调用方补充的诊断维度。 */
+    /** 上报一次崩溃，[context] 为调用方补充的诊断维度；由框架后台串行队列回调。 */
+    @WorkerThread
     fun report(throwable: Throwable, context: Map<String, String> = emptyMap())
 }

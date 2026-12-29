@@ -11,6 +11,7 @@
 package com.lzq.dusk.navigation.config
 
 import android.app.Application
+import androidx.annotation.AnyThread
 import com.lzq.dusk.navigation.controller.DuskNavController
 import com.lzq.dusk.navigation.controller.DuskNavEvent
 import com.lzq.dusk.navigation.deeplink.DuskDeepLink
@@ -117,6 +118,7 @@ internal class DuskNavigationOptions(
  * 保存冻结配置、生效路由配置、页面注册表与当前挂载的控制器；
  * 远端刷新使用独立作用域与互斥量，重复刷新不会并发改写状态。
  */
+@AnyThread
 internal object DuskNavigationRuntime {
     private val lock = Any()
     private var installedOptions = DuskNavigationOptions()

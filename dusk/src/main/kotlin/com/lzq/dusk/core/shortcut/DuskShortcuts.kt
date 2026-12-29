@@ -14,8 +14,10 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 
+@AnyThread
 class DuskShortcuts(context: Context) {
     private val app = context.applicationContext
     private val manager = checkNotNull(app.getSystemService(ShortcutManager::class.java))

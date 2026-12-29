@@ -13,6 +13,8 @@ package com.lzq.dusk.compose.activity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.AnyThread
+import androidx.annotation.UiThread
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -32,6 +34,7 @@ import android.app.Activity
 enum class DuskWindowWidthClass { COMPACT, MEDIUM, EXPANDED }
 
 /** 纯函数断点解析，便于单元测试。 */
+@AnyThread
 fun resolveDuskWindowWidthClass(widthDp: Int): DuskWindowWidthClass = when {
     widthDp >= EXPANDED_BREAKPOINT_DP -> DuskWindowWidthClass.EXPANDED
     widthDp >= MEDIUM_BREAKPOINT_DP -> DuskWindowWidthClass.MEDIUM
@@ -45,16 +48,19 @@ const val MEDIUM_BREAKPOINT_DP: Int = 600
 const val EXPANDED_BREAKPOINT_DP: Int = 840
 
 /** 以生命周期感知方式收集页面状态。 */
+@UiThread
 @Composable
 fun <S : Any, E : Any> PageController<S, E>.collectUiState(): State<S> =
     uiState.collectAsStateWithLifecycle()
 
 /** 以生命周期感知方式收集分页状态。 */
+@UiThread
 @Composable
 fun <T> PageListController<T>.collectPageState(): State<PageListState<T>> =
     state.collectAsStateWithLifecycle()
 
 /** 读取当前窗口宽度分类，数据来自官方 Material 3 Adaptive。 */
+@UiThread
 @Composable
 fun rememberDuskWindowWidthClass(): DuskWindowWidthClass {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
@@ -66,6 +72,7 @@ fun rememberDuskWindowWidthClass(): DuskWindowWidthClass {
 }
 
 /** 在组合内创建权限请求器，结果回调直接复用核心三态分类。 */
+@UiThread
 @Composable
 fun rememberPermissionRequester(): PermissionRequester {
     val context = LocalContext.current
@@ -89,6 +96,7 @@ fun rememberPermissionRequester(): PermissionRequester {
  * @param enabled 是否启用。
  * @param onBack 手势进度回调，范围为 0 到 1。
  */
+@UiThread
 @Composable
 fun DuskPredictiveBackHandler(
     enabled: Boolean = true,

@@ -12,6 +12,7 @@
  */
 package com.lzq.dusk.network.stream
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorKey
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.network.DuskCallCancellation
@@ -64,6 +65,7 @@ data class DuskSseEvent(
  * @param network 已配置的客户端包装。
  * @param ioDispatcher 阻塞读取使用的调度器。
  */
+@AnyThread
 class DuskSseClient(
     private val network: DuskNetwork,
     private val ioDispatcher: CoroutineDispatcher = network.configuration.ioDispatcher,

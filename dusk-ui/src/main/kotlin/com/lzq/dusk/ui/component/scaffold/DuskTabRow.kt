@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.scaffold
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
@@ -52,6 +53,7 @@ import com.lzq.dusk.ui.token.duskReducedMotion
  * @param modifier 外部修饰符。
  * @param enabled 是否可切换。
  */
+@UiThread
 @Composable
 fun DuskTabRow(
     tabs: List<String>,

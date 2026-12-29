@@ -10,12 +10,15 @@
  */
 package com.lzq.dusk.media
 
+import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import com.lzq.dusk.media.config.DuskMediaRuntime
 import com.lzq.dusk.media.player.DuskPlayer
 
 /** 媒体能力门面，由 [com.lzq.dusk.Dusk.media] 返回。 */
 object DuskMedia {
     /** 媒体插件是否已完成配置冻结。 */
+    @get:AnyThread
     val isInstalled: Boolean
         get() = DuskMediaRuntime.isInstalled
 
@@ -27,5 +30,6 @@ object DuskMedia {
      *
      * @throws DuskMediaException 媒体插件未安装时抛出。
      */
+    @MainThread
     fun createPlayer(): DuskPlayer = DuskMediaRuntime.createPlayer()
 }

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
  * @param thickness 线宽。
  * @param color 颜色，默认取主题轮廓变体色。
  */
+@UiThread
 @Composable
 fun DuskDivider(
     modifier: Modifier = Modifier,

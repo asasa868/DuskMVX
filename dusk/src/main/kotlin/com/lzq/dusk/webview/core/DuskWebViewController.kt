@@ -10,7 +10,10 @@
  */
 package com.lzq.dusk.webview.core
 
+import androidx.annotation.MainThread
+
 /** 被控制器驱动的 WebView 视图抽象。 */
+@MainThread
 interface DuskWebViewHost {
     /** 加载指定地址。 */
     fun loadUrl(url: String)
@@ -60,6 +63,7 @@ enum class DuskWebViewTimeoutAction {
  * @param clockMillis 时间读取方式，测试可注入假时钟。
  * @param maxRecoveries 渲染进程崩溃后的最大恢复次数。
  */
+@MainThread
 class DuskWebViewController(
     private val host: DuskWebViewHost,
     private val policy: DuskWebViewPolicy = DuskWebViewPolicy(),

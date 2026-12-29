@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.telemetry.compose
 
+import androidx.annotation.UiThread
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,6 +37,7 @@ import com.lzq.dusk.telemetry.plugin.TelemetryRuntime
  * @param key 曝光唯一标识，随事件属性 `key` 上送。
  * @param properties 额外事件属性。
  */
+@UiThread
 @Composable
 fun Modifier.duskExposure(key: String, properties: Map<String, String> = emptyMap()): Modifier = composed {
     val runtime = TelemetryRuntime.state()

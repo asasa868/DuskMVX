@@ -14,8 +14,10 @@
 package com.lzq.dusk.webview.core
 
 import android.net.Uri
+import androidx.annotation.MainThread
 
 /** 文件选择请求处理器。 */
+@MainThread
 interface DuskWebViewFileChooserHandler {
     /**
      * 处理一次文件选择请求。
@@ -47,6 +49,7 @@ data class DuskWebViewDownloadRequest(
 )
 
 /** 下载请求处理器。 */
+@MainThread
 interface DuskWebViewDownloadHandler {
     /** 处理一次下载请求。 */
     fun onDownloadRequest(request: DuskWebViewDownloadRequest)

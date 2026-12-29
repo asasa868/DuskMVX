@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.work.operation
 
+import androidx.annotation.WorkerThread
+
 /**
  * 离线操作处理器。
  *
@@ -24,5 +26,6 @@ fun interface DuskOperationHandler {
      * @param payload 入队时携带的字符串载荷，通常为小体积 JSON。
      * @return 成功返回 [Result.success]；参数类失败立即终结；其他失败由框架按退避策略重试。
      */
+    @WorkerThread
     suspend fun execute(payload: String): Result<Unit>
 }

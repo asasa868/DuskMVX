@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.scaffold
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -45,6 +46,7 @@ import com.lzq.dusk.ui.token.DuskGlassMaterial
  * @param onNavigationClick 导航回调，为空时不渲染导航按钮。
  * @param actions 右侧操作槽。
  */
+@UiThread
 @Composable
 fun DuskTopAppBar(
     title: String,

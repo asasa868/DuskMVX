@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.storage.keyvalue
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /** 内存实现，数据在进程存活期间有效。 */
+@AnyThread
 class MemoryKeyValueStore(initialValues: Map<String, String> = emptyMap()) : KeyValueStore {
     private val state = MutableStateFlow(initialValues.toMap())
 

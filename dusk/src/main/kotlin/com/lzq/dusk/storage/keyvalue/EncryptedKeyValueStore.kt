@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.storage.keyvalue
 
+import androidx.annotation.AnyThread
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeysetHandle
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +33,7 @@ import com.lzq.dusk.storage.crypto.DuskTink
  * @param keysetHandle 密钥集，测试可直接注入内存密钥集。
  * @param associatedData 额外关联数据，默认空；键名会直接追加到关联数据之后作为 AEAD 关联数据。
  */
+@AnyThread
 class EncryptedKeyValueStore(
     private val delegate: KeyValueStore,
     keysetHandle: KeysetHandle,

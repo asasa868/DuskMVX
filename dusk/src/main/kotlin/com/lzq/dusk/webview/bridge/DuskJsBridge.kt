@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.webview.bridge
 
+import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -64,6 +66,7 @@ class DuskJsBridge(
      * @param origin 当前页来源，通常取 `WebView.url` 的规范化结果。
      * @param raw 原始 JSON 文本。
      */
+    @MainThread
     fun onMessage(origin: String?, raw: String): DuskJsBridgeResult {
         val normalized = origin?.let { normalizeOrigin(it) }
         if (normalized == null || normalized !in origins) {
@@ -98,6 +101,7 @@ class DuskJsBridge(
          *
          * @return 合法网络地址的规范化结果；非法地址返回空值。
          */
+        @AnyThread
         fun normalizeOrigin(origin: String): String? {
             if (origin.isBlank() || origin != origin.trim()) return null
             val uri = try {

@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.auth.credential
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.auth.DuskAuth
 import com.lzq.dusk.auth.biometric.DuskBiometric
@@ -38,6 +39,7 @@ internal interface DuskBiometricGateway {
 }
 
 /** `dusk.auth` 插件的运行时登记表。 */
+@AnyThread
 object DuskAuthRuntime {
     private val lock = Any()
     private var authInstance: DuskAuth? = null

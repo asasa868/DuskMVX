@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.core.state
 
+import androidx.annotation.AnyThread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -101,6 +102,7 @@ interface OfflineCache<T> {
  * @param clock 时间读取实现，用于 TTL 判定与缓存时间戳。
  * @param retryPolicy 网络加载使用的重试策略。
  */
+@AnyThread
 class OfflineFirstResource<T>(
     private val cache: OfflineCache<T>,
     private val fetcher: suspend () -> T,

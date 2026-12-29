@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.action
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +40,7 @@ import com.lzq.dusk.ui.token.LocalDuskGlassPolicy
 import com.lzq.dusk.ui.token.duskThemeGlassColors
 
 /** 从零开始计数，宿主决定能否跨步。 */
+@UiThread
 @Composable
 fun DuskStepper(steps: List<String>, current: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     require(current in steps.indices)
@@ -95,6 +97,7 @@ fun DuskStepper(steps: List<String>, current: Int, onSelect: (Int) -> Unit, modi
 }
 
 /** 零分表示尚未评分，读屏文案由宿主本地化。 */
+@UiThread
 @Composable
 fun DuskRating(value: Int, onSelect: (Int) -> Unit, description: (Int) -> String, modifier: Modifier = Modifier, maximum: Int = 5) {
     require(maximum > 0 && value in 0..maximum)
@@ -153,6 +156,7 @@ fun DuskRating(value: Int, onSelect: (Int) -> Unit, description: (Int) -> String
 class DuskAction(val label: String, val enabled: Boolean = true, val onClick: () -> Unit)
 
 /** 点击后收起菜单，再交给宿主执行业务操作。 */
+@UiThread
 @Composable
 fun DuskDropdownMenu(label: String, actions: List<DuskAction>, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
@@ -179,6 +183,7 @@ fun DuskDropdownMenu(label: String, actions: List<DuskAction>, modifier: Modifie
 }
 
 /** 放入详情页底栏插槽，内容自动避开系统导航栏。 */
+@UiThread
 @Composable
 fun DuskBottomActionBar(actions: List<DuskAction>, modifier: Modifier = Modifier) {
     DuskSurface(

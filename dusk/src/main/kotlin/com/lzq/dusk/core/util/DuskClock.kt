@@ -9,7 +9,10 @@
  */
 package com.lzq.dusk.core.util
 
+import androidx.annotation.AnyThread
+
 /** 提供毫秒时间读取入口，业务代码不得假设其一定来自系统时钟。 */
+@AnyThread
 fun interface DuskClock {
     /** 返回当前毫秒时间。 */
     fun nowMillis(): Long

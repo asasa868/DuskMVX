@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.core.state
 
+import androidx.annotation.AnyThread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +47,7 @@ fun interface FeatureFlagSource {
  * @param source 远端配置来源，为空时 [refresh] 直接成功返回。
  * @param clock 时间读取实现，用于记录最近一次成功刷新的时间。
  */
+@AnyThread
 class FeatureFlags(
     private val defaults: Map<String, String> = emptyMap(),
     private val store: FeatureFlagStore? = null,

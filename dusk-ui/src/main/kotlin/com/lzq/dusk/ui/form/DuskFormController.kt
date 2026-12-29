@@ -9,6 +9,8 @@
  */
 package com.lzq.dusk.ui.form
 
+import androidx.annotation.MainThread
+import androidx.annotation.UiThread
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Modifier
@@ -30,6 +32,7 @@ fun interface DuskFormRule {
 }
 
 /** 在主线程创建并持有，字段生命周期独立于滚动容器中的输入框。 */
+@MainThread
 class DuskFormController {
     private val rules = linkedMapOf<String, List<DuskFormRule>>()
     private val values = mutableStateMapOf<String, String>()
@@ -79,6 +82,7 @@ class DuskFormController {
 }
 
 /** 将字段错误同时交给辅助文案与读屏服务。 */
+@UiThread
 @Composable
 fun DuskFormField(
     controller: DuskFormController,

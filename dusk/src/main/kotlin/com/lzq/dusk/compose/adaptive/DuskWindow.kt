@@ -9,6 +9,8 @@
  */
 package com.lzq.dusk.compose.adaptive
 
+import androidx.annotation.AnyThread
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
@@ -39,6 +41,7 @@ data class DuskWindow(
 )
 
 /** 从当前应用窗口读取断点，桌面窗口缩放和分屏会触发重新计算。 */
+@UiThread
 @Composable
 fun currentDuskWindow(): DuskWindow {
     val info = currentWindowAdaptiveInfoV2()
@@ -62,6 +65,7 @@ fun currentDuskWindow(): DuskWindow {
 }
 
 /** 按实际内容宽度提供四、八、十二列令牌。 */
+@AnyThread
 fun duskGridColumns(width: Dp): Int {
     require(width.value.isFinite() && width >= 0.dp)
     return when (resolveDuskWindowWidthClass(width.value.toInt())) {
@@ -72,6 +76,7 @@ fun duskGridColumns(width: Dp): Int {
 }
 
 /** 在父布局中水平居中并限制行宽，内容按局部宽度选择跨列数。 */
+@UiThread
 @Composable
 fun DuskBoundedContent(
     modifier: Modifier = Modifier,

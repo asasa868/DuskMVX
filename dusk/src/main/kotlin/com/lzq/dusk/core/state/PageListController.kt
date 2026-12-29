@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.core.state
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.util.DuskDispatchers
@@ -51,6 +52,7 @@ data class PageListState<T>(
  * @param scope 宿主作用域，取消会传递给控制器，关闭控制器不会取消宿主。
  * @param loader 分页加载器，入参为页码（从 1 开始）与每页条数。
  */
+@AnyThread
 class PageListController<T>(
     private val pageSize: Int = 20,
     private val dispatchers: DuskDispatchers = DuskContainer.current().dispatchers,

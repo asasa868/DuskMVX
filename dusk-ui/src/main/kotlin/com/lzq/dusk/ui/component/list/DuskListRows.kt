@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.list
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +55,7 @@ fun <T> LazyListScope.duskGroupedItems(
 }
 
 /** 条目在同组中的位置和操作。长按拖动按行高换算目标，侧滑超过半行宽触发操作。 */
+@UiThread
 @Composable
 fun DuskActionRow(
     index: Int,

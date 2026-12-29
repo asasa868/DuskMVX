@@ -15,6 +15,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.MainThread
+import androidx.annotation.UiThread
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,6 +43,7 @@ class DuskPhotoPickerLauncher internal constructor(
     private val onLaunch: () -> Unit,
 ) {
     /** 打开系统选择器。 */
+    @MainThread
     fun launch() = onLaunch()
 }
 
@@ -53,6 +56,7 @@ object DuskPhotoPicker {
      * @param mediaType 可选媒体类型。
      * @param onResult 结果回调；取消时返回空列表。
      */
+    @UiThread
     @Composable
     fun rememberLauncher(
         maxItems: Int = 1,
@@ -89,6 +93,7 @@ object DuskPhotoPicker {
  * @param mediaType 可选媒体类型。
  * @param onResult 结果回调。
  */
+@UiThread
 @Composable
 fun DuskEmbeddedPhotoPicker(
     modifier: Modifier = Modifier,

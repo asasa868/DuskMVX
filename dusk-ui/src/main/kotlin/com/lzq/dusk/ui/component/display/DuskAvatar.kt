@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -49,6 +50,7 @@ enum class DuskAvatarSize(val size: Dp) {
  * @param backgroundColor 背景色，默认取主题主容器色。
  * @param contentColor 文本颜色，默认取主题主容器内容色。
  */
+@UiThread
 @Composable
 fun DuskAvatar(
     initials: String,

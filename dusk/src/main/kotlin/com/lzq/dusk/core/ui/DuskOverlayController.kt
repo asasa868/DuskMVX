@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.core.ui
 
+import androidx.annotation.AnyThread
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +50,7 @@ data class DuskLoadingState(
  * 事件流采用零重放 + 有界缓冲：没有订阅者时事件按溢出策略丢弃，
  * 不会在内存中堆积历史事件，也不会把上一次界面的提示重放给新界面。
  */
+@AnyThread
 class DuskOverlayController {
     private val snackbarFlow = MutableSharedFlow<DuskSnackbarRequest>(
         replay = 0,

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.media
 
+import androidx.annotation.UiThread
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -35,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** 同一页写入期间禁用两个操作，离开页面后不再拉起系统选择器。 */
+@UiThread
 @Composable
 internal fun GalleryExport(bitmap: Bitmap) {
     val context = LocalContext.current

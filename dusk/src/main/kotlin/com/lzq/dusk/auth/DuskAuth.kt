@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.auth
 
+import androidx.annotation.MainThread
 import com.lzq.dusk.auth.credential.DuskAuthOptions
 import com.lzq.dusk.auth.credential.DuskCredentialGateway
 import com.lzq.dusk.auth.model.DuskAuthError
@@ -34,6 +35,7 @@ class DuskAuth internal constructor(
      * 不会触碰系统服务。调用时没有可承载系统界面的前台 Activity 时返回
      * [DuskAuthResult.Unavailable]，不会退化为应用上下文拉起选择器。
      */
+    @MainThread
     suspend fun signIn(request: DuskSignInRequest): DuskAuthResult {
         if (request.kind == DuskCredentialKind.PASSKEY && request.requestJson.isNullOrBlank()) {
             return DuskAuthResult.Failed(
@@ -47,6 +49,7 @@ class DuskAuth internal constructor(
     }
 
     /** 清除系统的凭据会话状态（例如退出登录后不再自动填充）。 */
+    @MainThread
     suspend fun signOut() {
         gateway.clearState()
     }

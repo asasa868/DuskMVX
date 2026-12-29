@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.storage.keyvalue
 
+import androidx.annotation.AnyThread
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.map
  *
  * @param dataStore 宿主或框架提供的 Preferences DataStore。
  */
+@AnyThread
 class DataStoreKeyValueStore(private val dataStore: DataStore<Preferences>) : KeyValueStore {
     override suspend fun read(key: String): String? = dataStore.data.first()[preferencesKey(key)]
 

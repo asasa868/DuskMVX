@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.compose.adaptive
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +59,7 @@ internal fun safePanes(frame: IntRect, hinges: List<DuskHinge>, origin: Offset, 
 }
 
 /** 有界容器内，窄屏由 [showDetail] 选页，展开屏或分隔铰链两侧同时显示。选中项和返回由宿主管理。 */
+@UiThread
 @Composable
 fun DuskListDetailScaffold(
     showDetail: Boolean,

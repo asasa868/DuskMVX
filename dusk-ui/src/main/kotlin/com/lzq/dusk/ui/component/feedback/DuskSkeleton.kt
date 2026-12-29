@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -46,6 +47,7 @@ internal const val DuskSkeletonTag: String = "DuskSkeleton"
  * @param avatarSize 头像占位直径。
  * @param animated 是否播放呼吸动画。
  */
+@UiThread
 @Composable
 fun DuskSkeleton(
     modifier: Modifier = Modifier,

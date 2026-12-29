@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
@@ -68,6 +69,7 @@ import kotlin.math.roundToInt
  * @param contentDescription 无障碍描述，供读屏说明该滑块控制的含义。
  * @param onValueChangeFinished 拖动结束回调。
  */
+@UiThread
 @Composable
 fun DuskSlider(
     value: Float,

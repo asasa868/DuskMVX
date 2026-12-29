@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.display
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -52,6 +53,7 @@ import com.lzq.dusk.ui.token.DuskGlassMaterial
  * @param onClick 点击回调，为空时不可点击。
  * @param enabled 是否可用。
  */
+@UiThread
 @Composable
 fun DuskListItem(
     headline: String,

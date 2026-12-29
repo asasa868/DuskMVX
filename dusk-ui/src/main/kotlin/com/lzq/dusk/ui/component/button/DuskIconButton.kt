@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.component.button
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,7 @@ import com.lzq.dusk.ui.token.DuskGlassMaterial
  * @param enabled 是否可用。
  * @param tint 图标颜色，默认跟随当前内容色。
  */
+@UiThread
 @Composable
 fun DuskIconButton(
     icon: ImageVector,

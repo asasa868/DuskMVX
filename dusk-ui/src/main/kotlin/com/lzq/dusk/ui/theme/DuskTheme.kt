@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.ui.theme
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -131,6 +132,7 @@ val DuskDarkColorScheme = darkColorScheme(
  * @param darkTheme 是否使用暗色配色，默认跟随系统。
  * @param content 页面内容。
  */
+@UiThread
 @Composable
 fun DuskTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -148,6 +150,7 @@ fun DuskTheme(
  * @param systemDark 系统深色状态，默认跟随容器中的系统状态。
  * @param content 页面内容。
  */
+@UiThread
 @Composable
 fun DuskUiTheme(
     themeMode: DuskThemeMode = DuskContainer.current().appearanceController.themeMode.collectAsState().value,

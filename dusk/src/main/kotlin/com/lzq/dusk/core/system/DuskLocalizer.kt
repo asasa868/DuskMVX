@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.LocaleList
+import androidx.annotation.AnyThread
 import androidx.annotation.PluralsRes
 import java.text.NumberFormat
 import java.time.Instant
@@ -26,6 +27,7 @@ import java.util.Locale
  * 使用 [resources] 的首选语言，保留系统的资源回退与书写方向。
  * 界面重组时传入最新资源，避免持有已失效的语言配置。
  */
+@AnyThread
 class DuskLocalizer(private val resources: Resources) {
     private val locale: Locale
         get() = resources.configuration.locales[0] ?: Locale.getDefault()
@@ -54,6 +56,7 @@ class DuskLocalizer(private val resources: Resources) {
  * 在界面外按当前应用语言列表创建格式化器。跟随系统时直接使用 [context] 的资源。
  * 更换应用语言后重新调用，配置副本会同步书写方向，不改动宿主上下文和进程语言。
  */
+@AnyThread
 fun DuskAppearanceController.localizer(context: Context): DuskLocalizer {
     val tags = appLocales.value
     if (tags.isEmpty()) return DuskLocalizer(context.resources)

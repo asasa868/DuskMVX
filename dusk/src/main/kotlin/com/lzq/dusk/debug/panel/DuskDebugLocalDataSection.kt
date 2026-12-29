@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.debug.panel
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +45,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** 「本地数据」分区：DataStore 键值与 Room 表/行，支持刷新与敏感值开关。 */
+@UiThread
 @Composable
 internal fun DuskDebugLocalDataSection() {
     val lifecycle = LocalLifecycleOwner.current.lifecycle

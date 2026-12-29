@@ -10,6 +10,8 @@
 package com.lzq.dusk.camera.scan
 
 import android.content.pm.PackageManager
+import androidx.annotation.UiThread
+import androidx.annotation.WorkerThread
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -41,6 +43,7 @@ fun interface DuskScanDecoder {
 /** 每次重新扫码创建新实例，防止连续相同帧重复跳转。 */
 class DuskScanAnalyzer(private val decoder: DuskScanDecoder, private val onResult: (String) -> Unit) : DuskFrameAnalyzer {
     private val delivered = AtomicBoolean()
+    @WorkerThread
     override fun analyze(frame: DuskFrame) {
         if (delivered.get()) return
         val result = decoder.decode(frame)?.takeIf { it.isNotBlank() } ?: return
@@ -51,6 +54,7 @@ class DuskScanAnalyzer(private val decoder: DuskScanDecoder, private val onResul
 enum class DuskScanStatus { PERMISSION, STARTING, SCANNING, NO_CAMERA, ERROR, RESULT }
 
 /** 宿主负责申请权限、相册选择和结果展示时长，重置结果即可重新开始。 */
+@UiThread
 @Composable
 fun DuskScanPage(
     permissionGranted: Boolean,
@@ -107,6 +111,7 @@ fun DuskScanPage(
 }
 
 /** 独立展示层可接入宿主自己的取景器和帧源。 */
+@UiThread
 @Composable
 fun DuskScanContent(
     status: DuskScanStatus,

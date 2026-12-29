@@ -16,6 +16,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
+import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import androidx.core.content.ContextCompat
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -42,6 +44,7 @@ enum class PermissionStatus {
  * 请求是异步的：宿主发起后由系统弹窗决定结果，结果通过 [onResult] 回调，
  * 键为权限名，值为三态结果。
  */
+@MainThread
 interface PermissionRequester {
     /** 发起一次多权限请求。 */
     fun request(permissions: List<String>, onResult: (Map<String, PermissionStatus>) -> Unit)
@@ -61,6 +64,7 @@ interface PermissionRequester {
  *
  * @param showRationale 判断某个权限被拒后是否仍应展示申请理由，通常转发到 `Activity.shouldShowRequestPermissionRationale`。
  */
+@MainThread
 class ActivityResultPermissionRequester(
     private val launcher: ActivityResultLauncher<Array<String>>,
     private val showRationale: (String) -> Boolean,
@@ -146,6 +150,7 @@ class ActivityResultPermissionRequester(
 }
 
 /** 把系统授权结果翻译为三态权限状态。 */
+@AnyThread
 object PermissionStatusMapper {
     /**
      * 分类一次多权限请求结果。
@@ -167,6 +172,7 @@ object PermissionStatusMapper {
 }
 
 /** 以挂起方式请求权限。内置请求器支持撤销排队请求，启动失败时向本次调用抛出异常。 */
+@MainThread
 suspend fun PermissionRequester.requestAwait(permissions: List<String>): Map<String, PermissionStatus> =
     suspendCancellableCoroutine { continuation ->
         if (this is ActivityResultPermissionRequester) {
@@ -179,6 +185,7 @@ suspend fun PermissionRequester.requestAwait(permissions: List<String>): Map<Str
     }
 
 /** 权限相关的系统设置入口。 */
+@AnyThread
 object PermissionSettings {
     /** 构建当前应用的系统设置页 `Intent`。 */
     fun createAppSettingsIntent(context: Context): Intent = createAppSettingsIntent(context, context.packageName)
@@ -197,6 +204,7 @@ object PermissionSettings {
  * 直接访问局域网时，系统与宿主目标版本均达到 37 才需要运行时申请。
  * 旧目标版本由系统根据联网权限隐式授权。使用系统设备选择器时无需申请广泛访问权限。
  */
+@AnyThread
 object LocalNetworkPermission {
     /** 局域网访问权限名。 */
     const val PERMISSION: String = "android.permission.ACCESS_LOCAL_NETWORK"

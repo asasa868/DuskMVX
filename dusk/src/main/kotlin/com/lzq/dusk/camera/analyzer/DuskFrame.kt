@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.camera.analyzer
 
+import androidx.annotation.WorkerThread
+
 /**
  * 一帧可分析的图像数据。
  *
@@ -40,5 +42,6 @@ fun interface DuskFrameAnalyzer {
      *
      * @param frame 当前帧数据。
      */
+    @WorkerThread
     fun analyze(frame: DuskFrame)
 }

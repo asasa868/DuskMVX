@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.token
 
+import androidx.annotation.UiThread
 import android.animation.ValueAnimator
 import android.database.ContentObserver
 import android.os.Handler
@@ -24,6 +25,7 @@ val LocalDuskReducedMotion = compositionLocalOf { false }
 internal val LocalDuskResolvedMotion = compositionLocalOf<Boolean?> { null }
 
 /** 尊重系统关闭动画的设置，避免无限动画持续重绘。 */
+@UiThread
 @Composable
 fun duskReducedMotion(): Boolean {
     if (LocalDuskReducedMotion.current) return true

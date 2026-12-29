@@ -16,6 +16,7 @@ import android.app.NotificationChannel
 import android.app.NotificationChannelGroup
 import android.app.NotificationManager
 import android.media.AudioAttributes
+import androidx.annotation.AnyThread
 import androidx.core.net.toUri
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.i18n.DuskErrorText
@@ -82,6 +83,7 @@ enum class DuskDefaultChannel { CALL, MESSAGE, MEDIA, DOWNLOAD }
  * 全部方法依赖已装配的应用上下文（`Core` 插件安装后可用）；
  * 业务通知本身仍由宿主发送，本入口只负责渠道与分组这类系统资源。
  */
+@AnyThread
 object DuskNotificationChannels {
     /**
      * 内置默认渠道定义，宿主可原样使用，也可按需覆写后自行创建。

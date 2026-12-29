@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.core.di
 
+import androidx.annotation.AnyThread
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -23,6 +24,7 @@ import kotlin.reflect.KClass
  * 键由「类型 + 可选 tag」组成，因此同一类型的多实例可通过 tag 区分；
  * 同键重复注册遵循「宿主优先」原则，后注册的绑定覆盖先注册的绑定。
  */
+@AnyThread
 class DuskDI {
     /** 绑定键：类型与可选标签共同定位一个实例。 */
     private data class Key(val type: KClass<*>, val tag: String?)
@@ -201,16 +203,21 @@ internal data class DuskDIBindingInfo(
 )
 
 /** 以具体类型注册实例的便捷扩展。 */
+@AnyThread
 inline fun <reified T : Any> DuskDI.put(instance: T, tag: String? = null) = put(T::class, instance, tag)
 
 /** 以具体类型注册懒单例的便捷扩展。 */
+@AnyThread
 inline fun <reified T : Any> DuskDI.lazyPut(tag: String? = null, noinline factory: () -> T) = lazyPut(T::class, tag, factory)
 
 /** 以具体类型注册工厂绑定的便捷扩展。 */
+@AnyThread
 inline fun <reified T : Any> DuskDI.factory(tag: String? = null, noinline factory: () -> T) = factory(T::class, tag, factory)
 
 /** 以具体类型读取依赖的便捷扩展。 */
+@AnyThread
 inline fun <reified T : Any> DuskDI.find(tag: String? = null): T = find(T::class, tag)
 
 /** 以具体类型读取依赖、缺失返回空值的便捷扩展。 */
+@AnyThread
 inline fun <reified T : Any> DuskDI.findOrNull(tag: String? = null): T? = findOrNull(T::class, tag)

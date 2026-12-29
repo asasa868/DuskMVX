@@ -10,6 +10,8 @@
 package com.lzq.dusk.compose.adaptive
 
 import android.view.KeyEvent
+import androidx.annotation.AnyThread
+import androidx.annotation.UiThread
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -27,6 +29,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 enum class DuskCommand { ACTIVATE, DISMISS, SEARCH, NEXT, PREVIOUS, CONTEXT_MENU }
 
 /** 普通确认键和手柄只响应首次按下，避免长按重复提交。 */
+@AnyThread
 fun duskCommand(event: KeyEvent): DuskCommand? {
     if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return null
     if (event.hasModifiers(KeyEvent.META_CTRL_ON) && event.keyCode == KeyEvent.KEYCODE_F) return DuskCommand.SEARCH
@@ -43,6 +46,7 @@ fun duskCommand(event: KeyEvent): DuskCommand? {
 }
 
 /** 用在独立的焦点区域。方向键沿用系统空间导航，鼠标和笔的按下、悬停、滚动可独立观察。 */
+@UiThread
 fun Modifier.duskInput(
     onPointer: (PointerType, PointerEventType) -> Unit = { _, _ -> },
     onCommand: (DuskCommand) -> Boolean,

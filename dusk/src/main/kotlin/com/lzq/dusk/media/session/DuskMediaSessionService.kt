@@ -23,6 +23,7 @@
  */
 package com.lzq.dusk.media.session
 
+import androidx.annotation.MainThread
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.lzq.dusk.media.DuskMedia
@@ -34,6 +35,7 @@ import com.lzq.dusk.media.player.DuskPlayer
  * 默认在首次查询会话时通过 [DuskMedia.createPlayer] 创建播放器；宿主已有实例时可
  * 覆盖 [player] 复用，此时实例的释放由宿主自行负责。
  */
+@MainThread
 abstract class DuskMediaSessionService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var createdPlayer: DuskPlayer? = null

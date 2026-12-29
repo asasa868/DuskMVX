@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.theme
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
@@ -186,6 +187,7 @@ internal fun duskColorRoles(scheme: ColorScheme): Map<String, Color> = mapOf(
  * @param darkTheme 是否选择暗色，默认跟随系统。
  * @param content 主题内容。
  */
+@UiThread
 @Composable
 fun DuskSkinTheme(skin: DuskSkin, darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDuskSkin provides skin) {
@@ -200,6 +202,7 @@ fun DuskSkinTheme(skin: DuskSkin, darkTheme: Boolean = isSystemInDarkTheme(), co
  * @param systemDark 系统暗色状态，默认读取容器外观状态。
  * @param content 主题内容。
  */
+@UiThread
 @Composable
 fun DuskUiSkinTheme(
     skin: DuskSkin,

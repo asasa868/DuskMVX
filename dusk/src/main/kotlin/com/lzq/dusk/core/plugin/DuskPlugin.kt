@@ -11,6 +11,7 @@
 package com.lzq.dusk.core.plugin
 
 import android.app.Application
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.di.DuskContainer
 
 /**
@@ -18,6 +19,7 @@ import com.lzq.dusk.core.di.DuskContainer
  *
  * @param C 该插件独占的配置类型，由 [createConfig] 创建并交给宿主微调。
  */
+@AnyThread
 interface DuskPlugin<C : Any> {
     /** 返回宿主范围内唯一且稳定的插件标识。 */
     val id: String
@@ -47,6 +49,7 @@ interface DuskPlugin<C : Any> {
  *
  * 插件只能通过该上下文接触宿主与容器，禁止从核心契约反向耦合上层能力包。
  */
+@AnyThread
 interface DuskPluginContext {
     /** 当前安装动作所属的宿主应用实例。 */
     val application: Application

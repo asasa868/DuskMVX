@@ -10,11 +10,14 @@
  */
 package com.lzq.dusk.camera
 
+import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import com.lzq.dusk.camera.plugin.DuskCameraRuntime
 
 /** 相机能力门面，由 [com.lzq.dusk.Dusk.camera] 返回。 */
 object DuskCameraProvider {
     /** 相机插件是否已完成配置冻结。 */
+    @get:AnyThread
     val isInstalled: Boolean
         get() = DuskCameraRuntime.isInstalled
 
@@ -26,5 +29,6 @@ object DuskCameraProvider {
      *
      * @throws DuskCameraException 相机插件未安装时抛出。
      */
+    @MainThread
     fun createCamera(): DuskCamera = DuskCameraRuntime.createCamera()
 }

@@ -9,6 +9,8 @@
  */
 package com.lzq.dusk.ui.theme
 
+import androidx.annotation.UiThread
+import androidx.annotation.AnyThread
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
@@ -19,11 +21,13 @@ import androidx.compose.ui.graphics.lerp
 import com.lzq.dusk.ui.token.duskContrastRatio
 
 /** 不透明前景与背景的相对亮度对比。 */
+@AnyThread
 fun duskContrast(a: Color, b: Color): Float = duskContrastRatio(a, b)
 
 private fun ink(fill: Color): Color = if (duskContrast(fill, Color.Black) >= duskContrast(fill, Color.White)) Color.Black else Color.White
 
 /** 种子色统一按不透明色处理，主按钮、图标、选中态与提示容器共享生成结果。 */
+@AnyThread
 class DuskBrandPalette(private val seed: Color) {
     init { require(seed.isSpecified) }
 
@@ -49,6 +53,7 @@ class DuskBrandPalette(private val seed: Color) {
 }
 
 /** 从一个种子色生成两套配色，切换模式不重复计算。 */
+@UiThread
 @Composable
 fun DuskBrandTheme(seed: Color, dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val palette = remember(seed) { DuskBrandPalette(seed) }

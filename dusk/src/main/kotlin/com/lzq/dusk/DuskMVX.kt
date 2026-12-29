@@ -11,11 +11,13 @@
 package com.lzq.dusk
 
 import android.app.Application
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.plugin.DuskConfiguration
 import com.lzq.dusk.core.plugin.DuskInitializationRuntime
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
 
 /** 框架初始化门面。 */
+@AnyThread
 object DuskMVX {
     /**
      * 执行初始化。

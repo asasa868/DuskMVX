@@ -12,10 +12,12 @@ package com.lzq.dusk.push
 
 import android.Manifest
 import android.annotation.SuppressLint
+import androidx.annotation.AnyThread
 import com.lzq.dusk.push.client.DuskPushClient
 import com.lzq.dusk.push.plugin.PushRuntime
 
 /** 推送能力门面。 */
+@AnyThread
 object DuskPush {
     /**
      * 返回当前推送客户端。

@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.work
 
+import androidx.annotation.AnyThread
 import androidx.work.BackoffPolicy
 import androidx.work.Configuration
 import androidx.work.Constraints
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 
 /** 后台能力门面。 */
+@AnyThread
 object DuskWork {
     /**
      * 框架默认的 `WorkManager` 配置。

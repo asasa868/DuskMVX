@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.network.failover
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.network.http.rewriteRequestBaseUrl
 import java.io.IOException
@@ -35,6 +36,7 @@ import okio.Timeout
  * @param policy 容灾策略。
  * @param clock 毫秒时钟，测试可注入可控时钟。
  */
+@AnyThread
 class DuskFailoverCallFactory internal constructor(
     private val delegate: Call.Factory,
     private val policy: DuskFailoverPolicy,

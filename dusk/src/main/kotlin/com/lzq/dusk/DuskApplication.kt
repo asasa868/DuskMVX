@@ -12,10 +12,12 @@ package com.lzq.dusk
 
 import android.app.Application
 import android.content.res.Configuration
+import androidx.annotation.MainThread
 import com.lzq.dusk.core.plugin.DuskConfiguration
 import com.lzq.dusk.core.di.DuskContainer
 
 /** 框架应用基类。 */
+@MainThread
 open class DuskApplication : Application() {
     /**
      * 宿主增量配置入口。

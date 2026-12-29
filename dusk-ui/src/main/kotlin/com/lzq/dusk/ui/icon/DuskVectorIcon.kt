@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.ui.icon
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.Image
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 
 /** 按图标自身的 autoMirror 声明在 RTL 下镜像。 */
+@UiThread
 @Composable
 internal fun DuskVectorIcon(
     imageVector: ImageVector,

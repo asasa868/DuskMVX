@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.feedback
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -33,6 +34,7 @@ import com.lzq.dusk.ui.token.DuskGlassMaterial
 import com.lzq.dusk.ui.token.duskReducedMotion
 
 /** 标题可切换可见性，折叠后内容退出焦点树。 */
+@UiThread
 @Composable
 fun DuskAccordion(title: String, expanded: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val reduced = duskReducedMotion()
@@ -73,6 +75,7 @@ fun DuskAccordion(title: String, expanded: Boolean, onChange: (Boolean) -> Unit,
 }
 
 /** 点击显示锚定提示，点外部或返回键收起。 */
+@UiThread
 @Composable
 fun DuskTooltip(label: String, message: String, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
@@ -91,6 +94,7 @@ fun DuskTooltip(label: String, message: String, modifier: Modifier = Modifier) {
 }
 
 /** 常驻通知，支持宿主提供撤销或关闭操作。 */
+@UiThread
 @Composable
 fun DuskBanner(message: String, modifier: Modifier = Modifier, action: @Composable (() -> Unit)? = null) {
     DuskSurface(

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.picker
 
+import androidx.annotation.UiThread
 import com.lzq.dusk.ui.token.duskThemeTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -46,6 +47,7 @@ import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 
 /** 只在确认时写回日期，取消时保留原值。 */
+@UiThread
 @Composable
 fun DuskDatePicker(value: LocalDate, onSelect: (LocalDate) -> Unit, label: String, confirm: String, cancel: String, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
@@ -66,6 +68,7 @@ fun DuskDatePicker(value: LocalDate, onSelect: (LocalDate) -> Unit, label: Strin
 }
 
 /** 采用可输入的二十四小时制，精确到分钟。 */
+@UiThread
 @Composable
 fun DuskTimePicker(value: LocalTime, onSelect: (LocalTime) -> Unit, label: String, confirm: String, cancel: String, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
@@ -86,6 +89,7 @@ fun DuskTimePicker(value: LocalTime, onSelect: (LocalTime) -> Unit, label: Strin
     }
 }
 
+@UiThread
 @Composable
 private fun DuskDatePickerDialog(
     initial: LocalDate,
@@ -215,6 +219,7 @@ private fun DuskDatePickerDialog(
     }
 }
 
+@UiThread
 @Composable
 private fun DuskTimePickerDialog(
     initial: LocalTime,
@@ -282,6 +287,7 @@ private fun DuskTimePickerDialog(
     }
 }
 
+@UiThread
 @Composable
 private fun TimeUnitColumn(
     value: Int,
@@ -322,6 +328,7 @@ private fun TimeUnitColumn(
     }
 }
 
+@UiThread
 @Composable
 private fun TimeStepButton(symbol: String, description: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -350,6 +357,7 @@ private fun TimeStepButton(symbol: String, description: String, onClick: () -> U
 data class DuskChoice(val id: String, val label: String, val children: List<DuskChoice> = emptyList())
 
 /** 逐级向下展示可选项，回调返回当前有效路径的键。 */
+@UiThread
 @Composable
 fun DuskCascadePicker(options: List<DuskChoice>, path: List<String>, onSelect: (List<String>) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     Column(modifier.semantics { isTraversalGroup = true }, verticalArrangement = Arrangement.spacedBy(duskThemeTokens().spacing.md)) {

@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.navigation.payload
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.navigation.route.DuskRoute
 import kotlinx.serialization.KSerializer
@@ -69,6 +70,7 @@ sealed interface DuskRouteResolution {
  *
  * 每个页面 id 只能有一个解码器，后注册者覆盖先注册者，便于宿主追加或替换框架示例页面。
  */
+@AnyThread
 class DuskRouteRegistry {
     private val decoders = java.util.concurrent.ConcurrentHashMap<String, (JsonObject?) -> DuskRoute>()
 

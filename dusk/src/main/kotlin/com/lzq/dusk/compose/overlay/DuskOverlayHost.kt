@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.compose.overlay
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -116,6 +117,7 @@ class DuskOverlaySkin(
  * @param skin 宿主自定义皮肤。
  * @param content 页面内容。
  */
+@UiThread
 @Composable
 fun DuskOverlayHost(
     controller: DuskOverlayController = DuskContainer.current().overlayController,

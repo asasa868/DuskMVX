@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.ui.component.input
 
+import androidx.annotation.UiThread
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,6 +41,7 @@ import com.lzq.dusk.ui.component.button.DuskIconButton
  * @param keyboardOptions 键盘类型与 IME 动作。
  * @param keyboardActions 键盘动作回调。
  */
+@UiThread
 @Composable
 fun DuskTextField(
     value: String,

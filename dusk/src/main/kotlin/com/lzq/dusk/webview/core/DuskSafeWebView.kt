@@ -11,6 +11,7 @@
 package com.lzq.dusk.webview.core
 
 import android.webkit.WebView
+import androidx.annotation.UiThread
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +41,7 @@ import com.lzq.dusk.webview.bridge.DuskJsBridge
  * @param onPageFinished 主文档加载完成回调。
  * @param onPageError 主文档加载失败回调，参数为可直接展示的当前语言原因；渲染进程恢复次数用尽时也通过它通知。
  */
+@UiThread
 @Composable
 fun DuskSafeWebView(
     url: String,
@@ -77,6 +79,7 @@ fun DuskSafeWebView(
  *
  * @param onPageStarted 主文档开始加载回调，参数为 [WebViewClient.onPageStarted] 提供的地址。
  */
+@UiThread
 @Composable
 internal fun DuskSafeWebViewInternal(
     url: String,
