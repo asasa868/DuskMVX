@@ -1,0 +1,6 @@
+<resources>
+    <plurals name="dusk_download_summary">
+        <item quantity="one">On %2$s, %1$d article was downloaded (%3$s MB total)</item>
+        <item quantity="other">On %2$s, %1$d articles were downloaded (%3$s MB total)</item>
+    </plurals>
+</resources>

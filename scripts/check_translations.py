@@ -103,8 +103,10 @@ def check(res=RES_DIRS):
 
 
 def check_directory(res):
-    """默认中文资源为基准，新增语言的复数分支按通用分支检查。"""
+    """中文默认与英文必须全量同键，其他语言允许子集并回退默认。"""
     source = read_catalog(res / 'values')
+    if not (res / 'values-en').is_dir():
+        raise ValueError(f'{res} 缺少英文译文目录 values-en')
     targets = sorted(d for d in res.iterdir() if d.is_dir() and LANGUAGE.fullmatch(d.name))
     if not targets:
         raise ValueError(f'{res} 缺少译文目录')
@@ -112,8 +114,13 @@ def check_directory(res):
         target = read_catalog(directory)
         missing = source.keys() - target.keys()
         extra = target.keys() - source.keys()
-        if missing or extra:
-            raise ValueError(f'{directory} 缺少 {sorted(missing)}，多余 {sorted(extra)}')
+        if directory.name == 'values-en':
+            if missing or extra:
+                raise ValueError(
+                    f'{directory} 英文必须与默认资源同键，缺少 {sorted(missing)}，多余 {sorted(extra)}'
+                )
+        elif extra:
+            raise ValueError(f'{directory} 包含默认资源不存在的多余键 {sorted(extra)}')
         for (kind, name), forms in target.items():
             original = source[kind, name]
             if kind == 'plurals':

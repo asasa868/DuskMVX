@@ -65,8 +65,10 @@ assertEquals("1970年1月1日已下载 0 篇文章，共 1,234.5 兆字节",
 ```
 <!-- snippet:end id=adaptive.summary -->
 
-1. 在[默认资源](../dusk/src/main/res/values/dusk_downloads.xml)定义中文，给翻译者说明数量、时区与单位。参照[德语译文](../dusk/src/main/res/values-de/dusk_strings.xml)补齐对应语言目录，保留通用分支和参数序号，按语言增加单复数分支。
-2. 执行 `python3 scripts/check_translations.py`。缺词、参数类型变化、重复或缺少复数通用分支都应失败。分别增加 `--pseudo en-XA` 和 `--pseudo ar-XB` 检查膨胀与反向文本，预览不会写回资源。
+框架正式维护中文默认 `values/` 与英文 `values-en/`，两者资源键集合必须完全一致，`values-en/` 必须提供全量英文。其他语言目录（如 `values-de/`）为可选子集，可以只覆盖部分键，缺键回退中文默认；现有[德语译文](../dusk/src/main/res/values-de/dusk_strings.xml)只保留下载摘要与三条恢复文案共 4 个键。
+
+1. 在[默认资源](../dusk/src/main/res/values/dusk_downloads.xml)定义中文，给翻译者说明数量、时区与单位；[英文资源](../dusk/src/main/res/values-en/dusk_downloads.xml)保持同键，并为英文补齐 `one`、`other` 复数分支。其他语言沿用默认键名与位置参数，按语言增加单复数分支，缺少的键回退中文默认。
+2. 执行 `python3 scripts/check_translations.py`。英文缺键或多键、其他语言包含默认不存在的键、参数类型变化、重复键、译文禁用翻译，以及缺少复数通用分支或英文/德文单数分支都应失败。分别增加 `--pseudo en-XA` 和 `--pseudo ar-XB` 检查膨胀与反向文本，预览不会写回资源。
 3. 用 `DuskLocalizerTest` 复核数量、日期跨天和数字分组，用 `DuskPseudoLocaleTest` 切换伪语言检查方向与资源。系统语言、逐应用语言和现有主题入口均保留。
 
 ## 系统行为核对

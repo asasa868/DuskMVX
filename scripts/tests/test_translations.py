@@ -18,11 +18,23 @@ class TranslationTest(unittest.TestCase):
         source = translations.check()
         self.assertIn(('plurals', 'dusk_download_summary'), source)
         self.assertIn(('string', 'dusk_recovery_message'), source)
+        self.assertIn(('string', 'dusk_error_framework_not_initialized'), source)
+        self.assertIn(('string', 'dusk_error_update_verification_failed'), source)
+        self.assertIn(('string', 'dusk_text_debug_panel_hidden'), source)
         self.assertTrue((translations.RES / 'values-de').is_dir())
         # 默认扫描同时覆盖 dusk-ui 的格式参数与图形库文案。
         self.assertIn(('string', 'dusk_ui_gallery_page'), source)
         self.assertIn(('string', 'dusk_ui_action_confirm'), source)
-        self.assertEqual(34, len(source))
+        self.assertIn(('string', 'dusk_ui_error_gallery_provide_image_description'), source)
+        self.assertIn(('string', 'dusk_ui_text_preview_dusk_ui'), source)
+        names = [name for (_, name) in source]
+        self.assertEqual(249, sum(name.startswith('dusk_error_') for name in names))
+        self.assertEqual(77, sum(name.startswith('dusk_text_') for name in names))
+        self.assertEqual(50, sum(name.startswith('dusk_ui_error_') for name in names))
+        self.assertEqual(42, sum(name.startswith('dusk_ui_text_') for name in names))
+        self.assertEqual(452, len(source))
+        english = translations.read_catalog(translations.RES / 'values-en')
+        self.assertEqual({'one', 'other'}, set(english[('plurals', 'dusk_download_summary')]))
         for locale in ('en-XA', 'ar-XB'):
             output = StringIO()
             with redirect_stdout(output):
@@ -56,16 +68,32 @@ class InvalidTranslationTest(RecycledTestCase):
         self.res = self.temporary_directory("duskmvx-translations-invalid-")
         (self.res / 'values').mkdir()
         (self.res / 'values-de').mkdir()
+        (self.res / 'values-en').mkdir()
         (self.res / 'values' / 'strings.xml').write_text(
             '<resources><string name="title">离线阅读</string>'
             '<string name="internal" translatable="false">内部标记</string>'
             '<plurals name="articles"><item quantity="other">%1$d 篇</item></plurals></resources>',
             encoding='utf-8',
         )
+        self.english = self.res / 'values-en' / 'strings.xml'
+        self.english_valid = (
+            '<resources><string name="title">Offline reading</string>'
+            '<plurals name="articles"><item quantity="one">%1$d article</item>'
+            '<item quantity="other">%1$d articles</item></plurals></resources>'
+        )
+        self.english.write_text(self.english_valid, encoding='utf-8')
         self.target = self.res / 'values-de' / 'titles.xml'
         self.valid = ('<resources><string name="title">Offline lesen</string>'
                       '<plurals name="articles"><item quantity="one">%1$d Beitrag</item>'
                       '<item quantity="other">%1$d Beiträge</item></plurals></resources>')
+        self.target.write_text(self.valid, encoding='utf-8')
+
+    def assert_check_fails(self, *expected):
+        errors = StringIO()
+        with redirect_stderr(errors):
+            self.assertEqual(1, translations.main(['--res', str(self.res)]))
+        for text in expected:
+            self.assertIn(text, errors.getvalue())
 
     def test_extra_local_plural_forms_and_nontranslatable_source_are_allowed(self):
         self.target.write_text(self.valid, encoding='utf-8')
@@ -73,7 +101,6 @@ class InvalidTranslationTest(RecycledTestCase):
 
     def test_bad_translations_return_nonzero_with_diagnostics(self):
         for old, new, reason in (
-            ('<string name="title">Offline lesen</string>', '', 'title'),
             ('Offline lesen', '  ', '空文案'),
             ('</resources>', '<string name="extra">Text</string></resources>', 'extra'),
             ('</resources>', '<string name="title">Text</string></resources>', '重复'),
@@ -94,6 +121,96 @@ class InvalidTranslationTest(RecycledTestCase):
                     self.assertEqual(1, translations.main(['--res', str(self.res)]))
                 self.assertIn(reason, errors.getvalue())
                 self.assertIn('values-de', errors.getvalue())
+
+    def test_missing_english_key_returns_nonzero(self):
+        self.english.write_text(
+            self.english_valid.replace('<string name="title">Offline reading</string>', ''),
+            encoding='utf-8',
+        )
+        self.assert_check_fails('values-en', '缺少', 'title')
+
+    def test_extra_english_key_returns_nonzero(self):
+        self.english.write_text(
+            self.english_valid.replace(
+                '</resources>',
+                '<string name="extra">Text</string></resources>',
+            ),
+            encoding='utf-8',
+        )
+        self.assert_check_fails('values-en', '多余', 'extra')
+
+    def test_english_placeholder_mismatch_returns_nonzero(self):
+        self.english.write_text(
+            self.english_valid.replace('%1$d articles', '%2$d articles'),
+            encoding='utf-8',
+        )
+        self.assert_check_fails('values-en', '格式参数')
+
+    def test_english_plural_missing_one_returns_nonzero(self):
+        self.english.write_text(
+            self.english_valid.replace('<item quantity="one">%1$d article</item>', ''),
+            encoding='utf-8',
+        )
+        self.assert_check_fails('values-en', 'one')
+
+    def test_missing_english_directory_returns_nonzero(self):
+        root = self.temporary_directory('duskmvx-translations-no-en-')
+        (root / 'values').mkdir()
+        (root / 'values-de').mkdir()
+        (root / 'values' / 'strings.xml').write_text(
+            '<resources><string name="title">离线阅读</string></resources>',
+            encoding='utf-8',
+        )
+        (root / 'values-de' / 'strings.xml').write_text(
+            '<resources><string name="title">Offline lesen</string></resources>',
+            encoding='utf-8',
+        )
+        with self.assertRaisesRegex(ValueError, 'values-en'):
+            translations.check(root)
+
+    def test_partial_other_language_translations_are_allowed(self):
+        self.target.write_text(
+            '<resources><string name="title">Offline lesen</string></resources>',
+            encoding='utf-8',
+        )
+        french = self.res / 'values-fr' / 'strings.xml'
+        french.parent.mkdir()
+        french.write_text(
+            '<resources><plurals name="articles"><item quantity="other">%1$d articles</item>'
+            '</plurals></resources>',
+            encoding='utf-8',
+        )
+        self.assertEqual(2, len(translations.check(self.res)))
+        self.assertEqual(0, translations.main(['--res', str(self.res)]))
+
+    def test_unknown_key_in_other_language_returns_nonzero(self):
+        french = self.res / 'values-fr' / 'strings.xml'
+        french.parent.mkdir()
+        french.write_text(
+            '<resources><string name="ghost">Fantôme</string></resources>',
+            encoding='utf-8',
+        )
+        self.assert_check_fails('values-fr', '默认资源不存在', 'ghost')
+
+    def test_placeholder_mismatch_in_other_language_returns_nonzero(self):
+        french = self.res / 'values-fr' / 'strings.xml'
+        french.parent.mkdir()
+        french.write_text(
+            '<resources><string name="title">Lecture hors ligne</string>'
+            '<plurals name="articles"><item quantity="other">%2$d articles</item>'
+            '</plurals></resources>',
+            encoding='utf-8',
+        )
+        self.assert_check_fails('values-fr', '格式参数')
+
+    def test_nontranslatable_translation_returns_nonzero(self):
+        self.target.write_text(
+            '<resources><string name="title" translatable="false">Offline lesen</string>'
+            '<plurals name="articles"><item quantity="one">%1$d Beitrag</item>'
+            '<item quantity="other">%1$d Beiträge</item></plurals></resources>',
+            encoding='utf-8',
+        )
+        self.assert_check_fails('values-de', '译文不可禁用翻译')
 
     def test_empty_resource_tree_is_not_a_pass(self):
         with self.assertRaisesRegex(ValueError, '没有可翻译资源'):

@@ -1,0 +1,5 @@
+<resources>
+    <string name="dusk_recovery_message">The app exited unexpectedly last time. You can send the error type and occurrence time to the developer to help investigate.</string>
+    <string name="dusk_recovery_report">Send diagnostics and continue</string>
+    <string name="dusk_recovery_skip">Continue without sending</string>
+</resources>
