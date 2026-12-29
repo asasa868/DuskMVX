@@ -286,6 +286,29 @@ class DuskUpdaterTest {
     }
 
     @Test
+    fun downloadCleansStaleFrameworkArtifactsAndKeepsHostAndRecentFiles() = runTest {
+        directory.mkdirs()
+        val stalePart = File(directory, "dusk-download-old.part").apply { writeText("stale-part") }
+        val staleApk = File(directory, "dusk-40-0123456789ab.apk").apply { writeText("stale-apk") }
+        val hostApk = File(directory, "host.apk").apply { writeText("host-apk") }
+        val hostPart = File(directory, "host.part").apply { writeText("host-part") }
+        val recentPart = File(directory, "dusk-download-new.part").apply { writeText("recent-part") }
+        val recentApk = File(directory, "dusk-41-abcdef012345.apk").apply { writeText("recent-apk") }
+        listOf(stalePart, staleApk, hostApk, hostPart).forEach { assertTrue(it.setLastModified(1L)) }
+
+        val body = "fresh-update".toByteArray()
+        val published = updater(downloader = RecordingDownloader(body)).download(info(body))
+
+        assertFalse("陈旧框架暂存文件应清理", stalePart.exists())
+        assertFalse("过期框架安装包应清理", staleApk.exists())
+        assertTrue("宿主 APK 不得删除", hostApk.isFile)
+        assertTrue("宿主暂存文件不得删除", hostPart.isFile)
+        assertTrue("活跃框架暂存文件不得删除", recentPart.isFile)
+        assertTrue("未过期框架安装包不得删除", recentApk.isFile)
+        assertTrue("本次下载结果应存在", published.isFile)
+    }
+
+    @Test
     fun checkRejectsNonHttpsUrl() = runTest {
         val updater = updater(
             source = DuskUpdateSource {
@@ -470,6 +493,38 @@ class DuskUpdaterTest {
     }
 
     @Test
+    fun installRecordedFrameworkFileCleansUpOnArchivePackageAndVersionFailures() = runTest {
+        val body = "framework-apk".toByteArray()
+        val cases = listOf(
+            "非法归档" to (DuskArchiveInspector { null } to DuskUpdateError.VERIFICATION_FAILED),
+            "包名不符" to (
+                DuskArchiveInspector { DuskArchiveInfo("com.other.app", 42L) } to
+                    DuskUpdateError.PACKAGE_MISMATCH
+                ),
+            "版本过低" to (
+                DuskArchiveInspector { DuskArchiveInfo(application.packageName, 41L) } to
+                    DuskUpdateError.VERSION_TOO_LOW
+                ),
+        )
+
+        cases.forEach { (label, pair) ->
+            val (inspector, expected) = pair
+            val updater = updater(
+                downloader = RecordingDownloader(body),
+                inspector = inspector,
+            )
+            val apk = updater.download(info(body))
+
+            val error = runCatching { updater.install(apk) }.exceptionOrNull()
+
+            assertTrue("$label 应抛出更新异常", error is DuskUpdateException)
+            assertEquals(label, expected, (error as DuskUpdateException).reason)
+            assertFalse("$label 时应清理框架下载文件", apk.exists())
+            assertNull("$label 时不得发起安装", shadowOf(application).nextStartedActivity)
+        }
+    }
+
+    @Test
     fun installRejectsFileOutsideProviderRoots() {
         val uriFactory = RecordingUriFactory().apply { failure = IllegalArgumentException("不在共享目录") }
         val file = writeApk("outside.apk")
@@ -508,8 +563,9 @@ class DuskUpdaterTest {
     }
 
     @Test
-    fun installRejectsFileChecksumMismatchAndDeletesFile() {
-        val file = writeApk("tampered.apk")
+    fun installRejectsHostFileChecksumMismatchAndKeepsOriginal() {
+        val file = writeApk("dusk-42-0123456789ab.apk")
+        val original = file.readBytes()
         val info = infoFor(file).copy(sha256 = "0".repeat(64))
 
         val error = runCatching {
@@ -519,8 +575,44 @@ class DuskUpdaterTest {
 
         assertTrue("摘要不符必须被拒绝", error is DuskUpdateException)
         assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
-        assertTrue("摘要不符说明文件不可信，必须删除", !file.exists())
+        assertTrue("宿主文件摘要不符也必须保留", file.exists())
+        assertTrue("宿主文件原内容必须保留", file.readBytes().contentEquals(original))
         assertNull("摘要不符不得发起安装", shadowOf(application).nextStartedActivity)
+    }
+
+    @Test
+    fun installRejectsHostInvalidArchiveAndKeepsOriginal() {
+        val file = writeApk("invalid-archive.apk")
+        val original = file.readBytes()
+
+        val error = runCatching {
+            updater(inspector = DuskArchiveInspector { null }).install(file, infoFor(file))
+        }.exceptionOrNull()
+
+        assertTrue("非法归档必须被拒绝", error is DuskUpdateException)
+        assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+        assertTrue("宿主非法归档文件必须保留", file.exists())
+        assertTrue("宿主文件原内容必须保留", file.readBytes().contentEquals(original))
+        assertNull("非法归档不得发起安装", shadowOf(application).nextStartedActivity)
+    }
+
+    @Test
+    fun installRejectsMissingHostFileWithoutCreatingIt() {
+        val file = File(directory, "missing-host.apk")
+        val info = DuskUpdateInfo(
+            versionCode = 42L,
+            versionName = "2.1.0",
+            apkUrl = "https://example.com/app.apk",
+            sha256 = "a".repeat(64),
+            sizeBytes = null,
+        )
+
+        val error = runCatching { updater().install(file, info) }.exceptionOrNull()
+
+        assertTrue("不存在的宿主文件必须被拒绝", error is DuskUpdateException)
+        assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+        assertFalse("拒绝不存在文件时不得创建文件", file.exists())
+        assertNull("不存在文件不得发起安装", shadowOf(application).nextStartedActivity)
     }
 
     @Test
@@ -535,27 +627,31 @@ class DuskUpdaterTest {
     }
 
     @Test
-    fun installRejectsPackageMismatchAndDeletesFile() {
+    fun installRejectsHostPackageMismatchAndKeepsOriginal() {
         val file = writeApk("mismatch.apk")
+        val original = file.readBytes()
         val updater = updater(inspector = DuskArchiveInspector { DuskArchiveInfo("com.other.app", 42L) })
 
         val error = runCatching { updater.install(file, infoFor(file)) }.exceptionOrNull()
 
         assertTrue("应抛出更新异常", error is DuskUpdateException)
         assertEquals(DuskUpdateError.PACKAGE_MISMATCH, (error as DuskUpdateException).reason)
-        assertFalse("包名不符必须删除文件", file.exists())
+        assertTrue("宿主包名不符文件必须保留", file.exists())
+        assertTrue("宿主文件原内容必须保留", file.readBytes().contentEquals(original))
     }
 
     @Test
-    fun installRejectsLowerVersionAndDeletesFile() {
+    fun installRejectsHostLowerVersionAndKeepsOriginal() {
         val file = writeApk("old-version.apk")
+        val original = file.readBytes()
         val updater = updater(inspector = DuskArchiveInspector { DuskArchiveInfo(application.packageName, 41L) })
 
         val error = runCatching { updater.install(file, infoFor(file, versionCode = 42L)) }.exceptionOrNull()
 
         assertTrue("应抛出更新异常", error is DuskUpdateException)
         assertEquals(DuskUpdateError.VERSION_TOO_LOW, (error as DuskUpdateException).reason)
-        assertFalse("版本过低必须删除文件", file.exists())
+        assertTrue("宿主版本过低文件必须保留", file.exists())
+        assertTrue("宿主文件原内容必须保留", file.readBytes().contentEquals(original))
     }
 
     @Test

@@ -6,7 +6,8 @@
  * @description: 应用内更新编排器与安全安装器
  *
  * 把「查询 → 下载 → SHA-256 校验 → 包名与版本核对 → FileProvider 安装」串成一条链，
- * 任一校验失败都会删除下载文件并抛出 [DuskUpdateException]；不自动弹窗，也不绑定分发渠道。
+ * 校验失败只清理框架下载的文件，显式传入的宿主文件始终保持原样；
+ * 不自动弹窗，也不绑定分发渠道。
  */
 package com.lzq.dusk.core.update
 
@@ -21,6 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.util.DuskClock
@@ -65,6 +67,8 @@ internal class AndroidDuskArchiveInspector(
  *
  * 安装包默认暂存在 `cacheDir/dusk-update`，与库清单中 FileProvider 的
  * `res/xml/dusk_update_paths.xml` 声明保持一致；宿主自定义目录时必须落在其中。
+ * 只有本实例下载并记录的规范化路径视为框架自有文件；显式传入的宿主文件在
+ * 摘要、归档、包名或版本校验失败时不会被删除。
  *
  * 宿主需要在自身清单声明 `REQUEST_INSTALL_PACKAGES` 并引导用户开启「安装未知来源应用」；
  * `core` 库清单刻意不声明该权限，避免向所有消费端强加安装能力。
@@ -89,6 +93,7 @@ class DuskUpdater internal constructor(
     private val appContext: Context = context.applicationContext ?: context
     private val recordLock = Any()
     private val installRecords = HashMap<String, DuskUpdateInfo>()
+    private val canonicalDirectory: File = canonicalFileOrNull(directory) ?: directory.absoluteFile
 
     @Volatile
     private var lastCheck: Long? = null
@@ -163,6 +168,7 @@ class DuskUpdater internal constructor(
     ): File {
         validateInfo(info)
         val finalFile = File(directory, fileNameOf(info))
+        cleanupStaleArtifacts(exclude = finalFile)
 
         // 下载器不保证进度严格递增，这里统一平滑，避免宿主进度条回退。
         var highest = -1L
@@ -186,7 +192,7 @@ class DuskUpdater internal constructor(
                             )
                         }
                     }
-                    verifyFileChecksum(part, info, deleteOnMismatch = false)
+                    verifyFileChecksum(part, info)
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -195,7 +201,8 @@ class DuskUpdater internal constructor(
             throw error.asDownloadFailure()
         }
 
-        synchronized(recordLock) { installRecords[finalFile.absolutePath] = info }
+        val recordKey = canonicalFileOrNull(finalFile)?.absolutePath ?: finalFile.absolutePath
+        synchronized(recordLock) { installRecords[recordKey] = info }
         lastDownload = clock.nowMillis()
         return finalFile
     }
@@ -210,12 +217,13 @@ class DuskUpdater internal constructor(
      * @throws DuskUpdateException 无下载记录、包名不符、版本过低或安装器缺失。
      */
     fun install(file: File) {
-        val info = synchronized(recordLock) { installRecords[file.absolutePath] }
+        val recordKey = canonicalFileOrNull(file)?.absolutePath
+        val info = synchronized(recordLock) { recordKey?.let(installRecords::get) }
             ?: throw DuskUpdateException(
                 DuskUpdateError.VERIFICATION_FAILED,
                 "未找到安装包对应的更新信息，请先通过 download 获取：${file.absolutePath}",
             )
-        install(file, info)
+        installInternal(file, info, deleteOnFailure = isFrameworkOwned(file))
     }
 
     /**
@@ -223,7 +231,8 @@ class DuskUpdater internal constructor(
      *
      * 安装前先校验更新信息本身（https、摘要格式、版本号），再重算文件 SHA-256，
      * 最后读取安装包元信息：包名必须等于当前应用包名，`longVersionCode` 不得低于
-     * [info] 声明的 `versionCode`；任一不满足都会删除文件并抛出异常。
+     * [info] 声明的 `versionCode`；任一不满足都会抛出异常，但不会删除调用方传入的文件。
+     * 需要框架自动清理失败下载包时，请先调用 [download] 再使用 [install]。
      *
      * 安装前会在调用线程同步重算整包摘要并读取包名和版本，请在后台线程调用。
      *
@@ -232,10 +241,19 @@ class DuskUpdater internal constructor(
      * @throws DuskUpdateException 校验失败、摘要不符、包名不符、版本过低或安装器缺失。
      */
     fun install(file: File, info: DuskUpdateInfo) {
+        installInternal(file, info, deleteOnFailure = false)
+    }
+
+    private fun installInternal(file: File, info: DuskUpdateInfo, deleteOnFailure: Boolean) {
         // 显式传入的信息同样不可信：负版本号、非 https 地址、非法摘要都不得进入安装阶段。
-        validateInfo(info)
-        verifyFileChecksum(file, info, deleteOnMismatch = true)
-        verifyArchive(file, info)
+        try {
+            validateInfo(info)
+            verifyFileChecksum(file, info)
+            verifyArchive(file, info)
+        } catch (error: DuskUpdateException) {
+            if (deleteOnFailure) file.delete()
+            throw error
+        }
         val uri = try {
             contentUriFor(file)
         } catch (error: IllegalArgumentException) {
@@ -285,8 +303,8 @@ class DuskUpdater internal constructor(
         }
     }
 
-    /** 安装时删除摘要不符的文件，下载时由暂存文件的拥有者统一清理。 */
-    private fun verifyFileChecksum(file: File, info: DuskUpdateInfo, deleteOnMismatch: Boolean) {
+    /** 重算安装包摘要；失败时只抛异常，文件清理由安装入口按归属决定。 */
+    private fun verifyFileChecksum(file: File, info: DuskUpdateInfo) {
         if (!file.isFile) {
             throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "安装包不存在：${file.absolutePath}")
         }
@@ -298,7 +316,6 @@ class DuskUpdater internal constructor(
             throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "计算安装包 SHA-256 失败", error)
         }
         if (!actual.equals(info.sha256.trim(), ignoreCase = true)) {
-            if (deleteOnMismatch) file.delete()
             throw DuskUpdateException(
                 DuskUpdateError.VERIFICATION_FAILED,
                 "安装包 SHA-256 不匹配：期望 ${info.sha256}，实际 $actual",
@@ -306,7 +323,7 @@ class DuskUpdater internal constructor(
         }
     }
 
-    /** 校验安装包元信息，不满足时删除文件并抛出明确异常。 */
+    /** 校验安装包元信息；失败时只抛异常，文件清理由安装入口按归属决定。 */
     private fun verifyArchive(file: File, info: DuskUpdateInfo) {
         if (!file.isFile) {
             throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "安装包不存在：${file.absolutePath}")
@@ -319,18 +336,15 @@ class DuskUpdater internal constructor(
             null
         }
         if (archive == null) {
-            file.delete()
             throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "无法解析安装包元信息：${file.name}")
         }
         if (archive.packageName != appContext.packageName) {
-            file.delete()
             throw DuskUpdateException(
                 DuskUpdateError.PACKAGE_MISMATCH,
                 "安装包包名（${archive.packageName}）与本应用（${appContext.packageName}）不一致",
             )
         }
         if (archive.versionCode < info.versionCode) {
-            file.delete()
             throw DuskUpdateException(
                 DuskUpdateError.VERSION_TOO_LOW,
                 "安装包版本号（${archive.versionCode}）低于更新信息（${info.versionCode}）",
@@ -341,6 +355,40 @@ class DuskUpdater internal constructor(
     /** 生成稳定的安装包文件名：版本号 + 摘要前缀，避免同名覆盖不同内容。 */
     private fun fileNameOf(info: DuskUpdateInfo): String =
         "dusk-${info.versionCode}-${info.sha256.trim().lowercase().take(FILE_HASH_PREFIX_LENGTH)}.apk"
+
+    /** 只有位于本实例暂存目录且由 download 记录的规范化路径才算框架自有文件。 */
+    private fun isFrameworkOwned(file: File): Boolean {
+        val canonical = canonicalFileOrNull(file) ?: return false
+        if (canonical == canonicalDirectory || !canonical.toPath().startsWith(canonicalDirectory.toPath())) {
+            return false
+        }
+        val key = canonical.absolutePath
+        return synchronized(recordLock) { key in installRecords }
+    }
+
+    /**
+     * 清理上次中断遗留的框架 `.part` 与超过保留期的历史安装包。
+     *
+     * 宿主文件、仍在下载的暂存文件以及本实例已登记的安装包不得删除。
+     */
+    private fun cleanupStaleArtifacts(exclude: File) {
+        val files = directory.listFiles() ?: return
+        val now = System.currentTimeMillis()
+        val excludeKey = canonicalFileOrNull(exclude)?.absolutePath ?: exclude.absolutePath
+        val retained = synchronized(recordLock) { installRecords.keys.toSet() } + excludeKey
+        files.forEach { file ->
+            if (!file.isFile) return@forEach
+            val key = canonicalFileOrNull(file)?.absolutePath ?: return@forEach
+            if (key in retained) return@forEach
+            val age = now - file.lastModified()
+            val stale = when {
+                FRAMEWORK_PART_PATTERN.matches(file.name) -> age > STALE_PART_RETENTION_MILLIS
+                FRAMEWORK_APK_PATTERN.matches(file.name) -> age > STALE_APK_RETENTION_MILLIS
+                else -> false
+            }
+            if (stale) file.delete()
+        }
+    }
 
     /** 把下载失败统一收敛为 [DuskUpdateException]，保留已明确分类的异常。 */
     private fun Throwable.asDownloadFailure(): Throwable =
@@ -366,6 +414,15 @@ class DuskUpdater internal constructor(
         /** 文件名中保留的摘要前缀长度。 */
         private const val FILE_HASH_PREFIX_LENGTH = 12
 
+        /** 进程中断遗留的框架暂存文件保留 24 小时，避免误删并发中的下载。 */
+        private const val STALE_PART_RETENTION_MILLIS: Long = 24L * 60L * 60L * 1000L
+
+        /** 历史框架安装包保留 7 天，避免暂存目录随版本无限累积。 */
+        private const val STALE_APK_RETENTION_MILLIS: Long = 7L * 24L * 60L * 60L * 1000L
+
+        private val FRAMEWORK_PART_PATTERN = Regex("^dusk-download-.+\\.part$")
+        private val FRAMEWORK_APK_PATTERN = Regex("^dusk-\\d+-[0-9a-f]{12}\\.apk$")
+
         /** SHA-256 十六进制摘要格式。 */
         private val SHA256_PATTERN = Regex("^[0-9a-fA-F]{64}$")
 
@@ -376,6 +433,15 @@ class DuskUpdater internal constructor(
          */
         fun defaultDirectory(context: Context): File = File(context.cacheDir, DEFAULT_DIRECTORY_NAME)
     }
+}
+
+/** 规范化路径；无法解析时返回空值，调用方不得据此判断文件归属。 */
+private fun canonicalFileOrNull(file: File): File? = try {
+    file.canonicalFile
+} catch (_: IOException) {
+    null
+} catch (_: SecurityException) {
+    null
 }
 
 /** 计算文件完整内容的 SHA-256 十六进制摘要。 */
