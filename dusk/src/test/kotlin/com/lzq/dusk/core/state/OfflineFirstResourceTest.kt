@@ -19,11 +19,13 @@ import com.lzq.dusk.core.state.RetryPolicy
 import com.lzq.dusk.testing.fakes.FakeDuskClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -39,8 +41,12 @@ private class FakeOfflineCache<T>(var entry: OfflineCacheEntry<T>? = null) : Off
     var readFailure: Throwable? = null
     var writeFailure: Throwable? = null
     var writes: Int = 0
+    var readStarted: CompletableDeferred<Unit>? = null
+    var readGate: CompletableDeferred<Unit>? = null
 
     override suspend fun read(): OfflineCacheEntry<T>? {
+        readStarted?.complete(Unit)
+        readGate?.await()
         readFailure?.let { throw it }
         return entry
     }
@@ -301,6 +307,168 @@ class OfflineFirstResourceTest {
         advanceUntilIdle()
         assertEquals("完成后的刷新应发起新任务", 2, fetches)
         assertTrue("新任务应独立完成", third.isCompleted)
+    }
+
+    @Test
+    fun startAndRefreshDuringCacheReadUpgradeToSingleNetworkFetch() = runTest {
+        val readStarted = CompletableDeferred<Unit>()
+        val readGate = CompletableDeferred<Unit>()
+        val cache = FakeOfflineCache<String>(OfflineCacheEntry("缓存", 900L)).apply {
+            this.readStarted = readStarted
+            this.readGate = readGate
+        }
+        var fetches = 0
+        val resource = OfflineFirstResource(
+            cache = cache,
+            fetcher = { fetches++; "网络" },
+            strategy = OfflineStrategy.CACHE_FIRST,
+            ttlMillis = 1_000L,
+            clock = FakeDuskClock(1_000L),
+        )
+
+        val startJob = resource.start(this)
+        runCurrent()
+        assertTrue("start 应进入缓存读取", readStarted.isCompleted)
+
+        val refreshJob = resource.refresh(this)
+        assertSame("缓存阶段收到 refresh 应升级并复用同一任务", startJob, refreshJob)
+        readGate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("升级后只能发起一次网络请求", 1, fetches)
+        assertEquals("网络", resource.state.value.data)
+        assertEquals(OfflineDataSource.NETWORK, resource.state.value.source)
+        assertEquals("成功刷新应写回缓存", 1, cache.writes)
+        assertFalse(resource.state.value.isRefreshing)
+    }
+
+    @Test
+    fun concurrentRefreshOnFreshCacheSharesOneForcedNetworkFetch() = runTest {
+        val fetchGate = CompletableDeferred<String>()
+        var fetches = 0
+        val resource = OfflineFirstResource(
+            cache = FakeOfflineCache<String>(OfflineCacheEntry("缓存", 900L)),
+            fetcher = { fetches++; fetchGate.await() },
+            strategy = OfflineStrategy.CACHE_FIRST,
+            ttlMillis = 1_000L,
+            clock = FakeDuskClock(1_000L),
+        )
+
+        val first = resource.refresh(this)
+        val second = resource.refresh(this)
+        assertSame("并发 refresh 应共享同一任务", first, second)
+        runCurrent()
+        assertEquals("并发 refresh 只应发起一次网络请求", 1, fetches)
+
+        fetchGate.complete("网络")
+        advanceUntilIdle()
+        assertEquals("网络", resource.state.value.data)
+        assertFalse(resource.state.value.isRefreshing)
+    }
+
+    @Test
+    fun refreshDuringNetworkFetchReusesTaskWithoutSecondRequest() = runTest {
+        val fetchGate = CompletableDeferred<String>()
+        var fetches = 0
+        val resource = OfflineFirstResource(
+            cache = FakeOfflineCache<String>(OfflineCacheEntry("过期缓存", 0L)),
+            fetcher = { fetches++; fetchGate.await() },
+            strategy = OfflineStrategy.CACHE_FIRST,
+            ttlMillis = 1_000L,
+            clock = FakeDuskClock(2_000L),
+        )
+
+        val startJob = resource.start(this)
+        runCurrent()
+        assertEquals("首次 start 应已发起网络请求", 1, fetches)
+
+        val refreshJob = resource.refresh(this)
+        assertSame("网络请求已发出时 refresh 应直接复用", startJob, refreshJob)
+        fetchGate.complete("网络")
+        advanceUntilIdle()
+
+        assertEquals("已发出的网络请求不得重复", 1, fetches)
+        assertEquals("网络", resource.state.value.data)
+    }
+
+    @Test
+    fun canceledFirstTaskCannotOverwriteNewTaskOrClearItsRefreshingState() = runTest {
+        val staleGate = CompletableDeferred<String>()
+        val freshGate = CompletableDeferred<String>()
+        var fetches = 0
+        val cache = FakeOfflineCache<String>()
+        val resource = OfflineFirstResource(
+            cache = cache,
+            fetcher = {
+                fetches++
+                when (fetches) {
+                    1 -> withContext(NonCancellable) { staleGate.await() }
+                    else -> freshGate.await()
+                }
+            },
+            strategy = OfflineStrategy.NETWORK_FIRST,
+            clock = FakeDuskClock(0L),
+        )
+
+        val first = resource.start(this)
+        runCurrent()
+        assertEquals(1, fetches)
+        first.cancel()
+
+        try {
+            val second = resource.refresh(this)
+            runCurrent()
+            assertEquals("已取消任务不应阻止新任务启动", 2, fetches)
+            assertTrue("新任务应处于刷新中", resource.state.value.isRefreshing)
+
+            staleGate.complete("旧结果")
+            runCurrent()
+            assertTrue("旧任务迟到不得清除新任务刷新标记", resource.state.value.isRefreshing)
+            assertNull("旧任务迟到不得写入状态", resource.state.value.data)
+            assertEquals("旧任务迟到不得写缓存", 0, cache.writes)
+
+            freshGate.complete("新结果")
+            advanceUntilIdle()
+            assertEquals("新结果应生效", "新结果", resource.state.value.data)
+            assertEquals("只应写入新结果", 1, cache.writes)
+            assertFalse(resource.state.value.isRefreshing)
+            assertTrue("旧任务应已完成", first.isCompleted)
+            assertTrue("新任务应已完成", second.isCompleted)
+        } finally {
+            staleGate.complete("旧结果")
+            freshGate.complete("新结果")
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun refreshFailureKeepsOldCachedData() = runTest {
+        val cache = FakeOfflineCache<String>()
+        val error = IOException("刷新失败")
+        var fetches = 0
+        val resource = OfflineFirstResource(
+            cache = cache,
+            fetcher = {
+                fetches++
+                if (fetches == 1) "旧网络" else throw error
+            },
+            strategy = OfflineStrategy.NETWORK_FIRST,
+            clock = FakeDuskClock(1_000L),
+            retryPolicy = RetryPolicy(maxAttempts = 1),
+        )
+
+        resource.start(this)
+        advanceUntilIdle()
+        assertEquals("旧网络", resource.state.value.data)
+
+        resource.refresh(this)
+        advanceUntilIdle()
+
+        assertEquals("刷新失败必须保留旧数据", "旧网络", resource.state.value.data)
+        assertEquals("刷新失败后回退到缓存来源", OfflineDataSource.CACHE, resource.state.value.source)
+        assertEquals(1_000L, resource.state.value.updatedAtMillis)
+        assertSame("刷新错误应暴露", error, resource.state.value.error)
+        assertFalse("失败后应清除刷新标记", resource.state.value.isRefreshing)
     }
 
     @Test

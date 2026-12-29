@@ -14,6 +14,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -86,8 +88,10 @@ interface OfflineCache<T> {
 /**
  * 离线优先的单资源加载器。
  *
- * 内部只允许一个进行中的加载任务：并发的 [start] / [refresh] 返回同一个 [Job]；
- * 状态一律通过 [state] 的不可变快照发布。
+ * 采用单飞策略：并发的 [start] / [refresh] 共享同一个进行中的 [Job]。
+ * [refresh] 在缓存读取阶段到达时会在读取完成后补做一次网络刷新；网络请求已开始则只复用，
+ * 不重复发起。取消共享任务会传播到本次加载，后续调用会创建新任务；旧任务迟到或取消后的
+ * 状态清理不得覆盖当前任务。状态一律通过 [state] 的不可变快照发布。
  *
  * @param cache 缓存读写实现。
  * @param fetcher 网络加载逻辑，失败时抛出异常。
@@ -110,7 +114,8 @@ class OfflineFirstResource<T>(
 
     private val stateFlow = MutableStateFlow(OfflineState<T>(null, null, null, false, null))
     private val gate = Any()
-    private var inFlight: Job? = null
+    private var inFlight: LoadTask? = null
+    private var stateToken: Long = 0L
 
     /** 当前资源状态。 */
     val state: StateFlow<OfflineState<T>> = stateFlow.asStateFlow()
@@ -128,6 +133,8 @@ class OfflineFirstResource<T>(
     /**
      * 强制刷新资源，忽略 TTL 直接请求网络。
      *
+     * 若共享任务处于缓存读取阶段，会在读取完成后补做一次网络；若已进入网络阶段，则直接复用。
+     *
      * @param scope 承载加载任务的作用域。
      * @return 本次加载任务，重复调用返回同一个进行中的任务。
      */
@@ -135,18 +142,31 @@ class OfflineFirstResource<T>(
 
     private fun launchLoad(scope: CoroutineScope, forceNetwork: Boolean): Job = synchronized(gate) {
         val running = inFlight
-        if (running != null && !running.isCompleted) return running
-        val job = scope.launch(start = CoroutineStart.LAZY) { load(forceNetwork) }
-        inFlight = job
+        if (running != null) {
+            val runningJob = running.job
+            if (runningJob != null && runningJob.isActive) {
+                if (forceNetwork && !running.networkStarted) {
+                    running.forceRequested = true
+                }
+                return runningJob
+            }
+        }
+        val task = LoadTask(
+            token = ++stateToken,
+            forceRequested = forceNetwork,
+        )
+        val job = scope.launch(start = CoroutineStart.LAZY) { load(task) }
+        task.job = job
+        inFlight = task
         job.invokeOnCompletion {
-            synchronized(gate) { if (inFlight === job) inFlight = null }
+            synchronized(gate) { if (inFlight === task) inFlight = null }
         }
         job.start()
         job
     }
 
-    private suspend fun load(forceNetwork: Boolean) {
-        markRefreshing()
+    private suspend fun load(task: LoadTask) {
+        markRefreshing(task)
         var cacheFailure: Throwable? = null
         try {
             val cached = try {
@@ -158,52 +178,108 @@ class OfflineFirstResource<T>(
                 null
             }
             val fresh = cached != null && !isExpired(cached)
-            val loadNetwork = forceNetwork || when (strategy) {
+            val strategyNeedsNetwork = when (strategy) {
                 OfflineStrategy.CACHE_FIRST -> !fresh
                 OfflineStrategy.NETWORK_FIRST -> true
                 OfflineStrategy.STALE_WHILE_REVALIDATE -> true
             }
+            val loadNetwork = synchronized(gate) {
+                val forced = task.forceRequested
+                task.forceRequested = false
+                forced || strategyNeedsNetwork
+            }
 
             if (strategy != OfflineStrategy.NETWORK_FIRST && cached != null) {
-                publish(cached.data, OfflineDataSource.CACHE, cached.storedAtMillis, loadNetwork, cacheFailure)
+                publish(
+                    task = task,
+                    data = cached.data,
+                    source = OfflineDataSource.CACHE,
+                    updatedAtMillis = cached.storedAtMillis,
+                    isRefreshing = loadNetwork,
+                    error = cacheFailure,
+                )
             } else if (cacheFailure != null) {
-                val current = stateFlow.value
-                publish(current.data, current.source, current.updatedAtMillis, loadNetwork, cacheFailure)
+                updateState(task) { current ->
+                    current.copy(isRefreshing = loadNetwork, error = cacheFailure)
+                }
             }
-            if (!loadNetwork) return
-            fetchAndStore(cached, cacheFailure)
+            if (!loadNetwork) {
+                val forcedWhileFinishing = synchronized(gate) {
+                    when {
+                        stateToken != task.token -> return
+                        task.forceRequested -> {
+                            task.forceRequested = false
+                            true
+                        }
+
+                        else -> {
+                            if (inFlight === task) inFlight = null
+                            false
+                        }
+                    }
+                }
+                if (!forcedWhileFinishing) return
+                markRefreshing(task)
+            }
+            if (!startNetwork(task)) return
+            fetchAndStore(task, cached, cacheFailure)
         } finally {
-            clearRefreshing()
+            synchronized(gate) {
+                if (inFlight === task) inFlight = null
+            }
+            clearRefreshing(task)
         }
     }
 
-    private suspend fun fetchAndStore(cached: OfflineCacheEntry<T>?, cacheFailure: Throwable?) {
+    private fun startNetwork(task: LoadTask): Boolean = synchronized(gate) {
+        if (stateToken != task.token || task.job?.isActive != true) return false
+        task.networkStarted = true
+        task.forceRequested = false
+        true
+    }
+
+    private suspend fun fetchAndStore(
+        task: LoadTask,
+        cached: OfflineCacheEntry<T>?,
+        cacheFailure: Throwable?,
+    ) {
         val value = try {
             retryPolicy.execute { fetcher() }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
+            currentCoroutineContext().ensureActive()
+            if (!isCurrent(task)) return
             if (cacheFailure != null && cacheFailure !== error) error.addSuppressed(cacheFailure)
-            val current = stateFlow.value
-            publish(
-                data = cached?.data ?: current.data,
-                source = if (cached != null) OfflineDataSource.CACHE else current.source,
-                updatedAtMillis = cached?.storedAtMillis ?: current.updatedAtMillis,
-                isRefreshing = false,
-                error = error,
-            )
+            updateState(task) { current ->
+                OfflineState(
+                    data = cached?.data ?: current.data,
+                    source = if (cached != null) OfflineDataSource.CACHE else current.source,
+                    updatedAtMillis = cached?.storedAtMillis ?: current.updatedAtMillis,
+                    isRefreshing = false,
+                    error = error,
+                )
+            }
             return
         }
 
+        currentCoroutineContext().ensureActive()
+        if (!isCurrent(task)) return
         val storedAt = clock.nowMillis()
-        publish(value, OfflineDataSource.NETWORK, storedAt, false, null)
+        publish(task, value, OfflineDataSource.NETWORK, storedAt, false, null)
         try {
+            currentCoroutineContext().ensureActive()
+            if (!isCurrent(task)) return
             cache.write(value, storedAt)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
+            currentCoroutineContext().ensureActive()
+            if (!isCurrent(task)) return
             // 缓存写入失败不影响已拿到的网络结果，但必须暴露给调用方。
-            publish(value, OfflineDataSource.NETWORK, storedAt, false, error)
+            updateState(task) { current ->
+                current.copy(error = error)
+            }
         }
     }
 
@@ -211,27 +287,52 @@ class OfflineFirstResource<T>(
         clock.nowMillis() - entry.storedAtMillis > ttlMillis
 
     private fun publish(
+        task: LoadTask,
         data: T?,
         source: OfflineDataSource?,
         updatedAtMillis: Long?,
         isRefreshing: Boolean,
         error: Throwable?,
     ) {
-        stateFlow.value = OfflineState(data, source, updatedAtMillis, isRefreshing, error)
+        updateState(task) {
+            OfflineState(data, source, updatedAtMillis, isRefreshing, error)
+        }
     }
 
-    private fun markRefreshing() {
-        val current = stateFlow.value
-        if (!current.isRefreshing) stateFlow.value = current.copy(isRefreshing = true)
+    private fun markRefreshing(task: LoadTask) {
+        updateState(task) { current ->
+            if (current.isRefreshing) current else current.copy(isRefreshing = true)
+        }
     }
 
-    private fun clearRefreshing() {
-        val current = stateFlow.value
-        if (current.isRefreshing) stateFlow.value = current.copy(isRefreshing = false)
+    private fun clearRefreshing(task: LoadTask) {
+        updateState(task) { current ->
+            if (current.isRefreshing) current.copy(isRefreshing = false) else current
+        }
+    }
+
+    private fun isCurrent(task: LoadTask): Boolean = synchronized(gate) {
+        stateToken == task.token
+    }
+
+    private fun updateState(task: LoadTask, transform: (OfflineState<T>) -> OfflineState<T>) {
+        synchronized(gate) {
+            if (stateToken != task.token) return
+            stateFlow.value = transform(stateFlow.value)
+        }
     }
 
     companion object {
         /** 默认缓存有效期：5 分钟。 */
         const val DEFAULT_TTL_MILLIS: Long = 5 * 60 * 1000L
+    }
+
+    /** 一次单飞加载的令牌与升级状态，所有可变字段都在 [gate] 内读写。 */
+    private class LoadTask(
+        val token: Long,
+        var forceRequested: Boolean,
+    ) {
+        var job: Job? = null
+        var networkStarted: Boolean = false
     }
 }
