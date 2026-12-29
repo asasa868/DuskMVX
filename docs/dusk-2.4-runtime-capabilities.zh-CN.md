@@ -20,19 +20,13 @@ fun createSession(context: Context, scope: CoroutineScope): DuskCookieJar =
 ```
 <!-- snippet:end id=session.create -->
 
-启动时可在后台调用并等待 `hydrate()` 完成，再开放依赖会话的网络请求。未完成预加载时，OkHttp 首次访问仍会同步等待读盘。以下是暮光阅读示例中的创建和水合调用。
+启动时可在后台调用并等待 `hydrate()` 完成，再开放依赖会话的网络请求。未完成预加载时，OkHttp 首次访问仍会同步等待读盘。暮光阅读示例在 `WanApplication` 中创建会话，并在 `WanStartupCoordinator.restoreWanStartup` 的启动水合中调用 `cookies.hydrate()`（见[WanStartupCoordinator.kt](../examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanStartupCoordinator.kt)）。
 
 <!-- snippet:begin id=sample.cookie-create source=examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt -->
 ```kotlin
 cookies = DuskSession.encrypted(this, appScope)
 ```
 <!-- snippet:end id=sample.cookie-create -->
-
-<!-- snippet:begin id=sample.cookie-hydrate source=examples/wanandroid/app/src/main/java/com/example/duskmvx/wanandroid/WanApplication.kt -->
-```kotlin
-cookies.hydrate()
-```
-<!-- snippet:end id=sample.cookie-hydrate -->
 
 ### 1.2 读写与登出
 

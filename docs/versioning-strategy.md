@@ -12,23 +12,27 @@
 - [2.11.3](release.md#2113--2026-12-25) 已完成标签与 JitPack 核验。此版本修复缺陷并更新 Retrofit 与示例写法，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.2 兼容。
 - 2.11.2 已发布并完成标签与 JitPack 核验。此版本清理了 2.11.1 的编译告警，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.1 兼容。记录见[发布手册](release.md#2112--2026-12-25)。
 - 2.11.1 已发布并完成标签与公开渠道核验：2.11.0 的缺陷修复与行为收紧，公开 API 与 `dusk/api/dusk.api` 未变，保持与 2.11.0 兼容；沿用 `:dusk` 与 `:dusk-ui` 双制品，不新增模块或坐标。记录见[发布手册](release.md#2111--2026-12-24)。
-- 2.11.0 已发布并完成标签与公开渠道核验：A 线新增主库运行观测面板，B 线新增整套皮肤、结构令牌与导出、固定预览；沿用 `:dusk` 与 `:dusk-ui` 双制品，不新增模块或坐标，不升大版本，SDUI 顺延 2.12。升级方法见[2.10 → 2.11 升级指南](dusk-2.11-upgrade-from-2.10.zh-CN.md)，文档入口见 [dusk-ui 文档](ui/README.md)、[暮光阅读示范](showcase/wanandroid/README.md)与[运行观测](dusk-2.11-runtime-observation.zh-CN.md)。
+- 2.11.0 已发布并完成标签与公开渠道核验：A 线新增主库运行观测面板，B 线新增整套皮肤、结构令牌与导出、固定预览；沿用 `:dusk` 与 `:dusk-ui` 双制品，不新增模块或坐标，不升大版本；SDUI 未列入后续 2.12.0 范围。升级方法见[2.10 → 2.11 升级指南](dusk-2.11-upgrade-from-2.10.zh-CN.md)，文档入口见 [dusk-ui 文档](ui/README.md)、[暮光阅读示范](showcase/wanandroid/README.md)与[运行观测](dusk-2.11-runtime-observation.zh-CN.md)。
 - 2.10.0 已发布并完成标签与公开渠道核验：界面库公开面调整包含阅读业务模块移除、默认组件改为 Compose Foundation 自绘、玻璃主题改为显式 opt-in；主库门面与聚合入口不变。升级方法见[2.9 → 2.10 迁移指南](dusk-2.10-upgrade-from-2.9.zh-CN.md)，文档入口见 [dusk-ui 文档](ui/README.md)与[暮光阅读示范](showcase/wanandroid/README.md)。
 - 配置基线：`minSdk=26`、`compileSdk=37`（minor API 2）、`targetSdk=37`、JVM target 17、Gradle 9.9.4、Android Gradle Plugin 9.5.3、Kotlin 2.5.0、KSP 2.3.15；CI 使用 Temurin JDK 21 与 Android SDK 37.2 / Build Tools 37.0.0。来源为 [`ProjectConfigs.kt`](../buildSrc/src/main/java/ProjectConfigs.kt)、[版本目录](../gradle/libs.versions.toml)、[Gradle Wrapper](../gradle/wrapper/gradle-wrapper.properties) 与 [CI 工作流](../.github/workflows/ci.yml)。
 - 这些数值说明仓库当前配置与 CI 基线，不是对所有历史版本组合或所有 API 26 以上设备的兼容承诺；仓库没有多版本工具链矩阵。
-- `examples/wanandroid` 是唯一保留的业务示例工程；scripts/fixtures/ 下另有独立消费者验证工程，不是独立发行库。
+- `examples/wanandroid` 是完整业务示例工程，`examples/starter` 是可独立复制的晨读模板；scripts/fixtures/ 下另有独立消费者验证工程，不是独立发行库。
 
-## 2.11 范围与后续路线
+## 2.11 已发布范围（历史）
 
-2.11.5 已发布，PUBLISH_VERSION 与示例默认坐标均为 2.11.5；沿用 :dusk 与 :dusk-ui 双制品，不新增模块/坐标或升大版本。
+2.11.5 已发布，PUBLISH_VERSION 与示例默认坐标在 2.11 发布期均为 2.11.5；沿用 :dusk 与 :dusk-ui 双制品，不新增模块/坐标或升大版本。
 
 - A 线：主库[运行观测](dusk-2.11-runtime-observation.zh-CN.md)，新增面板及 Room 最近行排序元数据登记；只读、会话遮罩、复用已有来源，Release ABI 保留且零激活。
 - B 线：[整套皮肤](ui/theme.md)、[结构令牌/双格式导出](ui/tokens.md)、[固定预览](ui/preview.md)与独立非阅读 studio 消费夹具；旧入口、旧 data class 构造器与默认行为保留，无 BCV 例外。私有视觉细节不变成任意可配置承诺。
-- 验证：双库测试/Lint/ABI/包边界、令牌与 golden、core 16 项/studio 36 项及 Windows 8+16 图、独立主库宿主和 Release 零激活；release_gate schema 2 要求同 run/完整提交的双平台原始证据，并保留归档消费与 R8。前序分包结果不得替代合流后或发布候选实跑，见[验证口径](ui/verification.md)。
+- 验证：双库测试/Lint/ABI/包边界、令牌与 golden、core 16 项/studio 36 项及 Windows 8+16 图、独立主库宿主和 Release 零激活；当前发布门禁使用 `release_gate` schema 3，要求同 run/完整提交的双平台原始证据与 `performance` 证据，并保留归档消费与 R8。前序分包结果不得替代合流后或发布候选实跑，见[验证口径](ui/verification.md)。
 - 未验项：Tokens Studio 插件实际导入、真机 GPU 模糊、长时功耗/采样开销、部分运行观测竞态/取消/异常专项；API26–29 复制 fd 无 CLOEXEC。逐项边界见[操作](dusk-2.11-operations.zh-CN.md)，未验不写成通过。
-- SDUI 顺延到 2.12 的后续评估，不在 2.11 实现/验收范围；不把路线记录当作已发布能力或确定交付承诺。
+- SDUI 未列入 2.11 或 2.12.0 范围；不把路线记录当作已发布能力或确定交付承诺。
 
 升级见[2.10 → 2.11](dusk-2.11-upgrade-from-2.10.zh-CN.md)。2.10 和更早发布事实保留原记录，不覆盖历史版本文档。
+
+## 2.12 开发范围（尚未发布）
+
+截至 2026-12-29，PUBLISH_VERSION 仍为 2.11.5，2.12.0 尚未发布。已确认的 2.12.0 开发范围为：框架调用方可见文案多语言、启动 `runBlocking` 优化、根门面依赖债务清偿、P2 加固、大文件按职责拆分、文档与告警清理六项；继续保持 2.x 与 `:dusk` + `:dusk-ui` 双制品兼容底线，不拆制品、不升级工具链、不实施 SDUI。公开 API 与行为在实现、测试及候选验证完成前不作发布承诺，最终以实际提交和发布记录为准。
 
 ## 1.x 冻结说明
 

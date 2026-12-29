@@ -41,7 +41,7 @@ DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。
 **2.2.0**（2026-12-12 发布，公开坐标 `com.github.asasa868:DuskMVX:2.2.0`）：新增 Navigation 3 强类型导航与分栏、`dusk://` 深链、H5 一等目的地、后端路由配置与「页面 + 参数」指令、凭据登录与生物识别、系统 Photo Picker 与逐应用语言列表。用法见[2.2 导航、H5、后端路由与认证](docs/dusk-2.2-navigation-auth.zh-CN.md)，升级步骤见[2.1 → 2.2 升级指南](docs/dusk-2.2-upgrade-from-2.1.zh-CN.md)。
 
 - 包名 `com.lzq.dusk.*`，最低系统 API 26。
-- 一次接入即获得初始化、日志、崩溃、网络、存储、WebView 六类内置能力，不需要 KSP、注解处理器或模块代理。
+- 默认装配 14 个内置插件（核心、日志、崩溃、网络、存储、WebView、后台任务、导航、认证、媒体、相机、遥测、推送、调试），不需要 KSP、注解处理器或模块代理；宿主可按需 `replace` / `disable`。
 - 全局门面 `Dusk` 不持有 `Activity`、`View` 或客户端实例，可在单元测试中整体替换容器。
 
 ## 特性
@@ -53,14 +53,19 @@ DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。
 | navigation · 2.2 | `DuskRoute` / `DuskNavController` / `DuskNavHost` 强类型返回栈与列表-详情分栏；守卫链、结果回传、零正则深链；`DuskH5Route` 与 JSBridge 互跳；`DuskRouteConfig` 三级合并与「页面 + 参数」指令（`DuskRouteRegistry` / `DuskRoutePayloadDecoder`） |
 | auth · 2.2 | `DuskAuth.signIn` 凭据登录与 `DuskBiometric` 生物识别；取消、无凭据、无提供方、锁定与安全更新缺失都映射为结果，不抛异常 |
 | compose · 2.2 | `DuskPhotoPicker` 系统选图（不申请存储权限）；`Dusk.setAppLocales` / `Dusk.appLocales` 逐应用语言列表 |
+| session · 2.4 | `DuskSession` 与 `DuskCookieJar` 加密 Cookie 会话：Tink AEAD、多域隔离、OkHttp `CookieJar` 与登出清除 |
+| push · 2.4 | `DuskPush` / `DuskPushClient` 厂商无关推送抽象、通知渠道、点击路由与通知权限；`PushPlugin` 默认 `DEFERRED` |
+| telemetry · 2.4 | `DuskTelemetry` 强类型埋点、Compose 曝光与 JankStats/TTFD 采样；`TelemetryPlugin` 默认 `DEFERRED`，同意控制且 Release 零激活 |
 | media · 2.3 | `DuskPlayer` 不可变 `StateFlow` 状态机、复用宿主 `OkHttpClient` 透传请求头、`SimpleCache` 边播边缓（HLS/DASH/MP4）、音频焦点与拔耳机/退后台暂停、统一错误映射、`DuskPlayerSurface`、`DuskMediaSessionService` |
 | camera · 2.3 | `DuskCamera` 与 `DuskCameraPreview`（前后摄/闪光/缩放/点击对焦）、拍照录像写 `MediaStore` 含 Exif 方向修正（不申请旧存储权限）、联动 `PermissionRequester`、零 SDK 帧分析 `DuskFrameAnalyzer` |
 | update · 2.1 | `DuskUpdate.updater(source)` 与 `DuskUpdater`：查询、OkHttp 下载、SHA-256 / 包名 / `versionCode` 三重校验、FileProvider 安装；宿主声明 `REQUEST_INSTALL_PACKAGES` |
 | work · 2.1 | `WorkPlugin` 与 `DuskWork`：断点续传下载、离线写队列（幂等键去重、指数退避、恢复网络重放）、前台服务进度通知；WorkManager 按需初始化 |
 | network | 组合式 `DuskNetwork` 与 `DuskNetwork.Builder`；信封声明 `DuskEnvelopeFields`；结果分类 `Success` / `ApiFailure` / `NetworkFailure` / `SerializationFailure`；kotlinx.serialization；`DuskSseClient`、`DuskWebSocketClient`、`DuskFileTransfer`、并发单飞刷新的 `DuskTokenAuthenticator` |
-| storage | `KeyValueStore` 契约；`DataStoreKeyValueStore`；基于 Google Tink AEAD 的 `EncryptedKeyValueStore`；`DuskCookieJar` 加密 Cookie 会话（Tink 加密、多域隔离、登出清除）；Room 经 `DuskStorageRuntime` 注册，Release 强制禁止主线程查询；实例首次取用时才创建 |
+| storage | `KeyValueStore` 契约；`DataStoreKeyValueStore`；基于 Google Tink AEAD 的 `EncryptedKeyValueStore`；Room 经 `DuskStorageRuntime` 注册，Release 强制禁止主线程查询；实例首次取用时才创建 |
 | compose | `DuskComposeActivity` 与全局浮层宿主 `DuskOverlayHost`；`Dusk.snackbar` / `dialog` / `showLoading` 统一投递，`Dusk.toast` 提供系统 Toast 兜底（无浮层订阅者时 `Dusk.snackbar` 自动降级）；`DuskAppTheme`；主题模式与逐应用语言走 `Dusk.themeMode` / `Dusk.setLocale`；`DuskScreenHost` 统一生命周期收集、效果消费与曝光去重 |
 | webview | `DuskSafeWebView`（Compose `AndroidView` 承载）；`DuskWebViewPolicy` 默认拒绝混合内容、SSL 错误一律取消、关闭本地文件访问；`DuskJsBridge`；渲染进程崩溃恢复与 `DuskCustomTabs` 兜底 |
+| debug · 2.4/2.11 | `DuskDebug` 诊断快照、抓包与本地数据读取，旧 `DuskDebugPanel`，以及 2.11 的只读[运行观测面板](docs/dusk-2.11-runtime-observation.zh-CN.md)；Release 保留 ABI 且零激活 |
+| `dusk-ui`（独立制品） | 默认中性主题、Compose Foundation 自绘通用组件、七个页面模板、整套皮肤、结构化令牌与双格式导出、固定环境预览与显式玻璃主题；见 [dusk-ui 文档](docs/ui/README.md) |
 | testing | 纯 Kotlin 测试基座 `DuskTestHarness`，按用例隔离容器、依赖、网络、存储、WebView 与浮层事件源；`FakeKeyValueStore`、`FakeNetworkMonitor`、`FakePermissionRequester`、`FakeDuskClock`、`DuskEventRecorder` |
 
 使用 2.11.5 源码调试时，按 [dusk-ui 文档](docs/ui/README.md)、[暮光阅读示范](docs/showcase/wanandroid/README.md)、[验证与截图](docs/ui/verification.md)、[2.10 → 2.11 升级](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)与[2.11 操作与排障](docs/dusk-2.11-operations.zh-CN.md)核对示例入口与宿主边界。每次升级都应核对对应版本的运行依赖和权限清单；当前版本清单见 [2.11 清单](docs/dusk-2.11-compliance.json)。
@@ -213,7 +218,7 @@ override fun content() {
 
 ## 示例应用
 
-[暮光阅读](examples/wanandroid/)是仓库内唯一的独立消费者工程，接入玩安卓全部 53 个开放接口：五个一级页面覆盖推荐、体系、公众号、导航与个人中心，支持登录会话、服务端收藏、待办、消息、搜索与 WebView 原文阅读；会话写入 Tink 加密存储，列表与设置在进程重启后恢复。
+[暮光阅读](examples/wanandroid/)是仓库内完整的业务消费者工程，接入玩安卓全部 53 个开放接口：五个一级页面覆盖推荐、体系、公众号、导航与个人中心，支持登录会话、服务端收藏、待办、消息、搜索与 WebView 原文阅读；会话写入 Tink 加密存储，列表与设置在进程重启后恢复。
 
 它同时是 2.0 配方的可执行来源：单层 `DuskApplication`、`DuskComposeActivity` 与自适应 Compose 布局、`DuskNetwork` 执行接口、Coil 3 复用宿主 `OkHttpClient`、`DuskSafeWebView` 阅读页与 JUnit 4/5 测试基座。
 
@@ -229,17 +234,23 @@ bash gradlew -p examples/wanandroid \
 
 2.10.0 起，阅读业务与 96 张暮光视觉基线由 `examples/wanandroid/ui-modules` 内部模块承载，`dusk-ui` 不再发布 `com.lzq.dusk.ui.modules`。非阅读通用组件消费夹具位于 `scripts/fixtures/consumer-ui-core`，只经复合构建消费当前工作树的 `:dusk-ui` 与传递 `:dusk`，并锁定中性默认、显式玻璃与 RTL 大字号截图。2.11.0 新增第二个非阅读消费夹具 `scripts/fixtures/consumer-ui-studio`，覆盖整套皮肤、双格式令牌 golden 与 16 张 Windows 视觉截图，不依赖阅读业务。
 
+晨读模板位于 [examples/starter](examples/starter/README.md)，自带同源 `ui-modules` 业务副本，演示游客/账号、收藏、历史、搜索、消息、设置与整页替换；复制模板并设置 `duskVersion` 即可独立解析公开坐标。
+
 ## 验证与发布门禁
 
 持续集成在每次推送与拉取请求上执行以下任务：
 
 | 任务 | 内容 |
 | --- | --- |
-| library | `:dusk` 和 `:dusk-ui` 单测、Lint、Release 组装、包边界、二进制接口基线、`buildSrc` 单测；非阅读 UI 核心消费夹具编译、契约/交互单测与当前源码依赖校验；候选制品的 Maven 与 JitPack 两种形态校验；UI 边界脚本、脚本单测与文档同源校验 |
-| ui-core-windows | 在 Windows 上运行非阅读 UI 核心消费夹具的 8 张截图严格逐像素验证，确保与构建机录制平台一致并保存视觉证据 |
-| examples | 暮光阅读公开聚合入口与两个模块的依赖身份校验、`:core` 单测、`:ui-modules` 业务/视觉回归与 Debug / Release 组装；仓库内 2.8 媒体配方及设备用例编译 |
-| starter | 晨读模板的 `starterCheck`、Release 组装、页面替换与账号测试 |
-| consumer | 把单坐标发布到本地仓库，外部消费夹具执行单测、Debug、R8 Release、单坐标、POM 依赖树、消费者混淆规则与 R8 裁剪取证 |
+| library | `:dusk` / `:dusk-ui` Debug 单测、Lint、Release 组装、包边界、ABI 基线与 `buildSrc` 单测；`consumer-ui-core` 与 `consumer-ui-studio` 的 Linux 编译、非视觉单测和当前源码依赖校验；Release 单测、设计令牌导出/校验、运行观测宿主；候选制品 Maven/JitPack 两形态校验；UI 边界、脚本单测、文档同源与翻译校验 |
+| ui-core-windows | Windows 上运行 `consumer-ui-core` 8 张与 `consumer-ui-studio` 16 张，共 24 张严格逐像素截图验证，并保存视觉证据 |
+| examples | 暮光阅读公开聚合坐标与源码依赖身份校验；`:core`、`:app`、`:ui-modules` 单测；Debug/Release 组装与 Debug androidTest 编译；核对 96 张视觉基线并上传报告 |
+| starter | 晨读模板 `starterCheck`、Release 组装，校验 `GatewayTest` / `ReplacementTest` 的非空与零跳过、零失败 |
+| consumer | 把当前 `PUBLISH_VERSION` 发布到 `mavenLocal`，`consumer-2.0`、`consumer-2.1` 执行单测、Debug、R8 Release、单坐标、POM 依赖树、消费者混淆规则与 R8 裁剪取证 |
+
+当期门禁与历史夹具分开看：`consumer-2.0`、`consumer-2.1` 是当前源码兼容门禁；`consumer-2.4`、`consumer-2.5` 由 `release.yml` 作为当前候选门禁执行；`consumer-2.2`、`consumer-2.3` 当前未被工作流直接运行；`consumer-2.6`、`consumer-2.7` 的 `verify.sh` 分别绑定 `2.6.*`、`2.8.*`，属于限版本历史演练。
+
+当前公开版本 2.11.5 的候选清单记录 2827 项测试，设备门禁按 136 条清单执行；后续候选数字会变化，不在 README 复制明细，复验以 [2.11.5 发布与验证记录](docs/release.md#2115--2026-12-29) 与[发布执行手册](docs/release.md) 为准。
 
 发布走受控工作流：先完成候选制品、设备回归与外部消费验证，经 `release` 环境人工审核后才创建同提交标签，并校验 JitPack 聚合依赖及两个模块的 `.pom` / `.aar` / `-sources.jar` 可下载，随后创建 GitHub Release。发布步骤与渠道记录见[发布执行手册](docs/release.md)。
 

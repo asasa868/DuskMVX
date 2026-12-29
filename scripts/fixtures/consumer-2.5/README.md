@@ -30,4 +30,4 @@ bash gradlew --project-dir scripts/fixtures/consumer-2.5 \
 | `verifyConsumerProguard` | `build/reports/consumer-proguard.txt` |
 | `verifyR8Trimming` | `build/outputs/mapping/release/mapping.txt`、`usage.txt`、`build/reports/r8-trimming.txt` |
 
-`consumer-2.0` 到 `consumer-2.4` 保留为已发布版本的历史消费记录。
+当前门禁与历史演练的划分见[发布手册](../../../docs/release.md)：`consumer-2.0`、`consumer-2.1` 由 CI 源码兼容门禁运行，`consumer-2.4`、`consumer-2.5` 由发布候选门禁运行，2.6/2.7 为限版本历史演练。

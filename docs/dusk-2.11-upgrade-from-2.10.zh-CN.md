@@ -1,10 +1,10 @@
 # 从 2.10 升级到 2.11
 
-2.11.0 已于 2026-12-24 正式发布，当前公开版本为 2.11.3（修复缺陷并更新网络接口与示例写法，公开 API 未变）。公开坐标 `com.github.asasa868:DuskMVX:2.11.3` 已核验，`examples/wanandroid` 默认公开坐标已切到 2.11.3。仓库内源码联调仍可使用复合构建（`-PduskPublicCoordinate=`）。
+2.11.0 已于 2026-12-24 正式发布，当前公开版本为 2.11.5（2026-12-29 发布；2.11.4 汇总内部重构，2.11.5 收口会话与存储、相机与后台任务、推送与示例恢复等）。公开坐标 `com.github.asasa868:DuskMVX:2.11.5` 已核验，`examples/wanandroid` 默认公开坐标已切到 2.11.5。仓库内源码联调仍可使用复合构建（`-PduskPublicCoordinate=`）。
 
 ## 兼容性与范围
 
-2.10 → 2.11 是兼容新增：旧调用、旧 data class 构造器、默认参数及既有默认行为保留，不因皮肤/导出需要向旧 DuskThemeOptions、DuskGlassPolicy 或 DuskGlassColors 构造器追加参数。旧顶层声明不搬文件，BCV 不新增例外；仍只发布 :dusk 与可选 :dusk-ui，没有新制品、不升大版本。SDUI 顺延至 2.12，不在本次实现。
+2.10 → 2.11 是兼容新增：旧调用、旧 data class 构造器、默认参数及既有默认行为保留，不因皮肤/导出需要向旧 DuskThemeOptions、DuskGlassPolicy 或 DuskGlassColors 构造器追加参数。旧顶层声明不搬文件，BCV 不新增例外；仍只发布 :dusk 与可选 :dusk-ui，没有新制品、不升大版本。SDUI 未列入 2.11 与 2.12.0 范围。
 
 A 线新增主库[运行观测](dusk-2.11-runtime-observation.zh-CN.md)，不依赖 UI；B 线在既有 UI 制品新增整套皮肤、结构化令牌、[双格式导出](ui/tokens.md)和[固定环境预览](ui/preview.md)。旧 DuskDebugPanel 保留，旧主题组件可继续使用。2.9 的业务模块移除属于[2.10 历史迁移](dusk-2.10-upgrade-from-2.9.zh-CN.md)，不再次当作 2.11 变更。
 
@@ -65,8 +65,10 @@ DuskRuntimePanel 的启用层级是 Debug 变体、Core.debug、DebugConfig.enab
 
 在同一候选检查双库测试/Lint/ABI/边界、双格式导出/golden、core 16 项、studio 36 项/16 图、独立主库宿主及 Release 零激活；精确命令与双平台证据见[验证](ui/verification.md)和[操作](dusk-2.11-operations.zh-CN.md)。发布时已把示例默认坐标切换为 2.11.0，2.11.1 回填时切到 2.11.1，不用 ABI 基线更新掩盖旧签名变化。
 
-2.11.0 已随发布候选 51383614172 完成合流后库测试、Lint、ABI、包边界、双平台 UI 证据、示例设备回归与启动基准验证，并完成真实远端 CI/release 发布。未做旧 AAR 预编译消费者替换运行；Tokens Studio 插件导入、真机 GPU 模糊、长时功耗、部分目录竞态/取消/异常专项未验。schema 2 会拒绝旧缺证候选，必须当前 run/SHA 重产两平台证据。2.11.1 已随发布候选 51569179521 与受控发布工作流完成同范围验证并发布，公开 API 与 `dusk/api/dusk.api` 未变。
+2.11.0 已随发布候选 51383614172 完成合流后库测试、Lint、ABI、包边界、双平台 UI 证据、示例设备回归与启动基准验证，并完成真实远端 CI/release 发布。未做旧 AAR 预编译消费者替换运行；Tokens Studio 插件导入、真机 GPU 模糊、长时功耗、部分目录竞态/取消/异常专项未验。schema 3 会拒绝旧 schema/缺证候选，必须当前 run/SHA 重产双平台与 performance 证据。2.11.1 已随发布候选 51569179521 与受控发布工作流完成同范围验证并发布，公开 API 与 `dusk/api/dusk.api` 未变。
 
 2.11.2 已通过受控发布工作流 51705656964，公开 API 与 `dusk/api/dusk.api` 未变。[该次发布回填](release.md#2112--2026-12-25)将暮光阅读示例切换到 2.11.2 聚合坐标。
 
 [2.11.3 受控发布工作流 51778467424](release.md#2113--2026-12-25) 已通过。暮光阅读默认使用 2.11.3 聚合坐标，网络接口可直接返回 [`DuskHttpResult<T>`](integration.md#retrofit-返回-duskhttpresultt)。原有 Retrofit 写法仍可使用，公开 API 与 `dusk/api/dusk.api` 未变。
+
+2.11.4 已通过受控发布工作流 52158509984 attempt 3，2.11.5 候选 52432172145 通过并在修正 JitPack POM 归一化后完成发布，公开 API 与 `dusk/api/dusk.api` 未变，详见[发布记录](release.md#2115--2026-12-29)。

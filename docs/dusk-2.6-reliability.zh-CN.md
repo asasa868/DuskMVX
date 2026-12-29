@@ -66,16 +66,16 @@ if (debug) {
 
 ## 冷启动、体积与内存门禁
 
-[预算配置](../scripts/performance_budget.json) 与[门禁脚本](../scripts/performance_gate.py) 一起维护。门禁按字节和原始采样值比较，等于上限仍通过。
+权威预算来源是 [scripts/performance_budget.json](../scripts/performance_budget.json)，由 [scripts/performance_gate.py](../scripts/performance_gate.py) 读取并执行；下表是 2026-12-29 当前脚本值（与 2.11.5 候选预算口径一致），如数值调整须先改 JSON 并同步本文。门禁按字节和原始采样值比较，等于上限仍通过。
 
-| 检查对象 | 上限 |
+| 检查对象 | 上限（`performance_budget.json` 字段） |
 | --- | ---: |
-| 主库与界面库的发布归档 | 分别为 1,800,000 与 750,000 字节 |
-| 暮光阅读发布安装包 | 7,500,000 字节 |
-| 仅即时编译的冷启动首帧中位数 | 2,000 毫秒 |
-| 安装基线配置后的冷启动首帧中位数 | 1,800 毫秒 |
-| 两组各自的匿名常驻内存峰值 | 每组 98,304 KiB |
-
+| 主库发布归档 | 1,900,000 字节（`mainAarBytes`，约 1.9 MB） |
+| 界面库发布归档 | 950,000 字节（`uiAarBytes`，约 0.95 MB） |
+| 暮光阅读发布安装包 | 7,500,000 字节（`releaseApkBytes`，约 7.5 MB） |
+| 仅即时编译的冷启动首帧中位数 | 3,400 毫秒（`startupJitOnly`） |
+| 安装基线配置后的冷启动首帧中位数 | 3,200 毫秒（`startupWithBaselineProfile`） |
+| 两组各自的匿名常驻内存峰值 | 每组 98,304 KiB（`peakRssAnonKb`） |
 
 在干净工作区设置 ANDROID_SERIAL 并指定一台 API 34 以上的空闲设备。需要更新启动路径时先运行 `bash gradlew -p examples/wanandroid :app:generateBaselineProfile` 并检查生成差异。日常验证使用已提交的 Profile。
 

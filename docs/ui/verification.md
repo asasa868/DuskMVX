@@ -1,6 +1,6 @@
 # 验证与截图
 
-本页保留 2.10 基础流程并补充 2.11 的新增门禁。2.11.0 已发布（2026-12-24），当前公开版本为 2.11.3。所有 Gradle/Kotlin/Lint/截图操作都必须经仓库根 `gradlew` 或 `scripts/wbuild.py` 转发 Windows 构建机，不在 Mac 本机启动高消耗 Gradle 构建；Windows 直接命令写入 `~/.wbuild/session.log`，转发快照和报告保存在 `build/wbuild/`。
+本页保留 2.10 基础流程并补充 2.11 的新增门禁。2.11.0 已发布（2026-12-24），当前公开版本为 2.11.5（2026-12-29 发布，2.11.4 汇总内部重构）。所有 Gradle/Kotlin/Lint/截图操作都必须经仓库根 `gradlew` 或 `scripts/wbuild.py` 转发 Windows 构建机，不在 Mac 本机启动高消耗 Gradle 构建；Windows 直接命令写入 `~/.wbuild/session.log`，转发快照和报告保存在 `build/wbuild/`。
 
 ## 库侧门禁
 
@@ -121,6 +121,8 @@ bash gradlew :dusk-ui:exportDesignTokens :dusk-ui:checkDesignTokens \
 
 2.11.3 发布候选 [51778467424](https://github.com/asasa868/DuskMVX/actions/runs/51778467424) 共 2423 项测试，零失败、零错误、零跳过。其中 dusk-ui 156 项，双平台 UI 夹具 core 16 项（Linux 8、Windows 8）、studio 36 项（Linux 20、Windows 16），Android 17 示例设备回归 120 项，运行观测宿主 82 项。
 
+2.11.4 受控发布工作流 52158509984 attempt 3 全部作业通过（含 136 条设备门禁），JitPack 校验与发布记录见[发布记录](../release.md#2114--2026-12-28)。2.11.5 受控发布工作流 52432172145 的候选清单记录 2827 项测试，设备门禁按 136 条清单执行；性能与体积门禁均通过（主库 AAR 1,829,726 / 1,900,000、UI AAR 873,403 / 950,000、Release APK 7,040,375 / 7,500,000 字节，startupJitOnly 2216.29 / 3400 ms、startupWithBaselineProfile 2410.78 / 3200 ms，峰值匿名 RSS 74,136 / 98,304 KB），详见 [2.11.5 发布记录](../release.md#2115--2026-12-29)。
+
 export 调编译后的 DuskThemeExport；四个 Neutral profile × 两格式为 8 JSON 加 manifest 共 9 文件。check 只读核验集合/schema/coverage/规范字节/运行重建/golden，不覆写 golden；单独 check 不先生成来修复损坏输出。两次独立导出须逐字节一致，见[令牌](tokens.md)。
 
 | 证据 | 路径 |
@@ -186,7 +188,7 @@ recordUiStudio 是属性，不是任务；候选写 build/outputs/ui-studio-scre
 
 Windows 要求精确图名、Roborazzi JSON 全部 unchanged，XML 比对日志恰好覆盖集合且 pixelDifferences=0、changed:false；额外失败日志也拒绝。studio 的 build/reports/ui-studio-visual/ 另绑定 verify/Windows/API/locale/timezone/尺寸/测试方法/基线摘要。Windows 基线不当作 Linux 零差异图。
 
-## ui-fixture-evidence 与 release_gate schema 2
+## ui-fixture-evidence 与 release_gate schema 3
 
 共用收集器为 [scripts/ui_fixture_evidence.py](../../scripts/ui_fixture_evidence.py)，没有同名 Gradle 任务。两 workflow 均收集/复验完整 commit 证据：
 
@@ -204,7 +206,7 @@ candidate-evidence/reports/consumer-ui-{core,studio}/{linux,windows}/ 含 eviden
 
 reports/runtime-observe/ 包含 Debug/Release APK、两变体依赖及测试，2.11.2 与 2.11.3 发布候选均实测 Debug 80、Release 2 项，含 RuntimeReleaseIsolationTest/TelemetryAlertsTest。APK 是验证证据，不是新发布制品。归档消费/R8 仍在 reports/consumer/，源码夹具不可替代；双制品在 repository/。
 
-[release_gate.py](../../scripts/release_gate.py) 的 manifest schema=2，checks 精确为 build、tests、lint、candidate、consumer、ui-linux、ui-windows、runtime 且均 passed。新增 uiConsumers/runtime 语义校验；record、verify、authorize-tag 都重核文件集合与摘要。旧 schema 候选须重新产证，不从其它 run/SHA 拼接。
+[release_gate.py](../../scripts/release_gate.py) 的 manifest schema=3，checks 精确为 build、tests、lint、candidate、consumer、ui-linux、ui-windows、runtime 且均 passed；manifest 另行绑定 `performance` 证据（双 AAR、Release APK、Baseline Profile 与两组启动采样预算），以及 `uiConsumers`/`runtime` 语义校验。record、verify、authorize-tag 都重核文件集合与摘要。旧 schema（含 schema=1/2）候选须重新产证，不从其它 run/SHA 拼接。
 
 [ci.yml](../../.github/workflows/ci.yml) 的 library 上传 ui-consumers-linux-<sha>，ui-core-windows 上传 ui-core-windows-visual；[release.yml](../../.github/workflows/release.yml) 由 candidate-linux 与 ui-consumers-windows 产证，成功后 candidate 汇总 release-candidate-<sha>。两平台 always 诊断上传不代表通过。release 仍依赖 candidate、release 环境审批与原标签/凭据策略。
 
@@ -214,6 +216,6 @@ reports/runtime-observe/ 包含 Debug/Release APK、两变体依赖及测试，2
 
 2.11.2 受控发布工作流 51705656964 重跑失败作业后通过，测试、启动基准和 JitPack 核验结果见[发布记录](../release.md#2112--2026-12-25)。
 
-2.11.3 受控发布工作流 51778467424 重跑失败作业后通过，详见[测试、启动基准和 JitPack 核验记录](../release.md#2113--2026-12-25)。
+2.11.3 受控发布工作流 51778467424 重跑失败作业后通过，详见[测试、启动基准和 JitPack 核验记录](../release.md#2113--2026-12-25)。2.11.4 与 2.11.5 均已发布并完成 JitPack 核验，详见[发布记录](../release.md#2115--2026-12-29)。
 
 Tokens Studio 插件实际导入/版本、真机 GPU 实时模糊、长时功耗/帧开销未验。观测目录竞态、API26–29 复制 fd 无 CLOEXEC、取消交错/异常专项见[运行观测](../dusk-2.11-runtime-observation.zh-CN.md)。不放宽断言、名单、像素阈值或摘要校验。

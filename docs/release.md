@@ -70,7 +70,7 @@ JITPACK=true bash gradlew :dusk:verifyCandidate
 
 ### 2. 外部消费与升级演练
 
-在同一构建环境执行下列命令。使用构建机转发时须设置独立的 `WBUILD_ROOT`，并把 `repository` 换成渠道候选快照里的绝对仓库路径。旧宿主保留原依赖声明。新版夹具先仅声明聚合入口，确认类路径包含三个坐标，再直接声明两个模块，保留最终双坐标报告。
+在同一构建环境执行下列命令。使用构建机转发时直接沿用仓库的 `bash gradlew`，不要为了默认隔离额外设置 `WBUILD_ROOT`：每次构建会在远端根下生成唯一快照目录并回传至 `build/wbuild/<snapshot>/`；只有在确实需要指定独立远端根时才显式设置，并先确认未被其他会话占用。把 `repository` 换成渠道候选快照里的绝对仓库路径。旧宿主保留原依赖声明。新版夹具先仅声明聚合入口，确认类路径包含三个坐标，再直接声明两个模块，保留最终双坐标报告。
 
 ```bash
 version="$(sed -n 's/^PUBLISH_VERSION=//p' gradle.properties)"
@@ -85,7 +85,7 @@ for aggregate in true false; do
 done
 ```
 
-`consumer-2.0` 至 `consumer-2.4` 保留历史消费记录。2.5 的主要证据位于 `scripts/fixtures/consumer-2.5/build/`。
+当前门禁与历史演练分开维护：`ci.yml` 的 `consumer` 作业把当前 `PUBLISH_VERSION` 发布到 `mavenLocal`，运行 `consumer-2.0`、`consumer-2.1`（源码兼容门禁）；`release.yml` 的候选作业运行 `consumer-2.4`、`consumer-2.5`（候选门禁，2.5 覆盖聚合/双模块两种模式）。`consumer-2.2`、`consumer-2.3` 当前未被工作流直接运行；`consumer-2.6`、`consumer-2.7` 的 `verify.sh` 分别限定 `2.6.*`、`2.8.*`，属于历史限版本演练。2.5 的主要证据位于 `scripts/fixtures/consumer-2.5/build/`。
 
 | 证据 | 路径 | 校验内容 |
 | --- | --- | --- |
@@ -128,12 +128,14 @@ python3 scripts/release_gate.py jitpack \
 bash gradlew -p scripts/fixtures/consumer-2.4 -PduskVersion="$release_version" \
   -PduskRepository=https://jitpack.io testDebugUnitTest assembleDebug
 for aggregate in true false; do
-  bash gradlew -p scripts/fixtures/consumer-2.6 -PduskVersion="$release_version" \
+  bash gradlew -p scripts/fixtures/consumer-2.5 -PduskVersion="$release_version" \
     -PduskRepository=https://jitpack.io -PduskAggregate="$aggregate" \
     testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate \
     reportPomDependencies verifyConsumerProguard verifyR8Trimming
 done
 ```
+
+`consumer-2.6` / `consumer-2.7` 的 `verify.sh` 仅用于各自限版本历史演练，不替代当前候选和公开渠道的 `consumer-2.4` + `consumer-2.5` 复验。
 
 分别对照两个模块公开 AAR、源码包与候选的 SHA-256，确认 POM 依赖、缺失的 `.module` 与无 KSP 分类器符合渠道约定，再更新文档与示例。各渠道独立验收：JitPack 可用不等于 Maven Central 已完成。
 

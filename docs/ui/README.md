@@ -2,7 +2,7 @@
 
 `dusk-ui` 是 DuskMVX 的可选 Android Compose 界面库，提供默认主题与令牌、Compose Foundation 自绘的 Apple/HIG 风格通用组件、七个页面模板、通用数据输入与反馈组件、媒体展示组件，以及显式的玻璃组件主题。主库 `:dusk` 不依赖本制品；应用按需单独引入 `dusk-ui` 时会同时获得同版主库。
 
-> **版本状态**：2.11.3 已于 2026-12-25 发布到 JitPack（[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.3)），Maven Central 渠道尚未核验。下文中的 `<version>` 使用 `2.11.3`。本目录说明整套皮肤、双格式令牌导出与固定环境预览等 2.11.0 引入的能力。2.11.1 为 2.11.0 的缺陷修复与行为收紧版本，公开 API 未变。2.11.2 在此基础上清理了编译告警。2.11.3 修复了分页控制器关闭与重试问题，公开 API 未变。仓库内源码联调仍可使用复合构建。
+> **版本状态**：2.11.5 已于 2026-12-29 发布到 JitPack（[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.11.5)），Maven Central 渠道尚未核验。下文中的 `<version>` 使用 `2.11.5`。本目录说明整套皮肤、双格式令牌导出与固定环境预览等 2.11.0 引入的能力。2.11.4 汇总方案 A 内部重构，2.11.5 收口会话与存储、相机与后台任务、推送与示例恢复，并修正界面库 RTL 滑块与高对比皮肤；两版公开 API 均未变。2.11.1 至 2.11.3 的缺陷修复与告警清理记录保留在[发布手册](../release.md)。仓库内源码联调仍可使用复合构建。
 
 > **2.10 发布记录**：2.10.0 已于 2026-12-22 发布到 JitPack（[正式发布](https://github.com/asasa868/DuskMVX/releases/tag/2.10.0)）；升级见[2.9 → 2.10 迁移指南](../dusk-2.10-upgrade-from-2.9.zh-CN.md)。
 
@@ -10,7 +10,7 @@
 
 - B 线界面库：整套 DuskSkin 与结构化 DuskTokenSet、DuskSkinTheme/DuskUiSkinTheme、主题 helper、DuskThemeExport 和 DuskThemePreview；沿用现有 :dusk-ui，无新发布制品。
 - A 线主库：[运行观测面板](../dusk-2.11-runtime-observation.zh-CN.md)在 :dusk 内独立提供，不要求引入界面库；旧 DuskDebugPanel 保留。
-- [2.10 → 2.11 升级](../dusk-2.11-upgrade-from-2.10.zh-CN.md)、[2.11 操作与排障](../dusk-2.11-operations.zh-CN.md)说明兼容边界、Windows 命令与未验项。SDUI 顺延至 2.12，不属于本次实现。
+- [2.10 → 2.11 升级](../dusk-2.11-upgrade-from-2.10.zh-CN.md)、[2.11 操作与排障](../dusk-2.11-operations.zh-CN.md)说明兼容边界、Windows 命令与未验项。SDUI 未列入 2.11 与 2.12.0 范围。
 
 ## 定位与边界
 
@@ -30,7 +30,7 @@ dependencies {
 }
 ```
 
-`ui` 坐标会传递引入同版 `com.github.asasa868.DuskMVX:dusk:<version>`。只使用主库时只声明 `dusk`；同时声明两个模块时，请使用同一个版本变量。2.11.3 已发布，普通宿主可直接使用该版本；仓库内源码联调方式见[验证文档](verification.md)。
+`ui` 坐标会传递引入同版 `com.github.asasa868.DuskMVX:dusk:<version>`。只使用主库时只声明 `dusk`；同时声明两个模块时，请使用同一个版本变量。2.11.5 已发布，普通宿主可直接使用该版本；仓库内源码联调方式见[验证文档](verification.md)。
 
 ## 最小主题用法
 

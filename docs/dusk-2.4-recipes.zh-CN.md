@@ -31,11 +31,12 @@
 `benchmark` 模块使用已连接的模拟器（`useConnectedDevices = true`），不依赖 Gradle Managed Device：
 
 ```bash
-# 构建机：领取 std_api34 租约后执行
-ANDROID_SERIAL=emulator-5554 \
-WBUILD_ROOT='C:/dev/DuskMVX-24rec' \
+# 构建机：先运行 ~/.wbuild/emu take std_api34 领取租约，串口使用返回值
+ANDROID_SERIAL=<租约返回串口> \
 bash gradlew -p examples/wanandroid :app:generateBaselineProfile
 ```
+
+不设置 `WBUILD_ROOT`，包装器会为每次构建创建独立的远端快照目录。
 
 生成结果落在官方目录约定 `examples/wanandroid/app/src/main/baselineProfiles/baseline-prof.txt`，并随源码提交；AGP 打包时写入 APK 的 `assets/dexopt/baseline.prof`。
 
@@ -80,12 +81,12 @@ class BaselineProfileGenerator {
 
 ```bash
 # 仅 JIT
-ANDROID_SERIAL=emulator-5554 \
+ANDROID_SERIAL=<租约返回串口> \
 bash gradlew -p examples/wanandroid :benchmark:connectedBenchmarkReleaseAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.example.duskmvx.wanandroid.benchmark.StartupBenchmark#startupJitOnly
 
 # 安装 Baseline Profile 后
-ANDROID_SERIAL=emulator-5554 \
+ANDROID_SERIAL=<租约返回串口> \
 bash gradlew -p examples/wanandroid :benchmark:connectedBenchmarkReleaseAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.example.duskmvx.wanandroid.benchmark.StartupBenchmark#startupWithBaselineProfile
 ```
@@ -127,7 +128,7 @@ class MmkvKeyValueStore(private val mmkv: MMKV) : KeyValueStore {
 ```bash
 # 微基准在 com.android.test 模块里跑，test APK 天然 debuggable 且未 AOT；
 # 模拟器上只能做相对对照，因此显式抑制 DEBUGGABLE / NOT-AOT-COMPILED 并只启用微基准规则。
-ANDROID_SERIAL=emulator-5554 \
+ANDROID_SERIAL=<租约返回串口> \
 bash gradlew -p examples/wanandroid :benchmark:connectedBenchmarkReleaseAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.example.duskmvx.wanandroid.benchmark.KeyValueStoreBenchmark \
   -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=Microbenchmark \

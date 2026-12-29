@@ -32,9 +32,17 @@ duskPublicCoordinate=com.github.asasa868:DuskMVX:2.11.5
 - `app/`：`WanApplication`（单层 `DuskApplication`，只增量覆盖日志/崩溃/网络）、`MainActivity`（`DuskComposeActivity` + `DuskOverlayHost`）、Compose 页面、WebView 阅读器、设备测试。
 - `core/`：接口契约、`WanGateway`/`WanClient`、kotlinx.serialization 模型、DataStore + Tink 加密会话、`WanViewModel`（统一分页四态与三种任务策略）、共享主题、单元测试与可编译配方。
 - `ui-modules/`：2.10.0 起从 `dusk-ui` 迁出的阅读业务与 Roborazzi 视觉宿主，仅供仓库内示例和模板复用，不发布制品，96 张主基线与 Linux 副本保持原样。
-- 依赖通过 `DuskDI` 惰性登记；跨页面跳转与全局提示走 `Dusk.to`、`Dusk.snackbar`、`Dusk.dialog`、`Dusk.loading`。
-- 敏感会话写入 `EncryptedKeyValueStore`（Tink AEAD），设置、搜索与浏览记录写入 DataStore；进程重建后启动时一次性水合。
+- 依赖通过 `DuskDI` 惰性登记；`WanApp` 的跨页面导航使用 `DuskNavController` / `DuskNavHost` 与 `WanNavigation` 的强类型路由，一次性提示由 `WanNoticeEffects` 写入局部 `SnackbarHostState`（`WanSnackbarHost`）。`Dusk.to`、`Dusk.snackbar`、`Dusk.dialog`、`Dusk.showLoading` 是框架门面能力，不是当前示例主流程的导航/提示实现。
+- 敏感会话写入 `EncryptedKeyValueStore`（Tink AEAD），设置、搜索与浏览记录写入 DataStore；进程重建后由应用作用域异步恢复水合，首屏按 `WanStartupCoordinator` 状态门控，Worker 入口继续等待同一就绪状态。
 - Coil 3 通过 `SingletonImageLoader.Factory` 复用网络插件的 `OkHttpClient`，图片请求继承认证头、Cookie 与超时。
+
+### 旧入口兼容壳
+
+当前主流程使用 `WanApp`、`FeedScreenV2`、`ReaderScreenV2`、`SettingsScreenV2`。以下函数是保留的旧入口兼容壳，只转发到当前 V2/共享实现，供旧调用和测试对照，不是新宿主应复制的结构：
+
+- `WanApp.kt` 的 `FeedScreen`（无仓内主流程调用）；
+- `ReaderScreen.kt` 的 `ReaderScreen`、`WebArticle`、`FavoriteSyncBanner`、`CachedArticleBody`（部分由测试引用，部分无仓内调用）；
+- `SettingsScreen.kt` 的 `SettingsScreen`、`SettingSwitch`（嵌入式/旧设置行兼容）。
 
 更完整的迁移对照与配方见 [2.0 快速入门](../../docs/dusk-2.0-quick-start.zh-CN.md)。
 

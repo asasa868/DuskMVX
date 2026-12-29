@@ -1,6 +1,6 @@
 # 2.11 操作与排障
 
-2.11.0 已于 2026-12-24 发布，当前公开版本为 2.11.3（修复缺陷并更新网络接口与示例写法，公开 API 未变）。本文用于 2.11 的令牌、视觉与运行观测验证，不修改历史 [2.7 线上排障](dusk-2.7-operations.zh-CN.md)或 [2.10 发布记录](release.md)。新 API 见[升级指南](dusk-2.11-upgrade-from-2.10.zh-CN.md)，详细测试集合见[UI 验证](ui/verification.md)。
+2.11.0 已于 2026-12-24 发布，当前公开版本为 2.11.5（2026-12-29 发布；2.11.4 与 2.11.5 均已发布并完成 JitPack 核验，公开 API 未变，详见[发布记录](release.md#2115--2026-12-29)）。本文用于 2.11 的令牌、视觉与运行观测验证，不修改历史 [2.7 线上排障](dusk-2.7-operations.zh-CN.md)或 [2.10 发布记录](release.md)。新 API 见[升级指南](dusk-2.11-upgrade-from-2.10.zh-CN.md)，详细测试集合见[UI 验证](ui/verification.md)。
 
 ## 执行环境与证据绑定
 
@@ -100,11 +100,11 @@ Windows 只收对应 VisualTest 精确集合。完整候选由受控 workflow �
 - reports/consumer-ui-core/{linux,windows}/ 与 reports/consumer-ui-studio/{linux,windows}/：各平台 evidence.json、依赖正反例、JUnit/HTML；Windows 含基线/Roborazzi/逐图记录；studio Linux 含双格式令牌及结论。
 - reports/runtime-observe/：主库独立宿主 Debug/Release APK、两变体依赖和精确 80/2 项单测；不是 UI 夹具传递主库的替代证据。面板格式化、布局、分区与反馈用例属于主库常规单测，不在此子集内。
 - reports/consumer/：原双制品归档消费与 R8 证据，不能用源码夹具替换。
-- repository/：原两个制品；manifest.json 为 release_gate schema 2，不新增发布制品。
+- repository/：原两个制品；manifest.json 为 release_gate schema 3（含 performance 证据），不新增发布制品。
 
-候选需要同一完整提交、同一次 workflow 的 Linux/Windows 证据；release_gate record/verify/authorize-tag 均核 uiConsumers/runtime、文件集合、摘要、精确测试集合、零失败/错误/跳过及视觉/令牌语义。旧 schema=1、缺证、错平台、非 verify、其它 run/SHA 或下载后篡改均拒绝。不得手填 passed 绕过原始报告。实际 release 仍需原人工审批与标签授权；本文不授权提交、推送或发布。
+候选需要同一完整提交、同一次 workflow 的 Linux/Windows 证据；release_gate record/verify/authorize-tag 均核 uiConsumers/runtime/performance、文件集合、摘要、精确测试集合、零失败/错误/跳过及视觉/令牌语义。旧 schema（schema=1/2）、缺证、错平台、非 verify、其它 run/SHA 或下载后篡改均拒绝。不得手填 passed 绕过原始报告。实际 release 仍需原人工审批与标签授权；本文不授权提交、推送或发布。
 
-下载同一 run 的完整候选后，可只读复验发布清单。candidate_version 须预先设为已核对的候选版本，并与根 PUBLISH_VERSION 一致。当前二者均为 2.11.3。
+下载同一 run 的完整候选后，可只读复验发布清单。candidate_version 须预先设为已核对的候选版本，并与根 PUBLISH_VERSION 一致。当前二者均为 2.11.5。
 
 ```bash
 python3 scripts/release_gate.py verify --root candidate-evidence \
@@ -143,8 +143,8 @@ bash gradlew -p scripts/fixtures/consumer-runtime-observe assembleDebug assemble
 | 截图失败 | 是否 Windows/verify、精确图集合、源摘要、文字/布局及 _compare/_actual 原图；不改阈值 |
 | Release 出现观测或资源创建 | 变体/依赖解析、常量与空实现、真实 AAR 门禁；不是开关默认值问题 |
 | 依赖门禁拒绝 | 唯一直接 UI 请求、同一 included build、UI→主库传递边、两 configuration、6 负例报告 |
-| 候选证据缺失/摘要不符 | 本次 run/SHA、两平台 producer 成功、artifact 下载、schema 2、原始 XML 与文件集合 |
+| 候选证据缺失/摘要不符 | 本次 run/SHA、两平台 producer 成功、artifact 下载、schema 3、performance 证据、原始 XML 与文件集合 |
 
 日志、截图、诊断只能使用合成数据；默认遮罩仍露库表/键名，不视为匿名化。不要把真实原始值、请求头/正文、凭据写进日志、截图、命令参数或提交；新面板显隐只会话内存，退出/后台/停用恢复，不提供复制导出。既有 2.7 导出能力按历史文档单独审阅，不能外推为新面板功能。
 
-2.11.0 与 2.11.1 已随发布候选完成合流后 Gradle、设备回归与远端 CI/release 验证。[2.11.2](release.md#2112--2026-12-25) 和 [2.11.3](release.md#2113--2026-12-25) 的设备回归与发布工作流均已通过。Tokens Studio 插件导入、真机 GPU、长时功耗仍属未验，结果须由后续实际证据补齐。
+2.11.0 与 2.11.1 已随发布候选完成合流后 Gradle、设备回归与远端 CI/release 验证。[2.11.2](release.md#2112--2026-12-25) 和 [2.11.3](release.md#2113--2026-12-25) 的设备回归与发布工作流均已通过；2.11.4 与 2.11.5 的发布记录见[发布记录](release.md#2115--2026-12-29)。Tokens Studio 插件导入、真机 GPU、长时功耗仍属未验，结果须由后续实际证据补齐。
