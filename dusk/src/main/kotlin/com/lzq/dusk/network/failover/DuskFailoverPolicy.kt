@@ -23,6 +23,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  * `Authorization` 等显式请求头会被完整保留。备用站点必须与主站同源信任，
  * 或由宿主自行提供与会话无关的鉴权头，否则切换后可能读到他人的会话数据。
  *
+ * 集合字段在通过 [com.lzq.dusk.network.http.DuskNetwork.Builder] 构建时会复制并冻结；
+ * 不要依赖构造后继续修改传入的可变集合来动态调整策略。
+ *
  * @param backupBaseUrls 备用基础地址，至少一个；只使用其中的 scheme、host、port 与路径前缀，
  *   请求路径与查询参数始终取自原始请求。
  * @param failureTypes 允许触发切换的失败类型，默认三类全部启用。

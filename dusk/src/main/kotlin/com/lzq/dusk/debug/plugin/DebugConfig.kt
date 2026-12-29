@@ -9,7 +9,7 @@
  */
 package com.lzq.dusk.debug.plugin
 
-/** 调试插件配置，宿主在 `install(DebugPlugin)` 中微调。 */
+/** 调试插件配置，宿主在 `install(DebugPlugin)` 中微调；安装时读取并冻结，之后修改配置不影响运行时。 */
 class DebugConfig {
     /** 空值表示跟随 `Core.debug`；显式 `false` 时关闭全部调试能力。 */
     var enabled: Boolean? = null

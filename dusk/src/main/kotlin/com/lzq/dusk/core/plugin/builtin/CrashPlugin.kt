@@ -81,18 +81,21 @@ internal class DuskUncaughtExceptionHandler(
     private val recovery: CrashRecovery? = null,
 ) : Thread.UncaughtExceptionHandler {
     private val timeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT)
+    private val listener = config.listener
+    private val crashDirectory = config.directory
+    private val chainPreviousHandler = config.chainPreviousHandler
 
     override fun uncaughtException(thread: Thread, throwable: Throwable) {
-        val _ = runCatching { config.listener?.invoke(thread, throwable) }
+        val _ = runCatching { listener?.invoke(thread, throwable) }
         val _ = runCatching { recovery?.record(throwable) }
         val _ = runCatching { writeCrashFile(thread, throwable) }
-        if (config.chainPreviousHandler) {
+        if (chainPreviousHandler) {
             previous?.uncaughtException(thread, throwable)
         }
     }
 
     private fun writeCrashFile(thread: Thread, throwable: Throwable) {
-        val directory = config.directory ?: return
+        val directory = crashDirectory ?: return
         directory.mkdirs()
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
         val file = File(directory, "crash-$stamp-${thread.id}.log")

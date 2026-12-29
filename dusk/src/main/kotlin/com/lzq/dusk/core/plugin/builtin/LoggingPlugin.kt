@@ -11,6 +11,8 @@
 package com.lzq.dusk.core.plugin.builtin
 
 import android.util.Log
+import androidx.annotation.AnyThread
+import androidx.annotation.WorkerThread
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.DuskPlugin
@@ -29,7 +31,8 @@ enum class LogLevel { VERBOSE, DEBUG, INFO, WARN, ERROR }
 
 /** 日志出口契约，宿主可接入自己的采集通道。 */
 fun interface DuskLogSink {
-    /** 接收一条已经通过级别过滤的日志。 */
+    /** 接收一条已经通过级别过滤的日志；由框架后台串行队列回调。 */
+    @WorkerThread
     fun log(level: LogLevel, tag: String, message: String, throwable: Throwable?)
 }
 
@@ -156,17 +159,20 @@ internal class FileDuskLogSink(
     private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
     private val timeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT)
     private val lock = Any()
+    private val minLevel: LogLevel = config.minLevel
+    private val prefix: String = config.prefix
+    private val saveDays: Int = config.saveDays
 
     init {
         val _ = runCatching { purgeExpired() }
     }
 
     override fun log(level: LogLevel, tag: String, message: String, throwable: Throwable?) {
-        if (level.ordinal < config.minLevel.ordinal) return
+        if (level.ordinal < minLevel.ordinal) return
         val _ = runCatching {
             synchronized(lock) {
                 directory.mkdirs()
-                val file = File(directory, "${config.prefix}-${dayFormat.format(Date())}.log")
+                val file = File(directory, "$prefix-${dayFormat.format(Date())}.log")
                 val line = buildString {
                     append(timeFormat.format(Date())).append(' ').append(level.name).append('/').append(tag)
                         .append(": ").append(message).append('\n')
@@ -179,11 +185,11 @@ internal class FileDuskLogSink(
 
     /** 清理超过保留天数的历史日志。 */
     private fun purgeExpired() {
-        val days = config.saveDays
+        val days = saveDays
         if (days <= 0 || !directory.isDirectory) return
         val expiredBefore = System.currentTimeMillis() - days * 24L * 60L * 60L * 1000L
         directory.listFiles()?.forEach { file ->
-            if (file.isFile && file.name.startsWith("${config.prefix}-") && file.lastModified() < expiredBefore) {
+            if (file.isFile && file.name.startsWith("$prefix-") && file.lastModified() < expiredBefore) {
                 file.delete()
             }
         }
@@ -221,6 +227,7 @@ object LoggingPlugin : DuskPlugin<LoggingConfig> {
  *
  * 未安装 `Logging` 插件或插件被禁用时所有调用立即返回，不产生任何副作用。
  */
+@AnyThread
 object DuskLog {
     /** 当前是否启用日志。 */
     val isEnabled: Boolean

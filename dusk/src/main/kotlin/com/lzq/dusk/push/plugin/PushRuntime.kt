@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.push.plugin
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.push.client.DuskPushClient
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 /** 推送运行时登记表，仅包内与测试可见。 */
+@AnyThread
 internal object PushRuntime {
     private val lock = Any()
     private var client: DuskPushClient? = null
@@ -33,7 +35,7 @@ internal object PushRuntime {
     }
 
     /** 按配置创建客户端并激活排队通道；重复安装保持首个实例。 */
-    fun install(config: PushConfig, onRollback: (() -> Unit) -> Unit) {
+    fun install(config: PushOptions, onRollback: (() -> Unit) -> Unit) {
         val created = synchronized(lock) {
             if (client != null) return
             val newScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

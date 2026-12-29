@@ -133,7 +133,7 @@ class NetworkPluginTest {
                 assertEquals(setOf(201, 202), successCodes)
                 assertEquals(listOf(first, second), interceptors)
                 assertSame(jar, cookieJar)
-                assertSame(policy, failover)
+                assertEquals("容灾策略必须按值复制进冻结配置", policy, failover)
                 assertSame(Dispatchers.Default, ioDispatcher)
                 assertEquals(fields, envelopeFields)
                 assertTrue(allowNullData)

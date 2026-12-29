@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.core.plugin
 
+import androidx.annotation.AnyThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 
 /** 冻结后的插件条目，配置已在冻结期完成实例化与宿主微调。 */
@@ -24,8 +25,10 @@ internal class DuskPluginEntry(
 /**
  * 冻结后的初始化配置。
  *
- * 条目顺序满足全局依赖和阶段约束。运行时先校验当前进程的安装清单，再按阶段顺序执行。
+ * 条目顺序满足全局依赖和阶段约束；构造后各字段与列表均为只读快照，可跨线程读取。
+ * 运行时先校验当前进程的安装清单，再按阶段顺序执行。
  */
+@AnyThread
 class DuskConfiguration private constructor(
     /** 是否默认安装全部内置插件。 */
     val autoInstallDefaults: Boolean,
@@ -41,7 +44,12 @@ class DuskConfiguration private constructor(
     /** 返回指定插件的初始化阶段，不存在时返回空值。 */
     fun stageOf(pluginId: String): InitStage? = entries.firstOrNull { it.plugin.id == pluginId }?.stage
 
-    /** 构建器：收集宿主 DSL 调用，在 [build] 中一次性完成校验与合并。 */
+    /**
+     * 构建器：收集宿主 DSL 调用，在 [build] 中一次性完成校验与合并。
+     *
+     * 构建器不是线程安全对象，只能在单一线程串行修改；[build] 返回独立的不可变快照，
+     * 构建后继续修改构建器不会影响已返回的配置。
+     */
     class Builder {
         /**
          * 是否默认安装全部内置插件，设为 `false` 时进入完全手动模式。
@@ -123,7 +131,7 @@ class DuskConfiguration private constructor(
             val ordered = topologicalOrder(merged)
             DuskConfiguration(
                 autoInstallDefaults = autoInstallDefaults,
-                entries = ordered,
+                entries = ordered.toList(),
                 disabledIds = if (autoInstallDefaults) plan.disabledIds.toList() else emptyList(),
             )
         }

@@ -86,7 +86,16 @@ class NetworkConfig internal constructor(source: DuskNetworkOptions?) {
             allowNullData = allowNullData,
         )
         frozen.cookieJar = cookieJar
-        frozen.failover = failover
+        frozen.failover = failover?.let { policy ->
+            DuskFailoverPolicy(
+                backupBaseUrls = policy.backupBaseUrls.toList(),
+                failureTypes = policy.failureTypes.toSet(),
+                cooldownMillis = policy.cooldownMillis,
+                probeIntervalMillis = policy.probeIntervalMillis,
+                maxAttempts = policy.maxAttempts,
+                idempotencyHeader = policy.idempotencyHeader,
+            )
+        }
         return frozen
     }
 }

@@ -19,7 +19,6 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
 import retrofit2.http.GET
@@ -107,8 +106,8 @@ class DuskNetworkFailoverTest {
             .failover(policy)
             .build()
 
-        assertSame(policy, network.configuration.failover)
-        assertSame("newBuilder 必须继承容灾策略", policy, network.newBuilder().build().configuration.failover)
+        assertEquals("容灾策略必须随配置冻结", policy, network.configuration.failover)
+        assertEquals("newBuilder 必须继承容灾策略", policy, network.newBuilder().build().configuration.failover)
         assertNull(DuskNetwork.builder().build().configuration.failover)
     }
 
@@ -117,7 +116,7 @@ class DuskNetworkFailoverTest {
         val policy = DuskFailoverPolicy(listOf("https://backup.example.com"))
         val config = NetworkPlugin.createConfig().apply { failover = policy }
 
-        assertSame(policy, config.snapshot().failover)
+        assertEquals(policy, config.snapshot().failover)
         assertNull(NetworkPlugin.createConfig().snapshot().failover)
     }
 

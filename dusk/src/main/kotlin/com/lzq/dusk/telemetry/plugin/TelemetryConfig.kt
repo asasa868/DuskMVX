@@ -10,7 +10,7 @@ package com.lzq.dusk.telemetry.plugin
 import com.lzq.dusk.telemetry.crash.DuskCrashReporter
 import com.lzq.dusk.telemetry.event.DuskAnalyticsSink
 
-/** 埋点能力配置，安装时一次性冻结。 */
+/** 埋点能力配置，安装时复制全部字段与下游列表；配置对象不是线程安全对象，安装后修改不影响运行时。 */
 class TelemetryConfig {
     /** 是否启用埋点；空值表示插件安装后立即启用。 */
     var enabled: Boolean? = null

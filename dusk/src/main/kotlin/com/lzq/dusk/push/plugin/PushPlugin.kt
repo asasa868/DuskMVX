@@ -27,8 +27,9 @@ object PushPlugin : DuskPlugin<PushConfig> {
     override fun createConfig(): PushConfig = PushConfig()
 
     override fun install(context: DuskPluginContext, config: PushConfig) {
+        val options = config.snapshot()
         // 显式关闭时保持客户端不可用，宿主可在后续初始化流程中重新决定。
-        if (config.enabled == false) return
-        PushRuntime.install(config, context::onRollback)
+        if (options.enabled == false) return
+        PushRuntime.install(options, context::onRollback)
     }
 }
