@@ -14,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
+import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.work.operation.DuskOperationHandler
 import com.lzq.dusk.work.operation.DuskOperationWorker
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
@@ -28,8 +29,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "zh-rCN")
 class DuskOperationWorkerTest {
     private lateinit var application: Application
 
@@ -37,12 +40,15 @@ class DuskOperationWorkerTest {
     fun setUp() {
         DuskWorkRuntime.reset()
         application = ApplicationProvider.getApplicationContext()
+        DuskContainer.reset()
+        DuskContainer.current().application = application
         DuskWorkRuntime.install(WorkConfig().snapshot(), application)
     }
 
     @After
     fun tearDown() {
         DuskWorkRuntime.reset()
+        DuskContainer.reset()
     }
 
     @Test
@@ -151,6 +157,16 @@ class DuskOperationWorkerTest {
 
         assertTrue(result is ListenableWorker.Result.Failure)
         assertEquals("缺少处理器标识", result.outputData.getString(DuskOperationWorker.ERROR_KEY))
+    }
+
+    @Test
+    fun workerFailureDataFollowsAppLanguage() = runBlocking {
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+
+        val result = TestListenableWorkerBuilder<DuskOperationWorker>(application).build().doWork()
+
+        assertTrue(result is ListenableWorker.Result.Failure)
+        assertEquals("Missing handler ID.", result.outputData.getString(DuskOperationWorker.ERROR_KEY))
     }
 
     @Test

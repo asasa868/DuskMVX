@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.network.failover
 
+import com.lzq.dusk.core.i18n.DuskErrorText
+import com.lzq.dusk.network.http.rewriteRequestBaseUrl
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -18,7 +20,6 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.EventListener
 import okhttp3.Interceptor
-import com.lzq.dusk.network.http.rewriteRequestBaseUrl
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
@@ -65,7 +66,7 @@ internal class DuskFailoverInterceptor(
         var lastError: IOException? = null
         for (index in plan.candidates.indices) {
             val candidate = plan.candidates[index]
-            if (chain.call().isCanceled()) throw IOException("Canceled")
+            if (chain.call().isCanceled()) throw IOException(DuskErrorText.resolveKey("dusk_error_request_cancelled"))
             try {
                 val response = chain.proceed(candidate.request)
                 state.onResponse(candidate)
@@ -74,10 +75,10 @@ internal class DuskFailoverInterceptor(
                 lastError = error
                 state.onFailure(candidate, error)
                 if (plan.nextIndex(index, candidate, error, policy) == null) throw error
-                if (chain.call().isCanceled()) throw IOException("Canceled")
+                if (chain.call().isCanceled()) throw IOException(DuskErrorText.resolveKey("dusk_error_request_cancelled"))
             }
         }
-        throw lastError ?: IOException("没有可用的请求地址")
+        throw lastError ?: IOException(DuskErrorText.resolveKey("dusk_error_failover_no_url"))
     }
 }
 
@@ -212,13 +213,13 @@ private class DuskFailoverCall(
     override fun request(): Request = original
 
     override fun execute(): Response {
-        check(!executed) { "Already Executed" }
+        check(!executed) { DuskErrorText.resolveKey("dusk_error_request_already_executed") }
         executed = true
         val plan = state.plan(original)
         var lastError: IOException? = null
         for (index in plan.candidates.indices) {
             val candidate = plan.candidates[index]
-            if (canceled) throw IOException("Canceled")
+            if (canceled) throw IOException(DuskErrorText.resolveKey("dusk_error_request_cancelled"))
             val call = delegate.newCall(candidate.request).applyListeners()
             active = call
             try {
@@ -229,15 +230,15 @@ private class DuskFailoverCall(
                 lastError = error
                 state.onFailure(candidate, error)
                 if (plan.nextIndex(index, candidate, error, policy) == null) throw error
-                if (canceled) throw IOException("Canceled")
+                if (canceled) throw IOException(DuskErrorText.resolveKey("dusk_error_request_cancelled"))
                 // 循环自然进入下一个候选地址。
             }
         }
-        throw lastError ?: IOException("没有可用的请求地址")
+        throw lastError ?: IOException(DuskErrorText.resolveKey("dusk_error_failover_no_url"))
     }
 
     override fun enqueue(responseCallback: Callback) {
-        check(!executed) { "Already Executed" }
+        check(!executed) { DuskErrorText.resolveKey("dusk_error_request_already_executed") }
         executed = true
         val plan = state.plan(original)
         startAttempt(plan, 0, responseCallback)
@@ -245,7 +246,7 @@ private class DuskFailoverCall(
 
     private fun startAttempt(plan: DuskFailoverPlan, index: Int, responseCallback: Callback) {
         if (canceled) {
-            responseCallback.onFailure(this, IOException("Canceled"))
+            responseCallback.onFailure(this, IOException(DuskErrorText.resolveKey("dusk_error_request_cancelled")))
             return
         }
         val candidate = plan.candidates[index]

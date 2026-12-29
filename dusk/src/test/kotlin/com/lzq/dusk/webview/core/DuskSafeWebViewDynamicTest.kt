@@ -39,7 +39,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "zh-rCN")
 class DuskSafeWebViewDynamicTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()

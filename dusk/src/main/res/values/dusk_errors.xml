@@ -170,6 +170,10 @@
     <string name="dusk_error_sse_connection_failed_http">SSE 连接失败：HTTP %1$s</string>
     <string name="dusk_error_sse_read_timed_out">SSE 读取超时</string>
     <string name="dusk_error_sse_call_timed_out">SSE 调用超时</string>
+    <string name="dusk_error_sse_line_limit_exceeded">SSE 单行超过上限：实际 %1$d 字节，上限 %2$d 字节</string>
+    <string name="dusk_error_sse_event_data_limit_exceeded">SSE 事件数据超过上限：实际 %1$d 字节，上限 %2$d 字节</string>
+    <string name="dusk_error_sse_field_name_limit_exceeded">SSE 字段名超过上限：实际 %1$d 字节，上限 %2$d 字节</string>
+    <string name="dusk_error_sse_field_value_limit_exceeded">SSE 字段 %1$s 的值超过上限：实际 %2$d 字节，上限 %3$d 字节</string>
     <string name="dusk_error_transfer_cannot_open_target_output_stream">无法打开目标输出流：%1$s</string>
     <string name="dusk_error_transfer_upload_request_must_include_request_body">上传请求必须携带请求体</string>
     <string name="dusk_error_transfer_upload_failed_http">上传失败：HTTP %1$s</string>
@@ -189,6 +193,9 @@
     <string name="dusk_error_storage_room_builder_not_configured">未配置 Room 构建器工厂：请在 Storage 插件中设置 roomBuilderFactory</string>
     <string name="dusk_error_storage_plugin_not_installed">Storage 插件尚未安装</string>
     <string name="dusk_error_storage_auto_close_timeout_must_not_negative">自动关闭超时不得为负数</string>
+    <string name="dusk_error_storage_default_datastore_close_failed">默认 DataStore 关闭失败</string>
+    <string name="dusk_error_storage_configuration_reset_discard_stale_datastore">存储配置已重置，放弃创建已失效的 DataStore</string>
+    <string name="dusk_error_storage_default_datastore_close_timed_out">默认 DataStore 关闭超时</string>
     <string name="dusk_error_room_release_builds_cannot_enable_main_thread_queries">Release 构建禁止开启主线程查询</string>
     <string name="dusk_error_room_release_builds_cannot_use_destructive_migration">Release 构建禁止使用破坏性迁移</string>
     <string name="dusk_error_room_safety_guard_rejected_configuration">Room 安全守卫拒绝当前配置：%1$s</string>

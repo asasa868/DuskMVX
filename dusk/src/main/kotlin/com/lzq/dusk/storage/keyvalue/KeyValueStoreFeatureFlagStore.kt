@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.storage.keyvalue
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.state.FeatureFlagStore
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
@@ -27,7 +28,9 @@ class KeyValueStoreFeatureFlagStore(
     private val key: String = DEFAULT_KEY,
 ) : FeatureFlagStore {
     init {
-        require(key.isNotBlank()) { "开关缓存键名不得为空" }
+        require(key.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_storage_feature_flag_cache_key_required")
+        }
     }
 
     private val json = Json

@@ -14,6 +14,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.room.RoomDatabase
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.DuskPlugin
 import com.lzq.dusk.core.plugin.DuskPluginContext
@@ -48,7 +49,9 @@ class StorageConfig {
 
     /** 冻结为不可变策略。 */
     internal fun snapshot(enforceSafety: Boolean): DuskStorageOptions {
-        require(autoCloseTimeoutMillis >= 0L) { "自动关闭超时不得为负数" }
+        require(autoCloseTimeoutMillis >= 0L) {
+            DuskErrorText.resolveKey("dusk_error_storage_auto_close_timeout_must_not_negative")
+        }
         return DuskStorageOptions(
             enforceReleaseSafety = enforceSafety,
             allowMainThreadQueriesInDebug = allowMainThreadQueriesInDebug,

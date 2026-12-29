@@ -38,7 +38,7 @@ import com.lzq.dusk.webview.bridge.DuskJsBridge
  * @param onRenderProcessGone 渲染进程崩溃回调；未超过恢复上限时框架随后重建视图。
  * @param onPageStarted 主文档开始加载回调。
  * @param onPageFinished 主文档加载完成回调。
- * @param onPageError 主文档加载失败回调，参数为可直接展示的中文原因；渲染进程恢复次数用尽时也通过它通知。
+ * @param onPageError 主文档加载失败回调，参数为可直接展示的当前语言原因；渲染进程恢复次数用尽时也通过它通知。
  */
 @Composable
 fun DuskSafeWebView(

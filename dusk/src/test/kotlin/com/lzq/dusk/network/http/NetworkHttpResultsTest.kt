@@ -80,7 +80,7 @@ class NetworkHttpResultsTest {
         )
 
         val failure = result as DuskHttpResult.ApiFailure
-        assertTrue(failure.message!!.contains("缺少业务数据"))
+        assertEquals("dusk_error_http_missing_business_data", failure.message)
     }
 
     @Test
@@ -180,7 +180,7 @@ class NetworkHttpResultsTest {
         )
 
         val failure = result as DuskHttpResult.SerializationFailure
-        assertTrue(failure.cause.message!!.contains("缺少业务码字段"))
+        assertEquals("dusk_error_http_envelope_code_missing", failure.cause.message)
     }
 
     @Test
@@ -227,6 +227,9 @@ class NetworkHttpResultsTest {
         )
 
         assertTrue("非空类型遇到空业务数据必须失败，实际：$result", result is DuskHttpResult.ApiFailure)
-        assertEquals("响应成功但业务数据为空，且目标类型不可空", (result as DuskHttpResult.ApiFailure).message)
+        assertEquals(
+            "dusk_error_http_business_data_null_for_non_nullable",
+            (result as DuskHttpResult.ApiFailure).message,
+        )
     }
 }

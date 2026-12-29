@@ -68,19 +68,19 @@ class EncryptedKeyValueStore(
         val cipher = aead.encrypt(plaintext.toByteArray(Charsets.UTF_8), associatedDataFor(key))
         Base64.getEncoder().encodeToString(cipher)
     } catch (error: GeneralSecurityException) {
-        throw DuskCryptoException.EncryptFailed(error)
+        throw DuskCryptoException.EncryptFailed.fromKey(cause = error)
     }
 
     private fun decrypt(key: String, payload: String): String {
         val cipher = try {
             Base64.getDecoder().decode(payload)
         } catch (error: IllegalArgumentException) {
-            throw DuskCryptoException.CorruptedPayload(error)
+            throw DuskCryptoException.CorruptedPayload.fromKey(cause = error)
         }
         val plain = try {
             aead.decrypt(cipher, associatedDataFor(key))
         } catch (error: GeneralSecurityException) {
-            throw DuskCryptoException.DecryptFailed(error)
+            throw DuskCryptoException.DecryptFailed.fromKey(cause = error)
         }
         return String(plain, Charsets.UTF_8)
     }

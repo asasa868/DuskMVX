@@ -16,6 +16,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.room.ExperimentalRoomApi
 import androidx.room.RoomDatabase
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -153,7 +154,7 @@ object DuskStorageRuntime {
      * 同名重复登记以最后一次为准。
      */
     fun registerDatabase(name: String, database: RoomDatabase) {
-        require(name.isNotBlank()) { "数据库名称不得为空" }
+        require(name.isNotBlank()) { DuskErrorText.resolveKey("dusk_error_storage_database_name_must_not_blank") }
         synchronized(lock) { databases[name] = database }
     }
 
@@ -245,7 +246,9 @@ object DuskStorageRuntime {
     /** 创建宿主数据库的 Room 构建器，未配置工厂时给出明确错误。 */
     fun roomBuilder(context: Context, databaseClass: Class<out RoomDatabase>, name: String): RoomDatabase.Builder<*> {
         val factory = options()?.roomBuilderFactory
-            ?: throw IllegalStateException("未配置 Room 构建器工厂：请在 Storage 插件中设置 roomBuilderFactory")
+            ?: throw IllegalStateException(
+                DuskErrorText.resolveKey(context, "dusk_error_storage_room_builder_not_configured"),
+            )
         return factory(context, databaseClass, name)
     }
 
@@ -261,7 +264,8 @@ object DuskStorageRuntime {
         allowMainThreadQueries: Boolean = false,
         fallbackToDestructiveMigration: Boolean = false,
     ): RoomDatabase.Builder<T> {
-        val current = options() ?: throw IllegalStateException("Storage 插件尚未安装")
+        val current = options()
+            ?: throw IllegalStateException(DuskErrorText.resolveKey("dusk_error_storage_plugin_not_installed"))
         val mainThreadAllowed = isDebug && current.allowMainThreadQueriesInDebug && allowMainThreadQueries
         val configured = DuskRoomFactory.configure(
             builder = builder,
@@ -325,7 +329,13 @@ object DuskStorageRuntime {
                     if (closingStores[close.key] === close.completion) closingStores.remove(close.key)
                 }
             } else {
-                val error = result.exceptionOrNull() ?: IllegalStateException("默认 DataStore 关闭失败")
+                val error = result.exceptionOrNull()
+                    ?: IllegalStateException(
+                        DuskErrorText.resolveKey(
+                            close.key.context,
+                            "dusk_error_storage_default_datastore_close_failed",
+                        ),
+                    )
                 DuskLog.w(TAG_LOG, "默认 DataStore 关闭失败，保留关闭屏障：${error.javaClass.simpleName}", error)
                 close.completion.completeExceptionally(error)
             }
@@ -358,7 +368,12 @@ object DuskStorageRuntime {
         synchronized(lock) {
             if (expectedGeneration != null && expectedGeneration != configurationGeneration) {
                 scope.cancel()
-                throw IllegalStateException("存储配置已重置，放弃创建已失效的 DataStore")
+                throw IllegalStateException(
+                    DuskErrorText.resolveKey(
+                        context,
+                        "dusk_error_storage_configuration_reset_discard_stale_datastore",
+                    ),
+                )
             }
             defaultStoreScopes[key] = scope
         }
@@ -420,7 +435,11 @@ internal suspend fun joinDefaultStoreScopes(scopes: List<CoroutineScope>, timeou
         Unit
     }
     return if (completed == null) {
-        Result.failure(IllegalStateException("默认 DataStore 关闭超时"))
+        Result.failure(
+            IllegalStateException(
+                DuskErrorText.resolveKey("dusk_error_storage_default_datastore_close_timed_out"),
+            ),
+        )
     } else {
         Result.success(Unit)
     }

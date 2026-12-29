@@ -12,6 +12,15 @@
  */
 package com.lzq.dusk.network.stream
 
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
+import com.lzq.dusk.network.DuskCallCancellation
+import com.lzq.dusk.network.http.DuskHttpStatusException
+import com.lzq.dusk.network.http.DuskNetwork
+import com.lzq.dusk.network.http.DuskNetworkTimeoutException
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -22,13 +31,6 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import okio.BufferedSource
-import java.io.IOException
-import java.io.InterruptedIOException
-import java.net.SocketTimeoutException
-import com.lzq.dusk.network.DuskCallCancellation
-import com.lzq.dusk.network.http.DuskHttpStatusException
-import com.lzq.dusk.network.http.DuskNetwork
-import com.lzq.dusk.network.http.DuskNetworkTimeoutException
 
 /** SSE 单行字节上限：1 MiB。 */
 internal const val SSE_MAX_LINE_BYTES: Int = 1024 * 1024
@@ -41,6 +43,10 @@ internal const val SSE_MAX_FIELD_BYTES: Int = 64 * 1024
 
 private const val SSE_LINE_FEED: Byte = '\n'.code.toByte()
 private const val SSE_CARRIAGE_RETURN: Byte = '\r'.code.toByte()
+private const val SSE_LINE_LIMIT_KEY = "dusk_error_sse_line_limit_exceeded"
+private const val SSE_EVENT_DATA_LIMIT_KEY = "dusk_error_sse_event_data_limit_exceeded"
+private const val SSE_FIELD_NAME_LIMIT_KEY = "dusk_error_sse_field_name_limit_exceeded"
+private const val SSE_FIELD_VALUE_LIMIT_KEY = "dusk_error_sse_field_value_limit_exceeded"
 
 /** 一条服务端事件。 */
 data class DuskSseEvent(
@@ -71,17 +77,27 @@ class DuskSseClient(
             withContext(ioDispatcher) {
                 call.execute().use { current ->
                     if (!current.isSuccessful) {
-                        throw DuskHttpStatusException(current.code, "SSE 连接失败：HTTP ${current.code}")
+                        throw DuskHttpStatusException.fromKey(
+                            current.code,
+                            DuskErrorKey("dusk_error_sse_connection_failed_http"),
+                            current.code,
+                        )
                     }
                     current.body.source().use { source -> readEvents(source, this@channelFlow) }
                 }
             }
         } catch (timeout: SocketTimeoutException) {
             if (!currentCoroutineContext().isActive) return@channelFlow
-            throw DuskNetworkTimeoutException("SSE 读取超时", timeout)
+            throw DuskNetworkTimeoutException.fromKey(
+                DuskErrorKey("dusk_error_sse_read_timed_out"),
+                cause = timeout,
+            )
         } catch (timeout: InterruptedIOException) {
             if (!currentCoroutineContext().isActive) return@channelFlow
-            throw DuskNetworkTimeoutException("SSE 调用超时", timeout)
+            throw DuskNetworkTimeoutException.fromKey(
+                DuskErrorKey("dusk_error_sse_call_timed_out"),
+                cause = timeout,
+            )
         } catch (closed: IOException) {
             // 收集方取消后主动关闭 socket 会抛出读写异常，这不是业务失败。
             if (currentCoroutineContext().isActive) throw closed
@@ -124,7 +140,7 @@ class DuskSseClient(
                     val value = if (separator >= 0) line.substring(separator + 1).removePrefix(" ") else ""
                     val fieldBytes = field.utf8ByteCount()
                     if (fieldBytes > SSE_MAX_FIELD_BYTES) {
-                        throw sseLimitExceeded("字段名", fieldBytes.toLong(), SSE_MAX_FIELD_BYTES)
+                        throw sseLimitExceeded(SSE_FIELD_NAME_LIMIT_KEY, fieldBytes.toLong(), SSE_MAX_FIELD_BYTES)
                     }
                     when (field) {
                         "data" -> {
@@ -132,7 +148,7 @@ class DuskSseClient(
                             val separatorBytes = if (hasData) 1 else 0
                             val nextBytes = dataBytes.toLong() + separatorBytes.toLong() + valueBytes.toLong()
                             if (nextBytes > SSE_MAX_EVENT_DATA_BYTES) {
-                                throw sseLimitExceeded("事件数据", nextBytes, SSE_MAX_EVENT_DATA_BYTES)
+                                throw sseLimitExceeded(SSE_EVENT_DATA_LIMIT_KEY, nextBytes, SSE_MAX_EVENT_DATA_BYTES)
                             }
                             if (hasData) data.append('\n')
                             data.append(value)
@@ -159,7 +175,7 @@ class DuskSseClient(
     private fun requireFieldLength(field: String, value: String) {
         val bytes = value.utf8ByteCount()
         if (bytes > SSE_MAX_FIELD_BYTES) {
-            throw sseLimitExceeded("字段 $field 值", bytes.toLong(), SSE_MAX_FIELD_BYTES)
+            throw sseLimitExceeded(SSE_FIELD_VALUE_LIMIT_KEY, bytes.toLong(), SSE_MAX_FIELD_BYTES, field)
         }
     }
 }
@@ -178,7 +194,7 @@ private fun BufferedSource.readBoundedSseLine(): String? {
             val hasCarriageReturn = newlineIndex > 0L && buffer[newlineIndex - 1L] == SSE_CARRIAGE_RETURN
             val contentBytes = if (hasCarriageReturn) newlineIndex - 1L else newlineIndex
             if (contentBytes > SSE_MAX_LINE_BYTES) {
-                throw sseLimitExceeded("单行", contentBytes, SSE_MAX_LINE_BYTES)
+                throw sseLimitExceeded(SSE_LINE_LIMIT_KEY, contentBytes, SSE_MAX_LINE_BYTES)
             }
             val line = buffer.readUtf8(contentBytes)
             if (hasCarriageReturn) buffer.readByte()
@@ -186,13 +202,13 @@ private fun BufferedSource.readBoundedSseLine(): String? {
             return line
         }
         if (buffer.size > SSE_MAX_LINE_BYTES + 1L) {
-            throw sseLimitExceeded("单行", buffer.size, SSE_MAX_LINE_BYTES)
+            throw sseLimitExceeded(SSE_LINE_LIMIT_KEY, buffer.size, SSE_MAX_LINE_BYTES)
         }
         val bufferedBytes = buffer.size
         if (!request(bufferedBytes + 1L)) {
             if (bufferedBytes == 0L) return null
             if (bufferedBytes > SSE_MAX_LINE_BYTES) {
-                throw sseLimitExceeded("单行", bufferedBytes, SSE_MAX_LINE_BYTES)
+                throw sseLimitExceeded(SSE_LINE_LIMIT_KEY, bufferedBytes, SSE_MAX_LINE_BYTES)
             }
             return buffer.readUtf8(bufferedBytes)
         }
@@ -201,5 +217,15 @@ private fun BufferedSource.readBoundedSseLine(): String? {
 
 private fun String.utf8ByteCount(): Int = toByteArray(Charsets.UTF_8).size
 
-private fun sseLimitExceeded(kind: String, actualBytes: Long, limitBytes: Int): IOException =
-    IOException("SSE ${kind}超过上限：实际 $actualBytes 字节，上限 $limitBytes 字节")
+private fun sseLimitExceeded(
+    errorKey: String,
+    actualBytes: Long,
+    limitBytes: Int,
+    field: String? = null,
+): IOException = IOException(
+    if (field == null) {
+        DuskErrorText.resolveKey(errorKey, actualBytes, limitBytes)
+    } else {
+        DuskErrorText.resolveKey(errorKey, field, actualBytes, limitBytes)
+    },
+)

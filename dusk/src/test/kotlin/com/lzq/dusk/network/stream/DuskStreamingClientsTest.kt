@@ -218,7 +218,7 @@ class DuskStreamingClientsTest {
         }.exceptionOrNull()
 
         assertTrue("超限应抛出 IOException，实际 $error", error is IOException)
-        assertTrue("错误信息应说明单行超限，实际 ${error?.message}", error?.message?.contains("单行") == true)
+        assertEquals("dusk_error_sse_line_limit_exceeded", error?.message)
         assertNotNull("必须持有底层调用", tracking.call)
         assertTrue("超限后必须取消底层 Call", tracking.call?.isCanceled() == true)
         assertTrue("超限后必须关闭响应体", tracking.bodyClosed)
@@ -240,7 +240,7 @@ class DuskStreamingClientsTest {
         }.exceptionOrNull()
 
         assertTrue("多字节字符应按 UTF-8 字节触发单行上限，实际 $error", error is IOException)
-        assertTrue(error?.message?.contains("单行") == true)
+        assertEquals("dusk_error_sse_line_limit_exceeded", error?.message)
     }
 
     @Test
@@ -271,7 +271,7 @@ class DuskStreamingClientsTest {
         }.exceptionOrNull()
 
         assertTrue("累积 data 超限应抛出 IOException，实际 $error", error is IOException)
-        assertTrue("错误信息应说明事件数据超限，实际 ${error?.message}", error?.message?.contains("事件数据") == true)
+        assertEquals("dusk_error_sse_event_data_limit_exceeded", error?.message)
         assertEquals("只能投递超限前已完成的事件", listOf(DuskSseEvent(data = "before")), received)
     }
 
@@ -290,7 +290,25 @@ class DuskStreamingClientsTest {
         }.exceptionOrNull()
 
         assertTrue("超长字段应抛出 IOException，实际 $error", error is IOException)
-        assertTrue("错误信息应说明字段超限，实际 ${error?.message}", error?.message?.contains("字段") == true)
+        assertEquals("dusk_error_sse_field_value_limit_exceeded", error?.message)
+    }
+
+    @Test
+    fun sseRejectsOverlongFieldName() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody("x".repeat(SSE_TEST_MAX_FIELD_BYTES + 1) + ": value\ndata: ok\n\n"),
+        )
+
+        val error = runCatching {
+            DuskSseClient(network(2_000)).events(
+                Request.Builder().url(server.url("/events")).build(),
+            ).toList()
+        }.exceptionOrNull()
+
+        assertTrue("超长字段名应抛出 IOException，实际 $error", error is IOException)
+        assertEquals("dusk_error_sse_field_name_limit_exceeded", error?.message)
     }
 
     @Test
@@ -327,6 +345,7 @@ class DuskStreamingClientsTest {
         }.exceptionOrNull()
 
         assertTrue("期望超时异常，实际 $error", error is DuskNetworkTimeoutException)
+        assertEquals("dusk_error_sse_read_timed_out", (error as DuskNetworkTimeoutException).errorKey.value)
     }
 
     @Test

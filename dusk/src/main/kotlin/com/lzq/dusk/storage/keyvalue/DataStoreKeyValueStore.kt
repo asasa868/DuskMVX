@@ -14,6 +14,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -58,7 +59,7 @@ class DataStoreKeyValueStore(private val dataStore: DataStore<Preferences>) : Ke
     private companion object {
         /** 把字符串键转换为 Preferences 键，空键在入口处直接拒绝。 */
         fun preferencesKey(key: String): Preferences.Key<String> {
-            require(key.isNotBlank()) { "键名不得为空" }
+            require(key.isNotBlank()) { DuskErrorText.resolveKey("dusk_error_storage_key_required") }
             return stringPreferencesKey(key)
         }
     }

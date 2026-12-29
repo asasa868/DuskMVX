@@ -11,6 +11,7 @@
 package com.lzq.dusk.work.download
 
 import android.net.Uri
+import com.lzq.dusk.core.i18n.DuskErrorText
 
 /**
  * 一次断点续传下载请求。
@@ -35,26 +36,43 @@ data class DuskDownloadRequest(
 ) {
     init {
         require(url.startsWith("http://") || url.startsWith("https://")) {
-            "下载地址必须使用 http 或 https：$url"
+            DuskErrorText.resolveKey("dusk_error_work_download_url_must_use_http_https", url)
         }
-        require(url.length <= MAX_URL_LENGTH) { "下载地址过长：${url.length}" }
-        require(target.scheme != null) { "目标地址必须带 scheme：$target" }
+        require(url.length <= MAX_URL_LENGTH) {
+            DuskErrorText.resolveKey("dusk_error_work_download_url_too_long", url.length)
+        }
+        require(target.scheme != null) {
+            DuskErrorText.resolveKey("dusk_error_work_download_target_uri_must_include_scheme", target)
+        }
         // 目标地址会进入 WorkManager 的 Data 载荷（上限 10 KiB），构造期限制长度避免入队时才失败。
         require(target.toString().length <= MAX_TARGET_LENGTH) {
-            "目标地址过长：${target.toString().length}"
+            DuskErrorText.resolveKey("dusk_error_work_download_target_uri_too_long", target.toString().length)
         }
         require(expectedSha256 == null || SHA256_PATTERN.matches(expectedSha256)) {
-            "SHA-256 必须是 64 位十六进制字符串"
+            DuskErrorText.resolveKey("dusk_error_download_sha256_format_invalid")
         }
-        require(headers.size <= MAX_HEADER_COUNT) { "请求头数量不得超过 $MAX_HEADER_COUNT" }
+        require(headers.size <= MAX_HEADER_COUNT) {
+            DuskErrorText.resolveKey(
+                "dusk_error_work_download_request_header_count_must_not_exceed",
+                MAX_HEADER_COUNT,
+            )
+        }
         headers.forEach { (name, value) ->
-            require(name.isNotBlank()) { "请求头名称不得为空" }
-            require(name.none { it == '\r' || it == '\n' || it == ':' }) { "请求头名称非法：$name" }
-            require(value.none { it == '\r' || it == '\n' }) { "请求头取值不得包含换行：$name" }
-            require(!name.equals(HEADER_RANGE, ignoreCase = true)) { "Range 请求头由框架管理，不允许宿主覆盖" }
+            require(name.isNotBlank()) {
+                DuskErrorText.resolveKey("dusk_error_work_download_request_header_name_must_not_blank")
+            }
+            require(name.none { it == '\r' || it == '\n' || it == ':' }) {
+                DuskErrorText.resolveKey("dusk_error_work_download_invalid_request_header_name", name)
+            }
+            require(value.none { it == '\r' || it == '\n' }) {
+                DuskErrorText.resolveKey("dusk_error_download_header_value_newline", name)
+            }
+            require(!name.equals(HEADER_RANGE, ignoreCase = true)) {
+                DuskErrorText.resolveKey("dusk_error_download_range_header_reserved")
+            }
         }
         require(headers.entries.sumOf { it.key.length + it.value.length } <= MAX_HEADER_BYTES) {
-            "请求头总长度不得超过 $MAX_HEADER_BYTES 个字符"
+            DuskErrorText.resolveKey("dusk_error_download_headers_too_large", MAX_HEADER_BYTES)
         }
     }
 }

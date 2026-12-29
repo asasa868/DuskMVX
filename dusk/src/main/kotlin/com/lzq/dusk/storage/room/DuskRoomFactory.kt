@@ -12,6 +12,7 @@
 package com.lzq.dusk.storage.room
 
 import androidx.room.RoomDatabase
+import com.lzq.dusk.core.i18n.DuskErrorText
 
 /** 日志模式，默认使用 WAL；仅暴露 Android 平台真实支持的三种模式。 */
 enum class DuskJournalMode { AUTOMATIC, TRUNCATE, WAL }
@@ -32,14 +33,17 @@ data class DuskRoomSafetyConfig(
 
 /** Release 安全违规项。 */
 enum class DuskRoomViolation(
-    /** 面向开发者的中文说明。 */
-    val message: String,
+    private val messageKey: String,
 ) {
     /** Release 下允许主线程查询。 */
-    MAIN_THREAD_QUERIES_IN_RELEASE("Release 构建禁止开启主线程查询"),
+    MAIN_THREAD_QUERIES_IN_RELEASE("dusk_error_room_release_builds_cannot_enable_main_thread_queries"),
 
     /** Release 下启用破坏性迁移。 */
-    DESTRUCTIVE_MIGRATION_IN_RELEASE("Release 构建禁止使用破坏性迁移"),
+    DESTRUCTIVE_MIGRATION_IN_RELEASE("dusk_error_room_release_builds_cannot_use_destructive_migration");
+
+    /** 面向开发者的当前语言说明。 */
+    val message: String
+        get() = DuskErrorText.resolveKey(messageKey)
 }
 
 /** Room 安全守卫。 */
@@ -53,11 +57,14 @@ object DuskRoomSafety {
         }
     }
 
-    /** 校验配置，存在违规时抛出带中文说明的异常。 */
+    /** 校验配置，存在违规时抛出带当前语言说明的异常。 */
     fun requireSafe(config: DuskRoomSafetyConfig) {
         val violations = violations(config)
         check(violations.isEmpty()) {
-            "Room 安全守卫拒绝当前配置：" + violations.joinToString("；") { it.message }
+            DuskErrorText.resolveKey(
+                "dusk_error_room_safety_guard_rejected_configuration",
+                violations.joinToString("；") { it.message },
+            )
         }
     }
 }

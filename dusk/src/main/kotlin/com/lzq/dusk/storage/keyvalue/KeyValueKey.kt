@@ -36,7 +36,7 @@ class KeyValueKey<T>(
     val codec: KeyValueCodec<T>,
 ) {
     init {
-        require(name.isNotBlank()) { "键名不得为空" }
+        require(name.isNotBlank()) { DuskErrorText.resolveKey("dusk_error_storage_key_required") }
     }
 }
 

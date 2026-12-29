@@ -38,7 +38,7 @@ class DuskWorkerFailureDataTest {
     fun onlyNullUsesTheUnknownErrorFallback() {
         val key = "dusk_work_error"
 
-        assertEquals("未知错误", failureData(null).getString(key))
+        assertEquals("dusk_error_work_unknown_error", failureData(null).getString(key))
         assertEquals("", failureData("").getString(key))
         assertEquals("  ", failureData("  ").getString(key))
     }

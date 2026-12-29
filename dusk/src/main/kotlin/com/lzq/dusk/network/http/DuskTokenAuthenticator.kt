@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.network.http
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -47,7 +48,9 @@ class DuskTokenAuthenticator(
     private class RefreshFailure(val staleToken: String?, val completedSeq: Long)
 
     init {
-        require(maxRefreshAttempts > 0) { "最大刷新次数必须大于零" }
+        require(maxRefreshAttempts > 0) {
+            DuskErrorText.resolveKey("dusk_error_auth_max_refresh_attempts_positive")
+        }
     }
 
     /** 当前令牌，可能为空。 */

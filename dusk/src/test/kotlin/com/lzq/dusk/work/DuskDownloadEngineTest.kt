@@ -130,7 +130,9 @@ class DuskDownloadEngineTest {
         }.exceptionOrNull()
 
         assertTrue("校验失败应抛出后台能力异常", error is DuskWorkException)
-        assertTrue("异常信息应说明校验失败", error?.message?.contains("SHA-256") == true)
+        val workError = error as DuskWorkException
+        assertEquals("dusk_error_download_sha256_mismatch", workError.errorKey.value)
+        assertTrue(workError.message.orEmpty().contains("0".repeat(64)))
         assertFalse("校验失败不得保留文件", part.exists())
     }
 
@@ -165,7 +167,9 @@ class DuskDownloadEngineTest {
         }.exceptionOrNull()
 
         assertTrue(error is DuskWorkException)
-        assertTrue("异常信息应包含响应码", error?.message?.contains("503") == true)
+        val workError = error as DuskWorkException
+        assertEquals("dusk_error_update_download_failed_http", workError.errorKey.value)
+        assertTrue("异常信息应包含响应码", workError.message.orEmpty().contains("503"))
         assertEquals("普通失败必须保留半成品供下次续传", "already-downloaded", part.readText())
     }
 
@@ -237,7 +241,8 @@ class DuskDownloadEngineTest {
         }.exceptionOrNull()
 
         assertTrue("206 起始偏移不匹配必须失败", error is DuskWorkException)
-        assertTrue("异常信息应说明偏移不匹配：${error?.message}", error?.message?.contains("起始偏移") == true)
+        assertEquals("dusk_error_download_range_start_mismatch", (error as DuskWorkException).errorKey.value)
+        assertTrue("异常信息应保留期望和实际偏移：${error.message}", error.message.orEmpty().contains("6"))
         assertArrayEquals("失败时不得把错误响应拼到旧半成品后", body.copyOfRange(0, 6), part.readBytes())
     }
 

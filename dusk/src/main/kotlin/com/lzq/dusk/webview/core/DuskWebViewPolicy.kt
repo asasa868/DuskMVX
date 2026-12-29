@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.webview.core
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import java.net.URI
 import java.util.Collections
 import java.util.Locale
@@ -51,13 +52,21 @@ class DuskWebViewPolicy(
 
     /** 返回已校验的多进程目录后缀。 */
     val dataDirectorySuffix: String? = dataDirectorySuffix?.also { suffix ->
-        require(suffix.isNotBlank()) { "数据目录后缀不得为空字符串" }
-        require(!suffix.contains('/') && !suffix.contains('\\')) { "数据目录后缀不得包含路径分隔符" }
+        require(suffix.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_webview_data_directory_suffix_must_not_blank")
+        }
+        require(!suffix.contains('/') && !suffix.contains('\\')) {
+            DuskErrorText.resolveKey("dusk_error_webview_data_directory_suffix_must_not_contain_path")
+        }
     }
 
     init {
-        require(timeoutSeconds > 0L) { "超时必须大于零" }
-        require(this.allowedSchemes.all { it == "https" || it == "http" }) { "仅允许安全的网络协议" }
+        require(timeoutSeconds > 0L) {
+            DuskErrorText.resolveKey("dusk_error_webview_timeout_must_greater_than_zero")
+        }
+        require(this.allowedSchemes.all { it == "https" || it == "http" }) {
+            DuskErrorText.resolveKey("dusk_error_webview_only_secure_network_schemes_are_allowed")
+        }
     }
 
     /** 校验完整网络地址，拒绝空串、非法地址、缺失主机与不受信任协议。 */

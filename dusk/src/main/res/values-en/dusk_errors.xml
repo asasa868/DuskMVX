@@ -170,6 +170,10 @@
     <string name="dusk_error_sse_connection_failed_http">SSE connection failed: HTTP %1$s.</string>
     <string name="dusk_error_sse_read_timed_out">SSE read timed out.</string>
     <string name="dusk_error_sse_call_timed_out">SSE call timed out.</string>
+    <string name="dusk_error_sse_line_limit_exceeded">SSE line exceeds the limit: actual %1$d bytes, limit %2$d bytes.</string>
+    <string name="dusk_error_sse_event_data_limit_exceeded">SSE event data exceeds the limit: actual %1$d bytes, limit %2$d bytes.</string>
+    <string name="dusk_error_sse_field_name_limit_exceeded">SSE field name exceeds the limit: actual %1$d bytes, limit %2$d bytes.</string>
+    <string name="dusk_error_sse_field_value_limit_exceeded">SSE field %1$s value exceeds the limit: actual %2$d bytes, limit %3$d bytes.</string>
     <string name="dusk_error_transfer_cannot_open_target_output_stream">Cannot open the target output stream: %1$s.</string>
     <string name="dusk_error_transfer_upload_request_must_include_request_body">Upload request must include a request body.</string>
     <string name="dusk_error_transfer_upload_failed_http">Upload failed: HTTP %1$s.</string>
@@ -189,6 +193,9 @@
     <string name="dusk_error_storage_room_builder_not_configured">Room builder factory is not configured; set roomBuilderFactory in the Storage plugin.</string>
     <string name="dusk_error_storage_plugin_not_installed">Storage plugin is not installed.</string>
     <string name="dusk_error_storage_auto_close_timeout_must_not_negative">Auto-close timeout must not be negative.</string>
+    <string name="dusk_error_storage_default_datastore_close_failed">Failed to close the default DataStore.</string>
+    <string name="dusk_error_storage_configuration_reset_discard_stale_datastore">Storage configuration was reset; discard creation of the stale DataStore.</string>
+    <string name="dusk_error_storage_default_datastore_close_timed_out">Timed out while closing the default DataStore.</string>
     <string name="dusk_error_room_release_builds_cannot_enable_main_thread_queries">Release builds cannot enable main-thread queries.</string>
     <string name="dusk_error_room_release_builds_cannot_use_destructive_migration">Release builds cannot use destructive migration.</string>
     <string name="dusk_error_room_safety_guard_rejected_configuration">Room safety guard rejected the configuration: %1$s</string>

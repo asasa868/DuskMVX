@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.work.operation
 
+import com.lzq.dusk.core.i18n.DuskErrorText
+
 /**
  * 一次离线操作入队请求。
  *
@@ -23,13 +25,24 @@ data class DuskOperationRequest(
     val payload: String = "",
 ) {
     init {
-        require(idempotencyKey.isNotBlank()) { "幂等键不得为空" }
-        require(idempotencyKey.length <= MAX_KEY_LENGTH) { "幂等键过长：${idempotencyKey.length}" }
-        require(handlerId.isNotBlank()) { "处理器标识不得为空" }
-        require(handlerId.length <= MAX_KEY_LENGTH) { "处理器标识过长：${handlerId.length}" }
+        require(idempotencyKey.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_work_operation_idempotency_key_must_not_blank")
+        }
+        require(idempotencyKey.length <= MAX_KEY_LENGTH) {
+            DuskErrorText.resolveKey(
+                "dusk_error_work_operation_idempotency_key_too_long",
+                idempotencyKey.length,
+            )
+        }
+        require(handlerId.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_work_operation_handler_id_must_not_blank")
+        }
+        require(handlerId.length <= MAX_KEY_LENGTH) {
+            DuskErrorText.resolveKey("dusk_error_work_operation_handler_id_too_long", handlerId.length)
+        }
         val payloadBytes = payload.toByteArray(Charsets.UTF_8).size
         require(payloadBytes <= MAX_PAYLOAD_BYTES) {
-            "载荷不得超过 $MAX_PAYLOAD_BYTES 字节，实际为 $payloadBytes 字节；大对象请落盘后只传引用"
+            DuskErrorText.resolveKey("dusk_error_work_payload_too_large", MAX_PAYLOAD_BYTES, payloadBytes)
         }
     }
 }

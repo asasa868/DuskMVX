@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.network.http
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.network.failover.DuskFailoverPolicy
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -32,10 +33,18 @@ data class DuskNetworkTimeouts(
     val call: Duration = 30.seconds,
 ) {
     init {
-        require(connect.isPositive()) { "连接超时必须大于零" }
-        require(read.isPositive()) { "读取超时必须大于零" }
-        require(write.isPositive()) { "写入超时必须大于零" }
-        require(call.isPositive()) { "调用超时必须大于零" }
+        require(connect.isPositive()) {
+            DuskErrorText.resolveKey("dusk_error_network_connect_timeout_must_greater_than_zero")
+        }
+        require(read.isPositive()) {
+            DuskErrorText.resolveKey("dusk_error_network_read_timeout_must_greater_than_zero")
+        }
+        require(write.isPositive()) {
+            DuskErrorText.resolveKey("dusk_error_network_write_timeout_must_greater_than_zero")
+        }
+        require(call.isPositive()) {
+            DuskErrorText.resolveKey("dusk_error_network_call_timeout_must_greater_than_zero")
+        }
     }
 }
 
@@ -104,10 +113,14 @@ class DuskNetworkOptions(
         internal set
 
     init {
-        require(this.successCodes.isNotEmpty()) { "成功业务码集合不得为空" }
-        require(baseUrl == baseUrl.trim()) { "基础地址不得包含首尾空白" }
+        require(this.successCodes.isNotEmpty()) {
+            DuskErrorText.resolveKey("dusk_error_network_success_business_code_set_must_not_empty")
+        }
+        require(baseUrl == baseUrl.trim()) {
+            DuskErrorText.resolveKey("dusk_error_network_base_url_must_not_contain_leading_trailing")
+        }
         require(baseUrl.isEmpty() || baseUrl.startsWith("http://") || baseUrl.startsWith("https://")) {
-            "基础地址必须以 http:// 或 https:// 开头"
+            DuskErrorText.resolveKey("dusk_error_network_base_url_must_start_http_https")
         }
     }
 }

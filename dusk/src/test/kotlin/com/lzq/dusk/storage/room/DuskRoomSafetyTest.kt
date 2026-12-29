@@ -25,7 +25,11 @@ class DuskRoomSafetyTest {
 
         assertEquals(listOf(DuskRoomViolation.MAIN_THREAD_QUERIES_IN_RELEASE), violations)
         val error = assertThrows(IllegalStateException::class.java) { DuskRoomSafety.requireSafe(config) }
-        assertTrue(error.message!!.contains("主线程查询"))
+        assertEquals(
+            "dusk_error_room_release_builds_cannot_enable_main_thread_queries",
+            DuskRoomViolation.MAIN_THREAD_QUERIES_IN_RELEASE.message,
+        )
+        assertEquals("dusk_error_room_safety_guard_rejected_configuration", error.message)
     }
 
     @Test

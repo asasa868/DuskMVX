@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.network.http
 
+import com.lzq.dusk.core.i18n.DuskErrorKey
 import com.lzq.dusk.network.DuskCallCancellation
 import com.lzq.dusk.core.update.DuskUpdateDownloader
 import com.lzq.dusk.core.update.DuskUpdateError
@@ -57,7 +58,12 @@ class DuskOkHttpUpdateDownloader(
             val request = try {
                 Request.Builder().url(url).get().build()
             } catch (error: IllegalArgumentException) {
-                throw DuskUpdateException(DuskUpdateError.DOWNLOAD_FAILED, "下载地址不合法：$url", error)
+                throw DuskUpdateException.fromKey(
+                    DuskUpdateError.DOWNLOAD_FAILED,
+                    DuskErrorKey("dusk_error_update_download_invalid_download_url"),
+                    url,
+                    cause = error,
+                )
             }
             // newBuilder 复用原客户端的连接池、调度器与拦截器，只覆盖下载专用超时；
             // 再经网络层统一入口套上容灾与调试 Base URL 覆盖，避免下载绕过插件的地址改写。
@@ -71,7 +77,11 @@ class DuskOkHttpUpdateDownloader(
                 DuskNetworkRuntime.network().instrumentCallFactory(base).newCall(request)
             } catch (error: Throwable) {
                 currentCoroutineContext().ensureActive()
-                throw DuskUpdateException(DuskUpdateError.DOWNLOAD_FAILED, "无法创建下载客户端", error)
+                throw DuskUpdateException.fromKey(
+                    DuskUpdateError.DOWNLOAD_FAILED,
+                    DuskErrorKey("dusk_error_update_download_failed_create_download_client"),
+                    cause = error,
+                )
             }
             // 协程一开始取消就断开连接，唤醒阻塞在 execute 或 read 上的线程。
             val cancelWatch = DuskCallCancellation().register(call)
@@ -79,9 +89,10 @@ class DuskOkHttpUpdateDownloader(
                 target.parentFile?.mkdirs()
                 call.execute().use { response ->
                     if (!response.isSuccessful) {
-                        throw DuskUpdateException(
+                        throw DuskUpdateException.fromKey(
                             DuskUpdateError.DOWNLOAD_FAILED,
-                            "下载失败：HTTP ${response.code}",
+                            DuskErrorKey("dusk_error_update_download_failed_http"),
+                            response.code,
                         )
                     }
                     val body = response.body
@@ -104,9 +115,11 @@ class DuskOkHttpUpdateDownloader(
                     }
                     // 连接被中途截断时读取会提前结束，必须按声明长度校验，避免把残缺文件当成完整下载。
                     if (total != null && downloaded != total) {
-                        throw DuskUpdateException(
+                        throw DuskUpdateException.fromKey(
                             DuskUpdateError.DOWNLOAD_FAILED,
-                            "下载不完整：期望 $total 字节，实际 $downloaded 字节",
+                            DuskErrorKey("dusk_error_download_incomplete"),
+                            total,
+                            downloaded,
                         )
                     }
                 }
@@ -118,10 +131,11 @@ class DuskOkHttpUpdateDownloader(
                 // 连接被取消触发的中断优先按取消处理，避免被包装成下载失败。
                 currentCoroutineContext().ensureActive()
                 if (error is DuskUpdateException) throw error
-                throw DuskUpdateException(
+                throw DuskUpdateException.fromKey(
                     DuskUpdateError.DOWNLOAD_FAILED,
-                    "下载安装包失败：${error.message ?: error.javaClass.simpleName}",
-                    error,
+                    DuskErrorKey("dusk_error_update_failed_download_apk"),
+                    error.message ?: error.javaClass.simpleName,
+                    cause = error,
                 )
             } finally {
                 cancelWatch.detach()

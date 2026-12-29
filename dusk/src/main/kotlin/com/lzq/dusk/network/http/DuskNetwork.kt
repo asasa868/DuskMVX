@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.network.http
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.network.failover.DuskFailoverCallFactory
 import com.lzq.dusk.network.failover.DuskFailoverInterceptor
 import com.lzq.dusk.network.failover.DuskFailoverPolicy
@@ -200,7 +201,9 @@ class DuskNetwork internal constructor(
         .build()
 
     private fun buildRetrofit(): Retrofit {
-        require(options.baseUrl.isNotEmpty()) { "调用 Retrofit 服务前必须配置非空基础地址" }
+        require(options.baseUrl.isNotEmpty()) {
+            DuskErrorText.resolveKey("dusk_error_network_configure_non_blank_base_url_before_calling")
+        }
         val normalized = if (options.baseUrl.endsWith('/')) options.baseUrl else options.baseUrl + "/"
         // 自定义 Retrofit 工厂会自行创建 Retrofit，容灾与调试 Base URL 覆盖需由宿主在该工厂内部接入；
         // OkHttp 5 的客户端无法注入外部 Call.Factory，框架不在此处暗中改写宿主的 Retrofit。

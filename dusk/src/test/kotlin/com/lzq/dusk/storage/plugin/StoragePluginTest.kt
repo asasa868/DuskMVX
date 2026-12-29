@@ -229,6 +229,10 @@ class StoragePluginTest {
         val result = joinDefaultStoreScopes(listOf(scope), timeoutMillis = 50)
 
         assertTrue("关闭超时必须返回失败", result.isFailure)
+        assertEquals(
+            "dusk_error_storage_default_datastore_close_timed_out",
+            result.exceptionOrNull()?.message,
+        )
         blocker.countDown()
         withTimeout(2_000) { scope.coroutineContext[Job]!!.join() }
     }

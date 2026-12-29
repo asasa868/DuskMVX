@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.webview.bridge
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.net.URI
@@ -74,7 +75,11 @@ class DuskJsBridge(
             return DuskJsBridgeResult.Malformed(error)
         }
         val handler = handlers[message.type]
-            ?: return DuskJsBridgeResult.Malformed(IllegalArgumentException("未注册的消息类型：${message.type}"))
+            ?: return DuskJsBridgeResult.Malformed(
+                IllegalArgumentException(
+                    DuskErrorText.resolveKey("dusk_error_webview_message_type_unregistered", message.type),
+                ),
+            )
         return try {
             DuskJsBridgeResult.Handled(handler(message))
         } catch (error: Throwable) {

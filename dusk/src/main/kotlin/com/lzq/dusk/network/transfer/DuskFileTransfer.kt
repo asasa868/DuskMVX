@@ -12,6 +12,8 @@ package com.lzq.dusk.network.transfer
 
 import android.content.ContentResolver
 import android.net.Uri
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.util.writeDownloadFile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -109,7 +111,9 @@ class DuskFileTransfer(
                 }
             }
             val output = resolver.openOutputStream(target, "w")
-                ?: throw IllegalStateException("无法打开目标输出流：$target")
+                ?: throw IllegalStateException(
+                    DuskErrorText.resolveKey("dusk_error_transfer_cannot_open_target_output_stream", target),
+                )
             output.use { stream ->
                 temp.inputStream().use { input -> input.copyTo(stream) }
                 stream.flush()
@@ -127,7 +131,9 @@ class DuskFileTransfer(
      * 进度事件允许合并：写线程无法挂起，缓冲满时较旧进度会被丢弃，但不会丢失最终完成事件。
      */
     fun upload(request: Request): Flow<DuskTransferProgress> = channelFlow {
-        val original = requireNotNull(request.body) { "上传请求必须携带请求体" }
+        val original = requireNotNull(request.body) {
+            DuskErrorText.resolveKey("dusk_error_transfer_upload_request_must_include_request_body")
+        }
         val total = original.contentLength().takeIf { it >= 0 }
         val transferred = AtomicLong(0L)
         val progressBody = object : RequestBody() {
@@ -160,7 +166,11 @@ class DuskFileTransfer(
             withContext(ioDispatcher) {
                 call.execute().use { response ->
                     if (!response.isSuccessful) {
-                        throw DuskHttpStatusException(response.code, "上传失败：HTTP ${response.code}")
+                        throw DuskHttpStatusException.fromKey(
+                            response.code,
+                            DuskErrorKey("dusk_error_transfer_upload_failed_http"),
+                            response.code,
+                        )
                     }
                 }
             }
@@ -168,7 +178,10 @@ class DuskFileTransfer(
             send(DuskTransferProgress(size, total ?: size, true))
         } catch (timeout: SocketTimeoutException) {
             if (!currentCoroutineContext().isActive) return@channelFlow
-            throw DuskNetworkTimeoutException("上传超时", timeout)
+            throw DuskNetworkTimeoutException.fromKey(
+                DuskErrorKey("dusk_error_transfer_upload_timed_out"),
+                cause = timeout,
+            )
         } catch (closed: IOException) {
             if (currentCoroutineContext().isActive) throw closed
         } finally {
@@ -187,10 +200,16 @@ class DuskFileTransfer(
             withContext(ioDispatcher) { block(call) { progress -> send(progress) } }
         } catch (timeout: SocketTimeoutException) {
             if (!currentCoroutineContext().isActive) return@channelFlow
-            throw DuskNetworkTimeoutException("下载超时", timeout)
+            throw DuskNetworkTimeoutException.fromKey(
+                DuskErrorKey("dusk_error_transfer_download_timed_out"),
+                cause = timeout,
+            )
         } catch (timeout: InterruptedIOException) {
             if (!currentCoroutineContext().isActive) return@channelFlow
-            throw DuskNetworkTimeoutException("下载调用超时", timeout)
+            throw DuskNetworkTimeoutException.fromKey(
+                DuskErrorKey("dusk_error_transfer_download_call_timed_out"),
+                cause = timeout,
+            )
         } catch (closed: IOException) {
             if (currentCoroutineContext().isActive) throw closed
         } finally {
@@ -205,7 +224,11 @@ class DuskFileTransfer(
     ) {
         call.execute().use { response ->
             if (!response.isSuccessful) {
-                throw DuskHttpStatusException(response.code, "下载失败：HTTP ${response.code}")
+                throw DuskHttpStatusException.fromKey(
+                    response.code,
+                    DuskErrorKey("dusk_error_update_download_failed_http"),
+                    response.code,
+                )
             }
             val total = response.body.contentLength().takeIf { it >= 0 }
             val buffer = ByteArray(BUFFER_SIZE)

@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.network.failover
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
@@ -39,15 +40,31 @@ data class DuskFailoverPolicy(
     val idempotencyHeader: String? = null,
 ) {
     init {
-        require(backupBaseUrls.isNotEmpty()) { "至少需要一个备用地址" }
-        backupBaseUrls.forEach { url ->
-            require(url == url.trim()) { "备用地址不得包含首尾空白：$url" }
-            require(url.toHttpUrlOrNull() != null) { "备用地址必须是合法的 http/https 地址：$url" }
+        require(backupBaseUrls.isNotEmpty()) {
+            DuskErrorText.resolveKey("dusk_error_failover_least_one_backup_url_required")
         }
-        require(failureTypes.isNotEmpty()) { "失败类型集合不得为空" }
-        require(cooldownMillis >= 0L) { "冷却时长不得为负数：$cooldownMillis" }
-        require(probeIntervalMillis >= 0L) { "探测间隔不得为负数：$probeIntervalMillis" }
-        require(maxAttempts >= 2) { "总尝试次数至少为 2，否则不会切换到备用地址：$maxAttempts" }
-        require(idempotencyHeader == null || idempotencyHeader.isNotBlank()) { "幂等键请求头名不得为空白" }
+        backupBaseUrls.forEach { url ->
+            require(url == url.trim()) {
+                DuskErrorText.resolveKey("dusk_error_failover_backup_url_must_not_contain_leading_trailing", url)
+            }
+            require(url.toHttpUrlOrNull() != null) {
+                DuskErrorText.resolveKey("dusk_error_failover_backup_url_must_valid_http_https_url", url)
+            }
+        }
+        require(failureTypes.isNotEmpty()) {
+            DuskErrorText.resolveKey("dusk_error_failover_failure_type_set_must_not_empty")
+        }
+        require(cooldownMillis >= 0L) {
+            DuskErrorText.resolveKey("dusk_error_failover_cooldown_duration_must_not_negative", cooldownMillis)
+        }
+        require(probeIntervalMillis >= 0L) {
+            DuskErrorText.resolveKey("dusk_error_failover_probe_interval_must_not_negative", probeIntervalMillis)
+        }
+        require(maxAttempts >= 2) {
+            DuskErrorText.resolveKey("dusk_error_failover_attempts_at_least_two", maxAttempts)
+        }
+        require(idempotencyHeader == null || idempotencyHeader.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_failover_idempotency_header_name_must_not_blank")
+        }
     }
 }

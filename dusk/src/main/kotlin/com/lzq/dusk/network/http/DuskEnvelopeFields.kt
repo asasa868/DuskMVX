@@ -11,6 +11,8 @@
  */
 package com.lzq.dusk.network.http
 
+import com.lzq.dusk.core.i18n.DuskErrorText
+
 /**
  * 响应信封的字段名映射。
  *
@@ -24,8 +26,14 @@ data class DuskEnvelopeFields(
     val data: String = "data",
 ) {
     init {
-        require(code.isNotBlank()) { "信封业务码字段名不得为空" }
-        require(message.isNotBlank()) { "信封提示字段名不得为空" }
-        require(data.isNotBlank()) { "信封数据字段名不得为空" }
+        require(code.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_envelope_business_code_field_name_must_not")
+        }
+        require(message.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_envelope_message_field_required")
+        }
+        require(data.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_envelope_data_field_name_must_not_blank")
+        }
     }
 }

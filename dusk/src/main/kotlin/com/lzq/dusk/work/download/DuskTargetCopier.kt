@@ -13,6 +13,7 @@ package com.lzq.dusk.work.download
 
 import android.content.ContentResolver
 import android.net.Uri
+import com.lzq.dusk.core.i18n.DuskErrorKey
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.work.runtime.DuskWorkException
 import com.lzq.dusk.work.runtime.TAG_LOG
@@ -75,7 +76,10 @@ internal object DuskTargetCopier {
         targetName: String,
         open: (mode: String) -> OutputStream?,
     ) {
-        val sink = open(WRITE_MODE) ?: throw DuskWorkException("无法打开目标地址：$targetName")
+        val sink = open(WRITE_MODE) ?: throw DuskWorkException.fromKey(
+            DuskErrorKey("dusk_error_work_download_cannot_open_target_uri"),
+            targetName,
+        )
         try {
             sink.use { output ->
                 source.inputStream().use { input -> input.copyTo(output) }
@@ -100,7 +104,11 @@ internal object DuskTargetCopier {
                 Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
         } catch (error: IOException) {
-            throw DuskWorkException("写入目标地址失败：$target", error)
+            throw DuskWorkException.fromKey(
+                DuskErrorKey("dusk_error_work_download_failed_write_target_uri"),
+                target,
+                cause = error,
+            )
         }
     }
 

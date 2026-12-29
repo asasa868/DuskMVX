@@ -26,7 +26,7 @@ class DuskOperationRequestTest {
         val error = assertThrows(IllegalArgumentException::class.java) {
             DuskOperationRequest(oversizedKey, "favorite")
         }
-        assertEquals("幂等键过长：257", error.message)
+        assertEquals("dusk_error_work_operation_idempotency_key_too_long", error.message)
     }
 
     @Test
@@ -37,6 +37,6 @@ class DuskOperationRequestTest {
         val error = assertThrows(IllegalArgumentException::class.java) {
             DuskOperationRequest("favorite:7:collect", exactId + "理")
         }
-        assertEquals("处理器标识过长：257", error.message)
+        assertEquals("dusk_error_work_operation_handler_id_too_long", error.message)
     }
 }

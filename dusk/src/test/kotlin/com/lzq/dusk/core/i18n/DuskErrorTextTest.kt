@@ -138,18 +138,78 @@ class DuskErrorTextTest {
     fun mapsEveryMainLibraryResourceKey() {
         val keys = readResourceNames("dusk_errors.xml", "dusk_texts.xml")
 
-        assertEquals(326, keys.size)
+        assertEquals(333, keys.size)
         keys.forEach { name ->
             val resolved = DuskErrorText.resolve(
                 application,
                 DuskErrorKey(name),
-                "1",
-                "2",
-                "3",
+                1,
+                2,
+                3,
             )
             assertNotEquals("资源 $name 缺少静态映射", name, resolved)
             assertTrue("资源 $name 不应解析为空", resolved.isNotBlank())
         }
+    }
+
+    @Test
+    fun resolvesNewSseAndStorageKeysInBothLanguages() {
+        assertBilingual(
+            "dusk_error_sse_line_limit_exceeded",
+            arrayOf<Any?>(123L, 1024),
+            "SSE 单行超过上限：实际 123 字节，上限 1024 字节",
+            "SSE line exceeds the limit: actual 123 bytes, limit 1024 bytes.",
+        )
+        assertBilingual(
+            "dusk_error_sse_event_data_limit_exceeded",
+            arrayOf<Any?>(456L, 4096),
+            "SSE 事件数据超过上限：实际 456 字节，上限 4096 字节",
+            "SSE event data exceeds the limit: actual 456 bytes, limit 4096 bytes.",
+        )
+        assertBilingual(
+            "dusk_error_sse_field_name_limit_exceeded",
+            arrayOf<Any?>(65L, 64),
+            "SSE 字段名超过上限：实际 65 字节，上限 64 字节",
+            "SSE field name exceeds the limit: actual 65 bytes, limit 64 bytes.",
+        )
+        assertBilingual(
+            "dusk_error_sse_field_value_limit_exceeded",
+            arrayOf<Any?>("event", 65L, 64),
+            "SSE 字段 event 的值超过上限：实际 65 字节，上限 64 字节",
+            "SSE field event value exceeds the limit: actual 65 bytes, limit 64 bytes.",
+        )
+        assertBilingual(
+            "dusk_error_storage_default_datastore_close_failed",
+            emptyArray<Any?>(),
+            "默认 DataStore 关闭失败",
+            "Failed to close the default DataStore.",
+        )
+        assertBilingual(
+            "dusk_error_storage_configuration_reset_discard_stale_datastore",
+            emptyArray<Any?>(),
+            "存储配置已重置，放弃创建已失效的 DataStore",
+            "Storage configuration was reset; discard creation of the stale DataStore.",
+        )
+        assertBilingual(
+            "dusk_error_storage_default_datastore_close_timed_out",
+            emptyArray<Any?>(),
+            "默认 DataStore 关闭超时",
+            "Timed out while closing the default DataStore.",
+        )
+    }
+
+    private fun assertBilingual(
+        key: String,
+        args: Array<out Any?>,
+        chinese: String,
+        english: String,
+    ) {
+        DuskContainer.current().appearanceController.setAppLocales(emptyList())
+        assertEquals(chinese, DuskErrorText.resolve(application, DuskErrorKey(key), *args))
+
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+        assertEquals(english, DuskErrorText.resolve(application, DuskErrorKey(key), *args))
+        DuskContainer.current().appearanceController.setAppLocales(emptyList())
     }
 
     private fun readResourceNames(vararg fileNames: String): List<String> {

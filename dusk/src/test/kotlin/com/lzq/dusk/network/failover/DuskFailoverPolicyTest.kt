@@ -15,7 +15,6 @@ import javax.net.ssl.SSLHandshakeException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DuskFailoverPolicyTest {
@@ -75,6 +74,6 @@ class DuskFailoverPolicyTest {
             DuskFailoverPolicy(listOf("https://backup.example.com"), maxAttempts = 1)
         }
 
-        assertTrue(error.message.orEmpty().contains("至少为 2"))
+        assertEquals("dusk_error_failover_attempts_at_least_two", error.message)
     }
 }

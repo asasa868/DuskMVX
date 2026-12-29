@@ -108,6 +108,7 @@ class KeyValueStoreTest {
         val error = assertThrows(KeyValueDecodeException::class.java) {
             runBlocking { store.read(counter) }
         }
+        assertEquals("dusk_error_storage_cannot_decode_value_key", error.errorKey.value)
         assertTrue(error.message!!.contains("counter"))
         // 原始值可能是令牌等敏感内容，只能留在属性里供程序内排查，不得进入异常消息。
         assertFalse("异常消息不得包含原始值", error.message!!.contains("不是数字"))

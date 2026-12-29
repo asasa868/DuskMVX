@@ -303,6 +303,10 @@ object DuskErrorText {
         "dusk_error_sse_connection_failed_http" -> R.string.dusk_error_sse_connection_failed_http
         "dusk_error_sse_read_timed_out" -> R.string.dusk_error_sse_read_timed_out
         "dusk_error_sse_call_timed_out" -> R.string.dusk_error_sse_call_timed_out
+        "dusk_error_sse_line_limit_exceeded" -> R.string.dusk_error_sse_line_limit_exceeded
+        "dusk_error_sse_event_data_limit_exceeded" -> R.string.dusk_error_sse_event_data_limit_exceeded
+        "dusk_error_sse_field_name_limit_exceeded" -> R.string.dusk_error_sse_field_name_limit_exceeded
+        "dusk_error_sse_field_value_limit_exceeded" -> R.string.dusk_error_sse_field_value_limit_exceeded
         "dusk_error_transfer_cannot_open_target_output_stream" -> R.string.dusk_error_transfer_cannot_open_target_output_stream
         "dusk_error_transfer_upload_request_must_include_request_body" -> R.string.dusk_error_transfer_upload_request_must_include_request_body
         "dusk_error_transfer_upload_failed_http" -> R.string.dusk_error_transfer_upload_failed_http
@@ -322,6 +326,9 @@ object DuskErrorText {
         "dusk_error_storage_room_builder_not_configured" -> R.string.dusk_error_storage_room_builder_not_configured
         "dusk_error_storage_plugin_not_installed" -> R.string.dusk_error_storage_plugin_not_installed
         "dusk_error_storage_auto_close_timeout_must_not_negative" -> R.string.dusk_error_storage_auto_close_timeout_must_not_negative
+        "dusk_error_storage_default_datastore_close_failed" -> R.string.dusk_error_storage_default_datastore_close_failed
+        "dusk_error_storage_configuration_reset_discard_stale_datastore" -> R.string.dusk_error_storage_configuration_reset_discard_stale_datastore
+        "dusk_error_storage_default_datastore_close_timed_out" -> R.string.dusk_error_storage_default_datastore_close_timed_out
         "dusk_error_room_release_builds_cannot_enable_main_thread_queries" -> R.string.dusk_error_room_release_builds_cannot_enable_main_thread_queries
         "dusk_error_room_release_builds_cannot_use_destructive_migration" -> R.string.dusk_error_room_release_builds_cannot_use_destructive_migration
         "dusk_error_room_safety_guard_rejected_configuration" -> R.string.dusk_error_room_safety_guard_rejected_configuration

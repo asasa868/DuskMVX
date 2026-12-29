@@ -11,8 +11,10 @@
 package com.lzq.dusk.work.operation
 
 import android.content.Context
+import androidx.work.Data
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
 import com.lzq.dusk.work.runtime.DuskWorkerNotReadyPolicy
 import com.lzq.dusk.work.runtime.NOT_INITIALIZED_RETRY_LIMIT
@@ -32,10 +34,10 @@ class DuskOperationWorker(
 
     override suspend fun doWork(): Result {
         val options = DuskWorkRuntime.options()
-            ?: return DuskWorkerNotReadyPolicy.result(DuskWorkRuntime.isDisabled, runAttemptCount)
+            ?: return DuskWorkerNotReadyPolicy.result(applicationContext, DuskWorkRuntime.isDisabled, runAttemptCount)
         val handlerId = inputData.getString(INPUT_HANDLER)
-            ?: return Result.failure(failureData("缺少处理器标识"))
-        if (handlerId.isBlank()) return Result.failure(failureData("缺少处理器标识"))
+            ?: return Result.failure(missingHandlerIdData())
+        if (handlerId.isBlank()) return Result.failure(missingHandlerIdData())
         val handler = DuskWorkRuntime.handler(handlerId) ?: return missingHandler(handlerId)
         val payload = inputData.getString(INPUT_PAYLOAD).orEmpty()
         val outcome: kotlin.Result<Unit> = try {
@@ -60,9 +62,24 @@ class DuskOperationWorker(
         return if (runAttemptCount < NOT_INITIALIZED_RETRY_LIMIT) {
             Result.retry()
         } else {
-            Result.failure(failureData("未注册的处理器：$handlerId"))
+            Result.failure(
+                failureData(
+                    DuskErrorText.resolveKey(
+                        applicationContext,
+                        "dusk_error_work_operation_unregistered_handler",
+                        handlerId,
+                    ),
+                ),
+            )
         }
     }
+
+    private fun missingHandlerIdData(): Data = failureData(
+        DuskErrorText.resolveKey(
+            applicationContext,
+            "dusk_error_work_operation_missing_handler_id",
+        ),
+    )
 
     companion object {
         /** 失败原因数据键。 */

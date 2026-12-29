@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.storage.keyvalue
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +32,7 @@ class MemoryKeyValueStore(initialValues: Map<String, String> = emptyMap()) : Key
         state.map { it[key] }.distinctUntilChanged()
 
     override suspend fun write(key: String, value: String) {
-        require(key.isNotBlank()) { "键名不得为空" }
+        require(key.isNotBlank()) { DuskErrorText.resolveKey("dusk_error_storage_key_required") }
         state.update { it + (key to value) }
     }
 

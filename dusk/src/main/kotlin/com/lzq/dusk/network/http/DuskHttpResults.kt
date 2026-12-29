@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.network.http
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,8 +34,9 @@ object DuskHttpResults {
     /** 保留到 [DuskHttpResult.SerializationFailure] 中的原始响应体最大字符数。 */
     const val MAX_RAW_BODY_CHARS: Int = 512
 
-    /** 目标类型不可空却收到空业务数据时的提示。 */
-    private const val NULL_DATA_FOR_NON_NULL_MESSAGE: String = "响应成功但业务数据为空，且目标类型不可空"
+    /** 目标类型不可空却收到空业务数据时的资源键。 */
+    private const val NULL_DATA_FOR_NON_NULL_KEY: String =
+        "dusk_error_http_business_data_null_for_non_nullable"
 
     /**
      * 解析响应信封。
@@ -81,17 +83,23 @@ object DuskHttpResults {
         }
         val envelope = root as? JsonObject
             ?: return DuskHttpResult.SerializationFailure(
-                IllegalArgumentException("响应信封必须是 JSON 对象"),
+                IllegalArgumentException(
+                    DuskErrorText.resolveKey("dusk_error_http_result_response_envelope_must_json_object"),
+                ),
                 body.take(MAX_RAW_BODY_CHARS),
             )
         val codeElement = envelope[fields.code]
             ?: return DuskHttpResult.SerializationFailure(
-                IllegalArgumentException("响应信封缺少业务码字段 ${fields.code}"),
+                IllegalArgumentException(
+                    DuskErrorText.resolveKey("dusk_error_http_envelope_code_missing", fields.code),
+                ),
                 body.take(MAX_RAW_BODY_CHARS),
             )
         val code = (codeElement as? JsonPrimitive)?.takeUnless { it is JsonNull }?.intOrNull
             ?: return DuskHttpResult.SerializationFailure(
-                IllegalArgumentException("响应信封业务码字段 ${fields.code} 不是整数"),
+                IllegalArgumentException(
+                    DuskErrorText.resolveKey("dusk_error_http_envelope_code_not_integer", fields.code),
+                ),
                 body.take(MAX_RAW_BODY_CHARS),
             )
         val message = (envelope[fields.message] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
@@ -120,7 +128,11 @@ object DuskHttpResults {
 
             else -> DuskHttpResult.ApiFailure(
                 code = code,
-                message = message ?: if (allowNullData) NULL_DATA_FOR_NON_NULL_MESSAGE else "响应成功但缺少业务数据",
+                message = message ?: if (allowNullData) {
+                    DuskErrorText.resolveKey(NULL_DATA_FOR_NON_NULL_KEY)
+                } else {
+                    DuskErrorText.resolveKey("dusk_error_http_missing_business_data")
+                },
                 statusCode = statusCode,
             )
         }
@@ -174,6 +186,10 @@ object DuskHttpResults {
         }
         val code = (envelope?.get(fields.code) as? JsonPrimitive)?.intOrNull
         val message = (envelope?.get(fields.message) as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
-        return DuskHttpResult.ApiFailure(code ?: status, message ?: "HTTP 状态码 $status", status)
+        return DuskHttpResult.ApiFailure(
+            code ?: status,
+            message ?: DuskErrorText.resolveKey("dusk_error_http_result_http_status_code", status),
+            status,
+        )
     }
 }

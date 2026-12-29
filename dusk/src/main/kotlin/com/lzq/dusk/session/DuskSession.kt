@@ -11,6 +11,7 @@
 package com.lzq.dusk.session
 
 import android.content.Context
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.storage.crypto.DuskTink
 import com.lzq.dusk.storage.keyvalue.DataStoreKeyValueStore
 import com.lzq.dusk.storage.keyvalue.EncryptedKeyValueStore
@@ -30,7 +31,9 @@ object DuskSession {
      * @param name 会话存储名称，同时决定 DataStore 文件名与密钥集名称。
      */
     fun encrypted(context: Context, scope: CoroutineScope, name: String = "dusk.cookies"): DuskCookieJar {
-        require(name.isNotBlank()) { "会话存储名称不得为空" }
+        require(name.isNotBlank()) {
+            DuskErrorText.resolveKey(context, "dusk_error_session_storage_name_must_not_blank")
+        }
         val application = context.applicationContext ?: context
         val store = DataStoreKeyValueStore(DuskStorageRuntime.dataStore(application, name))
         val keyset = DuskTink.openAndroidKeyset(application, "${name}_keyset")

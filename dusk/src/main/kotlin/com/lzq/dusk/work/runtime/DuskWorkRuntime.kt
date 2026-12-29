@@ -19,6 +19,8 @@ import android.util.Log
 import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.builtin.DuskLog
@@ -99,7 +101,7 @@ object DuskWorkRuntime {
 
     /** 返回冻结后的选项，未安装时抛出明确异常。 */
     internal fun requireOptions(): DuskWorkOptions =
-        options() ?: throw DuskWorkException(NOT_INSTALLED_MESSAGE)
+        options() ?: throw DuskWorkException.fromKey(WORK_NOT_INSTALLED_ERROR_KEY, context = application)
 
     /**
      * 返回按需初始化的 `WorkManager`。
@@ -109,7 +111,7 @@ object DuskWorkRuntime {
      */
     internal fun workManager(): WorkManager = synchronized(lock) {
         workManager?.let { return it }
-        val context = application ?: throw DuskWorkException(NOT_INSTALLED_MESSAGE)
+        val context = application ?: throw DuskWorkException.fromKey(WORK_NOT_INSTALLED_ERROR_KEY)
         val manager = obtain(context)
         workManager = manager
         creations.incrementAndGet()
@@ -118,8 +120,10 @@ object DuskWorkRuntime {
 
     /** 注册离线操作处理器，同标识后注册者覆盖先注册者。 */
     internal fun registerHandler(handlerId: String, handler: DuskOperationHandler) {
-        require(handlerId.isNotBlank()) { "处理器标识不得为空" }
-        if (!isInstalled) throw DuskWorkException(NOT_INSTALLED_MESSAGE)
+        require(handlerId.isNotBlank()) {
+            DuskErrorText.resolveKey(application, "dusk_error_work_operation_handler_id_must_not_blank")
+        }
+        if (!isInstalled) throw DuskWorkException.fromKey(WORK_NOT_INSTALLED_ERROR_KEY, context = application)
         handlers[handlerId] = handler
     }
 
@@ -284,9 +288,11 @@ internal const val OPERATION_KEY_TAG_PREFIX: String = "dusk-op-"
 /** 离线队列的唯一工作名前缀。 */
 internal const val OPERATION_UNIQUE_NAME_PREFIX: String = "dusk-op-"
 
-/** 未安装插件时的统一提示。 */
-internal const val NOT_INSTALLED_MESSAGE: String =
-    "Work 插件未安装：请在 DuskMVX.initialize 中安装 WorkPlugin，或检查 WorkConfig.enabled 是否为 false"
+/** Work 插件未安装时使用的稳定资源键。 */
+internal const val WORK_NOT_INSTALLED_KEY: String = "dusk_error_work_not_installed"
+
+/** Work 插件未安装时使用的稳定错误键。 */
+internal val WORK_NOT_INSTALLED_ERROR_KEY: DuskErrorKey = DuskErrorKey(WORK_NOT_INSTALLED_KEY)
 
 /**
  * 运行时尚未初始化时允许的最大重试次数。

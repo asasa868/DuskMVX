@@ -154,7 +154,7 @@ class DuskResultCallAdapterTest {
         val call = DuskNetworkRuntime.network().create(Service::class).call()
         respond("维护中", 503)
         val result = call.execute().body()
-        assertEquals(DuskHttpResult.ApiFailure(503, "HTTP 状态码 503", 503), result)
+        assertEquals(DuskHttpResult.ApiFailure(503, "dusk_error_http_result_http_status_code", 503), result)
         assertTrue(call.isExecuted)
         assertEquals("/call", call.request().url.encodedPath)
         respond("""{"code":0,"data":{"id":8}}""")
@@ -175,7 +175,9 @@ class DuskResultCallAdapterTest {
 
     @Test fun missingSerializerFailsBeforeSending() {
         val error = runCatching { builder.build().create(Service::class).invalid() }.exceptionOrNull()
-        assertTrue(error is IllegalArgumentException && error.message.orEmpty().contains("Unsupported"))
+        assertTrue(error is IllegalArgumentException)
+        assertEquals("dusk_error_network_business_type_unresolved", error?.message)
+        assertTrue(error?.cause?.message.orEmpty().contains("Unsupported"))
         assertEquals(0, server.requestCount)
     }
 

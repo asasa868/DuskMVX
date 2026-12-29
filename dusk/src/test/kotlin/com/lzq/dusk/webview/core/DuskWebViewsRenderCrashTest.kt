@@ -16,6 +16,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.widget.FrameLayout
+import com.lzq.dusk.core.di.DuskContainer
 import java.io.ByteArrayInputStream
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
@@ -30,7 +31,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], manifest = Config.NONE)
+@Config(sdk = [34], manifest = Config.NONE, qualifiers = "zh-rCN")
 class DuskWebViewsRenderCrashTest {
     private val context = RuntimeEnvironment.getApplication()
 
@@ -89,6 +90,32 @@ class DuskWebViewsRenderCrashTest {
         assertTrue(client.onRenderProcessGone(web, null))
         assertEquals("超过恢复上限后不得继续触发重建回调", 1, recovered)
         assertEquals(listOf(DuskWebViews.RECOVERY_EXHAUSTED_MESSAGE), errors)
+    }
+
+    @Test
+    fun recoveryExhaustedMessageFollowsAppLanguage() {
+        DuskContainer.reset()
+        DuskContainer.current().application = context
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+        try {
+            val errors = mutableListOf<String>()
+            val web = DuskWebViews.create(
+                context = context,
+                onPageError = { errors += it },
+            )
+            val client = web.webViewClient
+
+            client.onRenderProcessGone(web, null)
+            client.onRenderProcessGone(web, null)
+
+            assertEquals(
+                listOf("The page renderer exited unexpectedly repeatedly. Please try again later."),
+                errors,
+            )
+            assertEquals(DuskWebViews.RECOVERY_EXHAUSTED_MESSAGE, errors.single())
+        } finally {
+            DuskContainer.reset()
+        }
     }
 
     @Test

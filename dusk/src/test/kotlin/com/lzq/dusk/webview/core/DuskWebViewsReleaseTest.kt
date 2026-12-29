@@ -17,6 +17,7 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import com.lzq.dusk.core.di.DuskContainer
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,7 +35,7 @@ import org.robolectric.shadows.ShadowWebView
 
 /** 验证释放后不再向宿主派发页面事件。 */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], manifest = Config.NONE)
+@Config(sdk = [34], manifest = Config.NONE, qualifiers = "zh-rCN")
 class DuskWebViewsReleaseTest {
     private val url = "https://example.com/a"
     private val context = RuntimeEnvironment.getApplication()
@@ -284,6 +285,28 @@ class DuskWebViewsReleaseTest {
         assertEquals(2, certificate.cancellations)
         assertEquals(0, certificate.approvals)
         assertEquals(listOf("证书校验失败，请检查原文地址"), errors)
+    }
+
+    @Test
+    @Config(shadows = [CertificateHandler::class])
+    fun certificateFailureUsesCurrentAppLanguage() {
+        DuskContainer.reset()
+        DuskContainer.current().application = context
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+        try {
+            val errors = mutableListOf<String>()
+            val web = DuskWebViews.create(context, policy, onPageError = { errors += it })
+            val client = web.webViewClient
+            val handler = Shadow.newInstanceOf(SslErrorHandler::class.java)
+            val error = Shadow.newInstanceOf(SslError::class.java)
+
+            client.onPageStarted(web, url, null)
+            client.onReceivedSslError(web, handler, error)
+
+            assertEquals(listOf("Certificate verification failed; check the source URL."), errors)
+        } finally {
+            DuskContainer.reset()
+        }
     }
 
     @Test

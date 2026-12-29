@@ -12,6 +12,7 @@
 package com.lzq.dusk.work.download
 
 import android.content.Context
+import com.lzq.dusk.core.i18n.DuskErrorKey
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.network.DuskCallCancellation
 import com.lzq.dusk.network.http.DuskNetworkRuntime
@@ -91,7 +92,11 @@ internal class DuskDownloadEngine(
                             throw error
                         }
                         if (error is DuskWorkException) throw error
-                        throw DuskWorkException("下载失败：${error.message ?: error.javaClass.simpleName}", error)
+                        throw DuskWorkException.fromKey(
+                            DuskErrorKey("dusk_error_work_download_failed"),
+                            error.message ?: error.javaClass.simpleName,
+                            cause = error,
+                        )
                     }
                     partFile
                 }
@@ -121,7 +126,12 @@ internal class DuskDownloadEngine(
                 call.execute().use { response ->
                     when (val code = response.code) {
                         HTTP_RANGE_NOT_SATISFIABLE -> {
-                            if (!canRestart) throw DuskWorkException("服务端拒绝续传区间（HTTP $code）")
+                            if (!canRestart) {
+                                throw DuskWorkException.fromKey(
+                                    DuskErrorKey("dusk_error_download_resume_range_rejected"),
+                                    code,
+                                )
+                            }
                             // 已下载长度超过服务端文件时区间不可满足，丢掉半成品从头再来。
                             deletePartFile(partFile, "服务端拒绝续传区间")
                             true
@@ -131,17 +141,23 @@ internal class DuskDownloadEngine(
                             // 206 必须声明合法的 Content-Range 且起始偏移与本地已有长度一致，
                             // 否则会把服务端从头返回的内容拼到旧半成品后面得到损坏文件。
                             val range = parseContentRange(response.header(HEADER_CONTENT_RANGE))
-                                ?: throw DuskWorkException("206 响应缺少合法的 Content-Range")
+                                ?: throw DuskWorkException.fromKey(
+                                    DuskErrorKey("dusk_error_download_range_missing"),
+                                )
                             if (range.start != attemptExisting) {
-                                throw DuskWorkException(
-                                    "206 响应起始偏移不匹配：期望 $attemptExisting，实际 ${range.start}",
+                                throw DuskWorkException.fromKey(
+                                    DuskErrorKey("dusk_error_download_range_start_mismatch"),
+                                    attemptExisting,
+                                    range.start,
                                 )
                             }
                             val expectedLength = range.end - range.start + 1L
                             val contentLength = response.body.contentLength()
                             if (contentLength >= 0L && contentLength != expectedLength) {
-                                throw DuskWorkException(
-                                    "206 响应长度与 Content-Range 不一致：声明 $expectedLength，实际 $contentLength",
+                                throw DuskWorkException.fromKey(
+                                    DuskErrorKey("dusk_error_download_range_length_mismatch"),
+                                    expectedLength,
+                                    contentLength,
                                 )
                             }
                             writeBody(
@@ -172,7 +188,10 @@ internal class DuskDownloadEngine(
                             false
                         }
 
-                        else -> throw DuskWorkException("下载失败：HTTP $code")
+                        else -> throw DuskWorkException.fromKey(
+                            DuskErrorKey("dusk_error_update_download_failed_http"),
+                            code,
+                        )
                     }
                 }
             } finally {
@@ -240,13 +259,19 @@ internal class DuskDownloadEngine(
             }
         }
         if (expectedLength != null && downloaded - start != expectedLength) {
-            throw DuskWorkException(
-                "下载不完整：期望 $expectedLength 字节，实际 ${downloaded - start} 字节",
+            throw DuskWorkException.fromKey(
+                DuskErrorKey("dusk_error_download_incomplete"),
+                expectedLength,
+                downloaded - start,
             )
         }
         // 连接被中途截断时读取会提前结束，必须按声明长度校验，避免把残缺文件当成完整下载。
         if (total != null && downloaded != total) {
-            throw DuskWorkException("下载不完整：期望 $total 字节，实际 $downloaded 字节")
+            throw DuskWorkException.fromKey(
+                DuskErrorKey("dusk_error_download_incomplete"),
+                total,
+                downloaded,
+            )
         }
     }
 
@@ -256,7 +281,11 @@ internal class DuskDownloadEngine(
         val actual = sha256Hex(file)
         if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
             deletePartFile(file, "SHA-256 校验失败")
-            throw DuskWorkException("SHA-256 校验失败：期望 $expectedSha256，实际 $actual")
+            throw DuskWorkException.fromKey(
+                DuskErrorKey("dusk_error_download_sha256_mismatch"),
+                expectedSha256,
+                actual,
+            )
         }
     }
 

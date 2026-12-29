@@ -49,7 +49,8 @@ class EncryptedKeyValueStoreTest {
         val error = assertThrows(DuskCryptoException.DecryptFailed::class.java) {
             runBlocking { store.read("b") }
         }
-        assertEquals("敏感数据解密失败", error.message)
+        assertEquals("dusk_error_crypto_failed_decrypt_sensitive_data", error.errorKey.value)
+        assertEquals("dusk_error_crypto_failed_decrypt_sensitive_data", error.message)
     }
 
     @Test

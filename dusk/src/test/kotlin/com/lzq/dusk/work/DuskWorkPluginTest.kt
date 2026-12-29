@@ -38,8 +38,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "zh-rCN")
 class DuskWorkPluginTest {
     private lateinit var application: Application
 
@@ -91,7 +93,32 @@ class DuskWorkPluginTest {
         }.exceptionOrNull()
 
         assertTrue("未安装时必须抛出明确异常", error is DuskWorkException)
-        assertTrue("异常信息应提示安装插件", error?.message?.contains("Work 插件未安装") == true)
+        val workError = error as DuskWorkException
+        assertEquals("dusk_error_work_not_installed", workError.errorKey.value)
+        assertTrue("异常信息应提示安装插件", workError.localizedMessage(application).contains("Work 插件未安装"))
+    }
+
+    @Test
+    fun disabledPluginErrorFollowsAppLanguage() {
+        DuskMVX.initialize(application) {
+            install(WorkPlugin) { enabled = false }
+        }
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+
+        val error = runCatching {
+            DuskWork.enqueueDownload(
+                DuskDownloadRequest(
+                    url = "https://example.com/a.apk",
+                    target = android.net.Uri.parse("content://dusk/target"),
+                ),
+            )
+        }.exceptionOrNull() as DuskWorkException
+
+        assertEquals("dusk_error_work_not_installed", error.errorKey.value)
+        assertEquals(
+            "Work plugin is not installed; install WorkPlugin in DuskMVX.initialize or check whether WorkConfig.enabled is false.",
+            error.message,
+        )
     }
 
     @Test

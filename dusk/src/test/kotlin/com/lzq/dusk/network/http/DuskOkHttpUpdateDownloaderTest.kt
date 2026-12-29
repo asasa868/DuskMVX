@@ -243,8 +243,10 @@ class DuskOkHttpUpdateDownloaderTest {
             }.exceptionOrNull()
 
             assertTrue("https→http 重定向不得跟随，应按下载失败处理", error is DuskUpdateException)
-            assertEquals(DuskUpdateError.DOWNLOAD_FAILED, (error as DuskUpdateException).reason)
-            assertTrue("失败原因应指向未跟随的 302 响应", error.message?.contains("HTTP 302") == true)
+            val updateError = error as DuskUpdateException
+            assertEquals(DuskUpdateError.DOWNLOAD_FAILED, updateError.reason)
+            assertEquals("dusk_error_update_download_failed_http", updateError.errorKey.value)
+            assertTrue("失败原因应指向未跟随的 302 响应", updateError.message.orEmpty().contains("302"))
             assertEquals("明文地址不得收到任何请求", 0, server.requestCount)
             assertFalse("失败后不得留下文件", target.exists())
         } finally {

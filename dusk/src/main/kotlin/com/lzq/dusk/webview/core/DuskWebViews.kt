@@ -26,6 +26,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.webview.bridge.DuskJsBridge
 import java.util.Collections
@@ -296,7 +297,9 @@ object DuskWebViews {
             super.onReceivedError(view, request, error)
             if (request.isForMainFrame) {
                 lifecycle.stop()
-                onPageError?.invoke("原文暂时无法访问，请重试")
+                onPageError?.invoke(
+                    DuskErrorText.resolveKey(view.context, "dusk_error_webview_source_unavailable"),
+                )
             }
         }
 
@@ -305,7 +308,13 @@ object DuskWebViews {
             super.onReceivedHttpError(view, request, response)
             if (request.isForMainFrame) {
                 lifecycle.stop()
-                onPageError?.invoke("原文服务器返回 " + response.statusCode + "，请重试")
+                onPageError?.invoke(
+                    DuskErrorText.resolveKey(
+                        view.context,
+                        "dusk_error_webview_source_server_returned_please_try_again",
+                        response.statusCode,
+                    ),
+                )
             }
         }
 
@@ -315,7 +324,9 @@ object DuskWebViews {
             lifecycle.stop()
             handler.cancel()
             if (lifecycle.isReleased) return
-            onPageError?.invoke("证书校验失败，请检查原文地址")
+            onPageError?.invoke(
+                DuskErrorText.resolveKey(view.context, "dusk_error_webview_certificate_invalid"),
+            )
         }
 
         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
@@ -362,8 +373,17 @@ object DuskWebViews {
     /** 日志标签。 */
     private const val TAG_WEB_VIEW: String = "DuskWebView"
 
-    /** 渲染进程崩溃恢复预算耗尽后的提示文案；承载方据此区分恢复次数用尽与其他加载失败。 */
-    internal const val RECOVERY_EXHAUSTED_MESSAGE: String = "页面渲染进程反复异常退出，请稍后重试"
+    /** 渲染进程崩溃恢复预算耗尽后的稳定资源键。 */
+    internal const val RECOVERY_EXHAUSTED_KEY: String = "dusk_error_webview_recovery_exhausted"
+
+    /**
+     * 渲染进程崩溃恢复预算耗尽后的当前语言提示。
+     *
+     * 保留该入口供现有承载方读取；新控制流应比较 [RECOVERY_EXHAUSTED_KEY] 或独立失败标识，
+     * 不要把本地化文案当作业务分支条件。
+     */
+    internal val RECOVERY_EXHAUSTED_MESSAGE: String
+        get() = DuskErrorText.resolveKey(RECOVERY_EXHAUSTED_KEY)
 
     /** 主线程写入、JS 桥线程读取的当前页面地址。 */
     private class PageUrl {

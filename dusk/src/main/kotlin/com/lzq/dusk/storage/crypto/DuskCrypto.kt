@@ -168,7 +168,7 @@ object DuskTink {
         return try {
             keysetHandle.getPrimitive(RegistryConfiguration.get(), Aead::class.java)
         } catch (error: GeneralSecurityException) {
-            throw DuskCryptoException.KeysetUnavailable(error)
+            throw DuskCryptoException.KeysetUnavailable.fromKey(cause = error)
         }
     }
 
@@ -194,9 +194,9 @@ object DuskTink {
                 .build()
                 .keysetHandle
         } catch (error: GeneralSecurityException) {
-            throw DuskCryptoException.KeysetUnavailable(error)
+            throw DuskCryptoException.KeysetUnavailable.fromKey(cause = error, context = context)
         } catch (error: IOException) {
-            throw DuskCryptoException.KeysetUnavailable(error)
+            throw DuskCryptoException.KeysetUnavailable.fromKey(cause = error, context = context)
         }
     }
 
