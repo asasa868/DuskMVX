@@ -38,6 +38,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.Cookie
 import okhttp3.HttpUrl
@@ -378,6 +380,123 @@ class DuskCookieJarTest {
             release.complete(Unit)
         }
         assertEquals(listOf("disk"), withTimeout(5_000) { request.await() }.map { it.value })
+    }
+
+    @Test
+    fun constructionStartsHydrationWithoutWaitingForFirstRequest() = runBlocking {
+        val store = ReadHookStore()
+        val writer = jar(store)
+        writer.saveFromResponse(url("a.com"), listOf(cookie("sid", "disk")))
+        writer.flush()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        store.beforeRead = { key ->
+            if (key == "session.cookies.index") {
+                started.complete(Unit)
+                release.await()
+            }
+        }
+
+        val reader = jar(store)
+        try {
+            withTimeout(5_000) { started.await() }
+        } finally {
+            release.complete(Unit)
+        }
+        withTimeout(5_000) { reader.hydrate() }
+
+        assertEquals(listOf("disk"), reader.loadForRequest(url("a.com")).map { it.value })
+    }
+
+    @Test
+    fun concurrentReadAndSaveDuringInitialHydrationKeepDiskAndMemoryCookies() = runBlocking {
+        val store = ReadHookStore()
+        val writer = jar(store)
+        val target = url("a.com")
+        writer.saveFromResponse(target, listOf(cookie("disk", "old")))
+        writer.flush()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        store.beforeRead = { key ->
+            if (key == "session.cookies.index") {
+                started.complete(Unit)
+                release.await()
+            }
+        }
+
+        val reader = jar(store)
+        val loading = async(Dispatchers.IO) { reader.loadForRequest(target) }
+        val saving = async(Dispatchers.IO) { reader.saveFromResponse(target, listOf(cookie("fresh", "new"))) }
+        try {
+            withTimeout(5_000) { started.await() }
+            assertFalse("水合未完成时后台读取不能提前返回空快照", loading.isCompleted)
+            assertFalse("水合未完成时后台写入必须等待已落盘会话", saving.isCompleted)
+        } finally {
+            release.complete(Unit)
+        }
+        val loaded = withTimeout(5_000) { loading.await() }
+        withTimeout(5_000) { saving.await() }
+        reader.flush()
+
+        assertTrue("并发读取必须包含已落盘会话", loaded.any { it.name == "disk" && it.value == "old" })
+        assertEquals(
+            mapOf("disk" to "old", "fresh" to "new"),
+            reader.loadForRequest(target).associate { it.name to it.value },
+        )
+        assertEquals(
+            mapOf("disk" to "old", "fresh" to "new"),
+            jar(store).loadForRequest(target).associate { it.name to it.value },
+        )
+    }
+
+    @Test
+    fun repeatedHydrateIsIdempotentAndKeepsPersistenceOrder() = runBlocking {
+        val store = encrypted(MemoryKeyValueStore())
+        val target = url("a.com")
+        val writer = jar(store)
+        writer.saveFromResponse(target, listOf(cookie("first", "1")))
+        writer.saveFromResponse(target, listOf(cookie("second", "2")))
+        writer.flush()
+        val reader = jar(store)
+
+        reader.hydrate()
+        reader.hydrate()
+        reader.flush()
+
+        assertEquals(listOf("first", "second"), reader.loadForRequest(target).map { it.name })
+        assertEquals(listOf("first", "second"), jar(store).loadForRequest(target).map { it.name })
+    }
+
+    @Test
+    fun cancelledInitialHydrationDoesNotHangBackgroundRequest() = runBlocking {
+        val store = ReadHookStore()
+        store.beforeRead = { awaitCancellation() }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val reader = DuskCookieJar(store, scope)
+        scope.cancel()
+
+        val loaded = withTimeout(5_000) {
+            withContext(Dispatchers.IO) { reader.loadForRequest(url("a.com")) }
+        }
+
+        assertTrue(loaded.isEmpty())
+    }
+
+    @Test
+    fun completedAsyncHydrationReleasesScopeChildJob() = runBlocking {
+        val store = ReadHookStore()
+        val writer = jar(store)
+        writer.saveFromResponse(url("a.com"), listOf(cookie("sid", "disk")))
+        writer.flush()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val reader = DuskCookieJar(store, scope)
+
+        reader.hydrate()
+        reader.flush()
+
+        assertEquals("会话", listOf("disk"), reader.loadForRequest(url("a.com")).map { it.value })
+        assertEquals("完成后不得在宿主作用域残留子任务", 0, scope.coroutineContext[Job]!!.children.count())
+        scope.cancel()
     }
 
     @Test

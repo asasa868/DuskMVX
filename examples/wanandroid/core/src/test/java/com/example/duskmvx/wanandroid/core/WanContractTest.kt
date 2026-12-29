@@ -192,14 +192,19 @@ class WanContractTest {
         // 落盘固定在 IO 线程异步执行，模拟进程重建前必须先等待写入完成。
         runBlocking { first.flush() }
         val restored = testCookies(store) { 2000 }
+        runBlocking { restored.hydrate() }
         assertEquals("fixture", restored.loadForRequest(url).single().value)
         assertTrue(restored.loadForRequest("https://example.com/".toHttpUrl()).isEmpty())
         assertTrue(restored.loadForRequest("http://wanandroid.com/".toHttpUrl()).isEmpty())
-        assertTrue(testCookies(store) { 10000 }.loadForRequest(url).isEmpty())
+        val expired = testCookies(store) { 10000 }
+        runBlocking { expired.hydrate() }
+        assertTrue(expired.loadForRequest(url).isEmpty())
         restored.clear()
         // clear 同样在 IO 线程异步落盘，模拟进程重建前必须先等待清除写入完成。
         runBlocking { restored.flush() }
-        assertTrue(testCookies(store) { 2000 }.loadForRequest(url).isEmpty())
+        val cleared = testCookies(store) { 2000 }
+        runBlocking { cleared.hydrate() }
+        assertTrue(cleared.loadForRequest(url).isEmpty())
     }
 
     @Test

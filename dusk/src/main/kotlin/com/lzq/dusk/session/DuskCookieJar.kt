@@ -10,18 +10,21 @@
  */
 package com.lzq.dusk.session
 
+import android.os.Looper
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import com.lzq.dusk.storage.keyvalue.editKeys
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -34,8 +37,8 @@ import okhttp3.HttpUrl
  * 持久化 Cookie 容器。
  *
  * 线程安全：读走内存快照，写异步落盘；按域、路径、名称合并。
- * OkHttp 的 [loadForRequest] 是同步调用，因此首次访问会把持久化会话一次性水合到内存；
- * 建议在开放网络请求前，在后台主动调用并等候 [hydrate]，避免首次请求被慢盘阻塞。
+ * 构造时立即在后台开始一次水合，[loadForRequest] 与 [saveFromResponse] 在后台请求线程按需等待，
+ * 主线程不阻塞：读取只返回已就绪快照，写入先登记并在水合完成后按原顺序合并落盘。
  * [hydrate] 可重复调用，[flush] 用于关闭前确认待写快照已落盘。
  * 显式 [hydrate] 在并发写入、上次落盘失败、索引或任一域读取失败时保留内存快照。
  *
@@ -119,9 +122,32 @@ class DuskCookieJar(
 
     private var lastWrite: Receipt? = null
 
+    // 主线程水合未完成时暂存写入，避免阻塞同时不覆盖磁盘上的其它域。
+    private val pendingMainSaves = ArrayDeque<PendingSave>()
+    private var mainDrainJob: Job? = null
+    private var clearEpoch: Long = 0L
+    private var initialHydration: HydrationAttempt? = null
+
     // 仅由按回执顺序执行的写任务访问。失败时保留待删除的域与可能已部分写入的键。
     private val pendingRemovals = mutableSetOf<String>()
     private val attemptedDomains = mutableSetOf<String>()
+
+    init {
+        synchronized(hydrateLock) {
+            initialHydration = startHydrationAttemptLocked()
+        }
+    }
+
+    private class HydrationAttempt(
+        val job: Job,
+        val finished: CountDownLatch,
+        val applied: AtomicBoolean,
+    )
+
+    private class PendingSave(
+        val cookies: List<Cookie>,
+        val clearEpoch: Long,
+    )
 
     /**
      * 从持久化存储恢复会话，可重复调用；调用前会等待挂起写入完成。
@@ -129,6 +155,17 @@ class DuskCookieJar(
      * 所有域读取成功后才允许替换内存或回写清理结果。缺失的域跳过，损坏的内容剔除，取消向调用方传递。
      */
     suspend fun hydrate() {
+        val pending = synchronized(hydrateLock) {
+            initialHydration?.takeIf { it.finished.count > 0L }
+        }
+        if (pending != null) {
+            pending.job.join()
+            if (pending.applied.get()) return
+        }
+        hydrateInternal()
+    }
+
+    private suspend fun hydrateInternal(): Boolean {
         val (startEpoch, write) = synchronized(lock) { mutationEpoch to lastWrite }
         val failure = write?.failure?.await()
         val context = currentCoroutineContext()
@@ -139,7 +176,7 @@ class DuskCookieJar(
             throw cancelled
         } catch (_: Exception) {
             DuskLog.w(TAG_LOG, "会话索引读取失败，保留当前内存快照")
-            return
+            return false
         }
         var pruned = false
         val restored = buildList {
@@ -152,7 +189,7 @@ class DuskCookieJar(
                 } catch (_: Exception) {
                     // 之前读出的域也不能应用，否则清理损坏项时还可能覆盖未读到的域。
                     DuskLog.w(TAG_LOG, "分域会话读取失败，保留当前内存快照")
-                    return
+                    return false
                 } ?: return@domain
                 val stored = try {
                     JSON.decodeFromString(ListSerializer(StoredCookie.serializer()), raw)
@@ -175,30 +212,34 @@ class DuskCookieJar(
                 }
             }
         }.sortedBy { it.first }.map { it.second }
-        val evicted = synchronized(lock) {
+        var evicted = 0
+        val applied = synchronized(lock) {
             // 存储可能同步返回，最后一次读取期间的取消也要在替换前检查。
             context.ensureActive()
-            if (mutationEpoch != startEpoch) return
+            if (mutationEpoch != startEpoch) return false
             if (failure != null) {
                 // 重试原意图，避免尚未水合时的分域删除把其它域也清空。
                 mutationEpoch += 1
                 enqueueWrite(checkNotNull(write).write)
-                return
+                return false
             }
             val limited = restored.toMutableList()
-            enforceLimits(limited).also { evicted ->
-                cookies = limited
-                mutationEpoch += 1
-                hydrated.set(true)
-                if (pruned || evicted > 0) enqueueWrite(Write.Snapshot(cookies))
-            }
+            evicted = enforceLimits(limited)
+            cookies = limited
+            mutationEpoch += 1
+            hydrated.set(true)
+            if (pruned || evicted > 0) enqueueWrite(Write.Snapshot(cookies))
+            true
         }
         if (evicted > 0) logLimitEnforcement(evicted, rejected = 0)
+        return applied
     }
 
     /** 清除全部会话（登出），立即清内存、异步落盘。 */
     fun clear() {
         synchronized(lock) {
+            clearEpoch += 1
+            pendingMainSaves.clear()
             cookies = emptyList()
             mutationEpoch += 1
             hydrated.set(true)
@@ -210,6 +251,8 @@ class DuskCookieJar(
     fun clear(domain: String) {
         val target = normalizeDomain(domain)
         synchronized(lock) {
+            clearEpoch += 1
+            pendingMainSaves.clear()
             cookies = cookies.filterNot { normalizeDomain(it.domain) == target }
             mutationEpoch += 1
             // 尚未 hydrate 时内存不含其它域，不能按「内存即全量」重写磁盘索引；
@@ -224,6 +267,14 @@ class DuskCookieJar(
      * 存储失败时抛出原异常，等待方或写任务取消时抛出取消异常。等待方取消不会取消写任务。
      */
     suspend fun flush() {
+        var drain = synchronized(lock) { mainDrainJob }
+        while (drain != null) {
+            drain.join()
+            drain = synchronized(lock) {
+                if (mainDrainJob === drain && !drain.isActive) mainDrainJob = null
+                mainDrainJob
+            }
+        }
         val write = synchronized(lock) { lastWrite }
         val failure = write?.failure?.await()
         currentCoroutineContext().ensureActive()
@@ -262,30 +313,39 @@ class DuskCookieJar(
      */
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         if (cookies.isEmpty()) return
+        if (!hydrated.get() && MainThreadDetector.isCurrent()) {
+            queueMainSave(cookies)
+            return
+        }
         val _ = runCatching {
             ensureHydrated()
-            val timestamp = now()
-            var rejected = 0
-            var evicted = 0
-            synchronized(lock) {
-                val merged = this.cookies.toMutableList()
-                cookies.forEach { incoming ->
-                    if (nameValueBytes(incoming) > MAX_COOKIE_NAME_VALUE_BYTES) {
-                        rejected += 1
-                        return@forEach
-                    }
-                    merged.removeAll { old ->
-                        old.name == incoming.name && old.domain == incoming.domain && old.path == incoming.path
-                    }
-                    if (incoming.expiresAt > timestamp) merged += incoming
-                }
-                evicted = enforceLimits(merged)
-                this.cookies = merged
-                mutationEpoch += 1
-                enqueueWrite(Write.Snapshot(this.cookies))
-            }
-            if (evicted > 0 || rejected > 0) logLimitEnforcement(evicted, rejected)
+            applySave(cookies)
         }
+    }
+
+    private fun applySave(cookies: List<Cookie>, expectedClearEpoch: Long? = null) {
+        val timestamp = now()
+        var rejected = 0
+        var evicted = 0
+        synchronized(lock) {
+            if (expectedClearEpoch != null && clearEpoch != expectedClearEpoch) return
+            val merged = this.cookies.toMutableList()
+            cookies.forEach { incoming ->
+                if (nameValueBytes(incoming) > MAX_COOKIE_NAME_VALUE_BYTES) {
+                    rejected += 1
+                    return@forEach
+                }
+                merged.removeAll { old ->
+                    old.name == incoming.name && old.domain == incoming.domain && old.path == incoming.path
+                }
+                if (incoming.expiresAt > timestamp) merged += incoming
+            }
+            evicted = enforceLimits(merged)
+            this.cookies = merged
+            mutationEpoch += 1
+            enqueueWrite(Write.Snapshot(this.cookies))
+        }
+        if (evicted > 0 || rejected > 0) logLimitEnforcement(evicted, rejected)
     }
 
     /**
@@ -328,9 +388,83 @@ class DuskCookieJar(
 
     private fun ensureHydrated() {
         if (hydrated.get()) return
-        synchronized(hydrateLock) {
-            if (!hydrated.get()) {
-                val _ = runCatching { runBlocking { hydrate() } }
+        // 主线程不等待磁盘，读取使用当前快照，写入交给后台水合完成后的队列。
+        if (MainThreadDetector.isCurrent()) return
+        val initial = synchronized(hydrateLock) { initialHydration }
+        if (initial != null) {
+            if (!awaitHydration(initial) || hydrated.get()) return
+            if (initial.applied.get()) return
+        }
+        val retry = synchronized(hydrateLock) {
+            val current = initialHydration
+            if (current != null && current.finished.count > 0L) {
+                current
+            } else {
+                startHydrationAttemptLocked()
+            }
+        }
+        awaitHydration(retry)
+    }
+
+    /** 在后台线程等待一次异步水合；中断时恢复标记并立即返回，避免拖住请求线程。 */
+    private fun awaitHydration(attempt: HydrationAttempt): Boolean = try {
+        attempt.finished.await()
+        true
+    } catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
+        false
+    }
+
+    private fun startHydrationAttemptLocked(): HydrationAttempt {
+        val finished = CountDownLatch(1)
+        val applied = AtomicBoolean(false)
+        val job = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            try {
+                applied.set(hydrateInternal())
+            } finally {
+                finished.countDown()
+            }
+        }
+        job.invokeOnCompletion { finished.countDown() }
+        return HydrationAttempt(job, finished, applied).also {
+            initialHydration = it
+            job.start()
+        }
+    }
+
+    private fun queueMainSave(cookies: List<Cookie>) {
+        synchronized(lock) {
+            pendingMainSaves.addLast(PendingSave(cookies.toList(), clearEpoch))
+            ensureMainDrainLocked()
+        }
+    }
+
+    private fun ensureMainDrainLocked() {
+        if (mainDrainJob?.isActive == true) return
+        val job = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) { drainMainSaves() }
+        mainDrainJob = job
+        job.invokeOnCompletion {
+            synchronized(lock) {
+                if (mainDrainJob === job) mainDrainJob = null
+            }
+        }
+        job.start()
+    }
+
+    private suspend fun drainMainSaves() {
+        try {
+            ensureHydrated()
+            while (true) {
+                val pending = synchronized(lock) {
+                    if (pendingMainSaves.isEmpty()) return
+                    pendingMainSaves.removeFirst()
+                }
+                val _ = runCatching { applySave(pending.cookies, pending.clearEpoch) }
+            }
+        } finally {
+            synchronized(lock) {
+                mainDrainJob = null
+                if (pendingMainSaves.isNotEmpty()) ensureMainDrainLocked()
             }
         }
     }
@@ -422,6 +556,26 @@ class DuskCookieJar(
 
         /** 域比较与命名空间统一忽略大小写与前导点。 */
         fun normalizeDomain(domain: String): String = domain.trim().trimStart('.').lowercase()
+    }
+}
+
+/** Android 主线程识别；纯 JVM 单测缺少 Looper 时按普通后台线程处理。 */
+private object MainThreadDetector {
+    private val mainLooper by lazy {
+        try {
+            Looper.getMainLooper()
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
+
+    fun isCurrent(): Boolean {
+        val main = mainLooper ?: return false
+        return try {
+            Looper.myLooper() === main
+        } catch (_: RuntimeException) {
+            false
+        }
     }
 }
 

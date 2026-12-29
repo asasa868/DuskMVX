@@ -61,6 +61,7 @@ class WanSessionRestoreTest {
         // 模拟进程重建：新实例只从持久化存储水合。
         val restored = testStorage(plain).apply { runBlocking { hydrate() } }
         val restoredCookies = testCookies(encrypted)
+        runBlocking { restoredCookies.hydrate() }
 
         assertEquals("dark", restored.settings.value.darkMode)
         assertEquals(130, restored.settings.value.textZoom)
