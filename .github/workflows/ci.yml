@@ -16,12 +16,12 @@ jobs:
   library:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: temurin
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: '12266719'
           packages: platform-tools
@@ -61,7 +61,7 @@ jobs:
             --module scripts/fixtures/consumer-runtime-observe --output candidate-evidence/reports/runtime-observe
       - name: 保存 Linux 消费与运行观测证据
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ui-consumers-linux-${{ github.sha }}
           path: |
@@ -115,15 +115,15 @@ jobs:
   ui-core-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: temurin
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: '12266719'
           packages: platform-tools
@@ -152,7 +152,7 @@ jobs:
             --module scripts/fixtures/consumer-ui-studio --output candidate-evidence/reports/consumer-ui-studio/windows
       - name: 保存 Windows 视觉证据与差异
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ui-core-windows-visual
           path: |
@@ -174,12 +174,12 @@ jobs:
       matrix:
         consumer: [wanandroid]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: temurin
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: '12266719'
           packages: platform-tools
@@ -201,7 +201,7 @@ jobs:
 
       - name: 保存示例视觉报告与截图差异
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ui-modules-visual
           path: |
@@ -217,12 +217,12 @@ jobs:
   starter:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: temurin
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: '12266719'
           packages: platform-tools
@@ -245,12 +245,12 @@ jobs:
   consumer:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: temurin
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: '12266719'
           packages: platform-tools
@@ -279,7 +279,7 @@ jobs:
             testDebugUnitTest assembleDebug assembleRelease verifySingleCoordinate reportPomDependencies \
             verifyConsumerProguard verifyR8Trimming --no-daemon --stacktrace
       - name: 保存消费者证据
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: consumer-evidence
           path: |

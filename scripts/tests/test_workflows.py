@@ -83,6 +83,24 @@ class WorkflowContractTest(unittest.TestCase):
         for script in ("ci_device_tests.sh", "ci_performance_evidence.sh"):
             self.assertIn("python3 scripts/gradle_ci_retry.py", (ROOT / "scripts" / script).read_text(encoding="utf-8"))
 
+    def test_workflow_actions_use_current_major_versions(self):
+        expected = {
+            "actions/checkout": "v7",
+            "actions/setup-java": "v6",
+            "actions/setup-python": "v7",
+            "actions/upload-artifact": "v7",
+            "android-actions/setup-android": "v4",
+        }
+        uses = re.compile(r"(?m)^\s*(?:-\s+)?uses:\s*([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([^\s#]+)")
+        for name in ("ci.yml", "release.yml"):
+            with self.subTest(workflow=name):
+                workflow = read(name)
+                actual = {}
+                for action, version in uses.findall(workflow):
+                    actual.setdefault(action, set()).add(version)
+                for action, version in expected.items():
+                    self.assertEqual({version}, actual.get(action), f"{name} 中 {action} 版本未对齐")
+
     def test_release_checks_use_same_candidate_before_uploading_assets(self):
         release = read("release.yml")
         markers = ("bash scripts/ci_performance_evidence.sh", "scripts/release_gate.py record",
