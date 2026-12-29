@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -85,8 +84,8 @@ fun DuskNavHost(
 /**
  * 创建并记住一个返回栈控制器。
  *
- * 返回栈由 `rememberNavBackStack` 负责跨配置变更与进程重建恢复；结果邮箱通过
- * `rememberSaveable` 随 SavedState 保存，重建后未消费的结果仍可读取。
+ * 返回栈由 `rememberNavBackStack` 负责跨配置变更与进程重建恢复；结果邮箱只属于当前控制器中的
+ * 返回栈条目实例，不写入 SavedState，控制器或进程重建后不会把旧结果投递给新页面。
  *
  * @param initial 初始返回栈，至少需要一个根目的地。
  */
@@ -94,7 +93,7 @@ fun DuskNavHost(
 fun rememberDuskNavController(vararg initial: DuskRoute): DuskNavController {
     val rawStack = rememberNavBackStack(*initial)
     val backStack = remember(rawStack) { rawStack.asDuskBackStack() }
-    val resultStore = rememberSaveable(saver = DuskNavResultStore.Saver) { DuskNavResultStore() }
+    val resultStore = remember { DuskNavResultStore() }
     val options = DuskNavigationRuntime.options()
     val controller = remember(backStack, resultStore, options) {
         DuskNavController(

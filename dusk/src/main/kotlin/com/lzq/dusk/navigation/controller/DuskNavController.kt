@@ -2,11 +2,12 @@
  * @projectName com.lzq.dusk.navigation
  * @author Lzq
  * @date : Created by Lzq on 2026/12/12 01:20
- * @version 2.2.0
+ * @version 2.12.0
  * @description: 返回栈控制器
  *
  * 包装 Navigation 3 的 [NavBackStack]，向宿主只暴露只读栈与受控操作；可变栈不对外泄漏，
- * 避免宿主绕过守卫与结果回传直接改栈。结果按目的地条目标识排队，进程重建后仍可读取。
+ * 避免宿主绕过守卫与结果回传直接改栈。结果邮箱绑定当前控制器内的返回栈条目实例，
+ * 条目离栈即丢弃，控制器或进程重建后不会恢复旧结果。
  */
 package com.lzq.dusk.navigation.controller
 
@@ -16,7 +17,6 @@ import com.lzq.dusk.navigation.config.DuskNavigationRuntime
 import com.lzq.dusk.navigation.guard.DuskNavGuardChain
 import com.lzq.dusk.navigation.route.DuskRoute
 import com.lzq.dusk.navigation.route.DuskRouteResult
-import com.lzq.dusk.navigation.route.routeKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +58,10 @@ class DuskNavController internal constructor(
     /** 控制器是否已随宿主销毁关闭。 */
     @Volatile
     private var closed: Boolean = false
+
+    /** 与返回栈逐项对应的结果邮箱；条目实例与邮箱一一绑定，不按路由值共享。 */
+    private val resultMailboxes: MutableList<DuskNavResultMailbox> =
+        MutableList(backStack.size) { resultStore.createMailbox() }
 
     private var guardScope: CoroutineScope? = null
     private var guardSupervisor: CompletableJob? = null
@@ -101,10 +105,14 @@ class DuskNavController internal constructor(
     fun navigate(route: DuskRoute) {
         if (guardChain.isEmpty) {
             backStack.add(route)
+            resultMailboxes.add(resultStore.createMailbox())
             stackVersion += 1
             return
         }
-        enqueueGuarded(route) { resolved -> backStack.add(resolved) }
+        enqueueGuarded(route) { resolved ->
+            backStack.add(resolved)
+            resultMailboxes.add(resultStore.createMailbox())
+        }
     }
 
     /** 替换当前目的地；栈为空时等同于压入。守卫语义与 [navigate] 一致。 */
@@ -121,6 +129,7 @@ class DuskNavController internal constructor(
     fun pop(): Boolean {
         if (backStack.isEmpty()) return false
         backStack.removeAt(backStack.lastIndex)
+        resultMailboxes.removeAt(resultMailboxes.lastIndex).close()
         stackVersion += 1
         return true
     }
@@ -139,6 +148,7 @@ class DuskNavController internal constructor(
         if (targetSize == 0 || targetSize >= backStack.size) return false
         while (backStack.size > targetSize) {
             backStack.removeAt(backStack.lastIndex)
+            resultMailboxes.removeAt(resultMailboxes.lastIndex).close()
         }
         stackVersion += 1
         return true
@@ -146,30 +156,37 @@ class DuskNavController internal constructor(
 
     /** 清空返回栈并放入新的根目的地。 */
     fun reset(root: DuskRoute) {
+        val previous = resultMailboxes.toList()
+        resultMailboxes.clear()
         backStack.clear()
+        previous.forEach(DuskNavResultMailbox::close)
         backStack.add(root)
+        resultMailboxes.add(resultStore.createMailbox())
         stackVersion += 1
     }
 
     /**
      * 结束当前目的地并向前一个目的地回传结果。
      *
-     * 栈内不足两个页面时不产生任何副作用；结果写入前一个目的地的结果邮箱，随后弹出当前页面。
+     * 栈内不足两个页面时不产生任何副作用；结果写入前一个条目实例的邮箱，随后弹出当前条目。
+     * 被弹出条目的邮箱及其未消费结果一并丢弃。
      */
     fun finish(result: DuskRouteResult? = null) {
         if (backStack.size < 2) return
         if (result != null) {
-            resultStore.publish(backStack[backStack.lastIndex - 1].routeKey(), result)
+            resultMailboxes[resultMailboxes.lastIndex - 1].publish(result)
         }
         backStack.removeAt(backStack.lastIndex)
+        resultMailboxes.removeAt(resultMailboxes.lastIndex).close()
         stackVersion += 1
     }
 
     /**
      * 接收其他目的地回传给当前目的地的结果。
      *
-     * 流在收集时按当前目的地确定邮箱；同一目的地被重复压栈时共享同一邮箱（与 Navigation 3 的
-     * `contentKey` 语义一致）。载荷为空的结果不会触发发射。
+     * 流在收集时绑定当前返回栈条目实例的邮箱；同一路由重复压栈时各实例拥有独立邮箱，
+     * 旧实例离栈后收集流结束且不能截走新实例结果。控制器关闭或进程重建后不会恢复旧结果。
+     * 载荷为空的结果不会触发发射。
      *
      * 载荷来自外部输入（含 H5 回传），解码失败的单条结果会被消费并跳过，同时写入日志并调用
      * [com.lzq.dusk.navigation.config.DuskNavigationConfig.onDecodeError] 供宿主观测；
@@ -178,9 +195,9 @@ class DuskNavController internal constructor(
      * @param serializer 结果载荷的序列化器，由调用方显式提供，框架不做反射。
      */
     fun <T : Any> results(serializer: KSerializer<T>): Flow<T> = flow {
-        val targetKey = current.routeKey()
+        val mailbox = currentMailbox()
         while (currentCoroutineContext().isActive) {
-            val result = resultStore.await(targetKey)
+            val result = mailbox.await() ?: return@flow
             val payload = result.payload ?: continue
             val decoded = try {
                 navigationJson.decodeFromString(serializer, payload)
@@ -240,6 +257,7 @@ class DuskNavController internal constructor(
             guardSupervisor = null
             guardScope = null
         }
+        resultMailboxes.forEach(DuskNavResultMailbox::close)
     }
 
     /** 把一次守卫导航放入串行队列，并在写栈前校验栈版本与关闭状态。 */
@@ -273,10 +291,17 @@ class DuskNavController internal constructor(
     private fun replaceNow(route: DuskRoute) {
         if (backStack.isEmpty()) {
             backStack.add(route)
+            resultMailboxes.add(resultStore.createMailbox())
         } else {
+            val index = backStack.lastIndex
             backStack[backStack.lastIndex] = route
+            resultMailboxes[index].close()
+            resultMailboxes[index] = resultStore.createMailbox()
         }
     }
+
+    private fun currentMailbox(): DuskNavResultMailbox =
+        resultMailboxes.lastOrNull() ?: error("导航栈为空，请先调用 reset(root) 设置根目的地")
 
     private companion object {
         /** 结果载荷解码配置：忽略新增字段，保证后端或宿主扩字段后旧版本仍可读。 */

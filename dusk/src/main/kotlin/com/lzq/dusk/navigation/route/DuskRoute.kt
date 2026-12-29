@@ -29,11 +29,3 @@ interface DuskRoute : NavKey
  */
 @Serializable
 data class DuskRouteResult(val key: String, val payload: String? = null)
-
-/**
- * 计算路由对应的稳定条目标识。
- *
- * 与 Navigation 3 的 `NavEntry.contentKey` 默认值保持一致（`"$key:$kclass"`），
- * 因此同一路由实例在进程重建前后得到相同标识，结果不会投递到错误目的地。
- */
-internal fun DuskRoute.routeKey(): String = "$this:${this::class}"

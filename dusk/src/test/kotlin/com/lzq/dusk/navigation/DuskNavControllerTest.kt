@@ -2,14 +2,13 @@
  * @projectName com.lzq.dusk.navigation
  * @author Lzq
  * @date : Created by Lzq on 2026/12/12 01:20
- * @version 2.2.0
+ * @version 2.12.0
  * @description: 返回栈与结果回传测试
  *
- * 覆盖压栈、替换、弹出、回退、清栈的边界，以及结果投递、单次消费与 SavedState 重建后的可读性。
+ * 覆盖压栈、替换、弹出、回退、清栈的边界，以及结果投递、单次消费、旧条目丢弃与重建隔离。
  */
 package com.lzq.dusk.navigation
 
-import androidx.compose.runtime.saveable.SaverScope
 import androidx.navigation3.runtime.NavBackStack
 import com.lzq.dusk.navigation.config.DuskNavigationOptions
 import com.lzq.dusk.navigation.config.DuskNavigationRuntime
@@ -20,12 +19,12 @@ import com.lzq.dusk.navigation.guard.DuskNavGuardChain
 import com.lzq.dusk.navigation.guard.DuskNavGuardResult
 import com.lzq.dusk.navigation.route.DuskRoute
 import com.lzq.dusk.navigation.route.DuskRouteResult
-import com.lzq.dusk.navigation.route.routeKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -157,6 +156,123 @@ class DuskNavControllerTest {
     }
 
     @Test
+    fun duplicateRouteInstancesDoNotShareResultMailbox() = runTest {
+        val controller = controller(TestHome)
+        controller.navigate(TestDetail("1"))
+        val older = backgroundScope.async { controller.results(TestPayload.serializer()).toList() }
+        runCurrent()
+
+        controller.navigate(TestDetail("1"))
+        controller.navigate(TestOther)
+        controller.finish(DuskRouteResult("second", """{"value":"second"}"""))
+        runCurrent()
+
+        assertFalse("旧同值路由不得截走新条目的结果", older.isCompleted)
+        val received = withTimeout(5_000) { controller.results(TestPayload.serializer()).first() }
+        assertEquals(TestPayload("second"), received)
+        assertFalse("旧条目仍在返回栈内，收集流应保持挂起", older.isCompleted)
+        older.cancel()
+    }
+
+    @Test
+    fun oldCollectorAfterPopDoesNotStealSameRouteResultForNewInstance() = runTest {
+        val controller = controller(TestHome, TestDetail("1"))
+        val oldCollector = backgroundScope.async { controller.results(TestPayload.serializer()).toList() }
+        runCurrent()
+
+        assertTrue(controller.pop())
+        runCurrent()
+        assertTrue("pop 后旧收集流应结束", oldCollector.isCompleted)
+        assertTrue("pop 后未消费结果应丢弃", oldCollector.await().isEmpty())
+
+        controller.navigate(TestDetail("1"))
+        controller.navigate(TestOther)
+        controller.finish(DuskRouteResult("new", """{"value":"new"}"""))
+        val received = withTimeout(5_000) { controller.results(TestPayload.serializer()).first() }
+        assertEquals(TestPayload("new"), received)
+    }
+
+    @Test
+    fun popDropsPendingResultBeforeSameRouteIsPushedAgain() = runTest {
+        val controller = controller(TestHome, TestDetail("1"), TestOther)
+        controller.finish(DuskRouteResult("old", """{"value":"old"}"""))
+        assertTrue(controller.pop())
+
+        controller.navigate(TestDetail("1"))
+
+        assertNull(withTimeoutOrNull(100) { controller.results(TestPayload.serializer()).first() })
+    }
+
+    @Test
+    fun resetDropsPendingResultAndCompletesOldCollector() = runTest {
+        val controller = controller(TestHome)
+        val oldCollector = backgroundScope.async { controller.results(TestPayload.serializer()).toList() }
+        runCurrent()
+
+        controller.reset(TestHome)
+        runCurrent()
+        assertTrue("reset 后旧收集流应结束", oldCollector.isCompleted)
+
+        controller.navigate(TestDetail("1"))
+        controller.finish(DuskRouteResult("new", """{"value":"new"}"""))
+        val received = withTimeout(5_000) { controller.results(TestPayload.serializer()).first() }
+
+        assertEquals(TestPayload("new"), received)
+        assertTrue("reset 前收集者不得截走新实例结果", oldCollector.await().isEmpty())
+    }
+
+    @Test
+    fun replaceDropsPendingResultForRemovedTop() = runTest {
+        val controller = controller(TestHome, TestDetail("1"), TestOther)
+        controller.finish(DuskRouteResult("old", """{"value":"old"}"""))
+
+        controller.replace(TestDetail("1"))
+
+        assertNull(withTimeoutOrNull(100) { controller.results(TestPayload.serializer()).first() })
+    }
+
+    @Test
+    fun closeDropsPendingResult() = runTest {
+        val controller = controller(TestHome, TestDetail("1"))
+        controller.finish(DuskRouteResult("pending", """{"value":"pending"}"""))
+
+        controller.close()
+
+        val collected = withTimeout(1_000) { controller.results(TestPayload.serializer()).toList() }
+        assertTrue("关闭控制器后未消费结果不得再投递", collected.isEmpty())
+    }
+
+    @Test
+    fun closeCompletesWaitingCollector() = runTest {
+        val controller = controller(TestHome, TestDetail("1"))
+        val waiting = backgroundScope.async { controller.results(TestPayload.serializer()).toList() }
+        runCurrent()
+
+        controller.close()
+        runCurrent()
+
+        assertTrue("关闭控制器后等待中的收集流应结束", waiting.isCompleted)
+        assertTrue(waiting.await().isEmpty())
+    }
+
+    @Test
+    fun recreatedControllerDoesNotDeliverOldResults() = runTest {
+        val store = DuskNavResultStore()
+        val origin = DuskNavController(NavBackStack<DuskRoute>(TestHome), store)
+        origin.navigate(TestDetail("1"))
+        origin.finish(DuskRouteResult("old", """{"value":"old"}"""))
+
+        val restored = DuskNavController(NavBackStack<DuskRoute>(TestHome), store)
+        assertNull(withTimeoutOrNull(100) { restored.results(TestPayload.serializer()).first() })
+
+        restored.navigate(TestDetail("1"))
+        restored.finish(DuskRouteResult("new", """{"value":"new"}"""))
+        val received = withTimeout(5_000) { restored.results(TestPayload.serializer()).first() }
+
+        assertEquals(TestPayload("new"), received)
+    }
+
+    @Test
     fun finishWithoutPreviousDestinationHasNoEffect() = runTest {
         val controller = controller(TestHome)
 
@@ -164,38 +280,6 @@ class DuskNavControllerTest {
 
         assertEquals(listOf<DuskRoute>(TestHome), controller.stack)
         assertNull(withTimeoutOrNull(100) { controller.results(TestPayload.serializer()).first() })
-    }
-
-    @Test
-    fun resultsRemainReadableAfterSavedStateRecreation() = runTest {
-        val stack = NavBackStack<DuskRoute>(TestHome)
-        val store = DuskNavResultStore()
-        val origin = DuskNavController(stack, store)
-        origin.navigate(TestDetail("1"))
-        origin.finish(DuskRouteResult("saved", """{"value":"restored"}"""))
-
-        // 模拟进程重建：只保留返回栈与结果快照，控制器实例重新创建。
-        val restored = DuskNavController(stack, DuskNavResultStore(store.snapshot()))
-
-        val received = withTimeout(5_000) { restored.results(TestPayload.serializer()).first() }
-        assertEquals(TestPayload("restored"), received)
-    }
-
-    @Test
-    fun saverRoundTripKeepsPendingResults() = runTest {
-        val store = DuskNavResultStore()
-        store.publish(TestHome.routeKey(), DuskRouteResult("k", """{"value":"saved"}"""))
-        store.publish(TestHome.routeKey(), DuskRouteResult("empty", null))
-        val scope = SaverScope { true }
-
-        val saved = with(DuskNavResultStore.Saver) { with(scope) { save(store) } }
-        val restored = with(DuskNavResultStore.Saver) { restore(saved!!) }
-
-        val queue = restored!!.snapshot().getValue(TestHome.routeKey())
-        assertEquals(2, queue.size)
-        assertEquals("k", queue[0].key)
-        assertEquals("""{"value":"saved"}""", queue[0].payload)
-        assertNull(queue[1].payload)
     }
 
     @Test
