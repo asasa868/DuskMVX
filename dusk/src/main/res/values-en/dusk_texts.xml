@@ -57,6 +57,7 @@
     <string name="dusk_text_debug_export_local_data_names_table_names_counts_only">[Local data] (names, table names, and counts only; no raw values)</string>
     <string name="dusk_text_debug_export_datastore_stores">DataStore stores: %1$s</string>
     <string name="dusk_text_debug_export_keys">- %1$s | keys=%2$s</string>
+    <string name="dusk_text_debug_export_not_ready">Not ready</string>
     <string name="dusk_text_debug_export_room_databases">Room databases: %1$s</string>
     <string name="dusk_text_debug_export_tables_names">- %1$s | tables=%2$s | names=%3$s</string>
     <string name="dusk_text_diagnostics_length">*** (length %1$s)</string>

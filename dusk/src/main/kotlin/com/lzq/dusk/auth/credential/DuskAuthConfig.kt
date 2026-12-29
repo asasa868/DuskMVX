@@ -63,13 +63,24 @@ class DuskAuthConfig {
 }
 
 /** 安装期冻结的认证选项。 */
-internal data class DuskAuthOptions(
+internal class DuskAuthOptions(
     val preferImmediatelyAvailableCredentials: Boolean,
     val authenticatorMask: Int,
     val allowDeviceCredential: Boolean,
-    val biometricTitle: String? = null,
-    val biometricNegativeText: String? = null,
-)
+    biometricTitle: String? = null,
+    biometricNegativeText: String? = null,
+) {
+    private val explicitBiometricTitle = biometricTitle
+    private val explicitBiometricNegativeText = biometricNegativeText
+
+    /** 优先使用宿主显式文案，否则在每次读取时按当前语言解析默认标题。 */
+    val biometricTitle: String
+        get() = explicitBiometricTitle ?: DuskErrorText.resolveKey("dusk_text_auth_authentication")
+
+    /** 优先使用宿主显式文案，否则在每次读取时按当前语言解析默认取消文案。 */
+    val biometricNegativeText: String
+        get() = explicitBiometricNegativeText ?: DuskErrorText.resolveKey("dusk_text_action_cancel")
+}
 
 /** 把公开枚举映射为 AndroidX 的认证位掩码；空集合回退到弱生物识别。 */
 internal fun Set<DuskAuthenticator>.toAuthenticatorMask(): Int {

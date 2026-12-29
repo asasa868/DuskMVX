@@ -15,9 +15,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lzq.dusk.R
 import java.util.Locale
 
 /** 播放器由宿主创建和释放。扩展槽可放字幕、清晰度和倍速菜单。 */
@@ -63,31 +65,66 @@ fun DuskPlaybackControls(
     SideEffect { if (volume > 0f) audible = volume }
     val progress = drag ?: if (duration == 0L) 0f else (snapshot.positionMs.toFloat() / duration).coerceIn(0f, 1f)
     val failed = snapshot.state is DuskPlaybackState.Error
+    val progressDescription = stringResource(R.string.dusk_text_player_controls_playback_progress)
+    val volumeDescription = stringResource(R.string.dusk_text_player_controls_playback_volume)
     Column(modifier.fillMaxWidth().padding(12.dp)) {
         if (failed || snapshot.state == DuskPlaybackState.Buffering) {
-            Text(if (failed) "播放失败" else "正在缓冲", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Text(
+                if (failed) {
+                    stringResource(R.string.dusk_text_player_controls_playback_failed)
+                } else {
+                    stringResource(R.string.dusk_text_player_controls_buffering)
+                },
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
         Text(clock((progress * duration).toLong()) + " / " + if (duration > 0) clock(duration) else "--:--")
         val progressState = rememberSliderState(value = progress)
         progressState.value = progress
-        Slider(progressState, onValueChange = { drag = it }, modifier = Modifier.semantics { contentDescription = "播放进度" },
+        Slider(progressState, onValueChange = { drag = it }, modifier = Modifier.semantics { contentDescription = progressDescription },
             enabled = duration > 0 && !failed, onValueChangeFinished = {
                 drag?.let { onSeek((it.toDouble() * duration).toLong()) }
                 drag = null
             })
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             if (failed) {
-                if (onRetry != null) TextButton(onRetry) { Text("重试") }
+                if (onRetry != null) TextButton(onRetry) { Text(stringResource(R.string.dusk_text_action_retry)) }
             } else {
-                TextButton(onToggle) { Text(if (snapshot.isPlaying) "暂停" else "播放") }
+                TextButton(onToggle) {
+                    Text(
+                        if (snapshot.isPlaying) {
+                            stringResource(R.string.dusk_text_player_controls_pause)
+                        } else {
+                            stringResource(R.string.dusk_text_player_controls_play)
+                        },
+                    )
+                }
             }
-            TextButton({ onVolume(if (volume > 0) 0f else audible) }) { Text(if (volume > 0) "静音" else "取消静音") }
-            if (onFullscreen != null) TextButton({ onFullscreen(!fullscreen) }) { Text(if (fullscreen) "退出全屏" else "全屏") }
+            TextButton({ onVolume(if (volume > 0) 0f else audible) }) {
+                Text(
+                    if (volume > 0) {
+                        stringResource(R.string.dusk_text_player_controls_mute)
+                    } else {
+                        stringResource(R.string.dusk_text_player_controls_unmute)
+                    },
+                )
+            }
+            if (onFullscreen != null) {
+                TextButton({ onFullscreen(!fullscreen) }) {
+                    Text(
+                        if (fullscreen) {
+                            stringResource(R.string.dusk_text_player_controls_exit_fullscreen)
+                        } else {
+                            stringResource(R.string.dusk_text_player_controls_fullscreen)
+                        },
+                    )
+                }
+            }
             extras()
         }
         val volumeState = rememberSliderState(value = volume)
         volumeState.value = volume
-        Slider(volumeState, onValueChange = onVolume, modifier = Modifier.semantics { contentDescription = "播放音量" })
+        Slider(volumeState, onValueChange = onVolume, modifier = Modifier.semantics { contentDescription = volumeDescription })
     }
 }
 

@@ -29,11 +29,11 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.Lifecycle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.R
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.DuskPluginContext
 import com.lzq.dusk.core.plugin.PluginSource
 import com.lzq.dusk.debug.panel.DuskDebugPanel
-import com.lzq.dusk.debug.panel.HIDDEN_VALUE
 import com.lzq.dusk.debug.plugin.DebugConfig
 import com.lzq.dusk.debug.plugin.DebugPlugin
 import com.lzq.dusk.debug.plugin.DebugRuntime
@@ -55,7 +55,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "zh-rCN")
 class DuskDebugPanelTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
@@ -101,6 +101,7 @@ class DuskDebugPanelTest {
 
     @Test
     fun localDataMasksSensitiveValuesUntilRevealed() {
+        val hidden = hiddenValue()
         val store = DuskStorageRuntime.dataStore(application(), "debug-panel-store")
         runBlocking { store.edit { prefs -> prefs[stringPreferencesKey("apiToken")] = "panel-secret" } }
         installEnabledDebug()
@@ -108,7 +109,7 @@ class DuskDebugPanelTest {
         compose.setContent { MaterialTheme { DuskDebugPanel() } }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText(HIDDEN_VALUE, substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText(hidden, substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("panel-secret", substring = true).assertDoesNotExist()
 
@@ -163,6 +164,7 @@ class DuskDebugPanelTest {
 
     @Test
     fun revealSensitiveResetsAfterBackground() {
+        val hidden = hiddenValue()
         val store = DuskStorageRuntime.dataStore(application(), "debug-panel-lifecycle")
         runBlocking { store.edit { prefs -> prefs[stringPreferencesKey("apiToken")] = "panel-secret" } }
         installEnabledDebug()
@@ -170,7 +172,7 @@ class DuskDebugPanelTest {
         compose.setContent { MaterialTheme { DuskDebugPanel() } }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText(HIDDEN_VALUE, substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText(hidden, substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("dusk-debug-panel")
             .performScrollToNode(hasTestTag("debug-reveal-sensitive"))
@@ -185,7 +187,7 @@ class DuskDebugPanelTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("panel-secret", substring = true).fetchSemanticsNodes().isEmpty()
         }
-        compose.onNodeWithText(HIDDEN_VALUE, substring = true).assertExists()
+        compose.onNodeWithText(hidden, substring = true).assertExists()
     }
 
     @Test
@@ -211,6 +213,8 @@ class DuskDebugPanelTest {
     }
 
     private fun application(): Application = ApplicationProvider.getApplicationContext()
+
+    private fun hiddenValue(): String = compose.activity.getString(R.string.dusk_text_debug_panel_hidden)
 
     private fun installStorage(factory: (Context, String) -> DataStore<Preferences>) {
         StoragePlugin.install(

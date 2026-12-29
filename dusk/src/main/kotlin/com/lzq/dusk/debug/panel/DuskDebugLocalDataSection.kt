@@ -28,11 +28,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lzq.dusk.R
 import com.lzq.dusk.debug.DuskDebug
 import com.lzq.dusk.debug.data.DuskDataStoreEntry
 import com.lzq.dusk.debug.plugin.DebugRuntime
@@ -73,14 +75,14 @@ internal fun DuskDebugLocalDataSection() {
 
     HorizontalDivider()
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("本地数据", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.dusk_text_debug_panel_local_data), style = MaterialTheme.typography.titleMedium)
         TextButton(
             onClick = { revision += 1 },
             modifier = Modifier.testTag("debug-refresh-data"),
-        ) { Text("刷新") }
+        ) { Text(stringResource(R.string.dusk_text_debug_panel_refresh)) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("显示敏感值", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.dusk_text_debug_panel_show_sensitive_values), style = MaterialTheme.typography.bodySmall)
         Switch(
             checked = revealSensitive,
             onCheckedChange = { revealSensitive = it },
@@ -90,32 +92,44 @@ internal fun DuskDebugLocalDataSection() {
     val hasAnyData = localData.dataStores.isNotEmpty() || localData.roomTables.isNotEmpty() ||
         localData.dataStoreErrors.isNotEmpty() || localData.roomErrors.isNotEmpty() || localData.tableErrors.isNotEmpty()
     if (!hasAnyData) {
-        Text("未发现已创建的 DataStore 或已登记的 Room 数据库", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.dusk_text_debug_no_local_data), style = MaterialTheme.typography.bodySmall)
     }
     localData.dataStoreErrors.forEach { name ->
-        Text("DataStore：$name（读取失败）", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.dusk_text_debug_panel_datastore_read_failed, name), style = MaterialTheme.typography.bodySmall)
     }
     localData.roomErrors.forEach { name ->
-        Text("Room：$name（读取失败）", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.dusk_text_debug_panel_room_read_failed, name), style = MaterialTheme.typography.bodySmall)
     }
+    val hiddenValue = stringResource(R.string.dusk_text_debug_panel_hidden)
     localData.dataStores.forEach { (name, entries) ->
-        Text("DataStore：$name（${entries.size} 条）", style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(R.string.dusk_text_debug_panel_datastore_entries, name, entries.size),
+            style = MaterialTheme.typography.bodyMedium,
+        )
         entries.forEach { entry ->
             Text(
-                "${entry.key} = ${debugCellText(entry.key, entry.value, revealSensitive)}（${entry.type}）",
+                stringResource(
+                    R.string.dusk_text_debug_local_entry,
+                    entry.key,
+                    debugCellText(entry.key, entry.value, revealSensitive, hiddenValue),
+                    entry.type,
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
     }
     localData.roomTables.forEach { (name, tables) ->
-        Text("Room：$name（${tables.size} 张表）", style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(R.string.dusk_text_debug_panel_room_tables, name, tables.size),
+            style = MaterialTheme.typography.bodyMedium,
+        )
         tables.forEach { table ->
-            Text("表 $table", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.dusk_text_debug_panel_table, table), style = MaterialTheme.typography.bodySmall)
             val rows = localData.roomRows["$name.$table"].orEmpty()
             if ("$name.$table" in localData.tableErrors) {
-                Text("（读取失败）", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.dusk_text_debug_panel_read_failed), style = MaterialTheme.typography.bodySmall)
             } else if (rows.isEmpty()) {
-                Text("（无数据）", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.dusk_text_debug_panel_no_data), style = MaterialTheme.typography.bodySmall)
             } else {
                 Text(
                     rows.first().keys.joinToString(" | "),
@@ -125,7 +139,7 @@ internal fun DuskDebugLocalDataSection() {
                 rows.forEach { row ->
                     Text(
                         row.entries.joinToString(" | ") { (column, value) ->
-                            debugCellText(column, value, revealSensitive)
+                            debugCellText(column, value, revealSensitive, hiddenValue)
                         },
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -134,16 +148,13 @@ internal fun DuskDebugLocalDataSection() {
         }
     }
     if (localData.truncated) {
-        Text("数据量超过面板上限，仅展示前一部分", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.dusk_text_debug_panel_data_exceeds_panel_limit_only_first_part), style = MaterialTheme.typography.bodySmall)
     }
 }
 
-/** 敏感值遮罩后的展示文本。 */
-internal const val HIDDEN_VALUE: String = "<已隐藏>"
-
 /** 面板单元格文本：敏感列默认遮罩，NULL 显示为 `null`。 */
-internal fun debugCellText(key: String, value: String?, revealSensitive: Boolean): String =
-    if (!revealSensitive && DebugRuntime.isSensitiveKey(key)) HIDDEN_VALUE else value ?: "null"
+internal fun debugCellText(key: String, value: String?, revealSensitive: Boolean, hiddenValue: String): String =
+    if (!revealSensitive && DebugRuntime.isSensitiveKey(key)) hiddenValue else value ?: "null"
 
 /** 面板一次刷新加载的本地数据快照。 */
 internal data class DebugLocalData(

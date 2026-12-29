@@ -18,10 +18,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.lzq.dusk.R
 import com.lzq.dusk.camera.DuskCamera
 import com.lzq.dusk.camera.analyzer.DuskFrame
 import com.lzq.dusk.camera.analyzer.DuskFrameAnalyzer
@@ -117,12 +119,12 @@ fun DuskScanContent(
     preview: @Composable () -> Unit = {},
 ) {
     val message = when (status) {
-        DuskScanStatus.PERMISSION -> "需要相机权限，也可从相册识别"
-        DuskScanStatus.NO_CAMERA -> "没有可用相机"
-        DuskScanStatus.ERROR -> "识别失败，请重试"
-        DuskScanStatus.STARTING -> "正在启动相机"
-        DuskScanStatus.SCANNING -> "请将二维码放入取景框"
-        DuskScanStatus.RESULT -> "识别结果：" + result.orEmpty()
+        DuskScanStatus.PERMISSION -> stringResource(R.string.dusk_text_scan_camera_permission_required_you_can_also_choose)
+        DuskScanStatus.NO_CAMERA -> stringResource(R.string.dusk_text_scan_no_camera_available)
+        DuskScanStatus.ERROR -> stringResource(R.string.dusk_text_scan_recognition_failed_please_try_again)
+        DuskScanStatus.STARTING -> stringResource(R.string.dusk_text_scan_starting_camera)
+        DuskScanStatus.SCANNING -> stringResource(R.string.dusk_text_scan_place_qr_code_inside_frame)
+        DuskScanStatus.RESULT -> stringResource(R.string.dusk_text_scan_recognition_result, result.orEmpty())
     }
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (status == DuskScanStatus.SCANNING || status == DuskScanStatus.STARTING) {
@@ -131,16 +133,18 @@ fun DuskScanContent(
         Text(message, Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, maxLines = 5)
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             val action = when (status) {
-                DuskScanStatus.PERMISSION -> "允许使用相机"
-                DuskScanStatus.RESULT -> "重新扫码"
-                DuskScanStatus.ERROR, DuskScanStatus.NO_CAMERA -> "重试"
+                DuskScanStatus.PERMISSION -> stringResource(R.string.dusk_text_scan_allow_camera_access)
+                DuskScanStatus.RESULT -> stringResource(R.string.dusk_text_scan_again)
+                DuskScanStatus.ERROR, DuskScanStatus.NO_CAMERA -> stringResource(R.string.dusk_text_action_retry)
                 else -> null
             }
             if (action != null) Button(onAction) { Text(action) }
             if (torch != null && status == DuskScanStatus.SCANNING) {
-                TextButton({ onTorch(!torch) }) { Text(if (torch) "关闭手电筒" else "打开手电筒") }
+                TextButton({ onTorch(!torch) }) {
+                    Text(if (torch) stringResource(R.string.dusk_text_scan_turn_flashlight_off) else stringResource(R.string.dusk_text_scan_turn_flashlight))
+                }
             }
-            TextButton(onAlbum) { Text("从相册识别") }
+            TextButton(onAlbum) { Text(stringResource(R.string.dusk_text_scan_pick_gallery)) }
         }
     }
 }

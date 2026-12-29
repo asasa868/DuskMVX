@@ -9,6 +9,7 @@ package com.lzq.dusk.core.i18n
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.R
 import com.lzq.dusk.core.di.DuskContainer
 import java.io.File
 import java.util.Locale
@@ -16,6 +17,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -89,6 +92,22 @@ class DuskErrorTextTest {
     }
 
     @Test
+    fun localizedApplicationContextUsesCurrentAppLocaleAndClearsWithContainer() {
+        assertNotNull(DuskErrorText.localizedApplicationContext())
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+
+        assertEquals(
+            "Authentication",
+            DuskErrorText.localizedApplicationContext()
+                ?.resources
+                ?.getString(R.string.dusk_text_auth_authentication),
+        )
+
+        DuskContainer.current().application = null
+        assertNull(DuskErrorText.localizedApplicationContext())
+    }
+
+    @Test
     fun returnsKeyWhenApplicationIsUnavailable() {
         DuskContainer.current().application = null
         val key = DuskErrorKey("dusk_error_camera_missing_permission")
@@ -138,7 +157,7 @@ class DuskErrorTextTest {
     fun mapsEveryMainLibraryResourceKey() {
         val keys = readResourceNames("dusk_errors.xml", "dusk_texts.xml")
 
-        assertEquals(333, keys.size)
+        assertEquals(334, keys.size)
         keys.forEach { name ->
             val resolved = DuskErrorText.resolve(
                 application,

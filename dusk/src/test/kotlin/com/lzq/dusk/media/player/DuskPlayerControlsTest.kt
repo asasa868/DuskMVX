@@ -9,10 +9,13 @@
  */
 package com.lzq.dusk.media.player
 
+import android.content.Context
 import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.R
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -25,17 +28,39 @@ import org.robolectric.annotation.Config
 class DuskPlayerControlsTest {
     @get:Rule val compose = createComposeRule()
     @Test fun seekAndRecover() {
+        val context: Context = ApplicationProvider.getApplicationContext()
         var state by mutableStateOf<DuskPlaybackState>(DuskPlaybackState.Buffering)
         var seek = 0L
         var retries = 0
         compose.setContent {
             DuskPlaybackControls(DuskPlaybackSnapshot(state, durationMs = 2000L), 1f, {}, { seek = it }, {}, onRetry = { retries++ })
         }
-        compose.onNodeWithText("正在缓冲").assertIsDisplayed()
-        compose.onNodeWithContentDescription("播放进度").performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(0.5f) }
+        compose.onNodeWithText(context.getString(R.string.dusk_text_player_controls_buffering)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.dusk_text_player_controls_playback_progress))
+            .performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(0.5f) }
         compose.runOnIdle { assertEquals(1000L, seek); state = DuskPlaybackState.Error(DuskMediaError.NETWORK) }
-        compose.onNodeWithText("播放失败").assertIsDisplayed()
-        compose.onNodeWithText("重试").assertHasClickAction().performClick()
+        compose.onNodeWithText(context.getString(R.string.dusk_text_player_controls_playback_failed)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.dusk_text_action_retry)).assertHasClickAction().performClick()
         assertEquals(1, retries)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-w420dp-h800dp")
+    fun rendersEnglishControls() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        var state by mutableStateOf<DuskPlaybackState>(DuskPlaybackState.Buffering)
+        compose.setContent {
+            DuskPlaybackControls(DuskPlaybackSnapshot(state, durationMs = 2000L), 1f, {}, {}, {}, onRetry = {})
+        }
+
+        compose.onNodeWithText(context.getString(R.string.dusk_text_player_controls_buffering)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.dusk_text_player_controls_playback_progress))
+            .assertExists()
+        compose.runOnIdle { state = DuskPlaybackState.Error(DuskMediaError.NETWORK) }
+        compose.onNodeWithText(context.getString(R.string.dusk_text_player_controls_playback_failed)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.dusk_text_action_retry)).assertHasClickAction()
+        compose.onNodeWithText(context.getString(R.string.dusk_text_player_controls_mute)).assertHasClickAction()
+        compose.onNodeWithContentDescription(context.getString(R.string.dusk_text_player_controls_playback_volume))
+            .assertExists()
     }
 }

@@ -57,6 +57,7 @@
     <string name="dusk_text_debug_export_local_data_names_table_names_counts_only">[本地数据]（只含名称、表名与计数，不含任何原始值）</string>
     <string name="dusk_text_debug_export_datastore_stores">DataStore：%1$s 个</string>
     <string name="dusk_text_debug_export_keys">- %1$s | 键数=%2$s</string>
+    <string name="dusk_text_debug_export_not_ready">未就绪</string>
     <string name="dusk_text_debug_export_room_databases">Room：%1$s 个</string>
     <string name="dusk_text_debug_export_tables_names">- %1$s | 表数=%2$s | 表=%3$s</string>
     <string name="dusk_text_diagnostics_length">***（长度 %1$s）</string>

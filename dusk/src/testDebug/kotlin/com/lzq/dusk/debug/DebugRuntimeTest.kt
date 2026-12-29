@@ -40,8 +40,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "zh-rCN")
 class DebugRuntimeTest {
     private lateinit var application: Application
     private lateinit var server: MockWebServer
@@ -50,6 +52,7 @@ class DebugRuntimeTest {
     fun setUp() {
         application = ApplicationProvider.getApplicationContext()
         DuskContainer.reset()
+        DuskContainer.current().application = application
         DuskNetworkRuntime.reset()
         DebugRuntime.reset()
         server = MockWebServer().apply { start() }
@@ -76,6 +79,20 @@ class DebugRuntimeTest {
         assertFalse(DuskDebug.setBaseUrl(server.url("/").toString()))
         assertNull(DuskDebug.initializationSnapshot())
         assertTrue(DuskDebug.diBindings().isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun exportDiagnosticsUsesCurrentLocale() {
+        installDebug(isDebug = true)
+
+        val text = DuskDebug.exportDiagnostics()
+
+        assertTrue(text.contains("DuskMVX diagnostic report"))
+        assertTrue(text.contains("Exported at:"))
+        assertTrue(text.contains("DataStore stores: 0"))
+        assertTrue(text.contains("Room databases: 0"))
+        assertFalse(text.contains("调试诊断"))
     }
 
     @Test

@@ -7,13 +7,40 @@
  */
 package com.lzq.dusk.debug.plugin
 
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.debug.network.DuskNetworkRecord
+import java.util.Locale
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "zh-rCN")
 class CaptureBufferTest {
+    private val application: Application = ApplicationProvider.getApplicationContext()
+    private lateinit var originalLocale: Locale
+
+    @Before
+    fun setUp() {
+        originalLocale = Locale.getDefault()
+        DuskContainer.reset()
+        DuskContainer.current().application = application
+    }
+
+    @After
+    fun tearDown() {
+        DuskContainer.reset()
+        Locale.setDefault(originalLocale)
+    }
+
     @Test
     fun appendEvictsOldestAtCountAndByteLimits() {
         val buffer = CaptureBuffer()
@@ -92,6 +119,25 @@ class CaptureBufferTest {
         assertFalse(masked.contains("redirect-secret"))
         assertFalse(masked.contains("nested-secret"))
         assertTrue(masked.contains("state=***"))
+    }
+
+    @Test
+    fun diagnosticsMaskFollowLocaleAndFallBackToKeyWithoutApplication() {
+        assertEquals("***（长度 5）", DiagnosticsRedactor.maskValue("abcde"))
+
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+        assertEquals("*** (length 5)", DiagnosticsRedactor.maskValue("abcde"))
+        assertEquals(
+            "*** (unparseable URL, length 7)",
+            DiagnosticsRedactor.maskUrl("bad url"),
+        )
+
+        DuskContainer.current().application = null
+        assertEquals("dusk_text_diagnostics_length", DiagnosticsRedactor.maskValue("abcde"))
+        assertEquals(
+            "dusk_text_diagnostics_unparseable_url_length",
+            DiagnosticsRedactor.maskUrl("bad url"),
+        )
     }
 
     private fun record(id: Long, body: String? = null) = DuskNetworkRecord(

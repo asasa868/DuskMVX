@@ -15,12 +15,18 @@ import android.app.Notification
 import android.content.pm.ServiceInfo
 import androidx.test.core.app.ApplicationProvider
 import android.app.NotificationManager
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.work.notification.DuskWorkNotifications
 import com.lzq.dusk.work.runtime.WorkConfig
+import java.util.Locale
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,6 +36,19 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DuskWorkNotificationsTest {
+    private lateinit var originalLocale: Locale
+
+    @Before
+    fun setUp() {
+        originalLocale = Locale.getDefault()
+        DuskContainer.reset()
+    }
+
+    @After
+    fun tearDown() {
+        DuskContainer.reset()
+        Locale.setDefault(originalLocale)
+    }
 
     @Test
     fun foregroundInfoUsesDataSyncServiceType() {
@@ -99,5 +118,33 @@ class DuskWorkNotificationsTest {
         val shadow = shadowOf(manager)
         assertNull("结束的任务只能取消自己的通知", shadow.getNotification(firstId))
         assertNotNull("其它仍在运行的下载通知不得被取消", shadow.getNotification(secondId))
+    }
+
+    @Test
+    fun channelDescriptionFollowsLocaleAndPreservesCustomName() {
+        val application: Application = ApplicationProvider.getApplicationContext()
+        val manager = application.getSystemService(NotificationManager::class.java)
+        DuskContainer.current().appearanceController.setAppLocales(listOf("zh-CN"))
+        val options = WorkConfig().apply {
+            notificationChannelId = "dusk_work_zh"
+            notificationChannelName = "自定义任务"
+        }.snapshot()
+
+        DuskWorkNotifications.foregroundInfo(application, options, "标题", "正文")
+
+        val chinese = manager.getNotificationChannel("dusk_work_zh")
+        assertEquals("自定义任务", chinese?.name)
+        assertEquals(
+            DuskErrorText.resolve(application, DuskErrorKey("dusk_text_work_channel_description")),
+            chinese?.description,
+        )
+        assertEquals("下载与离线任务的后台进度", chinese?.description)
+
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+        DuskWorkNotifications.foregroundInfo(application, options, "Title", "Body")
+
+        val english = manager.getNotificationChannel("dusk_work_zh")
+        assertEquals("自定义任务", english?.name)
+        assertEquals("Background progress for downloads and offline tasks", english?.description)
     }
 }

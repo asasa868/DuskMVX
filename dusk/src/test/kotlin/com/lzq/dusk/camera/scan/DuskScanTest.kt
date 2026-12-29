@@ -9,9 +9,12 @@
  */
 package com.lzq.dusk.camera.scan
 
+import android.content.Context
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.R
 import com.lzq.dusk.camera.analyzer.DuskFrame
 import org.junit.Assert.*
 import org.junit.Rule
@@ -21,7 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "zh-rCN")
 class DuskScanTest {
     @get:Rule val compose = createComposeRule()
 
@@ -37,17 +40,36 @@ class DuskScanTest {
     }
 
     @Test fun accessibleActions() {
+        val context: Context = ApplicationProvider.getApplicationContext()
         var status by mutableStateOf(DuskScanStatus.NO_CAMERA)
         var torch by mutableStateOf(false)
         compose.setContent {
             DuskScanContent(status, {}, { status = DuskScanStatus.ERROR }, torch = torch, onTorch = { torch = it })
         }
-        compose.onNodeWithText("没有可用相机").assertIsDisplayed()
-        compose.onNodeWithText("重试").assertHasClickAction().performClick()
-        compose.onNodeWithText("识别失败，请重试").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.dusk_text_scan_no_camera_available)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.dusk_text_action_retry)).assertHasClickAction().performClick()
+        compose.onNodeWithText(context.getString(R.string.dusk_text_scan_recognition_failed_please_try_again)).assertIsDisplayed()
         compose.runOnIdle { status = DuskScanStatus.SCANNING }
-        compose.onNodeWithText("打开手电筒").performClick()
-        compose.onNodeWithText("关闭手电筒").assertHasClickAction()
-        compose.onNodeWithText("从相册识别").assertHasClickAction()
+        compose.onNodeWithText(context.getString(R.string.dusk_text_scan_turn_flashlight)).performClick()
+        compose.onNodeWithText(context.getString(R.string.dusk_text_scan_turn_flashlight_off)).assertHasClickAction()
+        compose.onNodeWithText(context.getString(R.string.dusk_text_scan_pick_gallery)).assertHasClickAction()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS")
+    fun rendersEnglishStatusAndFormattedResult() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        var status by mutableStateOf(DuskScanStatus.RESULT)
+        compose.setContent {
+            DuskScanContent(status, {}, {}, result = "42")
+        }
+
+        compose.onNodeWithText(context.getString(R.string.dusk_text_scan_recognition_result, "42"))
+            .assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.dusk_text_scan_again)).assertHasClickAction()
+        compose.runOnIdle { status = DuskScanStatus.SCANNING }
+        compose.onNodeWithText(context.getString(R.string.dusk_text_scan_place_qr_code_inside_frame))
+            .assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.dusk_text_scan_pick_gallery)).assertHasClickAction()
     }
 }

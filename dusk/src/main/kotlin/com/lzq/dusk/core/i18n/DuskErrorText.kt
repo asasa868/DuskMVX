@@ -70,6 +70,18 @@ object DuskErrorText {
     ): String = resolveOrNull(context, key, args) ?: key.value
 
     /**
+     * 返回已应用当前应用语言配置的应用上下文，供框架伴随模块解析自身资源。
+     *
+     * 返回值只用于资源解析，不应被宿主长期持有或当作业务上下文使用；应用未初始化、
+     * 容器未绑定应用或创建本地化上下文失败时返回空值，不抛出异常。
+     */
+    @JvmStatic
+    fun localizedApplicationContext(): Context? = runCatching {
+        val host = DuskContainer.current().application ?: return@runCatching null
+        localizedContext(host)
+    }.getOrNull()
+
+    /**
      * 供后续调用点替换使用的窄入口。
      *
      * @param key 稳定的资源键名。
@@ -139,12 +151,16 @@ object DuskErrorText {
     }
 
     private fun localizedResources(context: Context): Resources {
+        return localizedContext(context).resources
+    }
+
+    private fun localizedContext(context: Context): Context {
         val tags = DuskContainer.current().appearanceController.appLocales.value
-        if (tags.isEmpty()) return context.resources
+        if (tags.isEmpty()) return context
         val configuration = Configuration(context.resources.configuration).apply {
             setLocales(LocaleList.forLanguageTags(tags.joinToString(",")))
         }
-        return context.createConfigurationContext(configuration).resources
+        return context.createConfigurationContext(configuration)
     }
 
     private fun fallbackMessage(key: DuskErrorKey, args: Array<out Any?>): String {
@@ -467,6 +483,7 @@ object DuskErrorText {
         "dusk_text_debug_export_local_data_names_table_names_counts_only" -> R.string.dusk_text_debug_export_local_data_names_table_names_counts_only
         "dusk_text_debug_export_datastore_stores" -> R.string.dusk_text_debug_export_datastore_stores
         "dusk_text_debug_export_keys" -> R.string.dusk_text_debug_export_keys
+        "dusk_text_debug_export_not_ready" -> R.string.dusk_text_debug_export_not_ready
         "dusk_text_debug_export_room_databases" -> R.string.dusk_text_debug_export_room_databases
         "dusk_text_debug_export_tables_names" -> R.string.dusk_text_debug_export_tables_names
         "dusk_text_diagnostics_length" -> R.string.dusk_text_diagnostics_length

@@ -12,6 +12,7 @@ package com.lzq.dusk.debug.plugin
 
 import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.DuskInitializationRuntime
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
 import com.lzq.dusk.core.state.FeatureFlags
@@ -50,7 +51,6 @@ internal object DebugRuntime {
     private const val MAX_FLAG_VALUE_LENGTH = 512
     private const val MAX_CAPTURE_PAYLOAD_BYTES = 8L * 1024 * 1024
     private const val MAX_EXPORT_BODY_CHARS = 2048
-    private const val DATA_STORE_COUNT_NOT_READY = "未就绪"
 
     private val lock = Any()
     private val nextId = AtomicLong(0)
@@ -241,69 +241,95 @@ internal object DebugRuntime {
 
     /** 导出脱敏诊断文本。 */
     fun exportDiagnostics(): String {
-        if (!effective) return "DuskMVX 调试未启用\n"
+        fun message(key: String, vararg args: Any?): String = DuskErrorText.resolveKey(key, *args)
+        if (!effective) return message("dusk_text_debug_export_duskmvx_debugging_disabled_n")
         val snapshot = DuskInitializationRuntime.snapshot()
         val bindings = diBindings()
         val flags = featureFlagOverrides()
         val records = mutableRecords.value
         return buildString {
-            appendLine("DuskMVX 调试诊断")
-            appendLine("导出时间：${timeText(System.currentTimeMillis())}")
-            appendLine("调试启用：true")
-            appendLine("抓包激活：$captureActive")
+            appendLine(message("dusk_text_debug_export_duskmvx_diagnostic_report"))
+            appendLine(message("dusk_text_debug_export_exported", timeText(System.currentTimeMillis())))
+            appendLine(message("dusk_text_debug_export_debugging_enabled_yes"))
+            appendLine(message("dusk_text_debug_export_capture_active", captureActive))
             appendLine()
-            appendLine("[插件]")
+            appendLine(message("dusk_text_debug_export_plugins"))
             snapshot.plugins.values.sortedBy { it.id }.forEach { plugin ->
                 appendLine("${plugin.id} | ${plugin.stage} | ${plugin.source} | ${plugin.state} | ${plugin.durationMs}ms")
             }
             appendLine()
-            appendLine("[DI 绑定] 共 ${bindings.size} 条（不含实例值）")
+            appendLine(message("dusk_text_debug_export_di_bindings", bindings.size))
             bindings.forEach { binding ->
                 appendLine("${binding.type} | tag=${binding.tag ?: "-"} | ${binding.kind}")
             }
             appendLine()
-            appendLine("[FeatureFlags 覆盖]")
+            appendLine(message("dusk_text_debug_export_featureflags_overrides"))
             if (flags.isEmpty()) {
-                appendLine("无")
+                appendLine(message("dusk_text_debug_export_none"))
             } else {
                 flags.toSortedMap().forEach { (key, value) ->
                     appendLine("${DiagnosticsRedactor.maskName(key)} = ${DiagnosticsRedactor.maskValue(value)}")
                 }
             }
             appendLine()
-            appendLine("[网络抓包] 共 ${records.size} 条")
+            appendLine(message("dusk_text_debug_export_network_capture_records", records.size))
             records.forEach { record ->
                 appendLine("#${record.id} ${record.method} ${DiagnosticsRedactor.maskUrl(record.url)}")
-                appendLine("状态=${record.statusCode ?: "失败"} 耗时=${record.durationMillis}ms 时间=${timeText(record.atMillis)}")
+                appendLine(
+                    message(
+                        "dusk_text_debug_export_status_duration_ms_time",
+                        record.statusCode ?: message("dusk_text_debug_export_failed"),
+                        record.durationMillis,
+                        timeText(record.atMillis),
+                    ),
+                )
                 if (record.requestHeaders.isNotEmpty()) {
-                    appendLine("请求头:")
+                    appendLine(message("dusk_text_debug_export_request_headers"))
                     record.requestHeaders.toSortedMap().forEach { (name, value) ->
                         appendLine("  ${DiagnosticsRedactor.maskName(name)}: ${DiagnosticsRedactor.maskHeaderValue(name, value)}")
                     }
                 }
                 if (record.responseHeaders.isNotEmpty()) {
-                    appendLine("响应头:")
+                    appendLine(message("dusk_text_debug_export_response_headers"))
                     record.responseHeaders.toSortedMap().forEach { (name, value) ->
                         appendLine("  ${DiagnosticsRedactor.maskName(name)}: ${DiagnosticsRedactor.maskHeaderValue(name, value)}")
                     }
                 }
                 record.bodyPreview?.let { preview ->
-                    appendLine("响应预览: ${DiagnosticsRedactor.maskBody(preview).take(MAX_EXPORT_BODY_CHARS)}")
+                    appendLine(
+                        message(
+                            "dusk_text_debug_export_response_preview",
+                            DiagnosticsRedactor.maskBody(preview).take(MAX_EXPORT_BODY_CHARS),
+                        ),
+                    )
                 }
                 appendLine()
             }
-            appendLine("[本地数据]（只含名称、表名与计数，不含任何原始值）")
+            appendLine(message("dusk_text_debug_export_local_data_names_table_names_counts_only"))
             val storeNames = dataStoreNames()
-            appendLine("DataStore：${storeNames.size} 个")
+            appendLine(message("dusk_text_debug_export_datastore_stores", storeNames.size))
             storeNames.forEach { name ->
                 // 同步导出不读取磁盘；调用方改走异步本地数据读取时可获得真实计数。
-                appendLine("- $name | 键数=$DATA_STORE_COUNT_NOT_READY")
+                appendLine(
+                    message(
+                        "dusk_text_debug_export_keys",
+                        name,
+                        message("dusk_text_debug_export_not_ready"),
+                    ),
+                )
             }
             val databaseNames = roomDatabaseNames()
-            appendLine("Room：${databaseNames.size} 个")
+            appendLine(message("dusk_text_debug_export_room_databases", databaseNames.size))
             databaseNames.forEach { name ->
                 val tables = runCatching { DuskStorageRuntime.debugTables(name) }.getOrDefault(emptyList())
-                appendLine("- $name | 表数=${tables.size} | 表=${tables.joinToString(",")}")
+                appendLine(
+                    message(
+                        "dusk_text_debug_export_tables_names",
+                        name,
+                        tables.size,
+                        tables.joinToString(","),
+                    ),
+                )
             }
         }
     }

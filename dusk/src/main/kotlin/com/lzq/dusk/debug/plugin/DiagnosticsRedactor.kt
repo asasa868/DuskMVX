@@ -7,6 +7,7 @@
  */
 package com.lzq.dusk.debug.plugin
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import java.net.URLDecoder
 import java.util.Locale
 import kotlinx.serialization.json.Json
@@ -29,10 +30,13 @@ internal object DiagnosticsRedactor {
         else -> maskLooseBody(value)
     }
 
-    fun maskValue(value: String): String = "***（长度 ${value.length}）"
+    fun maskValue(value: String): String = DuskErrorText.resolveKey("dusk_text_diagnostics_length", value.length)
 
     fun maskUrl(raw: String, maskAllQuery: Boolean = false): String {
-        val url = raw.toHttpUrlOrNull() ?: return "***（无法解析 URL，长度 ${raw.length}）"
+        val url = raw.toHttpUrlOrNull() ?: return DuskErrorText.resolveKey(
+            "dusk_text_diagnostics_unparseable_url_length",
+            raw.length,
+        )
         val defaultPort = HttpUrl.defaultPort(url.scheme)
         return buildString {
             append(url.scheme).append("://")

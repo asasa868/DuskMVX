@@ -18,6 +18,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.ForegroundInfo
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.work.runtime.DuskForegroundServiceType
 import com.lzq.dusk.work.runtime.DuskWorkOptions
 import java.util.concurrent.atomic.AtomicInteger
@@ -45,17 +46,25 @@ internal object DuskWorkNotifications {
     /**
      * 确保通知渠道存在。
      *
-     * 渠道创建属于系统资源，只在第一次展示前台通知时执行；重复调用是幂等的。
+     * 渠道创建属于系统资源，只在第一次展示前台通知时执行；重复调用是幂等的，
+     * 文案变化时同步更新渠道名称与说明。
      */
     fun ensureChannel(context: Context, options: DuskWorkOptions) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(options.notificationChannelId) != null) return
+        val description = DuskErrorText.resolveKey(context, "dusk_text_work_channel_description")
+        val existing = manager.getNotificationChannel(options.notificationChannelId)
+        if (existing != null &&
+            existing.name.toString() == options.notificationChannelName &&
+            existing.description == description
+        ) {
+            return
+        }
         val channel = NotificationChannel(
             options.notificationChannelId,
             options.notificationChannelName,
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "下载与离线任务的后台进度"
+            this.description = description
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)

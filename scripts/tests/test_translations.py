@@ -29,10 +29,10 @@ class TranslationTest(unittest.TestCase):
         self.assertIn(('string', 'dusk_ui_text_preview_dusk_ui'), source)
         names = [name for (_, name) in source]
         self.assertEqual(256, sum(name.startswith('dusk_error_') for name in names))
-        self.assertEqual(77, sum(name.startswith('dusk_text_') for name in names))
+        self.assertEqual(78, sum(name.startswith('dusk_text_') for name in names))
         self.assertEqual(50, sum(name.startswith('dusk_ui_error_') for name in names))
         self.assertEqual(42, sum(name.startswith('dusk_ui_text_') for name in names))
-        self.assertEqual(459, len(source))
+        self.assertEqual(460, len(source))
         english = translations.read_catalog(translations.RES / 'values-en')
         self.assertEqual({'one', 'other'}, set(english[('plurals', 'dusk_download_summary')]))
         for locale in ('en-XA', 'ar-XB'):

@@ -34,10 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lzq.dusk.R
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.ui.DuskDialogRequest
 import com.lzq.dusk.core.ui.DuskLoadingState
@@ -60,7 +62,7 @@ class DuskOverlaySkin(
             },
             text = { Text(request.message) },
             confirmButton = {
-                TextButton(onClick = onDismiss) { Text(request.confirmLabel ?: "确定") }
+                TextButton(onClick = onDismiss) { Text(request.confirmLabel ?: stringResource(R.string.dusk_text_action_confirm)) }
             },
             dismissButton = if (request.dismissLabel != null) {
                 { TextButton(onClick = onDismiss) { Text(request.dismissLabel) } }
@@ -76,6 +78,7 @@ class DuskOverlaySkin(
      */
     val loading: @Composable (DuskLoadingState) -> Unit = { state ->
         if (state.isLoading) {
+            val loadingDescription = state.message ?: stringResource(R.string.dusk_text_overlay_loading)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -88,7 +91,7 @@ class DuskOverlaySkin(
                             }
                         }
                     }
-                    .semantics { contentDescription = state.message ?: "加载中" },
+                    .semantics { contentDescription = loadingDescription },
                 contentAlignment = Alignment.Center,
             ) {
                 Column(

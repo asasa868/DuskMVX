@@ -41,8 +41,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "zh-rCN")
 class DebugLocalDataTest {
     private lateinit var application: Application
 
@@ -50,6 +52,7 @@ class DebugLocalDataTest {
     fun setUp() {
         application = ApplicationProvider.getApplicationContext()
         DuskContainer.reset()
+        DuskContainer.current().application = application
         DuskStorageRuntime.reset()
         DebugRuntime.reset()
     }
