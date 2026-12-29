@@ -281,6 +281,7 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 
 | 文档 | 内容 |
 | --- | --- |
+| [并发与线程安全契约](docs/concurrency.zh-CN.md) | 线程注解约定、各能力线程规则、配置冻结边界、回调线程、并发测试矩阵与多进程边界 |
 | [dusk-ui 界面库文档](docs/ui/README.md) | 默认中性主题、Foundation 自绘组件、整套皮肤、结构化令牌与双格式导出、固定预览、显式玻璃主题与验证 |
 | [2.10 → 2.11 升级指南](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md) | 整套皮肤、结构化令牌与导出、固定预览、运行观测面板、Release 零激活与 API/BCV 变化 |
 | [2.11 运行观测面板](docs/dusk-2.11-runtime-observation.zh-CN.md) | 性能/告警、缓存、本地数据、后台/进程四区、只读刷新、会话遮罩与启用层级 |
