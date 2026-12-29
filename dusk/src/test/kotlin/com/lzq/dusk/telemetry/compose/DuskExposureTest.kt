@@ -28,6 +28,7 @@ import com.lzq.dusk.telemetry.event.DuskAnalyticsSink
 import com.lzq.dusk.telemetry.event.DuskTelemetryEvent
 import com.lzq.dusk.telemetry.plugin.TelemetryConfig
 import com.lzq.dusk.telemetry.plugin.TelemetryRuntime
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,7 +47,7 @@ class DuskExposureTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val application: Application = ApplicationProvider.getApplicationContext()
-    private val events = mutableListOf<DuskTelemetryEvent>()
+    private val events = CopyOnWriteArrayList<DuskTelemetryEvent>()
 
     @Before
     fun setUp() {

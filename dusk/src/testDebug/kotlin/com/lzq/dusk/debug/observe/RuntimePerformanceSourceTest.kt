@@ -19,6 +19,7 @@ import com.lzq.dusk.telemetry.jank.DuskJankEngine
 import com.lzq.dusk.telemetry.plugin.TelemetryConfig
 import com.lzq.dusk.telemetry.plugin.TelemetryDebugStatus
 import com.lzq.dusk.telemetry.plugin.TelemetryState
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -389,6 +390,7 @@ class RuntimePerformanceSourceTest {
             }, { null }, { false })
             DebugPerformance.enable(false)
             state.track("business.event", mapOf("field" to "value"))
+            runBlocking { state.awaitIdle() }
             assertEquals("business.event", events.single().name)
             assertTrue(state.debugStatus().consent)
             assertTrue(state.debugStatus().enabled)

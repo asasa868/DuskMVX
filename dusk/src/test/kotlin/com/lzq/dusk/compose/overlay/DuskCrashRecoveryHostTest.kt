@@ -27,6 +27,7 @@ import com.lzq.dusk.telemetry.plugin.TelemetryConfig
 import com.lzq.dusk.telemetry.plugin.TelemetryPlugin
 import com.lzq.dusk.telemetry.plugin.TelemetryRuntime
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -87,6 +88,7 @@ class DuskCrashRecoveryHostTest {
 
         compose.onNodeWithText(reportLabel()).performClick()
         compose.waitForIdle()
+        drainTelemetry()
 
         assertTrue(reported is IllegalStateException)
         assertEquals("java.lang.IllegalStateException", reported?.message)
@@ -107,6 +109,7 @@ class DuskCrashRecoveryHostTest {
 
         compose.onNodeWithText(reportLabel()).performClick()
         compose.waitForIdle()
+        drainTelemetry()
 
         assertNull(recovery.pending.value)
         compose.onNodeWithText("无遥测业务内容").assertIsDisplayed()
@@ -156,6 +159,7 @@ class DuskCrashRecoveryHostTest {
         container.crashRecoveryReporter?.invoke(
             mapOf("atMillis" to "1700000000000", "exceptionType" to "java.lang.IllegalStateException"),
         )
+        drainTelemetry()
         assertEquals(1, reports)
     }
 
@@ -173,6 +177,10 @@ class DuskCrashRecoveryHostTest {
     }
 
     private fun reportLabel(): String = application.getString(R.string.dusk_recovery_report)
+
+    private fun drainTelemetry() = runBlocking {
+        TelemetryRuntime.state().awaitIdle()
+    }
 
     private companion object {
         const val RECOVERY_VALUE = "1700000000000:java.lang.IllegalStateException"

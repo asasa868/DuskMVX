@@ -8,6 +8,7 @@ import com.lzq.dusk.telemetry.event.DuskTelemetryEvent
 import com.lzq.dusk.telemetry.jank.DuskJankEngine
 import com.lzq.dusk.telemetry.plugin.TelemetryConfig
 import com.lzq.dusk.telemetry.plugin.TelemetryState
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -53,6 +54,7 @@ class TelemetryAlertsTest {
         telemetry.setConsent(true)
         engine.listener!!.invoke(49_999_999, true)
         engine.listener!!.invoke(50_000_000, true)
+        runBlocking { state.awaitIdle() }
         telemetry.setConsent(false)
         engine.listener!!.invoke(100_000_000, true)
         assertEquals(listOf("dusk.jank", "dusk.jank"), events.map { it.name })
