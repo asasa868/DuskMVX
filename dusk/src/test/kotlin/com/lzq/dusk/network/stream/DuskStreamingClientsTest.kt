@@ -20,20 +20,27 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
+import okio.BufferedSource
+import okio.ForwardingSource
 import okio.ByteString.Companion.toByteString
+import okio.buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 
 class DuskStreamingClientsTest {
     private lateinit var server: MockWebServer
@@ -57,6 +64,38 @@ class DuskStreamingClientsTest {
     private fun network(readTimeoutMillis: Long): DuskNetwork = DuskNetwork.builder()
         .withClient(okHttpClient(readTimeoutMillis))
         .build()
+
+    private fun trackingNetwork(): Pair<DuskNetwork, TrackingCall> {
+        val tracking = TrackingCall()
+        val client = OkHttpClient.Builder()
+            .connectTimeout(2, TimeUnit.SECONDS)
+            .readTimeout(2_000, TimeUnit.MILLISECONDS)
+            .addInterceptor { chain ->
+                tracking.call = chain.call()
+                val response = chain.proceed(chain.request())
+                val original = response.body
+                val trackedSource = object : ForwardingSource(original.source()) {
+                    override fun close() {
+                        tracking.bodyClosed = true
+                        super.close()
+                    }
+                }
+                val trackedBody = object : ResponseBody() {
+                    private val source = trackedSource.buffer()
+
+                    override fun contentType() = original.contentType()
+
+                    override fun contentLength(): Long = original.contentLength()
+
+                    override fun source(): BufferedSource = source
+                }
+                response.newBuilder()
+                    .body(trackedBody)
+                    .build()
+            }
+            .build()
+        return DuskNetwork.builder().withClient(client).build() to tracking
+    }
 
     private fun closedBaseUrl(): String {
         val port = ServerSocket(0).use { it.localPort }
@@ -88,6 +127,173 @@ class DuskStreamingClientsTest {
     }
 
     @Test
+    fun sseSupportsCrLfCommentsAndLastEventId() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(": keepalive\r\nid: 9\r\nevent: tick\r\ndata: one\r\ndata: two\r\n\r\n"),
+        )
+
+        val events = DuskSseClient(network(2_000)).events(
+            Request.Builder().url(server.url("/events")).build(),
+        ).toList()
+
+        assertEquals(listOf(DuskSseEvent(id = "9", event = "tick", data = "one\ntwo")), events)
+    }
+
+    @Test
+    fun sseAcceptsLineAtExactByteLimit() = runBlocking {
+        val value = "x".repeat(SSE_TEST_MAX_LINE_BYTES - 5)
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody("data:$value\n\n"),
+        )
+
+        val events = DuskSseClient(network(2_000)).events(
+            Request.Builder().url(server.url("/events")).build(),
+        ).toList()
+
+        assertEquals(listOf(DuskSseEvent(data = value)), events)
+    }
+
+    @Test
+    fun sseAcceptsAccumulatedDataAtExactByteLimit() = runBlocking {
+        val fullValue = "x".repeat(SSE_TEST_MAX_LINE_BYTES - 5)
+        val tailValue = "y".repeat(16)
+        val body = buildString {
+            repeat(4) {
+                append("data:")
+                append(fullValue)
+                append('\n')
+            }
+            append("data:")
+            append(tailValue)
+            append("\n\n")
+        }
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(body),
+        )
+
+        val events = DuskSseClient(network(2_000)).events(
+            Request.Builder().url(server.url("/events")).build(),
+        ).toList()
+
+        assertEquals(1, events.size)
+        assertEquals(SSE_TEST_MAX_EVENT_DATA_BYTES, events.single().data.toByteArray().size)
+    }
+
+    @Test
+    fun sseAcceptsFieldValueAtExactByteLimit() = runBlocking {
+        val id = "x".repeat(SSE_TEST_MAX_FIELD_BYTES)
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody("id: $id\ndata: ok\n\n"),
+        )
+
+        val events = DuskSseClient(network(2_000)).events(
+            Request.Builder().url(server.url("/events")).build(),
+        ).toList()
+
+        assertEquals(listOf(DuskSseEvent(id = id, data = "ok")), events)
+    }
+
+    @Test
+    fun sseRejectsOverlongLineAfterClosingCallAndResponse() = runBlocking {
+        val value = "x".repeat(SSE_TEST_MAX_LINE_BYTES - 4)
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody("data:$value\n\n"),
+        )
+        val (network, tracking) = trackingNetwork()
+
+        val error = runCatching {
+            DuskSseClient(network).events(
+                Request.Builder().url(server.url("/events")).build(),
+            ).toList()
+        }.exceptionOrNull()
+
+        assertTrue("超限应抛出 IOException，实际 $error", error is IOException)
+        assertTrue("错误信息应说明单行超限，实际 ${error?.message}", error?.message?.contains("单行") == true)
+        assertNotNull("必须持有底层调用", tracking.call)
+        assertTrue("超限后必须取消底层 Call", tracking.call?.isCanceled() == true)
+        assertTrue("超限后必须关闭响应体", tracking.bodyClosed)
+    }
+
+    @Test
+    fun sseCountsLineLimitByUtf8BytesInsteadOfCharacters() = runBlocking {
+        val value = "数".repeat(SSE_TEST_MAX_LINE_BYTES / 3)
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody("data:$value\n\n"),
+        )
+
+        val error = runCatching {
+            DuskSseClient(network(2_000)).events(
+                Request.Builder().url(server.url("/events")).build(),
+            ).toList()
+        }.exceptionOrNull()
+
+        assertTrue("多字节字符应按 UTF-8 字节触发单行上限，实际 $error", error is IOException)
+        assertTrue(error?.message?.contains("单行") == true)
+    }
+
+    @Test
+    fun sseRejectsAccumulatedDataOverLimitAndStopsRestoring() = runBlocking {
+        val fullValue = "x".repeat(SSE_TEST_MAX_LINE_BYTES - 5)
+        val body = buildString {
+            append("data: before\n\n")
+            repeat(4) {
+                append("data:")
+                append(fullValue)
+                append('\n')
+            }
+            append("data:")
+            append("x".repeat(17))
+            append("\n\ndata: after\n\n")
+        }
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(body),
+        )
+        val received = mutableListOf<DuskSseEvent>()
+
+        val error = runCatching {
+            DuskSseClient(network(2_000)).events(
+                Request.Builder().url(server.url("/events")).build(),
+            ).collect { received += it }
+        }.exceptionOrNull()
+
+        assertTrue("累积 data 超限应抛出 IOException，实际 $error", error is IOException)
+        assertTrue("错误信息应说明事件数据超限，实际 ${error?.message}", error?.message?.contains("事件数据") == true)
+        assertEquals("只能投递超限前已完成的事件", listOf(DuskSseEvent(data = "before")), received)
+    }
+
+    @Test
+    fun sseRejectsOverlongFieldValue() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody("event: " + "x".repeat(SSE_TEST_MAX_FIELD_BYTES + 1) + "\ndata: ok\n\n"),
+        )
+
+        val error = runCatching {
+            DuskSseClient(network(2_000)).events(
+                Request.Builder().url(server.url("/events")).build(),
+            ).toList()
+        }.exceptionOrNull()
+
+        assertTrue("超长字段应抛出 IOException，实际 $error", error is IOException)
+        assertTrue("错误信息应说明字段超限，实际 ${error?.message}", error?.message?.contains("字段") == true)
+    }
+
+    @Test
     fun sseCancellationStopsReadingBeforeBodyCompletes() = runBlocking {
         val event = "data: " + "x".repeat(8) + "\n\n"
         server.enqueue(
@@ -98,13 +304,16 @@ class DuskStreamingClientsTest {
         )
 
         val startedAt = System.nanoTime()
-        val events = DuskSseClient(network(5_000)).events(
+        val (network, tracking) = trackingNetwork()
+        val events = DuskSseClient(network).events(
             Request.Builder().url(server.url("/events")).build(),
         ).take(1).toList()
         val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000
 
         assertEquals(1, events.size)
         assertTrue("取消后应在首个事件后立即返回，实际耗时 $elapsedMillis ms", elapsedMillis < 4_000)
+        assertTrue("取消后必须取消底层 Call", tracking.call?.isCanceled() == true)
+        assertTrue("取消后必须关闭响应体", tracking.bodyClosed)
     }
 
     @Test
@@ -343,5 +552,19 @@ class DuskStreamingClientsTest {
         val closed = events.last() as DuskWebSocketEvent.Closed
         assertEquals(1000, closed.code)
         assertEquals("done", closed.reason)
+    }
+
+    private class TrackingCall {
+        @Volatile
+        var call: Call? = null
+
+        @Volatile
+        var bodyClosed: Boolean = false
+    }
+
+    private companion object {
+        const val SSE_TEST_MAX_LINE_BYTES = 1024 * 1024
+        const val SSE_TEST_MAX_EVENT_DATA_BYTES = 4 * 1024 * 1024
+        const val SSE_TEST_MAX_FIELD_BYTES = 64 * 1024
     }
 }
