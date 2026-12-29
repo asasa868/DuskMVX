@@ -45,6 +45,8 @@ import okhttp3.HttpUrl
  * 容量上限：单个域最多 100 条、全部域合计最多 500 条，单条名称与值合计不超过 4096 字节（UTF-8）。
  * 超出时按记录先后淘汰最旧的条目（同键覆盖会刷新到最新），超长单条直接拒绝且不影响已有记录；
  * 一次保存或水合中无论淘汰、拒绝多少条只记一条警告日志，不向调用方抛异常，也不影响已有请求。
+ * 进程边界：实例与内存快照只在创建它的进程内共享，不提供跨进程同步；其他进程应使用
+ * 各自独立的 Cookie 容器，或通过 IPC 把读写路由到同一主进程。
  *
  * @param store 实际负责持久化的键值存储；建议使用 Tink 加密实现，必须支持多线程访问。
  * @param scope 异步落盘使用的作用域，推荐与应用同生命周期；只借用其生命周期，落盘固定在 IO 线程执行。
@@ -540,6 +542,26 @@ class DuskCookieJar(
 
     private fun domainKey(domain: String): String = "$KEY_PREFIX$domain"
 
+    /** Android 主线程识别；纯 JVM 单测缺少 Looper 时按普通后台线程处理。 */
+    private object MainThreadDetector {
+        private val mainLooper by lazy {
+            try {
+                Looper.getMainLooper()
+            } catch (_: RuntimeException) {
+                null
+            }
+        }
+
+        fun isCurrent(): Boolean {
+            val main = mainLooper ?: return false
+            return try {
+                Looper.myLooper() === main
+            } catch (_: RuntimeException) {
+                false
+            }
+        }
+    }
+
     private companion object {
         /** 会话索引键，保存当前全部域命名空间。 */
         val KEY_INDEX: String = "session.cookies.index"
@@ -556,26 +578,6 @@ class DuskCookieJar(
 
         /** 域比较与命名空间统一忽略大小写与前导点。 */
         fun normalizeDomain(domain: String): String = domain.trim().trimStart('.').lowercase()
-    }
-}
-
-/** Android 主线程识别；纯 JVM 单测缺少 Looper 时按普通后台线程处理。 */
-private object MainThreadDetector {
-    private val mainLooper by lazy {
-        try {
-            Looper.getMainLooper()
-        } catch (_: RuntimeException) {
-            null
-        }
-    }
-
-    fun isCurrent(): Boolean {
-        val main = mainLooper ?: return false
-        return try {
-            Looper.myLooper() === main
-        } catch (_: RuntimeException) {
-            false
-        }
     }
 }
 
