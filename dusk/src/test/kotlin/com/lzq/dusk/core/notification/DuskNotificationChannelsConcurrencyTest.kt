@@ -8,6 +8,7 @@
 package com.lzq.dusk.core.notification
 
 import android.app.Application
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.core.di.DuskContainer
@@ -15,6 +16,7 @@ import com.lzq.dusk.support.runConcurrently
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -98,6 +100,45 @@ class DuskNotificationChannelsConcurrencyTest {
         DuskDefaultChannel.entries.forEach { channel ->
             val expected = DuskNotificationChannels.defaults.getValue(channel)
             assertNotNull(DuskNotificationChannels.find(expected.id))
+        }
+    }
+
+    @Test
+    fun concurrentSystemManagerCreateUpdateDeleteKeepsChannelsConsistent() {
+        val manager = application.getSystemService(NotificationManager::class.java)
+        val prefix = "dusk_manager_${System.nanoTime()}"
+
+        runConcurrently(8, timeoutSeconds = 20) { thread ->
+            val id = "${prefix}_$thread"
+            repeat(20) { round ->
+                manager.createNotificationChannel(
+                    NotificationChannel(
+                        id,
+                        "创建-$thread-$round",
+                        NotificationManager.IMPORTANCE_DEFAULT,
+                    ),
+                )
+                val created = manager.getNotificationChannel(id)
+                assertNotNull("渠道创建后必须可读取", created)
+                assertEquals("创建-$thread-$round", created?.name)
+
+                manager.createNotificationChannel(
+                    NotificationChannel(
+                        id,
+                        "更新-$thread-$round",
+                        NotificationManager.IMPORTANCE_DEFAULT,
+                    ).apply {
+                        description = "并发更新-$thread-$round"
+                    },
+                )
+                val updated = manager.getNotificationChannel(id)
+                assertNotNull("渠道更新后必须可读取", updated)
+                assertEquals("更新-$thread-$round", updated?.name)
+                assertEquals("并发更新-$thread-$round", updated?.description)
+
+                manager.deleteNotificationChannel(id)
+                assertNull("系统删除后渠道不应残留", manager.getNotificationChannel(id))
+            }
         }
     }
 }
