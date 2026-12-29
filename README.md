@@ -285,6 +285,7 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 | [2.10 → 2.11 升级指南](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md) | 整套皮肤、结构化令牌与导出、固定预览、运行观测面板、Release 零激活与 API/BCV 变化 |
 | [2.11 运行观测面板](docs/dusk-2.11-runtime-observation.zh-CN.md) | 性能/告警、缓存、本地数据、后台/进程四区、只读刷新、会话遮罩与启用层级 |
 | [2.11 操作与排障](docs/dusk-2.11-operations.zh-CN.md) | 令牌与 golden 校验、双平台消费证据、发布门禁与排障 |
+| [多进程边界与存储隔离](docs/multi-process.zh-CN.md) | 进程识别、默认 DataStore/Cookie 路径隔离、密钥集隔离、跨进程共享方案与未支持项 |
 | [暮光阅读示范](docs/showcase/wanandroid/README.md) | 示例侧 `WanTheme`/`WanTwilightTheme`、显式玻璃、阅读业务内部模块与 96 张视觉基线 |
 | [2.9 → 2.10 迁移指南](docs/dusk-2.10-upgrade-from-2.9.zh-CN.md) | 阅读业务移除、默认组件改版、玻璃 opt-in、Widget 颜色与 API/BCV 变化 |
 | [2.9 玻璃材质与暮光阅读界面](docs/dusk-2.9-ui.zh-CN.md) | 共享材质、排版、交互动效与低版本降级 |
