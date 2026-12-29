@@ -11,12 +11,25 @@
 package com.lzq.dusk.storage.plugin
 
 import android.app.Application
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.plugin.DuskPluginContext
 import com.lzq.dusk.core.plugin.PluginSource
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -178,5 +191,61 @@ class StoragePluginTest {
 
         assertFalse(DuskStorageRuntime.isInstalled)
         assertEquals(0, DuskStorageRuntime.storeCreations)
+    }
+
+    @Test
+    fun resetAndImmediateReopenWaitForPreviousDefaultDataStoreClose() = runBlocking {
+        StoragePlugin.install(context(), StoragePlugin.createConfig())
+        val name = "reset-reopen-${System.nanoTime()}"
+        val first = DuskStorageRuntime.dataStore(application, name)
+        first.edit { prefs -> prefs[stringPreferencesKey("token")] = "persisted" }
+
+        val startedAt = System.nanoTime()
+        DuskStorageRuntime.reset()
+        val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000
+
+        assertTrue("reset 不得同步等待关闭，实际耗时 ${elapsedMillis}ms", elapsedMillis < 1000)
+        StoragePlugin.install(context(), StoragePlugin.createConfig())
+        val reopened = DuskStorageRuntime.dataStore(application, name)
+        assertEquals("persisted", reopened.data.first()[stringPreferencesKey("token")])
+        DuskStorageRuntime.awaitPendingClosures()
+    }
+
+    @Test
+    fun closeTimeoutReportsFailureInsteadOfSilentlySucceeding() = runBlocking {
+        val started = CountDownLatch(1)
+        val blocker = CountDownLatch(1)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        scope.launch {
+            started.countDown()
+            try {
+                awaitCancellation()
+            } catch (_: CancellationException) {
+                blocker.await()
+            }
+        }
+        assertTrue(started.await(2, java.util.concurrent.TimeUnit.SECONDS))
+
+        val result = joinDefaultStoreScopes(listOf(scope), timeoutMillis = 50)
+
+        assertTrue("关闭超时必须返回失败", result.isFailure)
+        blocker.countDown()
+        withTimeout(2_000) { scope.coroutineContext[Job]!!.join() }
+    }
+
+    @Test
+    fun awaitingDefaultDataStoreSurfacesCloseFailureWithoutCreating() = runBlocking {
+        val failed = CompletableDeferred<Unit>().apply { completeExceptionally(IOException("关闭失败")) }
+        var created = false
+        val store = AwaitingDefaultDataStore(failed) {
+            created = true
+            throw AssertionError("关闭屏障失败时不得创建替代实例")
+        }
+
+        val error = runCatching { withTimeout(1_000) { store.data.first() } }.exceptionOrNull()
+
+        assertTrue(error is IOException)
+        assertEquals("关闭失败", error?.message)
+        assertFalse(created)
     }
 }

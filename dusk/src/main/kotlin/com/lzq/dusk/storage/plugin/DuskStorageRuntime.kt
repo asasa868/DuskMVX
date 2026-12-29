@@ -16,16 +16,24 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.room.ExperimentalRoomApi
 import androidx.room.RoomDatabase
+import com.lzq.dusk.core.plugin.builtin.DuskLog
 import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import com.lzq.dusk.storage.keyvalue.DataStoreKeyValueStore
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
@@ -65,14 +73,18 @@ object DuskStorageRuntime {
     internal const val DEBUG_CELL_MAX_CHARS: Int = 1024
 
     private const val DATA_STORE_CLOSE_TIMEOUT_MILLIS: Long = 2_000L
+    private const val TAG_LOG: String = "DuskStorageRuntime"
 
     private val lock = Any()
+    private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var options: DuskStorageOptions? = null
     private var cachedStore: KeyValueStore? = null
     private val dataStores = HashMap<DataStoreKey, DataStore<Preferences>>()
     private val defaultStoreScopes = HashMap<DataStoreKey, CoroutineScope>()
+    private val closingStores = HashMap<DataStoreKey, CompletableDeferred<Unit>>()
     private val databases = LinkedHashMap<String, RoomDatabase>()
     private val creations = AtomicInteger(0)
+    private var configurationGeneration: Long = 0L
 
     /** 是否已由插件完成策略冻结。 */
     val isInstalled: Boolean
@@ -87,14 +99,17 @@ object DuskStorageRuntime {
 
     /** 冻结插件配置，不创建任何存储实例。 */
     internal fun install(value: DuskStorageOptions) {
-        synchronized(lock) {
+        val closing = synchronized(lock) {
             // 策略可能更换工厂，旧缓存必须丢弃，否则新配置读到的仍是旧实例；
             // 框架创建的默认 DataStore 要先取消内部作用域，释放同名文件占用。
-            closeDefaultDataStoresLocked()
+            val pending = closeDefaultDataStoresLocked()
             options = value
             cachedStore = null
             dataStores.clear()
+            configurationGeneration += 1
+            pending
         }
+        closing.forEach(::scheduleClose)
     }
 
     /** 返回默认键值存储，首次调用时才创建并缓存。 */
@@ -114,7 +129,19 @@ object DuskStorageRuntime {
             val factory = options?.dataStoreFactory
             val key = DataStoreKey(context = host, name = name, factoryId = factory?.let(System::identityHashCode))
             dataStores.getOrPut(key) {
-                factory?.invoke(host, name) ?: createDefaultDataStore(host, name, key)
+                if (factory != null) {
+                    factory.invoke(host, name)
+                } else {
+                    val closing = closingStores[key]
+                    if (closing == null) {
+                        createDefaultDataStore(host, name, key)
+                    } else {
+                        val expectedGeneration = configurationGeneration
+                        AwaitingDefaultDataStore(closing) {
+                            createDefaultDataStore(host, name, key, expectedGeneration)
+                        }
+                    }
+                }
             }
         }
     }
@@ -257,37 +284,58 @@ object DuskStorageRuntime {
     /**
      * 清空登记表与缓存，供插件回滚与测试隔离使用。
      *
-     * 框架创建的默认 DataStore 会连同内部作用域一起取消，旧实例不可再读写；
-     * 宿主自定义工厂返回的实例由宿主自行管理生命周期。
+     * 框架创建的默认 DataStore 会连同内部作用域一起取消，关闭等待在后台完成；
+     * 同名文件重开时先等待关闭，避免两个活跃实例冲突。宿主自定义工厂返回的实例由宿主自行管理生命周期。
      */
     fun reset() {
-        synchronized(lock) {
-            closeDefaultDataStoresLocked()
+        val closing = synchronized(lock) {
+            val pending = closeDefaultDataStoresLocked()
             options = null
             cachedStore = null
             dataStores.clear()
             databases.clear()
             creations.set(0)
+            configurationGeneration += 1
+            pending
+        }
+        closing.forEach(::scheduleClose)
+    }
+
+    /** 取消默认 DataStore 作用域并登记关闭屏障；真正的等待交给后台收口。 */
+    private fun closeDefaultDataStoresLocked(): List<PendingStoreClose> {
+        if (defaultStoreScopes.isEmpty()) return emptyList()
+        val pending = defaultStoreScopes.map { (key, scope) ->
+            val completion = CompletableDeferred<Unit>()
+            closingStores[key] = completion
+            PendingStoreClose(key, scope, completion)
+        }
+        defaultStoreScopes.clear()
+        pending.forEach { it.scope.cancel() }
+        return pending
+    }
+
+    private fun scheduleClose(close: PendingStoreClose) {
+        cleanupScope.launch {
+            val result = runCatching {
+                joinDefaultStoreScopes(listOf(close.scope), DATA_STORE_CLOSE_TIMEOUT_MILLIS).getOrThrow()
+            }
+            if (result.isSuccess) {
+                close.completion.complete(Unit)
+                synchronized(lock) {
+                    if (closingStores[close.key] === close.completion) closingStores.remove(close.key)
+                }
+            } else {
+                val error = result.exceptionOrNull() ?: IllegalStateException("默认 DataStore 关闭失败")
+                DuskLog.w(TAG_LOG, "默认 DataStore 关闭失败，保留关闭屏障：${error.javaClass.simpleName}", error)
+                close.completion.completeExceptionally(error)
+            }
         }
     }
 
-    /** 取消框架创建的默认 DataStore 作用域，并等待其释放同名文件占用。 */
-    private fun closeDefaultDataStoresLocked() {
-        if (defaultStoreScopes.isEmpty()) return
-        val scopes = defaultStoreScopes.values.toList()
-        defaultStoreScopes.clear()
-        scopes.forEach { it.cancel() }
-        try {
-            runBlocking {
-                withTimeoutOrNull(DATA_STORE_CLOSE_TIMEOUT_MILLIS) {
-                    scopes.forEach { scope -> scope.coroutineContext[Job]?.cancelAndJoin() }
-                }
-            }
-        } catch (interrupted: InterruptedException) {
-            Thread.currentThread().interrupt()
-        } catch (_: Throwable) {
-            // 旧作用域已取消，等待失败时不再阻塞重置流程。
-        }
+    /** 仅测试等待后台关闭；生产路径由同文件重开时的等待式 DataStore 自动衔接。 */
+    internal suspend fun awaitPendingClosures() {
+        val pending = synchronized(lock) { closingStores.values.toList() }
+        pending.forEach { it.await() }
     }
 
     private fun createStore(context: Context): KeyValueStore {
@@ -301,13 +349,28 @@ object DuskStorageRuntime {
         context: Context,
         name: String,
         key: DataStoreKey,
+        expectedGeneration: Long? = null,
     ): DataStore<Preferences> {
         val file = File(File(context.filesDir, "dusk"), "$name.preferences_pb")
         file.parentFile?.mkdirs()
         // 使用可控作用域，重装/重置时取消旧实例，避免同名文件被判为多个活跃 DataStore。
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        defaultStoreScopes[key] = scope
-        return PreferenceDataStoreFactory.create(scope = scope) { file }
+        synchronized(lock) {
+            if (expectedGeneration != null && expectedGeneration != configurationGeneration) {
+                scope.cancel()
+                throw IllegalStateException("存储配置已重置，放弃创建已失效的 DataStore")
+            }
+            defaultStoreScopes[key] = scope
+        }
+        return try {
+            PreferenceDataStoreFactory.create(scope = scope) { file }
+        } catch (error: Throwable) {
+            synchronized(lock) {
+                if (defaultStoreScopes[key] === scope) defaultStoreScopes.remove(key)
+            }
+            scope.cancel()
+            throw error
+        }
     }
 
     /** DataStore 缓存键：名称相同但宿主或工厂不同时必须各自独立。 */
@@ -316,4 +379,49 @@ object DuskStorageRuntime {
         val name: String,
         val factoryId: Int?,
     )
+
+    private class PendingStoreClose(
+        val key: DataStoreKey,
+        val scope: CoroutineScope,
+        val completion: CompletableDeferred<Unit>,
+    )
+}
+
+/** 等待同名默认 DataStore 关闭后，再在首次访问时创建替代实例。 */
+internal class AwaitingDefaultDataStore(
+    private val ready: Deferred<Unit>,
+    private val create: () -> DataStore<Preferences>,
+) : DataStore<Preferences> {
+    private val mutex = Mutex()
+
+    @Volatile
+    private var delegate: DataStore<Preferences>? = null
+
+    override val data: Flow<Preferences> = flow {
+        emitAll(delegate().data)
+    }
+
+    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+        delegate().updateData(transform)
+
+    private suspend fun delegate(): DataStore<Preferences> {
+        delegate?.let { return it }
+        return mutex.withLock {
+            delegate ?: ready.await().let { create() }.also { delegate = it }
+        }
+    }
+}
+
+/** 等待默认 DataStore 作用域完整关闭；超时向调用方返回失败，不能静默放行同文件重开。 */
+internal suspend fun joinDefaultStoreScopes(scopes: List<CoroutineScope>, timeoutMillis: Long): Result<Unit> {
+    scopes.forEach { it.cancel() }
+    val completed = withTimeoutOrNull(timeoutMillis) {
+        scopes.forEach { scope -> scope.coroutineContext[Job]?.cancelAndJoin() }
+        Unit
+    }
+    return if (completed == null) {
+        Result.failure(IllegalStateException("默认 DataStore 关闭超时"))
+    } else {
+        Result.success(Unit)
+    }
 }
