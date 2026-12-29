@@ -29,9 +29,9 @@ object DuskMVX {
     fun initialize(
         application: Application,
         block: DuskConfiguration.Builder.() -> Unit = {},
-    ): DuskInitializationSnapshot {
+    ): DuskInitializationSnapshot = DuskInitializationRuntime.withGlobalStateLock {
         DuskBuiltInPlugins.ensureRegistered()
-        return DuskInitializationRuntime.initialize(application, block)
+        DuskInitializationRuntime.initialize(application, block)
     }
 
     /**
