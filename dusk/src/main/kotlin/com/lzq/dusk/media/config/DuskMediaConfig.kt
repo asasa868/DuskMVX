@@ -11,6 +11,7 @@
 package com.lzq.dusk.media.config
 
 import android.app.Application
+import com.lzq.dusk.core.i18n.DuskErrorText
 import java.io.File
 import okhttp3.OkHttpClient
 
@@ -42,7 +43,13 @@ class DuskMediaConfig {
 
     /** 冻结为不可变选项，参数非法时在安装期直接失败。 */
     internal fun snapshot(application: Application): DuskMediaOptions {
-        require(cacheBytes > 0L) { "cacheBytes 必须大于 0，实际为 $cacheBytes" }
+        require(cacheBytes > 0L) {
+            DuskErrorText.resolveKey(
+                application,
+                "dusk_error_media_cache_bytes_positive",
+                cacheBytes,
+            )
+        }
         return DuskMediaOptions(
             cacheDir = cacheDir ?: File(application.cacheDir, DEFAULT_CACHE_DIR_NAME),
             cacheBytes = cacheBytes,

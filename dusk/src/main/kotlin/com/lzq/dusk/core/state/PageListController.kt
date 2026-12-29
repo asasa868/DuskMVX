@@ -11,6 +11,7 @@
 package com.lzq.dusk.core.state
 
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.util.DuskDispatchers
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -80,7 +81,9 @@ class PageListController<T>(
      * 不序列化条目，失效游标回退首页，数据缩短时以服务端返回的末页为准。
      */
     fun restoreThrough(page: Int, maxPages: Int = 20): Job? {
-        require(maxPages > 0) { "最大恢复页数必须为正数" }
+        require(maxPages > 0) {
+            DuskErrorText.resolveKey("dusk_error_page_list_maximum_restore_page_count_must_positive")
+        }
         val target = if (page in 1..maxPages) page else 1
         return load { if (it.page == 0) Request(target, append = false) else null }
     }

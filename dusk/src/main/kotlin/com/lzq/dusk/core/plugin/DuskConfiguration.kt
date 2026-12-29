@@ -11,6 +11,8 @@
  */
 package com.lzq.dusk.core.plugin
 
+import com.lzq.dusk.core.i18n.DuskErrorText
+
 /** 冻结后的插件条目，配置已在冻结期完成实例化与宿主微调。 */
 internal class DuskPluginEntry(
     val plugin: DuskPlugin<*>,
@@ -72,7 +74,11 @@ class DuskConfiguration private constructor(
             configure: C.() -> Unit = {},
         ) {
             require(replacement.id == targetId) {
-                "replace 的替代实现 id 必须与目标一致：targetId=$targetId, replacementId=${replacement.id}"
+                DuskErrorText.resolveKey(
+                    "dusk_error_plugin_replace_id_mismatch",
+                    targetId,
+                    replacement.id,
+                )
             }
             operations += Operation.Replace(targetId, replacement, castConfigure(configure))
         }
@@ -88,7 +94,9 @@ class DuskConfiguration private constructor(
 
         /** 按标识摘除一个不需要的内置插件。 */
         fun disable(pluginId: String) {
-            require(pluginId.isNotBlank()) { "禁用插件时标识不得为空" }
+            require(pluginId.isNotBlank()) {
+                DuskErrorText.resolveKey("dusk_error_plugin_disable_id_required")
+            }
             operations += Operation.Disable(pluginId)
         }
 
@@ -135,32 +143,58 @@ class DuskConfiguration private constructor(
                 when (operation) {
                     is Operation.Install -> {
                         val id = operation.plugin.id
-                        require(id.isNotBlank()) { "插件标识不得为空：${operation.plugin.javaClass.name}" }
-                        require(!installs.containsKey(id)) { "宿主重复安装插件 $id：同一个插件 id 只能 install 一次，请合并配置" }
-                        require(!replaces.containsKey(id)) { "插件 $id 同时被 install 与 replace，请二选一" }
-                        require(!disabled.contains(id)) { "插件 $id 同时被 install 与 disable，请二选一" }
+                        require(id.isNotBlank()) {
+                            DuskErrorText.resolveKey(
+                                "dusk_error_plugin_install_id_required",
+                                operation.plugin.javaClass.name,
+                            )
+                        }
+                        require(!installs.containsKey(id)) {
+                            DuskErrorText.resolveKey("dusk_error_plugin_duplicate_install", id)
+                        }
+                        require(!replaces.containsKey(id)) {
+                            DuskErrorText.resolveKey("dusk_error_plugin_install_replace_conflict", id)
+                        }
+                        require(!disabled.contains(id)) {
+                            DuskErrorText.resolveKey("dusk_error_plugin_install_disable_conflict", id)
+                        }
                         installs[id] = operation
                     }
 
                     is Operation.Replace -> {
                         require(!replaces.containsKey(operation.targetId)) {
-                            "宿主重复替换插件 ${operation.targetId}：同一个插件 id 只能 replace 一次"
+                            DuskErrorText.resolveKey(
+                                "dusk_error_plugin_duplicate_replace",
+                                operation.targetId,
+                            )
                         }
                         require(!installs.containsKey(operation.targetId)) {
-                            "插件 ${operation.targetId} 同时被 install 与 replace，请二选一"
+                            DuskErrorText.resolveKey(
+                                "dusk_error_plugin_install_replace_conflict",
+                                operation.targetId,
+                            )
                         }
                         require(!disabled.contains(operation.targetId)) {
-                            "插件 ${operation.targetId} 同时被 replace 与 disable，请二选一"
+                            DuskErrorText.resolveKey(
+                                "dusk_error_plugin_replace_disable_conflict",
+                                operation.targetId,
+                            )
                         }
                         replaces[operation.targetId] = operation
                     }
 
                     is Operation.Disable -> {
                         require(!installs.containsKey(operation.pluginId)) {
-                            "插件 ${operation.pluginId} 同时被 install 与 disable，请二选一"
+                            DuskErrorText.resolveKey(
+                                "dusk_error_plugin_install_disable_conflict",
+                                operation.pluginId,
+                            )
                         }
                         require(!replaces.containsKey(operation.pluginId)) {
-                            "插件 ${operation.pluginId} 同时被 replace 与 disable，请二选一"
+                            DuskErrorText.resolveKey(
+                                "dusk_error_plugin_replace_disable_conflict",
+                                operation.pluginId,
+                            )
                         }
                         disabled += operation.pluginId
                     }
@@ -169,7 +203,7 @@ class DuskConfiguration private constructor(
             val defaultIds = DuskDefaultPlugins.plugins.map { it.id }.toSet()
             replaces.keys.forEach { targetId ->
                 require(targetId in defaultIds) {
-                    "replace 目标 $targetId 不在默认插件槽中：自定义插件请使用 install 注册"
+                    DuskErrorText.resolveKey("dusk_error_plugin_replace_not_default", targetId)
                 }
             }
             return HostPlan(installs, replaces, disabled)
@@ -225,12 +259,22 @@ class DuskConfiguration private constructor(
             val byId = entries.associateBy { it.plugin.id }
             entries.forEach { entry ->
                 entry.plugin.dependencies.forEach { dependency ->
-                    require(dependency != entry.plugin.id) { "插件 ${entry.plugin.id} 不能依赖自身" }
+                    require(dependency != entry.plugin.id) {
+                        DuskErrorText.resolveKey("dusk_error_plugin_self_dependency", entry.plugin.id)
+                    }
                     val target = byId[dependency] ?: throw IllegalArgumentException(
-                        "插件 ${entry.plugin.id} 依赖的插件 $dependency 未注册或已被禁装",
+                        DuskErrorText.resolveKey(
+                            "dusk_error_plugin_dependency_unregistered",
+                            entry.plugin.id,
+                            dependency,
+                        ),
                     )
                     require(!(entry.stage == InitStage.STARTUP && target.stage == InitStage.DEFERRED)) {
-                        "插件 ${entry.plugin.id} 属于启动阶段，不能依赖延迟阶段插件 $dependency"
+                        DuskErrorText.resolveKey(
+                            "dusk_error_plugin_startup_depends_on_deferred",
+                            entry.plugin.id,
+                            dependency,
+                        )
                     }
                 }
             }
@@ -256,7 +300,12 @@ class DuskConfiguration private constructor(
             }
             if (ordered.size != entries.size) {
                 val remaining = entries.map { it.plugin.id }.filter { (indegree[it] ?: 0) > 0 }
-                throw IllegalArgumentException("插件依赖存在环：${describeCycle(remaining, byId)}")
+                throw IllegalArgumentException(
+                    DuskErrorText.resolveKey(
+                        "dusk_error_plugin_dependency_cycle",
+                        describeCycle(remaining, byId),
+                    ),
+                )
             }
             return ordered
         }

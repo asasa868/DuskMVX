@@ -17,7 +17,11 @@ import android.net.Uri
 import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.R
+import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.provider.DuskShareFileProvider
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
@@ -40,9 +44,15 @@ class DuskShareTest {
      */
     @Before
     fun clearFileProviderPathCache() {
+        DuskContainer.reset()
         val field = androidx.core.content.FileProvider::class.java.getDeclaredField("sCache")
         field.isAccessible = true
         (field.get(null) as MutableMap<*, *>).clear()
+    }
+
+    @After
+    fun tearDown() {
+        DuskContainer.reset()
     }
 
     private fun cacheFile(name: String): File {
@@ -166,7 +176,10 @@ class DuskShareTest {
         assertEquals(2, clip.itemCount)
         assertEquals(streams[0], clip.getItemAt(0).uri)
         assertEquals(streams[1], clip.getItemAt(1).uri)
-        assertEquals("分享文件", chooser.getStringExtra(Intent.EXTRA_TITLE))
+        assertEquals(
+            DuskErrorText.resolve(application, DuskErrorKey("dusk_text_share_file")),
+            chooser.getStringExtra(Intent.EXTRA_TITLE),
+        )
     }
 
     @Test
@@ -185,7 +198,10 @@ class DuskShareTest {
             DuskShare.intent(application, emptyList(), "text/plain")
             fail("空文件列表必须被拒绝")
         } catch (expected: IllegalArgumentException) {
-            assertTrue(expected.message.orEmpty().contains("至少需要一个分享文件"))
+            assertEquals(
+                DuskErrorText.resolve(application, DuskErrorKey("dusk_error_share_files_required")),
+                expected.message,
+            )
         }
     }
 
@@ -194,7 +210,21 @@ class DuskShareTest {
             DuskShare.uri(application, file)
             fail("路径必须被拒绝：$file")
         } catch (expected: IllegalArgumentException) {
-            assertTrue("拒绝原因必须指向分享目录：${expected.message}", expected.message.orEmpty().contains("share"))
+            val outside = DuskErrorText.resolve(
+                application,
+                DuskErrorKey("dusk_error_share_file_outside_directory"),
+                "share",
+                file,
+            )
+            val notFound = DuskErrorText.resolve(
+                application,
+                DuskErrorKey("dusk_error_share_file_not_found"),
+                file,
+            )
+            assertTrue(
+                "拒绝原因必须指向分享目录或不存在文件：${expected.message}",
+                expected.message == outside || expected.message == notFound,
+            )
         }
     }
 

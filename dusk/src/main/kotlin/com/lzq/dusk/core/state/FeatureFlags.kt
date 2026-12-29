@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.util.DuskClock
 
 /** 宿主提供的开关持久化边界；`storage` 包提供 `KeyValueStore` 适配实现。 */
@@ -91,7 +92,9 @@ class FeatureFlags(
      * @throws IllegalArgumentException 开关名为空白时抛出。
      */
     fun override(key: String, value: String?) {
-        require(key.isNotBlank()) { "开关键名不得为空" }
+        require(key.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_feature_flag_key_required")
+        }
         synchronized(gate) {
             if (value == null) overrides.remove(key) else overrides[key] = value
             publishLocked()

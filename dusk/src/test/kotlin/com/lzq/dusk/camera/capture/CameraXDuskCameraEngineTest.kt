@@ -33,6 +33,8 @@ import com.lzq.dusk.camera.config.DuskCameraOptions
 import com.lzq.dusk.camera.config.DuskLens
 import com.lzq.dusk.camera.config.DuskVideoQuality
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.builtin.LogLevel
 import com.lzq.dusk.core.plugin.builtin.LoggingConfig
 import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
@@ -950,8 +952,18 @@ class CameraXDuskCameraEngineTest {
 
         val failure = runCatching { ticket.result.getCompleted() }.exceptionOrNull()
         assertTrue("没有输出地址的录像不得当作成功", failure is DuskCameraException)
-        assertEquals(DuskCameraError.RECORDING_FAILED, (failure as DuskCameraException).error)
-        assertEquals("录像结果缺少保存地址", failure.message)
+        failure as DuskCameraException
+        assertEquals(DuskCameraError.RECORDING_FAILED, failure.error)
+        assertEquals("dusk_error_camera_recording_result_missing_saved_uri", failure.errorKey.value)
+        assertEquals(
+            DuskErrorText.resolve(
+                context,
+                DuskErrorKey("dusk_error_camera_recording_result_missing_saved_uri"),
+            ),
+            failure.message,
+        )
+        DuskContainer.current().appearanceController.setAppLocales(listOf("zh-CN"))
+        assertEquals("录像结果缺少保存地址", failure.localizedMessage(context))
         assertEquals("录像失败必须回报给状态机", listOf(DuskCameraError.RECORDING_FAILED), errors)
         assertEquals(false, engine.recordingSession.isRecording)
     }

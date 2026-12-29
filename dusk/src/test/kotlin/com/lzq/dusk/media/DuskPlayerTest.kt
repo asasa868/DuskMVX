@@ -10,9 +10,14 @@
  */
 package com.lzq.dusk.media
 
+import android.app.Application
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.media.player.DuskEngineState
 import com.lzq.dusk.media.player.DuskMediaError
 import com.lzq.dusk.media.player.DuskMediaItem
@@ -24,17 +29,31 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class DuskPlayerTest {
+    private val application: Application = ApplicationProvider.getApplicationContext()
     private val item = DuskMediaItem(uri = "https://example.com/video.m3u8", title = "示例", headers = mapOf("Authorization" to "Bearer token"))
+
+    @Before
+    fun setUp() {
+        DuskContainer.reset()
+        DuskContainer.current().application = application
+    }
+
+    @After
+    fun tearDown() {
+        DuskContainer.reset()
+    }
 
     @Test
     fun preparePlayPauseAndStopTransitionThroughPublicStates() {
@@ -170,7 +189,11 @@ class DuskPlayerTest {
         ).forEach { action ->
             val error = runCatching { action() }.exceptionOrNull()
             assertTrue("释放后必须抛出显式异常", error is IllegalStateException)
-            assertTrue("释放后必须给出明确提示", error?.message?.contains("已释放") == true)
+            assertEquals(
+                "释放后必须给出明确提示",
+                DuskErrorText.resolve(application, DuskErrorKey("dusk_error_player_released")),
+                error?.message,
+            )
         }
 
         // 幂等释放不应抛异常，也不应重复释放内核。

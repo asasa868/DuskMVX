@@ -11,6 +11,7 @@ package com.lzq.dusk.media.image
 
 import android.graphics.Bitmap
 import com.lzq.dusk.core.image.DuskImageSource
+import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -22,8 +23,12 @@ data class DuskImageRequest(
     val cacheKey: String = source,
 ) {
     init {
-        require(source.isNotBlank() && cacheKey.isNotBlank()) { "图片来源和缓存键不能为空" }
-        require(width > 0 && height > 0) { "目标尺寸必须为正数" }
+        require(source.isNotBlank() && cacheKey.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_image_source_cache_key_required")
+        }
+        require(width > 0 && height > 0) {
+            DuskErrorText.resolveKey("dusk_error_image_target_dimensions_positive")
+        }
     }
 }
 
@@ -47,7 +52,9 @@ fun DuskImageLoader.cached(cache: DuskImageCache): DuskImageLoader = DuskImageLo
     currentCoroutineContext().ensureActive()
     cache.get(request)?.takeUnless { it.isRecycled } ?: load(request).also { bitmap ->
         currentCoroutineContext().ensureActive()
-        check(!bitmap.isRecycled) { "加载器返回了已回收的图片" }
+        check(!bitmap.isRecycled) {
+            DuskErrorText.resolveKey("dusk_error_image_loader_recycled_bitmap")
+        }
         cache.put(request, bitmap)
     }
 }

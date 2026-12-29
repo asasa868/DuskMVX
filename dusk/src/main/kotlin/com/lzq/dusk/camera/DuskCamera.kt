@@ -27,6 +27,8 @@ import com.lzq.dusk.camera.capture.DuskCapturedPhoto
 import com.lzq.dusk.camera.capture.DuskCapturedVideo
 import com.lzq.dusk.camera.config.DuskFlashMode
 import com.lzq.dusk.camera.config.DuskLens
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.system.PermissionRequester
 import com.lzq.dusk.core.system.PermissionStatus
 import com.lzq.dusk.core.system.requestAwait
@@ -201,7 +203,11 @@ class DuskCamera internal constructor(
 
     private fun ensureCurrentStartup(attempt: Job) {
         attempt.ensureActive()
-        if (released || startup !== attempt) throw CancellationException("相机启动已终止")
+        if (released || startup !== attempt) {
+            throw CancellationException(
+                DuskErrorText.resolveKey("dusk_error_camera_startup_was_cancelled"),
+            )
+        }
     }
 
     /** 停止相机并回到 [DuskCameraState.Idle]；未启动时调用安全。 */
@@ -302,16 +308,25 @@ class DuskCamera internal constructor(
     suspend fun takePhoto(): DuskCapturedPhoto {
         requireUsable()
         requirePermission(Manifest.permission.CAMERA)
-        check(started) { "DuskCamera 尚未启动，请先调用 start" }
+        check(started) {
+            DuskErrorText.resolveKey("dusk_error_camera_duskcamera_not_started_call_start_first")
+        }
         if (stateFlow.value is DuskCameraState.Recording) {
-            throw DuskCameraException(DuskCameraError.CAPTURE_FAILED, "录像过程中不能拍照")
+            throw DuskCameraException.fromKey(
+                DuskCameraError.CAPTURE_FAILED,
+                DuskErrorKey("dusk_error_camera_cannot_take_photo_while_recording"),
+            )
         }
         return try {
             engine.takePhoto()
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
             stateFlow.value = DuskCameraState.Error(DuskCameraError.CAPTURE_FAILED, error)
-            throw DuskCameraException(DuskCameraError.CAPTURE_FAILED, "拍照失败", error)
+            throw DuskCameraException.fromKey(
+                DuskCameraError.CAPTURE_FAILED,
+                DuskErrorKey("dusk_error_camera_failed_take_photo"),
+                cause = error,
+            )
         }
     }
 
@@ -326,16 +341,26 @@ class DuskCamera internal constructor(
         requireUsable()
         if (!permissions.isGranted(Manifest.permission.CAMERA) || !permissions.isGranted(Manifest.permission.RECORD_AUDIO)) {
             stateFlow.value = DuskCameraState.Error(DuskCameraError.PERMISSION_DENIED)
-            throw DuskCameraException(DuskCameraError.PERMISSION_DENIED, "录像需要相机与录音权限")
+            throw DuskCameraException.fromKey(
+                DuskCameraError.PERMISSION_DENIED,
+                DuskErrorKey("dusk_error_camera_recording_requires_camera_audio_permissions"),
+            )
         }
         if (stateFlow.value !is DuskCameraState.Ready) {
-            throw DuskCameraException(DuskCameraError.RECORDING_FAILED, "相机尚未就绪，无法开始录像")
+            throw DuskCameraException.fromKey(
+                DuskCameraError.RECORDING_FAILED,
+                DuskErrorKey("dusk_error_camera_not_ready_cannot_start_recording"),
+            )
         }
         try {
             engine.startRecording()
         } catch (error: Throwable) {
             stateFlow.value = DuskCameraState.Error(DuskCameraError.RECORDING_FAILED, error)
-            throw DuskCameraException(DuskCameraError.RECORDING_FAILED, "开始录像失败", error)
+            throw DuskCameraException.fromKey(
+                DuskCameraError.RECORDING_FAILED,
+                DuskErrorKey("dusk_error_camera_failed_start_recording"),
+                cause = error,
+            )
         }
         stateFlow.value = DuskCameraState.Recording(0L)
     }
@@ -349,14 +374,21 @@ class DuskCamera internal constructor(
     suspend fun stopRecording(): DuskCapturedVideo {
         requireUsable()
         if (stateFlow.value !is DuskCameraState.Recording) {
-            throw DuskCameraException(DuskCameraError.RECORDING_FAILED, "当前没有进行中的录像")
+            throw DuskCameraException.fromKey(
+                DuskCameraError.RECORDING_FAILED,
+                DuskErrorKey("dusk_error_camera_there_no_active_recording"),
+            )
         }
         val video = try {
             engine.stopRecording()
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
             stateFlow.value = DuskCameraState.Error(DuskCameraError.RECORDING_FAILED, error)
-            throw DuskCameraException(DuskCameraError.RECORDING_FAILED, "结束录像失败", error)
+            throw DuskCameraException.fromKey(
+                DuskCameraError.RECORDING_FAILED,
+                DuskErrorKey("dusk_error_camera_failed_stop_recording"),
+                cause = error,
+            )
         }
         pendingLens?.let { target ->
             pendingLens = null
@@ -411,12 +443,18 @@ class DuskCamera internal constructor(
     private fun requirePermission(permission: String) {
         if (!permissions.isGranted(permission)) {
             stateFlow.value = DuskCameraState.Error(DuskCameraError.PERMISSION_DENIED)
-            throw DuskCameraException(DuskCameraError.PERMISSION_DENIED, "缺少权限：$permission")
+            throw DuskCameraException.fromKey(
+                DuskCameraError.PERMISSION_DENIED,
+                DuskErrorKey("dusk_error_camera_missing_permission"),
+                permission,
+            )
         }
     }
 
     private fun requireUsable() {
-        check(!released) { CAMERA_RELEASED_MESSAGE }
+        check(!released) {
+            DuskErrorText.resolveKey("dusk_error_camera_released")
+        }
     }
 
     private fun clampZoom(ratio: Float): Float {
@@ -443,6 +481,6 @@ class DuskCamera internal constructor(
 /** 默认缩放倍率。 */
 internal const val DEFAULT_ZOOM_RATIO: Float = 1f
 
-/** 释放后复用实例的提示。 */
-internal const val CAMERA_RELEASED_MESSAGE: String =
-    "DuskCamera 已释放，不能重复使用；请重新调用 Dusk.camera().createCamera() 创建实例"
+/** 释放后复用实例的提示，按当前语言解析。 */
+internal val CAMERA_RELEASED_MESSAGE: String
+    get() = DuskErrorText.resolveKey("dusk_error_camera_released")

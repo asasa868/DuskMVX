@@ -15,6 +15,7 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.di.find
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.builtin.CoreConfig
 import com.lzq.dusk.core.plugin.builtin.CorePlugin
 
@@ -94,7 +95,12 @@ class DuskInitializationRuntime private constructor(
             if (entry.plugin.id !in skippedIds) {
                 val skippedDependency = entry.plugin.dependencies.firstOrNull { it in skippedIds }
                 require(skippedDependency == null) {
-                    "插件 ${entry.plugin.id} 在当前子进程依赖已跳过的插件 $skippedDependency"
+                    DuskErrorText.resolveKey(
+                        application,
+                        "dusk_error_plugin_dependency_skipped",
+                        entry.plugin.id,
+                        skippedDependency,
+                    )
                 }
             }
         }
@@ -108,7 +114,9 @@ class DuskInitializationRuntime private constructor(
      * 一并重装，否则快照会显示「激活完成」但实际只装了一部分。
      */
     internal fun activateDeferred(): DuskInitializationSnapshot = lock.withLock {
-        if (!startupDone) throw IllegalStateException("初始化尚未完成，不能激活延迟阶段插件")
+        if (!startupDone) throw IllegalStateException(
+            DuskErrorText.resolveKey("dusk_error_plugin_initialization_incomplete"),
+        )
         if (deferredDone) return snapshot()
         val deferred = configuration.entries.filter {
             it.stage == InitStage.DEFERRED && snapshots[it.plugin.id]?.state in DEFERRED_RETRY_STATES
@@ -207,7 +215,9 @@ class DuskInitializationRuntime private constructor(
             block: DuskConfiguration.Builder.() -> Unit = {},
         ): DuskInitializationSnapshot = synchronized(globalLock) {
             active?.let { return it.snapshot() }
-            val configuration = DuskConfiguration.Builder().apply(block).build()
+            val configuration = DuskErrorText.withInitializationContext(application) {
+                DuskConfiguration.Builder().apply(block).build()
+            }
             val container = DuskContainer()
             DuskContainer.installCurrent(container)
             val runtime = DuskInitializationRuntime(application, container, configuration)

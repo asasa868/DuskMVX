@@ -13,6 +13,7 @@ package com.lzq.dusk.core.di
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import com.lzq.dusk.core.i18n.DuskErrorText
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.KClass
 
@@ -66,7 +67,13 @@ class DuskDI {
      */
     fun <T : Any> find(type: KClass<T>, tag: String? = null): T {
         val binding = bindings[Key(type, tag)]
-            ?: throw IllegalStateException("未找到依赖绑定：type=${type.qualifiedName}, tag=$tag。请先调用 put/lazyPut/factory 注册。")
+            ?: throw IllegalStateException(
+                DuskErrorText.resolveKey(
+                    "dusk_error_di_dependency_binding_not_found_type_tag_register",
+                    type.qualifiedName,
+                    tag,
+                ),
+            )
         return resolve(binding, type, tag)
     }
 

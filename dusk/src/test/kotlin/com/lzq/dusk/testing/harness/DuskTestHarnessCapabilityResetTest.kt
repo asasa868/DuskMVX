@@ -31,6 +31,7 @@ import com.lzq.dusk.push.event.DuskPushMessage
 import com.lzq.dusk.push.plugin.PushPlugin
 import com.lzq.dusk.push.plugin.PushRuntime
 import com.lzq.dusk.storage.plugin.DuskStorageRuntime
+import com.lzq.dusk.testing.fakes.FakeDuskClock
 import com.lzq.dusk.telemetry.event.DuskAnalyticsSink
 import com.lzq.dusk.telemetry.jank.DEBUG_TOOLS
 import com.lzq.dusk.telemetry.plugin.TelemetryPlugin
@@ -121,6 +122,36 @@ class DuskTestHarnessCapabilityResetTest {
         } finally {
             next.close()
         }
+    }
+
+    @Test
+    fun frameworkTestingMessagesFollowLocaleAndKeepDynamicValues() {
+        DuskMVX.initialize(application)
+        DuskContainer.current().appearanceController.setAppLocales(listOf("zh-CN"))
+        val zhSequence = runCatching {
+            DuskSequenceAssertions.assertSequence(listOf("实际值"), listOf("期望值"))
+        }.exceptionOrNull()
+        assertEquals(
+            "状态序列不一致：实际=[实际值]，期望=[期望值]",
+            zhSequence?.message,
+        )
+        val zhClock = assertThrows(IllegalArgumentException::class.java) {
+            FakeDuskClock().advanceBy(-1L)
+        }
+        assertEquals("推进时间不得为负数", zhClock.message)
+
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+        val enSequence = runCatching {
+            DuskSequenceAssertions.assertSequence(listOf("actual"), listOf("expected"))
+        }.exceptionOrNull()
+        assertEquals(
+            "State sequence mismatch: actual=[actual], expected=[expected].",
+            enSequence?.message,
+        )
+        val enClock = assertThrows(IllegalArgumentException::class.java) {
+            FakeDuskClock().advanceBy(-1L)
+        }
+        assertEquals("Advancing time must not be negative.", enClock.message)
     }
 
     @Test

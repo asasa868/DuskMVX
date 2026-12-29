@@ -15,6 +15,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.lzq.dusk.core.i18n.DuskErrorText
 import java.io.File
 import java.io.IOException
 
@@ -31,12 +32,6 @@ object DuskShare {
 
     /** 分享目录名，必须与 `res/xml/dusk_share_paths.xml` 保持一致。 */
     private const val SHARE_DIRECTORY = "share"
-
-    /** ClipData 的展示标签。 */
-    private const val CLIP_LABEL = "Dusk 分享文件"
-
-    /** 未指定标题时的分享面板标题。 */
-    private const val DEFAULT_TITLE = "分享文件"
 
     /** 未指定 MIME 类型时的兜底值。 */
     private const val DEFAULT_MIME_TYPE = "*/*"
@@ -81,7 +76,9 @@ object DuskShare {
         mimeType: String,
         title: String? = null,
     ): Intent {
-        require(files.isNotEmpty()) { "至少需要一个分享文件" }
+        require(files.isNotEmpty()) {
+            DuskErrorText.resolveKey(context, "dusk_error_share_files_required")
+        }
         val uris = files.map { uri(context, it) }
         val type = mimeType.trim().ifEmpty { DEFAULT_MIME_TYPE }
         val send = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
@@ -95,10 +92,18 @@ object DuskShare {
         }
         // 显式构造 ClipData，避免依赖 ContentResolver 查询 MIME 类型；createChooser 会把
         // ClipData 与读取授权一并迁移到选择器上，接收方因此能读到每一项。
-        val clip = ClipData(CLIP_LABEL, arrayOf(type), ClipData.Item(uris.first()))
+        val clip = ClipData(
+            DuskErrorText.resolveKey(context, "dusk_text_share_dusk_shared_file"),
+            arrayOf(type),
+            ClipData.Item(uris.first()),
+        )
         uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
         send.clipData = clip
-        return Intent.createChooser(send, title?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_TITLE)
+        return Intent.createChooser(
+            send,
+            title?.trim()?.takeIf { it.isNotEmpty() }
+                ?: DuskErrorText.resolveKey(context, "dusk_text_share_file"),
+        )
     }
 
     /**
@@ -123,18 +128,31 @@ object DuskShare {
         val canonical = try {
             file.canonicalFile
         } catch (error: IOException) {
-            throw IllegalArgumentException("无法解析分享文件路径：$file", error)
+            throw IllegalArgumentException(
+                DuskErrorText.resolveKey(context, "dusk_error_share_file_path_invalid", file),
+                error,
+            )
         }
-        require(canonical.isFile) { "分享路径必须指向已存在的文件：$file" }
+        require(canonical.isFile) {
+            DuskErrorText.resolveKey(context, "dusk_error_share_file_not_found", file)
+        }
         val roots = listOf(cacheDirectory(context), filesDirectory(context)).map { root ->
             try {
                 root.canonicalFile
             } catch (error: IOException) {
-                throw IllegalArgumentException("无法解析分享目录：$root", error)
+                throw IllegalArgumentException(
+                    DuskErrorText.resolveKey(context, "dusk_error_share_directory_path_invalid", root),
+                    error,
+                )
             }
         }
         require(roots.any { root -> canonical.path.startsWith(root.path + File.separatorChar) }) {
-            "只允许分享 $SHARE_DIRECTORY 目录下的文件：$file"
+            DuskErrorText.resolveKey(
+                context,
+                "dusk_error_share_file_outside_directory",
+                SHARE_DIRECTORY,
+                file,
+            )
         }
         return canonical
     }

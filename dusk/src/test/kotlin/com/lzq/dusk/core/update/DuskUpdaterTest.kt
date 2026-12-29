@@ -16,6 +16,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.testing.fakes.FakeDuskClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -130,7 +132,23 @@ class DuskUpdaterTest {
         val error = runCatching { updater.download(info(body).copy(sizeBytes = 999L)) }.exceptionOrNull()
 
         assertTrue("应抛出更新异常", error is DuskUpdateException)
-        assertEquals(DuskUpdateError.VERIFICATION_FAILED, (error as DuskUpdateException).reason)
+        error as DuskUpdateException
+        assertEquals(DuskUpdateError.VERIFICATION_FAILED, error.reason)
+        assertEquals(
+            "dusk_error_update_apk_size_mismatch_expected_bytes_actual_bytes",
+            error.errorKey.value,
+        )
+        assertEquals(
+            DuskErrorText.resolve(
+                application,
+                DuskErrorKey("dusk_error_update_apk_size_mismatch_expected_bytes_actual_bytes"),
+                999L,
+                body.size.toLong(),
+            ),
+            error.message,
+        )
+        assertTrue(error.message.orEmpty().contains("999"))
+        assertTrue(error.message.orEmpty().contains(body.size.toString()))
         assertTrue("大小不符后目录必须清空", isEmptyDirectory())
     }
 
@@ -635,7 +653,18 @@ class DuskUpdaterTest {
         val error = runCatching { updater.install(file, infoFor(file)) }.exceptionOrNull()
 
         assertTrue("应抛出更新异常", error is DuskUpdateException)
-        assertEquals(DuskUpdateError.PACKAGE_MISMATCH, (error as DuskUpdateException).reason)
+        error as DuskUpdateException
+        assertEquals(DuskUpdateError.PACKAGE_MISMATCH, error.reason)
+        assertEquals("dusk_error_update_apk_package_does_not_match_application", error.errorKey.value)
+        assertEquals(
+            DuskErrorText.resolve(
+                application,
+                DuskErrorKey("dusk_error_update_apk_package_does_not_match_application"),
+                "com.other.app",
+                application.packageName,
+            ),
+            error.message,
+        )
         assertTrue("宿主包名不符文件必须保留", file.exists())
         assertTrue("宿主文件原内容必须保留", file.readBytes().contentEquals(original))
     }

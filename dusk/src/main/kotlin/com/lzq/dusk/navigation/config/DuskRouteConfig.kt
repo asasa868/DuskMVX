@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.navigation.config
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import java.net.URI
 import java.util.Locale
 import kotlinx.serialization.SerialName
@@ -124,16 +125,32 @@ internal object DuskRouteConfigValidator {
      * @return 为空表示通过；否则返回可直接记录的中文失败原因。
      */
     fun validate(config: DuskRouteConfig): String? {
-        if (config.version < 0) return "配置版本号不得为负：${config.version}"
+        if (config.version < 0) {
+            return DuskErrorText.resolveKey(
+                "dusk_error_route_config_configuration_version_must_not_negative",
+                config.version,
+            )
+        }
         val ids = HashSet<String>()
         config.routes.forEach { rule ->
-            if (rule.id.isBlank()) return "路由 id 不得为空"
-            if (!ids.add(rule.id)) return "路由 id 重复：${rule.id}"
+            if (rule.id.isBlank()) {
+                return DuskErrorText.resolveKey("dusk_error_route_config_route_id_must_not_blank")
+            }
+            if (!ids.add(rule.id)) {
+                return DuskErrorText.resolveKey("dusk_error_route_config_duplicate_route_id", rule.id)
+            }
             rule.minAppVersion?.let { version ->
-                if (!versionPattern.matches(version)) return "最低版本格式非法：$version"
+                if (!versionPattern.matches(version)) {
+                    return DuskErrorText.resolveKey(
+                        "dusk_error_route_config_invalid_minimum_version_format",
+                        version,
+                    )
+                }
             }
             rule.h5Hosts.forEach { host ->
-                if (!hostPattern.matches(host.lowercase(Locale.ROOT))) return "H5 host 非法：$host"
+                if (!hostPattern.matches(host.lowercase(Locale.ROOT))) {
+                    return DuskErrorText.resolveKey("dusk_error_route_config_invalid_h5_host", host)
+                }
             }
             rule.deepLinks.forEach { link -> validateDeepLink(link)?.let { return it } }
         }
@@ -146,19 +163,26 @@ internal object DuskRouteConfigValidator {
     /** 校验深链规则的 scheme、host 与路径。 */
     fun validateDeepLink(link: DuskDeepLinkRule): String? {
         val scheme = link.scheme.lowercase(Locale.ROOT)
-        if (!schemePattern.matches(link.scheme) || scheme in dangerousSchemes) return "深链 scheme 非法：${link.scheme}"
-        link.host?.let { host ->
-            if (!hostPattern.matches(host.lowercase(Locale.ROOT))) return "深链 host 非法：$host"
+        if (!schemePattern.matches(link.scheme) || scheme in dangerousSchemes) {
+            return DuskErrorText.resolveKey("dusk_error_route_config_invalid_deep_link_scheme", link.scheme)
         }
-        if (!link.path.startsWith("/")) return "深链 path 必须以 / 开头：${link.path}"
+        link.host?.let { host ->
+            if (!hostPattern.matches(host.lowercase(Locale.ROOT))) {
+                return DuskErrorText.resolveKey("dusk_error_route_config_invalid_deep_link_host", host)
+            }
+        }
+        if (!link.path.startsWith("/")) {
+            return DuskErrorText.resolveKey("dusk_error_route_config_deep_link_path_must_start", link.path)
+        }
         return null
     }
 
     /** 兜底 H5 地址必须是 https 且不含用户信息。 */
     private fun validateHttpsUrl(url: String): String? {
-        val uri = runCatching { URI(url) }.getOrNull() ?: return "兜底 H5 地址非法：$url"
+        val uri = runCatching { URI(url) }.getOrNull()
+            ?: return DuskErrorText.resolveKey("dusk_error_route_config_invalid_fallback_h5_url", url)
         if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() || uri.rawUserInfo != null) {
-            return "兜底 H5 必须为 https 地址：$url"
+            return DuskErrorText.resolveKey("dusk_error_route_config_fallback_h5_url_must_use_https", url)
         }
         return null
     }

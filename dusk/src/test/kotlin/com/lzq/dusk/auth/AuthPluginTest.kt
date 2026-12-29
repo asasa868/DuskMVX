@@ -14,6 +14,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.Dusk
 import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.auth.biometric.DuskBiometric
+import com.lzq.dusk.auth.biometric.DuskBiometricPrompt
+import com.lzq.dusk.auth.biometric.withDefaults
+import com.lzq.dusk.auth.credential.DuskAuthConfig
 import com.lzq.dusk.auth.credential.DuskAuthRuntime
 import com.lzq.dusk.auth.credential.DuskAuthenticator
 import com.lzq.dusk.auth.plugin.AuthPlugin
@@ -81,5 +84,29 @@ class AuthPluginTest {
 
         assertEquals(PluginInstallState.INSTALLED, snapshot.plugins.getValue(BuiltInPluginIds.AUTH).state)
         assertTrue(DuskAuthRuntime.isInstalled)
+    }
+
+    @Test
+    fun defaultBiometricTextsFollowLocaleAndCustomValuesStayFixed() {
+        DuskMVX.initialize(application)
+        DuskContainer.current().appearanceController.setAppLocales(listOf("zh-CN"))
+        val config = DuskAuthConfig()
+        assertEquals("身份验证", config.biometricTitle)
+        assertEquals("取消", config.biometricNegativeText)
+        val defaults = config.snapshot()
+
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+        assertEquals("Authentication", config.biometricTitle)
+        assertEquals("Cancel", config.biometricNegativeText)
+        assertEquals("Authentication", DuskBiometricPrompt().withDefaults(defaults).title)
+        assertEquals("Cancel", DuskBiometricPrompt().withDefaults(defaults).negativeText)
+
+        val custom = DuskAuthConfig().apply {
+            biometricTitle = "解锁暮光阅读"
+            biometricNegativeText = "稍后"
+        }.snapshot()
+        DuskContainer.current().appearanceController.setAppLocales(listOf("zh-CN"))
+        assertEquals("解锁暮光阅读", DuskBiometricPrompt().withDefaults(custom).title)
+        assertEquals("稍后", DuskBiometricPrompt().withDefaults(custom).negativeText)
     }
 }

@@ -46,6 +46,9 @@ interface DuskLocalizedException {
  * 每次调用按当前语言重新解析，不缓存最终字符串；只读取主库自己的资源表。
  */
 object DuskErrorText {
+    /** 初始化配置冻结期间的临时应用上下文，只对当前线程生效。 */
+    private val initializationContext = ThreadLocal<Context?>()
+
     /**
      * 解析主库资源键。
      *
@@ -104,6 +107,21 @@ object DuskErrorText {
         vararg args: Any?,
     ): String = resolveOrNull(context, key, args) ?: fallbackMessage(key, args)
 
+    /**
+     * 在初始化配置冻结期间临时提供应用上下文。
+     *
+     * 配置校验早于 Core 插件装配应用上下文，若没有该临时上下文，插件冲突与依赖错误的动态参数会丢失。
+     */
+    internal fun <T> withInitializationContext(context: Context, block: () -> T): T {
+        val previous = initializationContext.get()
+        initializationContext.set(context)
+        return try {
+            block()
+        } finally {
+            if (previous == null) initializationContext.remove() else initializationContext.set(previous)
+        }
+    }
+
     private fun resolveOrNull(
         context: Context?,
         key: DuskErrorKey,
@@ -111,7 +129,10 @@ object DuskErrorText {
     ): String? {
         val resourceId = resourceId(key.value) ?: return null
         return runCatching {
-            val host = context ?: DuskContainer.current().application ?: return@runCatching null
+            val host = context
+                ?: initializationContext.get()
+                ?: DuskContainer.current().application
+                ?: return@runCatching null
             val resources = localizedResources(host)
             resources.getString(resourceId, *args)
         }.getOrNull()

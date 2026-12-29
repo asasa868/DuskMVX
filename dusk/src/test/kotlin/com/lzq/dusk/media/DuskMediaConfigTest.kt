@@ -12,9 +12,13 @@ package com.lzq.dusk.media
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.media.config.DuskMediaConfig
 import java.io.File
 import okhttp3.OkHttpClient
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,7 +36,14 @@ class DuskMediaConfigTest {
 
     @Before
     fun setUp() {
+        DuskContainer.reset()
         application = ApplicationProvider.getApplicationContext()
+        DuskContainer.current().application = application
+    }
+
+    @After
+    fun tearDown() {
+        DuskContainer.reset()
     }
 
     @Test
@@ -75,7 +86,15 @@ class DuskMediaConfigTest {
         listOf(0L, -1L).forEach { capacity ->
             val config = DuskMediaConfig().apply { cacheBytes = capacity }
             val error = assertThrows(IllegalArgumentException::class.java) { config.snapshot(application) }
-            assertTrue(error.message?.contains("cacheBytes") == true)
+            assertEquals(
+                DuskErrorText.resolve(
+                    application,
+                    DuskErrorKey("dusk_error_media_cache_bytes_positive"),
+                    capacity,
+                ),
+                error.message,
+            )
+            assertTrue(error.message?.contains(capacity.toString()) == true)
         }
     }
 }

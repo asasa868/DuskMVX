@@ -19,6 +19,7 @@ import com.lzq.dusk.camera.capture.DuskCameraError
 import com.lzq.dusk.camera.capture.DuskCameraException
 import com.lzq.dusk.camera.capture.DuskCameraPermissionChecker
 import com.lzq.dusk.camera.config.DuskCameraOptions
+import com.lzq.dusk.core.i18n.DuskErrorKey
 import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -60,8 +61,15 @@ internal object DuskCameraRuntime {
         val host: Application
         val frozen: DuskCameraOptions
         synchronized(lock) {
-            host = application ?: throw DuskCameraException(DuskCameraError.UNKNOWN, NOT_INSTALLED_MESSAGE)
-            frozen = options ?: throw DuskCameraException(DuskCameraError.UNKNOWN, NOT_INSTALLED_MESSAGE)
+            host = application ?: throw DuskCameraException.fromKey(
+                DuskCameraError.UNKNOWN,
+                DuskErrorKey("dusk_error_camera_not_installed"),
+            )
+            frozen = options ?: throw DuskCameraException.fromKey(
+                DuskCameraError.UNKNOWN,
+                DuskErrorKey("dusk_error_camera_not_installed"),
+                context = host,
+            )
         }
         val engine = CameraXDuskCameraEngine(host, frozen)
         val permissions = DuskCameraPermissionChecker { permission ->
@@ -80,8 +88,6 @@ internal object DuskCameraRuntime {
             creations.set(0)
         }
     }
-
-    private const val NOT_INSTALLED_MESSAGE = "Camera 插件未安装：请先在 DuskMVX.initialize 中启用 CameraPlugin"
 }
 
 /** 相机运行时在内核重置登记表中的键。 */

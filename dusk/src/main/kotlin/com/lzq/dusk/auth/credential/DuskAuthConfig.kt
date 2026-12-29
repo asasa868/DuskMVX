@@ -11,6 +11,7 @@
 package com.lzq.dusk.auth.credential
 
 import androidx.biometric.BiometricManager
+import com.lzq.dusk.core.i18n.DuskErrorText
 
 /** 生物识别允许的认证方式。 */
 enum class DuskAuthenticator {
@@ -32,19 +33,32 @@ class DuskAuthConfig {
     /** 允许的生物识别方式，默认弱生物识别以覆盖最广机型。 */
     var allowedAuthenticators: Set<DuskAuthenticator> = setOf(DuskAuthenticator.BIOMETRIC_WEAK)
 
-    /** 生物识别弹窗默认标题。 */
-    var biometricTitle: String = "身份验证"
+    private var explicitBiometricTitle: String? = null
+    private var explicitBiometricNegativeText: String? = null
 
-    /** 生物识别弹窗默认取消按钮文案。 */
-    var biometricNegativeText: String = "取消"
+    /** 生物识别弹窗标题；未显式设置时按当前语言解析默认文案。 */
+    var biometricTitle: String
+        get() = explicitBiometricTitle
+            ?: DuskErrorText.resolveKey("dusk_text_auth_authentication")
+        set(value) {
+            explicitBiometricTitle = value
+        }
+
+    /** 生物识别弹窗取消按钮文案；未显式设置时按当前语言解析默认文案。 */
+    var biometricNegativeText: String
+        get() = explicitBiometricNegativeText
+            ?: DuskErrorText.resolveKey("dusk_text_action_cancel")
+        set(value) {
+            explicitBiometricNegativeText = value
+        }
 
     /** 冻结为不可变选项。 */
     internal fun snapshot(): DuskAuthOptions = DuskAuthOptions(
         preferImmediatelyAvailableCredentials = preferImmediatelyAvailableCredentials,
         authenticatorMask = allowedAuthenticators.toAuthenticatorMask(),
         allowDeviceCredential = DuskAuthenticator.DEVICE_CREDENTIAL in allowedAuthenticators,
-        biometricTitle = biometricTitle,
-        biometricNegativeText = biometricNegativeText,
+        biometricTitle = explicitBiometricTitle,
+        biometricNegativeText = explicitBiometricNegativeText,
     )
 }
 
@@ -53,8 +67,8 @@ internal data class DuskAuthOptions(
     val preferImmediatelyAvailableCredentials: Boolean,
     val authenticatorMask: Int,
     val allowDeviceCredential: Boolean,
-    val biometricTitle: String,
-    val biometricNegativeText: String,
+    val biometricTitle: String? = null,
+    val biometricNegativeText: String? = null,
 )
 
 /** 把公开枚举映射为 AndroidX 的认证位掩码；空集合回退到弱生物识别。 */

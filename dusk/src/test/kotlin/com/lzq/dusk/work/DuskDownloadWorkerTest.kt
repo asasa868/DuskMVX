@@ -17,6 +17,9 @@ import androidx.work.Data
 import androidx.work.ListenableWorker
 import androidx.work.hasKeyWithValueOfType
 import androidx.work.testing.TestListenableWorkerBuilder
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.work.download.DuskDownloadEngine
 import com.lzq.dusk.work.download.DuskDownloadProgressThrottle
 import com.lzq.dusk.work.download.DuskDownloadRequest
@@ -101,6 +104,46 @@ class DuskDownloadWorkerTest {
 
         assertEquals(42L, data.getLong(DuskDownloadWorker.PROGRESS_KEY, -1L))
         assertFalse("长度未知时不得写入总量键", data.hasKeyWithValueOfType<Long>(DuskDownloadWorker.TOTAL_KEY))
+    }
+
+    @Test
+    fun missingDownloadUrlOrTargetUsesLocalizedFailureData() = runBlocking {
+        DuskContainer.reset()
+        val missingUrl = TestListenableWorkerBuilder<DuskDownloadWorker>(application)
+            .setInputData(Data.EMPTY)
+            .build()
+            .doWork() as ListenableWorker.Result.Failure
+        assertEquals(
+            DuskErrorText.resolve(
+                application,
+                DuskErrorKey("dusk_error_work_download_missing_download_url"),
+            ),
+            missingUrl.outputData.getString(DuskDownloadWorker.ERROR_KEY),
+        )
+
+        val missingTarget = TestListenableWorkerBuilder<DuskDownloadWorker>(application)
+            .setInputData(
+                Data.Builder()
+                    .putString(DuskDownloadWorker.INPUT_URL, "https://example.com/a.bin")
+                    .build(),
+            )
+            .build()
+            .doWork() as ListenableWorker.Result.Failure
+        assertEquals(
+            DuskErrorText.resolve(
+                application,
+                DuskErrorKey("dusk_error_work_download_missing_target_uri"),
+            ),
+            missingTarget.outputData.getString(DuskDownloadWorker.ERROR_KEY),
+        )
+
+        DuskContainer.current().appearanceController.setAppLocales(listOf("zh-CN"))
+        val zh = TestListenableWorkerBuilder<DuskDownloadWorker>(application)
+            .setInputData(Data.EMPTY)
+            .build()
+            .doWork() as ListenableWorker.Result.Failure
+        assertEquals("缺少下载地址", zh.outputData.getString(DuskDownloadWorker.ERROR_KEY))
+        DuskContainer.reset()
     }
 
     @Test

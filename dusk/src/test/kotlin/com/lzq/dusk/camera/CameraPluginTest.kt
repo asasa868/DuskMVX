@@ -19,6 +19,8 @@ import com.lzq.dusk.camera.config.DuskVideoQuality
 import com.lzq.dusk.camera.plugin.CameraPlugin
 import com.lzq.dusk.camera.plugin.DuskCameraRuntime
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.PluginInstallState
 import com.lzq.dusk.core.plugin.PluginSource
@@ -87,7 +89,20 @@ class CameraPluginTest {
         val error = runCatching { Dusk.camera().createCamera() }.exceptionOrNull()
 
         assertTrue("未安装时必须抛出显式异常", error is DuskCameraException)
-        assertTrue(error?.message?.contains("Camera 插件未安装") == true)
+        error as DuskCameraException
+        assertEquals("dusk_error_camera_not_installed", error.errorKey.value)
+        assertEquals(
+            DuskErrorText.resolve(
+                application,
+                DuskErrorKey("dusk_error_camera_not_installed"),
+            ),
+            error.message,
+        )
+        DuskContainer.current().appearanceController.setAppLocales(listOf("zh-CN"))
+        assertEquals(
+            "Camera 插件未安装：请先在 DuskMVX.initialize 中启用 CameraPlugin",
+            error.localizedMessage(application),
+        )
         assertEquals("失败调用也不得创建相机", 0, DuskCameraRuntime.cameraCreations)
     }
 

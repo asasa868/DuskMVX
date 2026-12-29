@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.camera.config
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import java.util.concurrent.Executor
 
 /** 录像的目标画质，实际生效值会按设备能力降级。 */
@@ -46,7 +47,12 @@ class DuskCameraConfig {
     /** 冻结为不可变选项，参数非法时在安装期直接失败。 */
     internal fun snapshot(): DuskCameraOptions {
         require(photoQuality in MIN_PHOTO_QUALITY..MAX_PHOTO_QUALITY) {
-            "photoQuality 必须位于 $MIN_PHOTO_QUALITY..$MAX_PHOTO_QUALITY，实际为 $photoQuality"
+            DuskErrorText.resolveKey(
+                "dusk_error_camera_photo_quality_range",
+                MIN_PHOTO_QUALITY,
+                MAX_PHOTO_QUALITY,
+                photoQuality,
+            )
         }
         return DuskCameraOptions(
             photoQuality = photoQuality,

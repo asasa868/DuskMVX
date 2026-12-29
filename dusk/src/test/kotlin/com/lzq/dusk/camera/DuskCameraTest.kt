@@ -12,6 +12,7 @@
 package com.lzq.dusk.camera
 
 import android.Manifest
+import android.app.Application
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -30,6 +31,9 @@ import com.lzq.dusk.camera.config.DuskCameraOptions
 import com.lzq.dusk.camera.config.DuskFlashMode
 import com.lzq.dusk.camera.config.DuskLens
 import com.lzq.dusk.camera.config.DuskVideoQuality
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.system.PermissionRequester
 import com.lzq.dusk.core.system.PermissionStatus
 import java.util.concurrent.Executor
@@ -40,18 +44,32 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class DuskCameraTest {
+    private val application: Application = ApplicationProvider.getApplicationContext()
     private val owner = TestLifecycleOwner()
+
+    @Before
+    fun setUp() {
+        DuskContainer.reset()
+        DuskContainer.current().application = application
+    }
+
+    @After
+    fun tearDown() {
+        DuskContainer.reset()
+    }
 
     @Test
     fun startWithoutCameraPermissionStopsAtPermissionDenied() = runTest {
@@ -397,13 +415,17 @@ class DuskCameraTest {
 
         assertTrue(engine.released)
         assertNull("释放时必须同时停止帧分析", engine.analyzer)
+        val expectedReleased = DuskErrorText.resolve(
+            application,
+            DuskErrorKey("dusk_error_camera_released"),
+        )
         listOf<suspend () -> Unit>(
             { camera.start(owner) },
             { camera.stop() },
         ).forEach { action ->
             val error = runCatching { action() }.exceptionOrNull()
             assertTrue(error is IllegalStateException)
-            assertTrue(error?.message?.contains("已释放") == true)
+            assertEquals(expectedReleased, error?.message)
         }
         listOf<() -> Unit>(
             { camera.setLens(DuskLens.FRONT) },
@@ -415,7 +437,7 @@ class DuskCameraTest {
         ).forEach { action ->
             val error = runCatching { action() }.exceptionOrNull()
             assertTrue(error is IllegalStateException)
-            assertTrue(error?.message?.contains("已释放") == true)
+            assertEquals(expectedReleased, error?.message)
         }
         assertFalse(camera.state.value is DuskCameraState.Ready)
 

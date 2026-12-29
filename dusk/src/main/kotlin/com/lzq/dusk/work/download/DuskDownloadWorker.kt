@@ -16,6 +16,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.work.notification.DuskWorkNotifications
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
@@ -42,9 +43,23 @@ class DuskDownloadWorker(
         val options = DuskWorkRuntime.options()
             ?: return DuskWorkerNotReadyPolicy.result(DuskWorkRuntime.isDisabled, runAttemptCount)
         val url = inputData.getString(INPUT_URL)
-            ?: return Result.failure(failureData("缺少下载地址"))
+            ?: return Result.failure(
+                failureData(
+                    DuskErrorText.resolveKey(
+                        applicationContext,
+                        "dusk_error_work_download_missing_download_url",
+                    ),
+                ),
+            )
         val target = inputData.getString(INPUT_TARGET)?.let(Uri::parse)
-            ?: return Result.failure(failureData("缺少目标地址"))
+            ?: return Result.failure(
+                failureData(
+                    DuskErrorText.resolveKey(
+                        applicationContext,
+                        "dusk_error_work_download_missing_target_uri",
+                    ),
+                ),
+            )
         val headers = decodeHeaders(inputData.getNullableStringArray(INPUT_HEADERS))
         val expectedSha256 = inputData.getString(INPUT_SHA256)
         val resume = inputData.getBoolean(INPUT_RESUME, true)
@@ -56,7 +71,10 @@ class DuskDownloadWorker(
             target = target.toString(),
             expectedSha256 = expectedSha256,
         )
-        val title = DOWNLOAD_TITLE
+        val title = DuskErrorText.resolveKey(
+            applicationContext,
+            "dusk_text_work_download_downloading_2",
+        )
         val summary = Uri.parse(url).host ?: url
         val safeUrl = redactDownloadUrl(url)
         val notificationId = DuskWorkNotifications.acquireNotificationId()
@@ -162,7 +180,20 @@ class DuskDownloadWorker(
 
     /** 生成进度文案。 */
     private fun progressText(summary: String, percent: Int): String =
-        if (percent == UNKNOWN_PERCENT) "$summary · 正在下载" else "$summary · 已下载 $percent%"
+        if (percent == UNKNOWN_PERCENT) {
+            DuskErrorText.resolveKey(
+                applicationContext,
+                "dusk_text_work_download_downloading",
+                summary,
+            )
+        } else {
+            DuskErrorText.resolveKey(
+                applicationContext,
+                "dusk_text_work_download_downloaded",
+                summary,
+                percent,
+            )
+        }
 
     /** 还原入队时编码的请求头；数组元素可能为空，空元素直接跳过。 */
     private fun decodeHeaders(encoded: Array<String?>?): Map<String, String> {
@@ -213,9 +244,6 @@ class DuskDownloadWorker(
 
         /** 请求头编码分隔符。 */
         internal const val HEADER_SEPARATOR: String = ": "
-
-        /** 进度通知标题。 */
-        private const val DOWNLOAD_TITLE: String = "正在下载"
 
         /** 进度百分比上限。 */
         private const val PERCENT_MAX: Int = 100

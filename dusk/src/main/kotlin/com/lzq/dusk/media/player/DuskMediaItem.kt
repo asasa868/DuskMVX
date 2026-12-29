@@ -10,6 +10,8 @@
  */
 package com.lzq.dusk.media.player
 
+import com.lzq.dusk.core.i18n.DuskErrorText
+
 /**
  * 一条待播放媒体。
  *
@@ -23,6 +25,8 @@ data class DuskMediaItem(
     val headers: Map<String, String> = emptyMap(),
 ) {
     init {
-        require(uri.isNotBlank()) { "媒体地址不得为空" }
+        require(uri.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_media_uri_must_not_blank")
+        }
     }
 }

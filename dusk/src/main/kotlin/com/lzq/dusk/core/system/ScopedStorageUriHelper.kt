@@ -13,6 +13,7 @@ package com.lzq.dusk.core.system
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.lzq.dusk.core.i18n.DuskErrorText
 import java.io.OutputStream
 
 /** 以 `Uri` 为唯一入口的存储辅助工具。 */
@@ -34,7 +35,9 @@ object ScopedStorageUriHelper {
      * 只 flush 不 close，输出流的生命周期由调用方负责；返回实际拷贝的字节数。
      */
     fun copyTo(resolver: ContentResolver, source: Uri, output: OutputStream): Long {
-        val input = resolver.openInputStream(source) ?: throw IllegalStateException("无法打开输入流：$source")
+        val input = resolver.openInputStream(source) ?: throw IllegalStateException(
+            DuskErrorText.resolveKey("dusk_error_scoped_storage_input_open_failed", source),
+        )
         return input.use { stream ->
             val copied = stream.copyTo(output, DEFAULT_BUFFER)
             output.flush()
@@ -48,7 +51,9 @@ object ScopedStorageUriHelper {
      * 目标流由本方法负责关闭；返回实际拷贝的字节数。
      */
     fun copyTo(resolver: ContentResolver, source: Uri, target: Uri): Long {
-        val output = resolver.openOutputStream(target, "w") ?: throw IllegalStateException("无法打开输出流：$target")
+        val output = resolver.openOutputStream(target, "w") ?: throw IllegalStateException(
+            DuskErrorText.resolveKey("dusk_error_scoped_storage_output_open_failed", target),
+        )
         return output.use { copyTo(resolver, source, it) }
     }
 

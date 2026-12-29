@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.lzq.dusk.compose.activity.DuskWindowWidthClass
 import com.lzq.dusk.compose.activity.EXPANDED_BREAKPOINT_DP
+import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -69,7 +70,9 @@ fun DuskListDetailScaffold(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }) {
         with(LocalDensity.current) {
-            require(constraints.hasBoundedWidth && constraints.hasBoundedHeight) { "分栏需要有界宽高" }
+            require(constraints.hasBoundedWidth && constraints.hasBoundedHeight) {
+                DuskErrorText.resolveKey("dusk_error_adaptive_bounded_size_required")
+            }
             val frame = IntRect(0, 0, constraints.maxWidth, constraints.maxHeight)
             val safe = safePanes(frame, window.hinges, origin, rtl)
             val panes = when {

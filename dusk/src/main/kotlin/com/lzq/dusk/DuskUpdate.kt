@@ -11,6 +11,7 @@
 package com.lzq.dusk
 
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.update.DuskUpdateSource
 import com.lzq.dusk.core.update.DuskUpdater
 import com.lzq.dusk.network.http.DuskOkHttpUpdateDownloader
@@ -29,7 +30,9 @@ object DuskUpdate {
      */
     fun updater(source: DuskUpdateSource): DuskUpdater {
         val application = DuskContainer.current().application
-            ?: throw IllegalStateException("DuskMVX 尚未初始化：请先调用 DuskMVX.initialize 或继承 DuskApplication")
+            ?: throw IllegalStateException(
+                DuskErrorText.resolveKey("dusk_error_framework_not_initialized"),
+            )
         return DuskUpdater(
             context = application,
             source = source,

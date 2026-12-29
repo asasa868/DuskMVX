@@ -21,6 +21,8 @@
  */
 package com.lzq.dusk.camera.capture
 
+import android.content.Context
+import com.lzq.dusk.core.i18n.DuskErrorKey
 import kotlinx.coroutines.CompletableDeferred
 
 /**
@@ -48,7 +50,10 @@ internal fun interface RecordingStarter {
 }
 
 /** 录像状态机：一次只办一段录像，按凭据辨认回调属于哪一段。 */
-internal class RecordingSession(private val host: Host) {
+internal class RecordingSession(
+    private val host: Host,
+    private val context: Context? = null,
+) {
 
     /**
      * 状态机的出口。一段录像终结、结果已交给等待方之后调用；
@@ -82,7 +87,11 @@ internal class RecordingSession(private val host: Host) {
         class Saved(val video: DuskCapturedVideo) : Result
 
         /** 录像失败。 */
-        class Failed(val message: String) : Result
+        class Failed(
+            val message: String,
+            val errorKey: DuskErrorKey? = null,
+            val args: Array<out Any?> = emptyArray(),
+        ) : Result
     }
 
     // 当前在办录像的凭据。录制状态可能被非主线程读取（切镜头、更换分析器），与旧实现一样保证可见性。
@@ -115,8 +124,14 @@ internal class RecordingSession(private val host: Host) {
      * @throws Throwable [launch] 抛出的异常原样抛出。此时状态机回到开录前的空闲状态，等待方收到取消，调用方可以直接重试。
      */
     fun start(launch: (Ticket) -> RecordingHandle): Ticket {
-        if (released) throw DuskCameraException(DuskCameraError.RECORDING_FAILED, "相机已释放，无法录像")
-        if (current != null) throw DuskCameraException(DuskCameraError.RECORDING_FAILED, "上一段录像尚未结束，无法开始新录像")
+        if (released) throw DuskCameraException.fromKey(
+            DuskCameraError.RECORDING_FAILED,
+            DuskErrorKey("dusk_error_camera_has_been_released_cannot_record"),
+        )
+        if (current != null) throw DuskCameraException.fromKey(
+            DuskCameraError.RECORDING_FAILED,
+            DuskErrorKey("dusk_error_camera_previous_recording_unfinished"),
+        )
         val ticket = Ticket()
         current = ticket
         return try {
@@ -167,7 +182,19 @@ internal class RecordingSession(private val host: Host) {
         // 录像已经结束：等待方恢复时看到的是「没有录像在办」，可以立即开始下一段或切换镜头。
         current = null
         val terminationsBefore = terminations
-        val failure = (result as? Result.Failed)?.let { DuskCameraException(DuskCameraError.RECORDING_FAILED, it.message) }
+        val failure = (result as? Result.Failed)?.let { failed ->
+            val errorKey = failed.errorKey
+            if (errorKey != null) {
+                DuskCameraException.fromKey(
+                    DuskCameraError.RECORDING_FAILED,
+                    errorKey,
+                    *failed.args,
+                    context = context,
+                )
+            } else {
+                DuskCameraException(DuskCameraError.RECORDING_FAILED, failed.message)
+            }
+        }
         if (failure == null) ticket.result.complete((result as Result.Saved).video) else ticket.result.completeExceptionally(failure)
         // 等待方已另起新录像或停止相机：延后的请求留给新录像或随 stop 清空，这里不再收尾，也不回报失败。
         if (current != null || terminations != terminationsBefore) return

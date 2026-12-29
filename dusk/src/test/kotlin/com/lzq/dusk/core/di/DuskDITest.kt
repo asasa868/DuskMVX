@@ -9,6 +9,8 @@
  */
 package com.lzq.dusk.core.di
 
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -18,6 +20,8 @@ import com.lzq.dusk.core.di.find
 import com.lzq.dusk.core.di.findOrNull
 import com.lzq.dusk.core.di.lazyPut
 import com.lzq.dusk.core.di.put
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,10 +42,13 @@ import java.util.concurrent.atomic.AtomicInteger
 @RunWith(RobolectricTestRunner::class)
 class DuskDITest {
     private lateinit var di: DuskDI
+    private lateinit var application: Application
 
     @Before
     fun setUp() {
+        application = ApplicationProvider.getApplicationContext()
         DuskContainer.reset()
+        DuskContainer.current().application = application
         di = DuskDI()
     }
 
@@ -115,7 +122,15 @@ class DuskDITest {
         val error = assertThrows(IllegalStateException::class.java) { di.find(Sample::class) }
 
         assertTrue(error.message!!.contains("Sample"))
-        assertTrue(error.message!!.contains("未找到依赖绑定"))
+        assertEquals(
+            DuskErrorText.resolve(
+                application,
+                DuskErrorKey("dusk_error_di_dependency_binding_not_found_type_tag_register"),
+                Sample::class.qualifiedName,
+                null,
+            ),
+            error.message,
+        )
     }
 
     @Test

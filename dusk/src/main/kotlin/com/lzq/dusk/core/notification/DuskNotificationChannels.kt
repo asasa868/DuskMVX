@@ -18,6 +18,7 @@ import android.app.NotificationManager
 import android.media.AudioAttributes
 import androidx.core.net.toUri
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorText
 
 /** 通知渠道重要性，与系统 `NotificationManager.IMPORTANCE_*` 一一对应。 */
 enum class DuskNotificationImportance { NONE, MIN, LOW, DEFAULT, HIGH }
@@ -45,9 +46,15 @@ data class DuskNotificationChannelSpec(
     val lights: Boolean = false,
 ) {
     init {
-        require(id.isNotBlank()) { "通知渠道标识不得为空" }
-        require(name.isNotBlank()) { "通知渠道名称不得为空" }
-        require(soundUri == null || soundUri.isNotBlank()) { "提示音 Uri 不得为空字符串" }
+        require(id.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_notification_channel_id_required")
+        }
+        require(name.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_notification_channel_name_required")
+        }
+        require(soundUri == null || soundUri.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_notification_sound_uri_required")
+        }
     }
 }
 
@@ -76,50 +83,48 @@ enum class DuskDefaultChannel { CALL, MESSAGE, MEDIA, DOWNLOAD }
  * 业务通知本身仍由宿主发送，本入口只负责渠道与分组这类系统资源。
  */
 object DuskNotificationChannels {
-    /** 内置通话渠道：来电与通话状态。 */
-    private val callSpec = DuskNotificationChannelSpec(
-        id = "dusk_call",
-        name = "通话",
-        importance = DuskNotificationImportance.HIGH,
-        description = "来电与通话状态提醒",
-    )
-
-    /** 内置消息渠道：即时消息。 */
-    private val messageSpec = DuskNotificationChannelSpec(
-        id = "dusk_message",
-        name = "消息",
-        importance = DuskNotificationImportance.HIGH,
-        description = "即时消息提醒",
-    )
-
-    /** 内置媒体渠道：播放控制。 */
-    private val mediaSpec = DuskNotificationChannelSpec(
-        id = "dusk_media",
-        name = "媒体播放",
-        importance = DuskNotificationImportance.LOW,
-        description = "音视频播放控制",
-    )
-
-    /** 内置下载渠道：下载与离线任务进度。 */
-    private val downloadSpec = DuskNotificationChannelSpec(
-        id = "dusk_download",
-        name = "下载",
-        importance = DuskNotificationImportance.LOW,
-        description = "下载与离线任务的进度提醒",
-    )
-
-    /** 内置默认渠道定义，宿主可原样使用，也可按需覆写后自行创建。 */
-    val defaults: Map<DuskDefaultChannel, DuskNotificationChannelSpec> = mapOf(
-        DuskDefaultChannel.CALL to callSpec,
-        DuskDefaultChannel.MESSAGE to messageSpec,
-        DuskDefaultChannel.MEDIA to mediaSpec,
-        DuskDefaultChannel.DOWNLOAD to downloadSpec,
-    )
+    /**
+     * 内置默认渠道定义，宿主可原样使用，也可按需覆写后自行创建。
+     *
+     * 每次访问按当前语言解析名称与说明，避免静态初始化早于应用上下文或语言切换后冻结旧文案。
+     */
+    val defaults: Map<DuskDefaultChannel, DuskNotificationChannelSpec>
+        get() = mapOf(
+            /** 内置通话渠道：来电与通话状态。 */
+            DuskDefaultChannel.CALL to DuskNotificationChannelSpec(
+                id = "dusk_call",
+                name = DuskErrorText.resolveKey("dusk_text_notification_calls"),
+                importance = DuskNotificationImportance.HIGH,
+                description = DuskErrorText.resolveKey("dusk_text_notification_incoming_call_status_alerts"),
+            ),
+            /** 内置消息渠道：即时消息。 */
+            DuskDefaultChannel.MESSAGE to DuskNotificationChannelSpec(
+                id = "dusk_message",
+                name = DuskErrorText.resolveKey("dusk_text_notification_messages"),
+                importance = DuskNotificationImportance.HIGH,
+                description = DuskErrorText.resolveKey("dusk_text_channel_messages_description"),
+            ),
+            /** 内置媒体渠道：播放控制。 */
+            DuskDefaultChannel.MEDIA to DuskNotificationChannelSpec(
+                id = "dusk_media",
+                name = DuskErrorText.resolveKey("dusk_text_notification_media_playback"),
+                importance = DuskNotificationImportance.LOW,
+                description = DuskErrorText.resolveKey("dusk_text_notification_audio_video_playback_controls"),
+            ),
+            /** 内置下载渠道：下载与离线任务进度。 */
+            DuskDefaultChannel.DOWNLOAD to DuskNotificationChannelSpec(
+                id = "dusk_download",
+                name = DuskErrorText.resolveKey("dusk_text_notification_downloads"),
+                importance = DuskNotificationImportance.LOW,
+                description = DuskErrorText.resolveKey("dusk_text_notification_download_offline_task_progress_alerts"),
+            ),
+        )
 
     /**
      * 确保渠道存在。
      *
-     * 既有渠道一律不修改：重要性一致返回 [DuskChannelOutcome.EXISTS]，不一致返回
+     * 重要性与分组不覆盖既有渠道设置：重要性一致时仅在名称或说明变化的情况下同步文案，
+     * 返回 [DuskChannelOutcome.EXISTS]；不一致返回
      * [DuskChannelOutcome.IMPORTANCE_LOWERED]。创建后以系统实际保存的重要性为准：
      * API 26+ 可能恢复同 id 已删除渠道的旧设置，此时同样返回 [DuskChannelOutcome.IMPORTANCE_LOWERED]。
      */
@@ -127,11 +132,13 @@ object DuskNotificationChannels {
         val manager = manager()
         val existing = manager.getNotificationChannel(spec.id)
         if (existing != null) {
-            return if (existing.importance == spec.importance.toPlatform()) {
-                DuskChannelOutcome.EXISTS
-            } else {
-                DuskChannelOutcome.IMPORTANCE_LOWERED
+            if (existing.importance != spec.importance.toPlatform()) {
+                return DuskChannelOutcome.IMPORTANCE_LOWERED
             }
+            if (existing.name != spec.name || existing.description != spec.description) {
+                manager.createNotificationChannel(existing.copyWithText(spec))
+            }
+            return DuskChannelOutcome.EXISTS
         }
         val channel = NotificationChannel(spec.id, spec.name, spec.importance.toPlatform()).apply {
             description = spec.description
@@ -166,8 +173,12 @@ object DuskNotificationChannels {
 
     /** 创建分组，供渠道按业务聚合展示。 */
     fun createGroup(id: String, name: String) {
-        require(id.isNotBlank()) { "通知分组标识不得为空" }
-        require(name.isNotBlank()) { "通知分组名称不得为空" }
+        require(id.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_notification_group_id_required")
+        }
+        require(name.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_notification_group_name_required")
+        }
         manager().createNotificationChannelGroup(NotificationChannelGroup(id, name))
     }
 
@@ -176,11 +187,25 @@ object DuskNotificationChannels {
 
     private fun manager(): NotificationManager {
         val context = DuskContainer.current().application
-            ?: throw IllegalStateException("通知渠道管理需要先完成 Dusk 初始化（Core 插件装配应用上下文）")
+            ?: throw IllegalStateException(
+                DuskErrorText.resolveKey("dusk_error_notification_core_not_initialized"),
+            )
         return context.getSystemService(NotificationManager::class.java)
-            ?: throw IllegalStateException("当前设备不支持通知渠道")
+            ?: throw IllegalStateException(
+                DuskErrorText.resolveKey(context, "dusk_error_notification_channels_unsupported"),
+            )
     }
 }
+
+/** 仅同步渠道名称与说明，保留系统保存的重要性、分组、提示音与震动设置。 */
+private fun NotificationChannel.copyWithText(spec: DuskNotificationChannelSpec): NotificationChannel =
+    NotificationChannel(id, spec.name, importance).apply {
+        description = spec.description
+        group = this@copyWithText.group
+        enableVibration(this@copyWithText.shouldVibrate())
+        enableLights(this@copyWithText.shouldShowLights())
+        setSound(this@copyWithText.sound, this@copyWithText.audioAttributes)
+    }
 
 /** 框架重要性映射为系统常量。 */
 internal fun DuskNotificationImportance.toPlatform(): Int = when (this) {

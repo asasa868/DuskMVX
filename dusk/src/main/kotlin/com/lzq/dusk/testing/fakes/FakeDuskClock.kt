@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.testing.fakes
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.util.DuskClock
 import java.util.concurrent.atomic.AtomicLong
 
@@ -21,7 +22,9 @@ class FakeDuskClock(initialTimeMillis: Long = 0L) : DuskClock {
 
     /** 原子推进非负毫秒数并返回新时间，非法值或溢出时保留原时间。 */
     fun advanceBy(milliseconds: Long): Long {
-        require(milliseconds >= 0L) { "推进时间不得为负数" }
+        require(milliseconds >= 0L) {
+            DuskErrorText.resolveKey("dusk_error_testing_advancing_time_must_not_negative")
+        }
         return current.updateAndGet { Math.addExact(it, milliseconds) }
     }
 }

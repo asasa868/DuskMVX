@@ -21,6 +21,7 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
 import com.lzq.dusk.media.audio.DuskAudioFocusController
 import com.lzq.dusk.media.player.DuskMediaException
 import com.lzq.dusk.media.player.DuskPlayer
@@ -70,8 +71,13 @@ internal object DuskMediaRuntime {
         val host: Application
         val frozen: DuskMediaOptions
         synchronized(lock) {
-            host = application ?: throw DuskMediaException(NOT_INSTALLED_MESSAGE)
-            frozen = options ?: throw DuskMediaException(NOT_INSTALLED_MESSAGE)
+            host = application ?: throw DuskMediaException.fromKey(
+                DuskErrorKey("dusk_error_media_not_installed"),
+            )
+            frozen = options ?: throw DuskMediaException.fromKey(
+                DuskErrorKey("dusk_error_media_not_installed"),
+                context = host,
+            )
         }
         val engine = ExoDuskPlayerEngine(host, frozen, simpleCache(host, frozen))
         var playerReference: DuskPlayer? = null
@@ -119,8 +125,6 @@ internal object DuskMediaRuntime {
             creations.incrementAndGet()
         }
     }
-
-    private const val NOT_INSTALLED_MESSAGE = "Media 插件未安装：请先在 DuskMVX.initialize 中启用 MediaPlugin"
 }
 
 /** 媒体运行时在内核重置登记表中的键。 */

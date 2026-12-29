@@ -7,6 +7,8 @@
  */
 package com.lzq.dusk.media.image
 
+import com.lzq.dusk.core.i18n.DuskErrorText
+
 /** 压缩输出格式。 */
 enum class DuskImageFormat { JPEG, WEBP }
 
@@ -23,8 +25,12 @@ data class DuskImageCompressOptions(
     val format: DuskImageFormat = DuskImageFormat.JPEG,
 ) {
     init {
-        require(maxDimension > 0) { "maxDimension 必须大于零：$maxDimension" }
-        require(quality in 1..100) { "quality 必须在 1..100 之间：$quality" }
+        require(maxDimension > 0) {
+            DuskErrorText.resolveKey("dusk_error_image_max_dimension_positive", maxDimension)
+        }
+        require(quality in 1..100) {
+            DuskErrorText.resolveKey("dusk_error_image_quality_range", quality)
+        }
     }
 }
 

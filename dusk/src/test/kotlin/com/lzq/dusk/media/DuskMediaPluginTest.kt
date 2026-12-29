@@ -15,6 +15,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.Dusk
 import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.PluginInstallState
 import com.lzq.dusk.core.plugin.PluginSource
@@ -93,7 +95,17 @@ class DuskMediaPluginTest {
         val error = runCatching { Dusk.media().createPlayer() }.exceptionOrNull()
 
         assertTrue("未安装时必须抛出显式异常", error is DuskMediaException)
-        assertTrue(error?.message?.contains("Media 插件未安装") == true)
+        error as DuskMediaException
+        assertEquals("dusk_error_media_not_installed", error.errorKey.value)
+        assertEquals(
+            DuskErrorText.resolve(application, DuskErrorKey("dusk_error_media_not_installed")),
+            error.message,
+        )
+        DuskContainer.current().appearanceController.setAppLocales(listOf("zh-CN"))
+        assertEquals(
+            "Media 插件未安装：请先在 DuskMVX.initialize 中启用 MediaPlugin",
+            error.localizedMessage(application),
+        )
         assertEquals("失败调用也不得创建缓存", 0, DuskMediaRuntime.cacheCreations)
     }
 

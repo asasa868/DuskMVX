@@ -58,6 +58,8 @@ import com.lzq.dusk.camera.analyzer.DuskFrame
 import com.lzq.dusk.camera.analyzer.DuskFrameAnalyzer
 import com.lzq.dusk.camera.config.DuskCameraOptions
 import com.lzq.dusk.camera.config.DuskFlashMode
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.camera.config.DuskLens
 import com.lzq.dusk.camera.config.DuskVideoQuality
 import com.lzq.dusk.core.plugin.builtin.DuskLog
@@ -118,6 +120,7 @@ internal class CameraXDuskCameraEngine(
                 failure?.let { listener?.onError(DuskCameraError.RECORDING_FAILED, it) }
             }
         },
+        context = context,
     )
     // 已绑定用例上的开录入口，随 VideoCapture 一起登记；没有绑定就没有可开录的录像用例。
     private var boundRecordingStarter: RecordingStarter? = null
@@ -173,7 +176,9 @@ internal class CameraXDuskCameraEngine(
 
     override suspend fun start(lifecycleOwner: LifecycleOwner, lens: DuskLens) {
         withContext(Dispatchers.Main.immediate) {
-            check(!released) { "相机内核已释放" }
+            check(!released) {
+                DuskErrorText.resolveKey(context, "dusk_error_camera_engine_has_been_released")
+            }
             val generation = ++startupGeneration
             try {
                 val cameraProvider = awaitProvider()
@@ -245,7 +250,11 @@ internal class CameraXDuskCameraEngine(
 
     override suspend fun takePhoto(): DuskCapturedPhoto {
         val capture = imageCapture
-            ?: throw DuskCameraException(DuskCameraError.CAPTURE_FAILED, "相机尚未就绪，无法拍照")
+            ?: throw DuskCameraException.fromKey(
+                DuskCameraError.CAPTURE_FAILED,
+                DuskErrorKey("dusk_error_camera_not_ready_cannot_take_photo"),
+                context = context,
+            )
         val output = photoOutput()
         val expectedOrientation = expectedOrientationDegrees()
         val uri = suspendCancellableCoroutine<Uri> { continuation ->
@@ -259,7 +268,11 @@ internal class CameraXDuskCameraEngine(
                         if (saved == null) {
                             if (continuation.isActive) {
                                 continuation.resumeWithException(
-                                    DuskCameraException(DuskCameraError.CAPTURE_FAILED, "拍照结果缺少保存地址"),
+                                    DuskCameraException.fromKey(
+                                        DuskCameraError.CAPTURE_FAILED,
+                                        DuskErrorKey("dusk_error_camera_photo_capture_result_missing_saved_uri"),
+                                        context = context,
+                                    ),
                                 )
                             }
                         } else if (continuation.isActive) {
@@ -279,7 +292,11 @@ internal class CameraXDuskCameraEngine(
 
     override fun startRecording() {
         val startRecording = boundRecordingStarter
-            ?: throw DuskCameraException(DuskCameraError.RECORDING_FAILED, "相机尚未就绪，无法录像")
+            ?: throw DuskCameraException.fromKey(
+                DuskCameraError.RECORDING_FAILED,
+                DuskErrorKey("dusk_error_camera_not_ready_cannot_record"),
+                context = context,
+            )
         recording.start(startRecording::start)
     }
 
@@ -362,11 +379,27 @@ internal class CameraXDuskCameraEngine(
             runCatching { FileProvider.getUriForFile(context, fileProviderAuthority, it) }.getOrNull()
         }
         val result = when {
-            failed -> RecordingSession.Result.Failed("录像失败，错误码 $error")
+            failed -> RecordingSession.Result.Failed(
+                message = DuskErrorText.resolveKey(
+                    context,
+                    "dusk_error_camera_recording_failed_error_code",
+                    error,
+                ),
+                errorKey = DuskErrorKey("dusk_error_camera_recording_failed_error_code"),
+                args = arrayOf(error),
+            )
             else -> {
                 val uri = legacyUri ?: outputUri
                 // 没有输出地址说明文件没有写成，不能把空地址当作一段可播放的录像交给调用方。
-                if (uri == Uri.EMPTY) RecordingSession.Result.Failed("录像结果缺少保存地址")
+                if (uri == Uri.EMPTY) {
+                    RecordingSession.Result.Failed(
+                        message = DuskErrorText.resolveKey(
+                            context,
+                            "dusk_error_camera_recording_result_missing_saved_uri",
+                        ),
+                        errorKey = DuskErrorKey("dusk_error_camera_recording_result_missing_saved_uri"),
+                    )
+                }
                 else RecordingSession.Result.Saved(DuskCapturedVideo(uri))
             }
         }
@@ -384,7 +417,11 @@ internal class CameraXDuskCameraEngine(
      */
     override suspend fun stopRecording(): DuskCapturedVideo {
         val ticket = recording.active
-            ?: throw DuskCameraException(DuskCameraError.RECORDING_FAILED, "当前没有进行中的录像")
+            ?: throw DuskCameraException.fromKey(
+                DuskCameraError.RECORDING_FAILED,
+                DuskErrorKey("dusk_error_camera_there_no_active_recording"),
+                context = context,
+            )
         ticket.handle?.stop()
         return ticket.result.await()
     }

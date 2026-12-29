@@ -11,6 +11,7 @@
  */
 package com.lzq.dusk.core.plugin
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import java.util.Collections
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -60,7 +61,9 @@ object DuskDefaultPlugins {
      * @throws IllegalArgumentException 插件标识为空或与既有插件重复声明为不同实现时抛出。
      */
     fun register(plugin: DuskPlugin<*>) {
-        require(plugin.id.isNotBlank()) { "内置插件标识不得为空" }
+        require(plugin.id.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_plugin_builtin_id_required")
+        }
         lock.withLock {
             val existing = registered.filterNot { it.id == plugin.id }
             registered = Collections.unmodifiableList(existing + plugin)

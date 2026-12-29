@@ -18,10 +18,13 @@ import android.graphics.Bitmap
 import android.os.Build
 import androidx.annotation.RequiresPermission
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorText
 
 /** 只负责格式和渠道，不隐式申请权限。 */
 object DuskNotifications {
-    private val app: Context get() = checkNotNull(DuskContainer.current().application) { "请先初始化核心插件" }
+    private val app: Context get() = checkNotNull(DuskContainer.current().application) {
+        DuskErrorText.resolveKey("dusk_error_notification_initialize_core_plugin_first")
+    }
 
     fun builder(
         title: CharSequence,
@@ -29,7 +32,9 @@ object DuskNotifications {
         icon: Int,
         channel: DuskNotificationChannelSpec = DuskNotificationChannels.defaults.getValue(DuskDefaultChannel.MESSAGE),
     ): Notification.Builder {
-        require(icon != 0 && title.isNotBlank()) { "请指定通知图标和标题" }
+        require(icon != 0 && title.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_notification_icon_title_required")
+        }
         DuskNotificationChannels.ensure(channel)
         return Notification.Builder(app, channel.id).setSmallIcon(icon).setContentTitle(title).setContentText(body)
     }
@@ -38,14 +43,18 @@ object DuskNotifications {
         builder(title, body, icon).setStyle(Notification.BigTextStyle().bigText(body))
 
     fun picture(title: String, body: String, icon: Int, image: Bitmap): Notification.Builder {
-        require(!image.isRecycled) { "图片已回收" }
+        require(!image.isRecycled) {
+            DuskErrorText.resolveKey("dusk_error_notification_image_recycled")
+        }
         return builder(title, body, icon, DuskNotificationChannels.defaults.getValue(DuskDefaultChannel.MEDIA))
             .setStyle(Notification.BigPictureStyle().bigPicture(image).setSummaryText(body))
     }
 
     /** 总量为空表示未知进度；已完成时允许用户划走。 */
     fun progress(title: String, icon: Int, current: Int, total: Int?): Notification.Builder {
-        require(current >= 0 && (total == null || total > 0 && current <= total)) { "进度超出范围" }
+        require(current >= 0 && (total == null || total > 0 && current <= total)) {
+            DuskErrorText.resolveKey("dusk_error_notification_progress_out_of_range")
+        }
         return builder(title, if (total == null) "" else "$current / $total", icon, DuskNotificationChannels.defaults.getValue(DuskDefaultChannel.DOWNLOAD))
             .setProgress(total ?: 0, current, total == null).setOnlyAlertOnce(true).setOngoing(current != total)
     }

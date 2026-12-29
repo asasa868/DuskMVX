@@ -17,6 +17,7 @@ import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
 import androidx.exifinterface.media.ExifInterface
+import com.lzq.dusk.core.i18n.DuskErrorText
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
@@ -85,10 +86,14 @@ object DuskImages {
 
     private fun process(context: Context, source: Uri, options: DuskImageCompressOptions): Uri {
         val bounds = readBounds(context, source)
-            ?: throw IllegalArgumentException("不是可解码的图片：$source")
+            ?: throw IllegalArgumentException(
+                DuskErrorText.resolveKey(context, "dusk_error_image_not_decodable", source),
+            )
         val sampleSize = calculateInSampleSize(bounds.first, bounds.second, options.maxDimension)
         val decoded = decode(context, source, sampleSize)
-            ?: throw IllegalArgumentException("图片解码失败：$source")
+            ?: throw IllegalArgumentException(
+                DuskErrorText.resolveKey(context, "dusk_error_image_decode_failed", source),
+            )
         var current: Bitmap = decoded
         try {
             val oriented = applyOrientation(current, readOrientation(context, source))
@@ -106,7 +111,9 @@ object DuskImages {
             val file = File(directory, "dusk-${System.currentTimeMillis()}-${sequence.incrementAndGet()}.$extension")
             FileOutputStream(file).use { output ->
                 if (!current.compress(options.format.toCompressFormat(), options.quality, output)) {
-                    throw IOException("图片编码失败：$source")
+                    throw IOException(
+                        DuskErrorText.resolveKey(context, "dusk_error_image_encode_failed", source),
+                    )
                 }
             }
             return Uri.fromFile(file)
@@ -157,11 +164,23 @@ object DuskImages {
 
     private fun openStream(context: Context, source: Uri): InputStream {
         if (source.scheme == "file") {
-            val path = source.path ?: throw FileNotFoundException("文件地址缺少路径：$source")
+            val path = source.path ?: throw FileNotFoundException(
+                DuskErrorText.resolveKey(
+                    context,
+                    "dusk_error_image_file_uri_missing_path",
+                    source,
+                ),
+            )
             return File(path).inputStream()
         }
         return context.contentResolver.openInputStream(source)
-            ?: throw FileNotFoundException("无法打开图片输入流：$source")
+            ?: throw FileNotFoundException(
+                DuskErrorText.resolveKey(
+                    context,
+                    "dusk_error_image_input_stream_open_failed",
+                    source,
+                ),
+            )
     }
 
     /** 采样到不小于目标长边的最大 2 的幂，随后再精确缩放，兼顾内存与画质。 */

@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.core.state
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlin.math.min
@@ -38,13 +39,25 @@ class RetryPolicy(
     val isRetryable: (Throwable) -> Boolean = { true },
 ) {
     init {
-        require(maxAttempts >= 1) { "maxAttempts 必须大于等于 1，实际为 $maxAttempts" }
-        require(initialDelayMillis >= 0L) { "initialDelayMillis 不得为负数，实际为 $initialDelayMillis" }
-        require(maxDelayMillis >= initialDelayMillis) {
-            "maxDelayMillis（$maxDelayMillis）不得小于 initialDelayMillis（$initialDelayMillis）"
+        require(maxAttempts >= 1) {
+            DuskErrorText.resolveKey("dusk_error_retry_max_attempts_low", maxAttempts)
         }
-        require(multiplier.isFinite() && multiplier >= 1.0) { "multiplier 必须大于等于 1，实际为 $multiplier" }
-        require(jitterRatio in 0.0..1.0) { "jitterRatio 必须位于 0.0..1.0，实际为 $jitterRatio" }
+        require(initialDelayMillis >= 0L) {
+            DuskErrorText.resolveKey("dusk_error_retry_initial_delay_negative", initialDelayMillis)
+        }
+        require(maxDelayMillis >= initialDelayMillis) {
+            DuskErrorText.resolveKey(
+                "dusk_error_retry_max_delay_below_initial",
+                maxDelayMillis,
+                initialDelayMillis,
+            )
+        }
+        require(multiplier.isFinite() && multiplier >= 1.0) {
+            DuskErrorText.resolveKey("dusk_error_retry_multiplier_low", multiplier)
+        }
+        require(jitterRatio in 0.0..1.0) {
+            DuskErrorText.resolveKey("dusk_error_retry_jitter_range", jitterRatio)
+        }
     }
 
     /**

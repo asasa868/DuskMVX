@@ -50,6 +50,7 @@ class DuskWorkPluginTest {
         DuskContainer.reset()
         DuskWorkRuntime.reset()
         application = ApplicationProvider.getApplicationContext()
+        DuskContainer.current().application = application
         // 用测试初始化器接管 WorkManager，断言只关心框架自身的创建行为。
         WorkManagerTestInitHelper.initializeTestWorkManager(application)
     }
@@ -179,5 +180,23 @@ class DuskWorkPluginTest {
         val channel = manager.getNotificationChannel(options.notificationChannelId)
         assertNotNull("首次展示前台通知时才建渠道", channel)
         assertEquals(options.notificationChannelName, channel?.name)
+    }
+
+    @Test
+    fun notificationChannelNameDefaultsFollowLocaleAndOverridesStayFixed() {
+        DuskContainer.current().appearanceController.setAppLocales(listOf("zh-CN"))
+        val config = WorkConfig()
+        assertEquals("后台任务", config.notificationChannelName)
+        val options = config.snapshot()
+        assertEquals("后台任务", options.notificationChannelName)
+
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+        assertEquals("Background tasks", config.notificationChannelName)
+        assertEquals("Background tasks", options.notificationChannelName)
+
+        config.notificationChannelName = "自定义后台任务"
+        val custom = config.snapshot()
+        DuskContainer.current().appearanceController.setAppLocales(listOf("zh-CN"))
+        assertEquals("自定义后台任务", custom.notificationChannelName)
     }
 }

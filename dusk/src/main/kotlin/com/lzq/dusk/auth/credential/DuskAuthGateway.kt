@@ -75,8 +75,8 @@ object DuskAuthRuntime {
         preferImmediatelyAvailableCredentials = false,
         authenticatorMask = 0,
         allowDeviceCredential = false,
-        biometricTitle = "",
-        biometricNegativeText = "",
+        biometricTitle = null,
+        biometricNegativeText = null,
     )
 
     private val UNAVAILABLE_CREDENTIALS = object : DuskCredentialGateway {

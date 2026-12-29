@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
+import com.lzq.dusk.core.i18n.DuskErrorText
 
 class DuskShortcuts(context: Context) {
     private val app = context.applicationContext
@@ -24,8 +25,12 @@ class DuskShortcuts(context: Context) {
 
     /** 显式指定本应用页面，防止被其他应用接收。 */
     fun create(id: String, label: String, icon: Int, target: Intent): ShortcutInfo {
-        require(id.isNotBlank() && label.isNotBlank() && icon != 0) { "请指定标识、名称和图标" }
-        require(target.component?.packageName == app.packageName && !target.action.isNullOrBlank()) { "请指定本应用页面及动作" }
+        require(id.isNotBlank() && label.isNotBlank() && icon != 0) {
+            DuskErrorText.resolveKey(app, "dusk_error_shortcut_fields_required")
+        }
+        require(target.component?.packageName == app.packageName && !target.action.isNullOrBlank()) {
+            DuskErrorText.resolveKey(app, "dusk_error_shortcut_target_required")
+        }
         return ShortcutInfo.Builder(app, id).setShortLabel(label).setIcon(Icon.createWithResource(app, icon))
             .setIntent(Intent(target)).build()
     }
@@ -33,7 +38,9 @@ class DuskShortcuts(context: Context) {
     fun add(item: ShortcutInfo): Boolean = manager.addDynamicShortcuts(listOf(item))
     fun update(item: ShortcutInfo): Boolean = manager.updateShortcuts(listOf(item))
     fun remove(id: String) {
-        require(id.isNotBlank()) { "标识不能为空" }
+        require(id.isNotBlank()) {
+            DuskErrorText.resolveKey(app, "dusk_error_shortcut_id_required")
+        }
         manager.removeDynamicShortcuts(listOf(id))
     }
 }

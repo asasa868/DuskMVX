@@ -25,6 +25,7 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
 import com.lzq.dusk.core.util.DuskClock
 import com.lzq.dusk.core.util.writeDownloadFile
 
@@ -186,9 +187,12 @@ class DuskUpdater internal constructor(
                     info.sizeBytes?.let { expected ->
                         val actual = part.length()
                         if (actual != expected) {
-                            throw DuskUpdateException(
+                            throw DuskUpdateException.fromKey(
                                 DuskUpdateError.VERIFICATION_FAILED,
-                                "安装包大小不匹配：期望 $expected 字节，实际 $actual 字节",
+                                DuskErrorKey("dusk_error_update_apk_size_mismatch_expected_bytes_actual_bytes"),
+                                expected,
+                                actual,
+                                context = appContext,
                             )
                         }
                     }
@@ -219,9 +223,11 @@ class DuskUpdater internal constructor(
     fun install(file: File) {
         val recordKey = canonicalFileOrNull(file)?.absolutePath
         val info = synchronized(recordLock) { recordKey?.let(installRecords::get) }
-            ?: throw DuskUpdateException(
+            ?: throw DuskUpdateException.fromKey(
                 DuskUpdateError.VERIFICATION_FAILED,
-                "未找到安装包对应的更新信息，请先通过 download 获取：${file.absolutePath}",
+                DuskErrorKey("dusk_error_update_no_update_record_found_apk_obtain_through"),
+                file.absolutePath,
+                context = appContext,
             )
         installInternal(file, info, deleteOnFailure = isFrameworkOwned(file))
     }
@@ -257,10 +263,12 @@ class DuskUpdater internal constructor(
         val uri = try {
             contentUriFor(file)
         } catch (error: IllegalArgumentException) {
-            throw DuskUpdateException(
+            throw DuskUpdateException.fromKey(
                 DuskUpdateError.VERIFICATION_FAILED,
-                "安装包不在 FileProvider 可共享目录内：${file.absolutePath}",
-                error,
+                DuskErrorKey("dusk_error_update_apk_outside_fileprovider_shared_directories"),
+                file.absolutePath,
+                cause = error,
+                context = appContext,
             )
         }
         val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -270,7 +278,12 @@ class DuskUpdater internal constructor(
         try {
             appContext.startActivity(intent)
         } catch (error: ActivityNotFoundException) {
-            throw DuskUpdateException(DuskUpdateError.INSTALLER_MISSING, "系统没有可处理 APK 安装的应用", error)
+            throw DuskUpdateException.fromKey(
+                DuskUpdateError.INSTALLER_MISSING,
+                DuskErrorKey("dusk_error_update_no_application_available_install_apks"),
+                cause = error,
+                context = appContext,
+            )
         }
     }
 
@@ -289,36 +302,69 @@ class DuskUpdater internal constructor(
     /** 校验更新信息的合法性，避免把非法地址或摘要带进下载流程。 */
     private fun validateInfo(info: DuskUpdateInfo) {
         if (!info.apkUrl.startsWith(HTTPS_PREFIX, ignoreCase = true)) {
-            throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "更新地址必须使用 https：${info.apkUrl}")
+            throw DuskUpdateException.fromKey(
+                DuskUpdateError.VERIFICATION_FAILED,
+                DuskErrorKey("dusk_error_update_url_must_use_https"),
+                info.apkUrl,
+                context = appContext,
+            )
         }
         if (!SHA256_PATTERN.matches(info.sha256.trim())) {
-            throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "sha256 必须是 64 位十六进制字符串：${info.sha256}")
+            throw DuskUpdateException.fromKey(
+                DuskUpdateError.VERIFICATION_FAILED,
+                DuskErrorKey("dusk_error_update_sha256_must_64_character_hexadecimal_string"),
+                info.sha256,
+                context = appContext,
+            )
         }
         if (info.versionCode <= 0L) {
-            throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "versionCode 必须大于 0：${info.versionCode}")
+            throw DuskUpdateException.fromKey(
+                DuskUpdateError.VERIFICATION_FAILED,
+                DuskErrorKey("dusk_error_update_versioncode_must_greater_than_0"),
+                info.versionCode,
+                context = appContext,
+            )
         }
         val size = info.sizeBytes
         if (size != null && size < 0L) {
-            throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "sizeBytes 不得为负数：$size")
+            throw DuskUpdateException.fromKey(
+                DuskUpdateError.VERIFICATION_FAILED,
+                DuskErrorKey("dusk_error_update_sizebytes_must_not_negative"),
+                size,
+                context = appContext,
+            )
         }
     }
 
     /** 重算安装包摘要；失败时只抛异常，文件清理由安装入口按归属决定。 */
     private fun verifyFileChecksum(file: File, info: DuskUpdateInfo) {
         if (!file.isFile) {
-            throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "安装包不存在：${file.absolutePath}")
+            throw DuskUpdateException.fromKey(
+                DuskUpdateError.VERIFICATION_FAILED,
+                DuskErrorKey("dusk_error_update_apk_does_not_exist"),
+                file.absolutePath,
+                context = appContext,
+            )
         }
         val actual = try {
             checksum(file)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
-            throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "计算安装包 SHA-256 失败", error)
+            throw DuskUpdateException.fromKey(
+                DuskUpdateError.VERIFICATION_FAILED,
+                DuskErrorKey("dusk_error_update_failed_compute_apk_sha_256"),
+                cause = error,
+                context = appContext,
+            )
         }
         if (!actual.equals(info.sha256.trim(), ignoreCase = true)) {
-            throw DuskUpdateException(
+            throw DuskUpdateException.fromKey(
                 DuskUpdateError.VERIFICATION_FAILED,
-                "安装包 SHA-256 不匹配：期望 ${info.sha256}，实际 $actual",
+                DuskErrorKey("dusk_error_update_apk_sha_256_mismatch_expected_actual"),
+                info.sha256,
+                actual,
+                context = appContext,
             )
         }
     }
@@ -326,7 +372,12 @@ class DuskUpdater internal constructor(
     /** 校验安装包元信息；失败时只抛异常，文件清理由安装入口按归属决定。 */
     private fun verifyArchive(file: File, info: DuskUpdateInfo) {
         if (!file.isFile) {
-            throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "安装包不存在：${file.absolutePath}")
+            throw DuskUpdateException.fromKey(
+                DuskUpdateError.VERIFICATION_FAILED,
+                DuskErrorKey("dusk_error_update_apk_does_not_exist"),
+                file.absolutePath,
+                context = appContext,
+            )
         }
         val archive = try {
             archiveInspector.inspect(file)
@@ -336,18 +387,29 @@ class DuskUpdater internal constructor(
             null
         }
         if (archive == null) {
-            throw DuskUpdateException(DuskUpdateError.VERIFICATION_FAILED, "无法解析安装包元信息：${file.name}")
+            throw DuskUpdateException.fromKey(
+                DuskUpdateError.VERIFICATION_FAILED,
+                DuskErrorKey("dusk_error_update_cannot_parse_apk_metadata"),
+                file.name,
+                context = appContext,
+            )
         }
         if (archive.packageName != appContext.packageName) {
-            throw DuskUpdateException(
+            throw DuskUpdateException.fromKey(
                 DuskUpdateError.PACKAGE_MISMATCH,
-                "安装包包名（${archive.packageName}）与本应用（${appContext.packageName}）不一致",
+                DuskErrorKey("dusk_error_update_apk_package_does_not_match_application"),
+                archive.packageName,
+                appContext.packageName,
+                context = appContext,
             )
         }
         if (archive.versionCode < info.versionCode) {
-            throw DuskUpdateException(
+            throw DuskUpdateException.fromKey(
                 DuskUpdateError.VERSION_TOO_LOW,
-                "安装包版本号（${archive.versionCode}）低于更新信息（${info.versionCode}）",
+                DuskErrorKey("dusk_error_update_apk_version_code_lower_than_update_information"),
+                archive.versionCode,
+                info.versionCode,
+                context = appContext,
             )
         }
     }
@@ -395,7 +457,13 @@ class DuskUpdater internal constructor(
         if (this is DuskUpdateException) {
             this
         } else {
-            DuskUpdateException(DuskUpdateError.DOWNLOAD_FAILED, "下载安装包失败：${message ?: javaClass.simpleName}", this)
+            DuskUpdateException.fromKey(
+                DuskUpdateError.DOWNLOAD_FAILED,
+                DuskErrorKey("dusk_error_update_failed_download_apk"),
+                message ?: javaClass.simpleName,
+                cause = this,
+                context = appContext,
+            )
         }
 
     companion object {

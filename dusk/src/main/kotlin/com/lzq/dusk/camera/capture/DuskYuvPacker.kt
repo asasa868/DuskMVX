@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.camera.capture
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import java.nio.ByteBuffer
 
 /** YUV 平面整理器。 */
@@ -26,8 +27,12 @@ internal object DuskYuvPacker {
      * @return 连续内存的 YUV 数据。
      */
     fun pack(planes: List<Plane>, width: Int, height: Int): ByteArray {
-        require(planes.size >= 3) { "YUV_420_888 必须包含 Y、U、V 三个平面" }
-        require(width > 0 && height > 0) { "图像宽高必须为正：width=$width, height=$height" }
+        require(planes.size >= 3) {
+            DuskErrorText.resolveKey("dusk_error_camera_yuv_planes_required")
+        }
+        require(width > 0 && height > 0) {
+            DuskErrorText.resolveKey("dusk_error_camera_dimensions_positive", width, height)
+        }
         val chromaWidth = (width + 1) / 2
         val chromaHeight = (height + 1) / 2
         val output = ByteArray(width * height + 2 * chromaWidth * chromaHeight)

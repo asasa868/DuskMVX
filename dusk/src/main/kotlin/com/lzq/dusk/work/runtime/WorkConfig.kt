@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.work.runtime
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import okhttp3.OkHttpClient
 
 /**
@@ -25,8 +26,15 @@ class WorkConfig {
     /** 进度通知所属的通知渠道标识。 */
     var notificationChannelId: String = DEFAULT_NOTIFICATION_CHANNEL_ID
 
-    /** 进度通知所属的通知渠道名称，展示在系统通知设置页。 */
-    var notificationChannelName: String = "后台任务"
+    private var explicitNotificationChannelName: String? = null
+
+    /** 进度通知所属的通知渠道名称；未显式设置时按当前语言解析默认文案。 */
+    var notificationChannelName: String
+        get() = explicitNotificationChannelName
+            ?: DuskErrorText.resolveKey("dusk_text_work_background_tasks")
+        set(value) {
+            explicitNotificationChannelName = value
+        }
 
     /** 进度通知的小图标资源，默认使用系统下载图标兜底。 */
     var smallIcon: Int = android.R.drawable.stat_sys_download
@@ -53,18 +61,30 @@ class WorkConfig {
 
     /** 冻结为不可变选项，参数非法时在安装期直接失败。 */
     internal fun snapshot(): DuskWorkOptions {
-        require(notificationChannelId.isNotBlank()) { "通知渠道标识不得为空" }
-        require(notificationChannelName.isNotBlank()) { "通知渠道名称不得为空" }
+        require(notificationChannelId.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_notification_channel_id_required")
+        }
+        require(notificationChannelName.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_notification_channel_name_required")
+        }
         require(maxDownloadRetries in 0..MAX_DOWNLOAD_RETRIES_LIMIT) {
-            "maxDownloadRetries 必须位于 0..$MAX_DOWNLOAD_RETRIES_LIMIT，实际为 $maxDownloadRetries"
+            DuskErrorText.resolveKey(
+                "dusk_error_work_max_download_retries_range",
+                MAX_DOWNLOAD_RETRIES_LIMIT,
+                maxDownloadRetries,
+            )
         }
         require(operationMaxAttempts in 1..MAX_OPERATION_ATTEMPTS_LIMIT) {
-            "operationMaxAttempts 必须位于 1..$MAX_OPERATION_ATTEMPTS_LIMIT，实际为 $operationMaxAttempts"
+            DuskErrorText.resolveKey(
+                "dusk_error_work_operation_max_attempts_range",
+                MAX_OPERATION_ATTEMPTS_LIMIT,
+                operationMaxAttempts,
+            )
         }
         return DuskWorkOptions(
             enabled = enabled,
             notificationChannelId = notificationChannelId,
-            notificationChannelName = notificationChannelName,
+            explicitNotificationChannelName = explicitNotificationChannelName,
             smallIcon = smallIcon,
             progressNotificationEnabled = progressNotificationEnabled,
             maxDownloadRetries = maxDownloadRetries,
@@ -83,14 +103,19 @@ class WorkConfig {
 internal class DuskWorkOptions(
     val enabled: Boolean,
     val notificationChannelId: String,
-    val notificationChannelName: String,
+    private val explicitNotificationChannelName: String?,
     val smallIcon: Int,
     val progressNotificationEnabled: Boolean,
     val maxDownloadRetries: Int,
     val operationMaxAttempts: Int,
     val foregroundServiceType: DuskForegroundServiceType,
     val clientProvider: (() -> OkHttpClient)?,
-)
+) {
+    /** 进度通知所属的通知渠道名称；未显式设置时按当前语言解析默认文案。 */
+    val notificationChannelName: String
+        get() = explicitNotificationChannelName
+            ?: DuskErrorText.resolveKey("dusk_text_work_background_tasks")
+}
 
 /** 默认通知渠道标识。 */
 internal const val DEFAULT_NOTIFICATION_CHANNEL_ID: String = "dusk_work"

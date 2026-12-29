@@ -14,6 +14,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
+import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 
@@ -72,7 +73,9 @@ open class DuskActivityContract<I : Any, O>(
         if (serializer != null) {
             intent.putExtra(EXTRA_OUTPUT, json.encodeToString(serializer, output))
         } else {
-            require(output is Unit) { "未提供回传序列化器的契约只支持 Unit 回传结果" }
+            require(output is Unit) {
+                DuskErrorText.resolveKey("dusk_error_activity_contract_output_unit_only")
+            }
         }
         return intent
     }
@@ -80,7 +83,9 @@ open class DuskActivityContract<I : Any, O>(
     private fun encodeInput(input: I): String? {
         val serializer = inputSerializer
         if (serializer == null) {
-            require(input is Unit) { "未提供入参序列化器的契约只支持 Unit 入参" }
+            require(input is Unit) {
+                DuskErrorText.resolveKey("dusk_error_activity_contract_input_unit_only")
+            }
             return null
         }
         return json.encodeToString(serializer, input)

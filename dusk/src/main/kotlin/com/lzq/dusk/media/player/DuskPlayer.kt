@@ -15,6 +15,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.media3.common.Player
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.media.audio.DuskAudioFocusController
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -54,7 +55,9 @@ class DuskPlayer internal constructor(
     /** 设置线性音量，零表示静音。 */
     fun setVolume(value: Float) {
         requireUsable()
-        require(value.isFinite()) { "音量必须为有限值" }
+        require(value.isFinite()) {
+            DuskErrorText.resolveKey("dusk_error_player_volume_must_finite")
+        }
         val target = value.coerceIn(0f, 1f)
         engine.player?.volume = target
         volumeFlow.value = target
@@ -326,5 +329,6 @@ internal const val DEFAULT_PLAYBACK_SPEED: Float = 1.0f
 /** 进度轮询间隔，单位毫秒。 */
 internal const val PROGRESS_POLL_INTERVAL_MS: Long = 500L
 
-/** 释放后复用实例的提示。 */
-internal const val PLAYER_RELEASED_MESSAGE: String = "DuskPlayer 已释放，不能重复使用；请重新调用 Dusk.media().createPlayer() 创建实例"
+/** 释放后复用实例的提示，按当前语言解析。 */
+internal val PLAYER_RELEASED_MESSAGE: String
+    get() = DuskErrorText.resolveKey("dusk_error_player_released")

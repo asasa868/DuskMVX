@@ -16,6 +16,7 @@ import com.lzq.dusk.auth.model.DuskAuthError
 import com.lzq.dusk.auth.model.DuskAuthResult
 import com.lzq.dusk.auth.model.DuskCredentialKind
 import com.lzq.dusk.auth.model.DuskSignInRequest
+import com.lzq.dusk.core.i18n.DuskErrorText
 
 /**
  * 凭据登录门面，由 `dusk.auth` 插件安装后通过 [com.lzq.dusk.Dusk.auth] 获取。
@@ -37,7 +38,9 @@ class DuskAuth internal constructor(
         if (request.kind == DuskCredentialKind.PASSKEY && request.requestJson.isNullOrBlank()) {
             return DuskAuthResult.Failed(
                 DuskAuthError.UNKNOWN,
-                IllegalArgumentException("Passkey 登录必须提供 requestJson"),
+                IllegalArgumentException(
+                    DuskErrorText.resolveKey("dusk_error_auth_passkey_sign_requires_requestjson"),
+                ),
             )
         }
         return gateway.getCredential(request.withDefaults(options))

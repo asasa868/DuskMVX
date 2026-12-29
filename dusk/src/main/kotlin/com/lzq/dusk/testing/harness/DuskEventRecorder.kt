@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.testing.harness
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 
@@ -64,7 +65,13 @@ object DuskSequenceAssertions {
      */
     fun <T> assertSequence(actual: List<T>, expected: List<T>) {
         if (actual != expected) {
-            throw AssertionError("状态序列不一致：实际=$actual，期望=$expected")
+            throw AssertionError(
+                DuskErrorText.resolveKey(
+                    "dusk_error_testing_state_sequence_mismatch_actual_expected",
+                    actual,
+                    expected,
+                ),
+            )
         }
     }
 }

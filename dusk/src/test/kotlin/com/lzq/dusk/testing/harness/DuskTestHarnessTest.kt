@@ -176,7 +176,9 @@ class DuskTestHarnessTest {
             DuskSequenceAssertions.assertSequence(listOf("a"), listOf("b"))
         }.exceptionOrNull()
         assertTrue(failure is AssertionError)
-        assertTrue(failure!!.message!!.contains("状态序列不一致"))
+        assertTrue(
+            failure!!.message!!.contains("dusk_error_testing_state_sequence_mismatch_actual_expected"),
+        )
     }
 
     @Test

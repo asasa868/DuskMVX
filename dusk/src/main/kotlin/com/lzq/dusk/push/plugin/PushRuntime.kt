@@ -9,6 +9,7 @@
  */
 package com.lzq.dusk.push.plugin
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.DuskCapabilityResetRegistry
 import com.lzq.dusk.push.client.DuskPushClient
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +27,9 @@ internal object PushRuntime {
      * @throws IllegalStateException 插件尚未安装、已被回滚或配置显式关闭时抛出。
      */
     fun client(): DuskPushClient = synchronized(lock) {
-        client ?: throw IllegalStateException("推送插件尚未安装：请在隐私同意后调用 Dusk.activateDeferred()")
+        client ?: throw IllegalStateException(
+            DuskErrorText.resolveKey("dusk_error_push_not_installed"),
+        )
     }
 
     /** 按配置创建客户端并激活排队通道；重复安装保持首个实例。 */

@@ -20,13 +20,19 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.navigation3.runtime.NavBackStack
 import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.navigation.config.DuskNavigationOptions
 import com.lzq.dusk.navigation.config.DuskNavigationRuntime
 import com.lzq.dusk.navigation.controller.DuskNavController
 import com.lzq.dusk.navigation.controller.DuskNavEvent
 import com.lzq.dusk.navigation.h5.DuskH5Destination
+import com.lzq.dusk.navigation.h5.DUSK_H5_RECOVERY_EXHAUSTED_KEY
+import com.lzq.dusk.navigation.h5.DuskH5PageFailure
 import com.lzq.dusk.navigation.h5.DuskH5Route
 import com.lzq.dusk.navigation.h5.H5_MESSAGE_NAVIGATE
+import com.lzq.dusk.navigation.h5.classifyDuskH5PageFailure
 import com.lzq.dusk.webview.bridge.DuskJsMessage
 import com.lzq.dusk.webview.core.DuskTokenJsInterface
 import com.lzq.dusk.webview.core.DuskWebViewRuntime
@@ -57,6 +63,7 @@ class DuskH5DestinationPolicyTest {
 
     @Before
     fun setUp() {
+        DuskContainer.reset()
         application = ApplicationProvider.getApplicationContext()
         DuskNavigationRuntime.reset()
         DuskWebViewRuntime.reset()
@@ -65,6 +72,7 @@ class DuskH5DestinationPolicyTest {
 
     @After
     fun tearDown() {
+        DuskContainer.reset()
         DuskNavigationRuntime.reset()
         DuskWebViewRuntime.reset()
     }
@@ -217,7 +225,38 @@ class DuskH5DestinationPolicyTest {
 
         assertEquals("恢复次数用尽后不得再次创建 WebView", 2, DuskWebViewRuntime.kernelInitializations)
         assertEquals("恢复次数用尽后必须卸载已销毁的 WebView", 0, webViewCount())
-        compose.onNodeWithText(DuskWebViews.RECOVERY_EXHAUSTED_MESSAGE).assertIsDisplayed()
+        compose.onNodeWithText(
+            DuskErrorText.resolve(
+                application,
+                DuskErrorKey("dusk_error_webview_recovery_exhausted"),
+            ),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun pageFailureClassifierRecognizesStableKeyAcrossLocales() {
+        DuskContainer.current().application = application
+        assertEquals(
+            DuskH5PageFailure.RecoveryExhausted,
+            classifyDuskH5PageFailure(DUSK_H5_RECOVERY_EXHAUSTED_KEY),
+        )
+        DuskContainer.current().appearanceController.setAppLocales(listOf("zh-CN"))
+        assertEquals(
+            DuskH5PageFailure.RecoveryExhausted,
+            classifyDuskH5PageFailure(
+                DuskErrorText.resolveKey(DUSK_H5_RECOVERY_EXHAUSTED_KEY),
+            ),
+        )
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+        assertEquals(
+            DuskH5PageFailure.RecoveryExhausted,
+            classifyDuskH5PageFailure(
+                DuskErrorText.resolveKey(DUSK_H5_RECOVERY_EXHAUSTED_KEY),
+            ),
+        )
+        assertTrue(
+            classifyDuskH5PageFailure("other page error") is DuskH5PageFailure.Message,
+        )
     }
 
     private fun setContent() {

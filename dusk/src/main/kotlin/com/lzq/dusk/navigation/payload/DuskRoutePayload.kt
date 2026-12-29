@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.navigation.payload
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.navigation.route.DuskRoute
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -84,7 +85,9 @@ class DuskRouteRegistry {
 
     /** 用手写解码函数注册页面，作为自有参数结构的逃生口。 */
     fun register(page: String, decode: (JsonObject?) -> DuskRoute) {
-        require(page.isNotBlank()) { "页面 id 不得为空" }
+        require(page.isNotBlank()) {
+            DuskErrorText.resolveKey("dusk_error_route_payload_page_id_must_not_blank")
+        }
         decoders[page] = decode
     }
 

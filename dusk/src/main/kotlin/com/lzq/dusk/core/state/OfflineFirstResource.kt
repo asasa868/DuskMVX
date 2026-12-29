@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.util.DuskClock
 
 /** 离线优先策略。 */
@@ -109,7 +110,9 @@ class OfflineFirstResource<T>(
     private val retryPolicy: RetryPolicy = RetryPolicy(),
 ) {
     init {
-        require(ttlMillis >= 0L) { "ttlMillis 不得为负数，实际为 $ttlMillis" }
+        require(ttlMillis >= 0L) {
+            DuskErrorText.resolveKey("dusk_error_offline_ttl_negative", ttlMillis)
+        }
     }
 
     private val stateFlow = MutableStateFlow(OfflineState<T>(null, null, null, false, null))

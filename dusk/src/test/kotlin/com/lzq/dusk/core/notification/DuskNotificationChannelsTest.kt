@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.core.di.DuskContainer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -131,5 +132,47 @@ class DuskNotificationChannelsTest {
         DuskNotificationChannels.ensure(grouped)
 
         assertEquals("dusk_group", DuskNotificationChannels.find(spec.id)!!.groupId)
+    }
+
+    @Test
+    fun defaultChannelTextsResolveByCurrentLocale() {
+        DuskContainer.current().appearanceController.setAppLocales(listOf("zh-CN"))
+        val zh = DuskNotificationChannels.defaults.getValue(DuskDefaultChannel.MESSAGE)
+        assertEquals("消息", zh.name)
+        assertEquals("即时消息提醒", zh.description)
+
+        DuskContainer.current().appearanceController.setAppLocales(listOf("en"))
+        val en = DuskNotificationChannels.defaults.getValue(DuskDefaultChannel.MESSAGE)
+        assertEquals("Messages", en.name)
+        assertEquals("Instant message alerts", en.description)
+    }
+
+    @Test
+    fun existingChannelTextUpdatesIdempotentlyWithoutChangingImportance() {
+        val original = DuskNotificationChannelSpec(
+            id = "dusk_update_test",
+            name = "中文名称",
+            importance = DuskNotificationImportance.LOW,
+            description = "中文说明",
+            vibration = false,
+            lights = true,
+        )
+        assertEquals(DuskChannelOutcome.CREATED, DuskNotificationChannels.ensure(original))
+
+        val updated = original.copy(name = "English name", description = "English description")
+        assertEquals(DuskChannelOutcome.EXISTS, DuskNotificationChannels.ensure(updated))
+        assertEquals(DuskChannelOutcome.EXISTS, DuskNotificationChannels.ensure(updated))
+
+        val channel = manager().getNotificationChannel(updated.id)
+        assertNotNull(channel)
+        assertEquals("English name", channel!!.name.toString())
+        assertEquals("English description", channel.description.toString())
+        assertEquals(NotificationManager.IMPORTANCE_LOW, channel.importance)
+        assertFalse(channel.shouldVibrate())
+        assertTrue(channel.shouldShowLights())
+
+        val higher = updated.copy(importance = DuskNotificationImportance.HIGH, name = "不应写入")
+        assertEquals(DuskChannelOutcome.IMPORTANCE_LOWERED, DuskNotificationChannels.ensure(higher))
+        assertEquals("English name", manager().getNotificationChannel(updated.id)?.name?.toString())
     }
 }

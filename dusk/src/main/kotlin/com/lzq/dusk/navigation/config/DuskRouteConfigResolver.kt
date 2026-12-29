@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.navigation.config
 
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.storage.keyvalue.KeyValueStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -47,7 +48,11 @@ internal class DuskRouteConfigResolver(
             )
         }
         if (remoteConfig != null && cachedConfig != null) {
-            error = "远端配置版本 ${remoteConfig.version} 低于缓存版本 ${cachedConfig.version}"
+            error = DuskErrorText.resolveKey(
+                "dusk_error_route_config_remote_version_lower",
+                remoteConfig.version,
+                cachedConfig.version,
+            )
         }
         if (cachedConfig != null) {
             return DuskRouteConfigResolution(
@@ -70,11 +75,22 @@ internal class DuskRouteConfigResolver(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Throwable) {
-            return Level(null, null, "读取路由配置缓存失败：${error.message ?: error::class.simpleName}")
+            return Level(
+                null,
+                null,
+                DuskErrorText.resolveKey(
+                    "dusk_error_route_config_failed_read_route_configuration_cache",
+                    error.message ?: error::class.simpleName,
+                ),
+            )
         }
         if (raw == null) return Level(null, null, null)
         val decoded = decode(raw, "缓存")
-        return if (decoded == null) Level(null, raw, "路由配置缓存校验失败") else Level(decoded, raw, null)
+        return if (decoded == null) {
+            Level(null, raw, DuskErrorText.resolveKey("dusk_error_route_config_cache_invalid"))
+        } else {
+            Level(decoded, raw, null)
+        }
     }
 
     private suspend fun loadRemote(): Level {
@@ -84,11 +100,28 @@ internal class DuskRouteConfigResolver(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Throwable) {
-            return Level(null, null, "拉取远端路由配置失败：${error.message ?: error::class.simpleName}")
+            return Level(
+                null,
+                null,
+                DuskErrorText.resolveKey(
+                    "dusk_error_route_config_failed_fetch_remote_route_configuration",
+                    error.message ?: error::class.simpleName,
+                ),
+            )
         }
-        if (raw == null) return Level(null, null, "远端路由配置为空")
+        if (raw == null) {
+            return Level(
+                null,
+                null,
+                DuskErrorText.resolveKey("dusk_error_route_config_remote_route_configuration_empty"),
+            )
+        }
         val decoded = decode(raw, "远端")
-        return if (decoded == null) Level(null, raw, "远端路由配置校验失败") else Level(decoded, raw, null)
+        return if (decoded == null) {
+            Level(null, raw, DuskErrorText.resolveKey("dusk_error_route_config_remote_invalid"))
+        } else {
+            Level(decoded, raw, null)
+        }
     }
 
     private fun decode(raw: String, label: String): DuskRouteConfig? {
@@ -111,7 +144,10 @@ internal class DuskRouteConfigResolver(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Throwable) {
-            "写入路由配置缓存失败：${error.message ?: error::class.simpleName}"
+            DuskErrorText.resolveKey(
+                "dusk_error_route_config_failed_write_route_configuration_cache",
+                error.message ?: error::class.simpleName,
+            )
         }
     }
 

@@ -9,18 +9,42 @@
  */
 package com.lzq.dusk.navigation
 
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.navigation.config.DuskRouteConfigOrigin
 import com.lzq.dusk.navigation.config.DuskRouteConfigResolver
 import com.lzq.dusk.navigation.config.DuskRouteConfigSource
 import com.lzq.dusk.storage.keyvalue.MemoryKeyValueStore
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class DuskRouteConfigResolverTest {
+    private lateinit var application: Application
+
+    @Before
+    fun setUp() {
+        DuskContainer.reset()
+        application = ApplicationProvider.getApplicationContext()
+        DuskContainer.current().application = application
+    }
+
+    @After
+    fun tearDown() {
+        DuskContainer.reset()
+    }
+
     @Test
     fun remoteConfigWinsAndIsWrittenToCache() = runTest {
         val store = MemoryKeyValueStore(mapOf(CACHE_KEY to configJson(1, "cache.example.com")))
@@ -64,7 +88,17 @@ class DuskRouteConfigResolverTest {
         val resolution = resolver.refresh()
 
         assertEquals(DuskRouteConfigOrigin.CACHE, resolution.state.origin)
-        assertTrue(resolution.state.error!!.contains("低于缓存版本"))
+        assertEquals(
+            DuskErrorText.resolve(
+                application,
+                DuskErrorKey("dusk_error_route_config_remote_version_lower"),
+                4,
+                5,
+            ),
+            resolution.state.error,
+        )
+        assertTrue(resolution.state.error.orEmpty().contains("4"))
+        assertTrue(resolution.state.error.orEmpty().contains("5"))
     }
 
     @Test

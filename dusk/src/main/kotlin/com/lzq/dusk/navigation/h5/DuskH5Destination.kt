@@ -28,6 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.lzq.dusk.R
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.navigation.DuskNavigation
 import com.lzq.dusk.navigation.config.DuskNavigationRuntime
 import com.lzq.dusk.navigation.controller.DuskNavController
@@ -168,8 +171,8 @@ fun DuskH5Destination(
     var webView by remember { mutableStateOf<WebView?>(null) }
     // 最近一次主文档地址只取 WebViewClient 回调：策略变化时旧实例已被释放，getUrl() 读到的是空白页或上一页。
     var loadedUrl by remember(route.url) { mutableStateOf<String?>(null) }
-    // 渲染进程反复崩溃后 WebView 已被销毁且不再重建，这里记住失败原因以便用占位页收口。
-    var pageFailure by remember(route.url) { mutableStateOf<String?>(null) }
+    // 渲染进程反复崩溃后 WebView 已被销毁且不再重建，这里记住失败类型以便用占位页收口。
+    var pageFailure by remember(route.url) { mutableStateOf<DuskH5PageFailure?>(null) }
 
     fun openExternal(url: String): Boolean {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -212,11 +215,19 @@ fun DuskH5Destination(
 
     val failure = pageFailure
     if (failure != null) {
-        DuskH5Placeholder(modifier, failure)
+        val message = when (failure) {
+            DuskH5PageFailure.RecoveryExhausted ->
+                stringResource(R.string.dusk_error_webview_recovery_exhausted)
+            is DuskH5PageFailure.Message -> failure.message
+        }
+        DuskH5Placeholder(modifier, message)
         return
     }
     if (blocked != null) {
-        DuskH5Placeholder(modifier, BLOCKED_MESSAGE)
+        DuskH5Placeholder(
+            modifier,
+            stringResource(R.string.dusk_error_h5_page_not_allowed_h5_allowlist),
+        )
         return
     }
 
@@ -246,13 +257,41 @@ fun DuskH5Destination(
         },
         // 恢复次数用尽后原实例已被销毁且不会再重建，继续承载只会留下一块空白。
         onPageError = { message ->
-            if (message == DuskWebViews.RECOVERY_EXHAUSTED_MESSAGE) pageFailure = message
+            if (classifyDuskH5PageFailure(message) == DuskH5PageFailure.RecoveryExhausted) {
+                pageFailure = DuskH5PageFailure.RecoveryExhausted
+            }
         },
     )
 }
 
-/** 页面被白名单拒绝时的占位文案。 */
-private const val BLOCKED_MESSAGE: String = "该页面不在允许的 H5 白名单内"
+/** 恢复耗尽对应的稳定资源键，供导航层识别失败类型。 */
+internal const val DUSK_H5_RECOVERY_EXHAUSTED_KEY: String = "dusk_error_webview_recovery_exhausted"
+
+/** 导航层内部页面失败类型；展示文案在渲染时按当前语言解析。 */
+internal sealed interface DuskH5PageFailure {
+    /** 渲染进程反复崩溃且恢复预算耗尽。 */
+    data object RecoveryExhausted : DuskH5PageFailure
+
+    /** 其他页面错误，保留原始展示文案。 */
+    data class Message(val message: String) : DuskH5PageFailure
+}
+
+/**
+ * 把 WebView 页面错误归类为稳定失败类型。
+ *
+ * WebView 当前只通过字符串回调传递失败信息；这里识别稳定资源键、当前语言资源结果与旧版常量，
+ * 控制流只依赖分类结果，避免在不同语言下比较本地化文案。
+ */
+internal fun classifyDuskH5PageFailure(message: String): DuskH5PageFailure =
+    if (
+        message == DUSK_H5_RECOVERY_EXHAUSTED_KEY ||
+        message == DuskErrorText.resolveKey(DUSK_H5_RECOVERY_EXHAUSTED_KEY) ||
+        message == DuskWebViews.RECOVERY_EXHAUSTED_MESSAGE
+    ) {
+        DuskH5PageFailure.RecoveryExhausted
+    } else {
+        DuskH5PageFailure.Message(message)
+    }
 
 /** 页面无法继续承载时展示的占位内容。 */
 @Composable

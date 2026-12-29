@@ -12,6 +12,7 @@
 package com.lzq.dusk.navigation.controller
 
 import androidx.navigation3.runtime.NavBackStack
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.navigation.config.DuskNavigationRuntime
 import com.lzq.dusk.navigation.guard.DuskNavGuardChain
@@ -85,7 +86,12 @@ class DuskNavController internal constructor(
 
     /** 当前目的地；栈为空时抛出明确异常，提示宿主先调用 [reset]。 */
     val current: DuskRoute
-        get() = backStack.lastOrNull() ?: error("导航栈为空，请先调用 reset(root) 设置根目的地")
+        get() = backStack.lastOrNull()
+            ?: error(
+                DuskErrorText.resolveKey(
+                    "dusk_error_navigation_stack_empty_call_reset_root_set",
+                ),
+            )
 
     /** 返回栈快照，顺序为从根到栈顶。 */
     val stack: List<DuskRoute>
@@ -301,7 +307,9 @@ class DuskNavController internal constructor(
     }
 
     private fun currentMailbox(): DuskNavResultMailbox =
-        resultMailboxes.lastOrNull() ?: error("导航栈为空，请先调用 reset(root) 设置根目的地")
+        resultMailboxes.lastOrNull() ?: error(
+            DuskErrorText.resolveKey("dusk_error_navigation_stack_empty_call_reset_root_set"),
+        )
 
     private companion object {
         /** 结果载荷解码配置：忽略新增字段，保证后端或宿主扩字段后旧版本仍可读。 */

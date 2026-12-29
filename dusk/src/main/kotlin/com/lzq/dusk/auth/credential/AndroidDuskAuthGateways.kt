@@ -38,6 +38,7 @@ import com.lzq.dusk.auth.biometric.DuskBiometricPrompt
 import com.lzq.dusk.auth.biometric.DuskBiometricResult
 import com.lzq.dusk.auth.biometric.DuskCryptoObject
 import com.lzq.dusk.auth.model.DuskAuthError
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.auth.model.DuskAuthResult
 import com.lzq.dusk.auth.model.DuskCredential
 import com.lzq.dusk.auth.model.DuskCredentialKind
@@ -285,7 +286,12 @@ private class AndroidBiometricPromptLauncher : DuskBiometricLauncher {
         callback: BiometricPrompt.AuthenticationCallback,
     ): BiometricPrompt {
         val builder = BiometricPrompt.Builder(activity)
-            .setTitle(prompt.title.orEmpty().ifBlank { options.biometricTitle })
+            .setTitle(
+                prompt.title.orEmpty().ifBlank {
+                    options.biometricTitle?.takeIf { it.isNotBlank() }
+                        ?: DuskErrorText.resolveKey("dusk_text_auth_authentication")
+                },
+            )
         prompt.subtitle?.takeIf { it.isNotBlank() }?.let(builder::setSubtitle)
         prompt.description?.takeIf { it.isNotBlank() }?.let(builder::setDescription)
         // 设备凭据从 API 29 起才进入平台弹窗，API 28 只能做纯生物识别；
@@ -300,7 +306,10 @@ private class AndroidBiometricPromptLauncher : DuskBiometricLauncher {
         // 与设备凭据同时设置取消按钮会被系统拒绝；其余情况必须提供取消按钮。
         if (!deviceCredentialApplied) {
             builder.setNegativeButton(
-                prompt.negativeText.orEmpty().ifBlank { options.biometricNegativeText },
+                prompt.negativeText.orEmpty().ifBlank {
+                    options.biometricNegativeText?.takeIf { it.isNotBlank() }
+                        ?: DuskErrorText.resolveKey("dusk_text_action_cancel")
+                },
                 executor,
             ) { _, _ -> }
         }
