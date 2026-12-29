@@ -17,6 +17,7 @@ import androidx.work.Data
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.lzq.dusk.core.i18n.DuskErrorText
+import com.lzq.dusk.core.i18n.DuskLocalizedException
 import com.lzq.dusk.core.plugin.builtin.DuskLog
 import com.lzq.dusk.work.notification.DuskWorkNotifications
 import com.lzq.dusk.work.runtime.DuskWorkRuntime
@@ -41,7 +42,11 @@ class DuskDownloadWorker(
 
     override suspend fun doWork(): Result {
         val options = DuskWorkRuntime.options()
-            ?: return DuskWorkerNotReadyPolicy.result(DuskWorkRuntime.isDisabled, runAttemptCount)
+            ?: return DuskWorkerNotReadyPolicy.result(
+                applicationContext,
+                DuskWorkRuntime.isDisabled,
+                runAttemptCount,
+            )
         val url = inputData.getString(INPUT_URL)
             ?: return Result.failure(
                 failureData(
@@ -133,7 +138,10 @@ class DuskDownloadWorker(
             deletePartFile(partFile, "任务取消")
             throw cancelled
         } catch (error: Throwable) {
-            val rawMessage = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
+            val rawMessage = when (error) {
+                is DuskLocalizedException -> error.localizedMessage(applicationContext)
+                else -> error.message
+            }?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
             // 错误文本可能带完整地址，替换为脱敏地址后再记录与写入失败数据。
             val safeMessage = rawMessage.replace(url, safeUrl)
             // 异常消息本身包含完整地址时不附着原始异常，避免签名参数进入日志。

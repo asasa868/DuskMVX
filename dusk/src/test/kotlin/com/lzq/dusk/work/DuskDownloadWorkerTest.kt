@@ -197,7 +197,11 @@ class DuskDownloadWorkerTest {
     @Test
     fun finalDownloadFailureRedactsUrlBeforeTruncatingAndRemovesPartFile() = runBlocking {
         val url = "https://test-user:test-pass@example.com/file.bin?token=test-token#test-fragment"
-        val safeMessage = "下载失败：https://example.com/file.bin " + "甲".repeat(520)
+        val safeMessage = DuskErrorText.resolve(
+            application,
+            DuskErrorKey("dusk_error_work_download_failed"),
+            "https://example.com/file.bin " + "甲".repeat(520),
+        )
         val target = Uri.fromFile(File(temporaryFolder.newFolder("redaction"), "result.bin"))
         val part = seedPartFile(url, target)
         DuskWorkRuntime.install(WorkConfig().apply {
@@ -209,7 +213,9 @@ class DuskDownloadWorkerTest {
         val result = worker(url, target, attempt = 0).doWork()
 
         assertTrue(result is ListenableWorker.Result.Failure)
-        assertEquals(safeMessage.take(512), result.outputData.getString(DuskDownloadWorker.ERROR_KEY))
+        val errorMessage = result.outputData.getString(DuskDownloadWorker.ERROR_KEY).orEmpty()
+        assertEquals(safeMessage.take(512), errorMessage)
+        assertFalse("失败数据不得泄漏原始下载地址", errorMessage.contains(url))
         assertFalse(part.exists())
     }
 
@@ -254,8 +260,9 @@ class DuskDownloadWorkerTest {
         val result = worker("https://example.com/a.bin", Uri.fromFile(target), attempt = 10).doWork()
 
         assertTrue("重试到上限后插件仍未安装应转为失败", result is ListenableWorker.Result.Failure)
-        assertTrue(
-            result.outputData.getString(DuskDownloadWorker.ERROR_KEY).orEmpty().contains("Work 插件未安装"),
+        assertEquals(
+            DuskErrorText.resolve(application, DuskErrorKey("dusk_error_work_not_installed")),
+            result.outputData.getString(DuskDownloadWorker.ERROR_KEY),
         )
     }
 
@@ -267,8 +274,9 @@ class DuskDownloadWorkerTest {
         val result = worker("https://example.com/a.bin", Uri.fromFile(target), attempt = 0).doWork()
 
         assertTrue("配置显式关闭时应直接失败", result is ListenableWorker.Result.Failure)
-        assertTrue(
-            result.outputData.getString(DuskDownloadWorker.ERROR_KEY).orEmpty().contains("Work 插件未安装"),
+        assertEquals(
+            DuskErrorText.resolve(application, DuskErrorKey("dusk_error_work_not_installed")),
+            result.outputData.getString(DuskDownloadWorker.ERROR_KEY),
         )
     }
 
@@ -374,7 +382,18 @@ class DuskDownloadWorkerTest {
             DuskTargetCopier.copyWithRollback(source, "content://dusk/missing") { null }
         }
 
-        assertTrue(error.message.orEmpty().contains("无法打开目标地址"))
+        assertEquals(
+            "dusk_error_work_download_cannot_open_target_uri",
+            error.errorKey.value,
+        )
+        assertEquals(
+            DuskErrorText.resolve(
+                application,
+                DuskErrorKey("dusk_error_work_download_cannot_open_target_uri"),
+                "content://dusk/missing",
+            ),
+            error.localizedMessage(application),
+        )
     }
 
     @Test
