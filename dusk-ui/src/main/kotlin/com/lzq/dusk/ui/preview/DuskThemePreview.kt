@@ -18,8 +18,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import com.lzq.dusk.ui.R
 import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.theme.*
 import com.lzq.dusk.ui.theme.export.DuskThemeExport
@@ -46,7 +48,11 @@ data class DuskThemePreviewConfig(
     val rtl: Boolean = false,
     val fontScale: Float = 1f,
 ) {
-    init { require(fontScale.isFinite() && fontScale > 0f) { "预览字体缩放必须为正有限值" } }
+    init {
+        require(fontScale.isFinite() && fontScale > 0f) {
+            resolveDuskUiError(null, "dusk_ui_error_preview_font_scale_must_positive_finite")
+        }
+    }
 }
 
 /**
@@ -85,8 +91,10 @@ fun DuskThemePreview(
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
             Column(modifier.background(MaterialTheme.colorScheme.background)) {
                 if (snapshot.dynamicColorRequested && !snapshot.dynamicColorApplied) DuskText(
-                    "动态色不可用，已回退皮肤", color = MaterialTheme.colorScheme.onBackground)
-                DuskText("静态玻璃预览，实时背景采样已关闭", color = MaterialTheme.colorScheme.onBackground,
+                    stringResource(R.string.dusk_ui_text_preview_dynamic_color_fallback),
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                DuskText(stringResource(R.string.dusk_ui_text_preview_static_glass_notice), color = MaterialTheme.colorScheme.onBackground,
                     style = MaterialTheme.typography.labelSmall)
                 Box(Modifier.weight(1f).fillMaxWidth()) { content() }
             }

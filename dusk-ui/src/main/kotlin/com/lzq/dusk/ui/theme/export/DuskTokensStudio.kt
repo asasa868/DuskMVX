@@ -11,6 +11,7 @@ package com.lzq.dusk.ui.theme.export
 
 import com.lzq.dusk.ui.theme.export.DuskDesignToken.*
 import com.lzq.dusk.ui.token.DuskFontToken
+import com.lzq.dusk.ui.token.resolveDuskUiError
 import java.util.Locale
 
 private class StudioGroup : LinkedHashMap<String, Any>()
@@ -23,11 +24,15 @@ internal fun tokensStudioJson(snapshot: DuskThemeSnapshot): String {
             val pieces = path.split('.')
             for (piece in pieces.dropLast(1)) {
                 val child = destination.getOrPut(piece) { StudioGroup() }
-                require(child is StudioGroup) { "$path 投影路径冲突" }
+                require(child is StudioGroup) {
+                    resolveDuskUiError(null, "dusk_ui_error_design_projection_path_conflict", path)
+                }
                 destination = child
             }
             val fields = mapOf("type" to type, "value" to value, "description" to description)
-            require(destination.put(pieces.last(), fields) == null) { "$path 投影标识重复" }
+            require(destination.put(pieces.last(), fields) == null) {
+                resolveDuskUiError(null, "dusk_ui_error_design_duplicate_projection_id", path)
+            }
         }
 
         fun extension(value: String) = leaf(

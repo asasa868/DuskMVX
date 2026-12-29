@@ -25,6 +25,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.R
 import com.lzq.dusk.ui.theme.*
 import com.lzq.dusk.ui.theme.export.DuskThemeExport
 import com.lzq.dusk.ui.token.*
@@ -80,8 +81,9 @@ class DuskThemePreviewTest {
                 Box(Modifier.size(30.dp).testTag("custom-content"))
             }
         }
-        compose.onNodeWithText("动态色不可用，已回退皮肤").assertExists()
-        compose.onNodeWithText("静态玻璃预览，实时背景采样已关闭").assertExists()
+        val fallback = compose.activity.getString(R.string.dusk_ui_text_preview_dynamic_color_fallback)
+        compose.onNodeWithText(fallback).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.dusk_ui_text_preview_static_glass_notice)).assertExists()
         assertFalse(requireNotNull(observed).dynamicColorApplied)
         compose.runOnIdle { injected = dynamic }
         compose.waitForIdle()
@@ -93,7 +95,7 @@ class DuskThemePreviewTest {
         val actual = requireNotNull(observed)
         assertEquals(duskColorRoles(snapshot.resolved.colors), duskColorRoles(actual.colors))
         assertEquals(snapshot.resolved.copy(colors = actual.colors), actual)
-        compose.onNodeWithText("动态色不可用，已回退皮肤").assertDoesNotExist()
+        compose.onNodeWithText(fallback).assertDoesNotExist()
     }
 
     @Test fun defaultGalleryPagesRenderAllGroupsAndLargeTextTemplates() {
@@ -102,8 +104,18 @@ class DuskThemePreviewTest {
         compose.onNodeWithTag("gallery-colors").assertExists()
         compose.onNodeWithTag("gallery-colors").performScrollToNode(hasTestTag("color-tertiaryFixedDim"))
         compose.onNodeWithTag("color-tertiaryFixedDim").assertExists()
-        for ((title, tag) in listOf("排版" to "gallery-typography", "尺寸" to "gallery-dimensions", "动效" to "gallery-motion", "玻璃" to "gallery-glass", "组件" to "gallery-components", "表单" to "gallery-form", "设置" to "gallery-settings")) {
-            compose.onNodeWithText(title, useUnmergedTree = true).performScrollTo().performClick()
+        val pages = listOf(
+            R.string.dusk_ui_text_preview_gallery_typography to "gallery-typography",
+            R.string.dusk_ui_text_preview_gallery_dimensions to "gallery-dimensions",
+            R.string.dusk_ui_text_preview_gallery_motion to "gallery-motion",
+            R.string.dusk_ui_text_preview_gallery_glass to "gallery-glass",
+            R.string.dusk_ui_text_preview_gallery_components to "gallery-components",
+            R.string.dusk_ui_text_preview_gallery_forms to "gallery-form",
+            R.string.dusk_ui_text_preview_gallery_settings to "gallery-settings",
+        )
+        for ((title, tag) in pages) {
+            val label = compose.activity.getString(title)
+            compose.onNodeWithText(label, useUnmergedTree = true).performScrollTo().performClick()
             compose.onNodeWithTag(tag).assertExists()
         }
         compose.runOnIdle { config = config.copy(dark = true, highContrast = true, rtl = true, fontScale = 2f, glassEnabled = true) }
@@ -125,8 +137,16 @@ class DuskThemePreviewTest {
                 DuskThemePreview(DuskSkins.Neutral, config, modifier = Modifier.size(390.dp, 760.dp))
             }
         }
-        val pages = listOf("颜色" to "colors", "排版" to "typography", "尺寸" to "dimensions", "动效" to "motion",
-            "玻璃" to "glass", "组件" to "components", "表单" to "form", "设置" to "settings")
+        val pages = listOf(
+            R.string.dusk_ui_text_preview_gallery_colors to "colors",
+            R.string.dusk_ui_text_preview_gallery_typography to "typography",
+            R.string.dusk_ui_text_preview_gallery_dimensions to "dimensions",
+            R.string.dusk_ui_text_preview_gallery_motion to "motion",
+            R.string.dusk_ui_text_preview_gallery_glass to "glass",
+            R.string.dusk_ui_text_preview_gallery_components to "components",
+            R.string.dusk_ui_text_preview_gallery_forms to "form",
+            R.string.dusk_ui_text_preview_gallery_settings to "settings",
+        )
         val profiles = listOf(DuskThemePreviewConfig(), DuskThemePreviewConfig(dark = true),
             DuskThemePreviewConfig(highContrast = true, rtl = true, fontScale = 1.6f),
             DuskThemePreviewConfig(dark = true, reducedMotion = false, glassEnabled = true),
@@ -134,11 +154,51 @@ class DuskThemePreviewTest {
         for ((index, profile) in profiles.withIndex()) {
             compose.runOnIdle { config = profile; density = if (index % 2 == 0) 1f else 1.25f }
             for ((title, tag) in pages) {
-                compose.onNodeWithText(title, useUnmergedTree = true).performScrollTo().performClick()
+                compose.onNodeWithText(compose.activity.getString(title), useUnmergedTree = true)
+                    .performScrollTo()
+                    .performClick()
                 val bitmap = compose.onNodeWithTag("gallery-$tag").captureToImage()
                 assertTrue("$profile $tag", bitmap.width > 0 && bitmap.height > 0)
             }
         }
+    }
+
+    @Test fun glassGalleryShowsLocalizedFallbackReason() {
+        compose.setContent {
+            DuskThemePreview(
+                DuskSkins.Neutral,
+                DuskThemePreviewConfig(glassEnabled = false),
+                modifier = Modifier.size(390.dp, 760.dp),
+            )
+        }
+
+        compose.onNodeWithText(
+            compose.activity.getString(R.string.dusk_ui_text_preview_gallery_glass),
+            useUnmergedTree = true,
+        ).performScrollTo().performClick()
+
+        val expected = compose.activity.getString(
+            R.string.dusk_ui_text_preview_gallery_static_material_live_sampling_off,
+            compose.activity.getString(R.string.dusk_ui_text_preview_gallery_glass_appearance_off),
+        )
+        compose.onNodeWithText(expected).assertExists()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "zh-rCN-w420dp-h1000dp-normal-port-mdpi")
+    fun previewUsesChineseResources() {
+        compose.setContent {
+            DuskThemePreview(
+                DuskSkins.Neutral,
+                DuskThemePreviewConfig(dynamicColor = true),
+                modifier = Modifier.size(390.dp, 760.dp),
+            )
+        }
+
+        compose.onNodeWithText("动态色不可用，已回退皮肤").assertExists()
+        compose.onNodeWithText("静态玻璃预览，实时背景采样已关闭").assertExists()
+        compose.onNodeWithText("排版", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithTag("gallery-typography").assertExists()
     }
 
     @Composable private fun Capture(key: String, samples: MutableMap<String, List<Any>>) {

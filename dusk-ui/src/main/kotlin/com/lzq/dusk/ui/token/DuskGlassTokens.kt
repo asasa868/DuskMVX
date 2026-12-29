@@ -36,7 +36,9 @@ data class DuskGlassMaterialTokens(val base: DuskGlassBase, val lightAlpha: Floa
 }
 
 internal fun requireDuskAlpha(id: String, value: Float) {
-    require(value.isFinite() && value in 0f..1f) { "$id 必须在零到一之间" }
+    require(value.isFinite() && value in 0f..1f) {
+        resolveDuskUiError(null, "dusk_ui_error_tokens_must_between_0_1", id)
+    }
 }
 
 /**
@@ -66,7 +68,12 @@ data class DuskGlassTokens(
         listOf("rimLightAlpha" to rimLightAlpha, "rimDarkAlpha" to rimDarkAlpha, "rimHighContrastAlpha" to rimHighContrastAlpha, "shadeLightAlpha" to shadeLightAlpha, "shadeDarkAlpha" to shadeDarkAlpha, "highlightWhiteAlpha" to highlightWhiteAlpha, "highlightBlackAlpha" to highlightBlackAlpha).forEach { (id, value) -> requireDuskAlpha("dusk.glass.config.$id", value) }
         requireDuskDimension("dusk.glass.config.blurRadius", blurRadius)
         requireDuskDimension("dusk.glass.config.edgeWidth", edgeWidth)
-        require(pressScale.isFinite() && pressScale >= 1f) { "dusk.glass.config.pressScale 不得小于一" }
+        require(pressScale.isFinite() && pressScale >= 1f) {
+            resolveDuskUiError(
+                null,
+                "dusk_ui_error_tokens_dusk_glass_config_pressscale_must_not_less",
+            )
+        }
     }
     internal fun material(material: DuskGlassMaterial): DuskGlassMaterialTokens = when (material) {
         DuskGlassMaterial.CLEAR -> clear

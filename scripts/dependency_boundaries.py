@@ -26,8 +26,9 @@ ALLOWED = {
     "navigation": {"core", "compose", "network", "storage", "webview"},
     "debug": {"core", "compose", "network", "storage", "telemetry"},
     "testing": {"core", "navigation", "network", "storage", "webview"},
-    "ui.root": {"core", "compose"},
-    "ui.token": set(),
+    # 根包只转发多语言解析，token 作为最低层共享实现依赖主库 i18n。
+    "ui.root": {"core", "compose", "ui.token"},
+    "ui.token": {"core"},
     "ui.theme": {"core", "compose", "ui.token"},
     "ui.icon": {"ui.token", "ui.theme"},
     "ui.component": {"core", "compose", "ui.icon", "ui.theme", "ui.token"},

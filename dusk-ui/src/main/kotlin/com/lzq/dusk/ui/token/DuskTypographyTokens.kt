@@ -20,7 +20,9 @@ import androidx.compose.ui.unit.sp
 import java.util.Collections
 
 internal fun requireDuskId(id: String) {
-    require(Regex("[a-z][a-z0-9]*(?:-[a-z0-9]+)*").matches(id)) { "标识必须是小写字母开头、以连字符分隔的字母数字串：$id" }
+    require(Regex("[a-z][a-z0-9]*(?:-[a-z0-9]+)*").matches(id)) {
+        resolveDuskUiError(null, "dusk_ui_error_token_id_format_invalid", id)
+    }
 }
 
 /** 字体必须使用系统默认或显式登记的设计族，禁止从运行时对象字符串猜测。 */
@@ -40,7 +42,9 @@ sealed interface DuskFontToken {
     class Named(val id: String, val designFamily: String, val runtime: FontFamily) : DuskFontToken {
         init {
             requireDuskId(id)
-            require(id != "system-default" && designFamily.isNotBlank()) { "字体声明不能为空或占用系统标识" }
+            require(id != "system-default" && designFamily.isNotBlank()) {
+                resolveDuskUiError(null, "dusk_ui_error_token_font_declaration_required")
+            }
         }
     }
 }
@@ -75,10 +79,18 @@ class DuskTextToken private constructor(
         this(fontSize, lineHeight, fontWeight, letterSpacing, fontFamily, null, emptyList(), null)
 
     init {
-        require(fontSize.isSp && fontSize.value.isFinite() && fontSize.value >= 0f) { "字号必须为非负有限缩放像素" }
-        require(lineHeight.isSp && lineHeight.value.isFinite() && lineHeight.value >= 0f) { "行高必须为非负有限缩放像素" }
-        require(letterSpacing.isSp && letterSpacing.value.isFinite()) { "字距必须为有限缩放像素" }
-        require(fontWeight in 1..1000) { "字重必须在一至一千之间" }
+        require(fontSize.isSp && fontSize.value.isFinite() && fontSize.value >= 0f) {
+            resolveDuskUiError(null, "dusk_ui_error_tokens_font_size_must_non_negative_finite_sp")
+        }
+        require(lineHeight.isSp && lineHeight.value.isFinite() && lineHeight.value >= 0f) {
+            resolveDuskUiError(null, "dusk_ui_error_tokens_line_height_must_non_negative_finite_sp")
+        }
+        require(letterSpacing.isSp && letterSpacing.value.isFinite()) {
+            resolveDuskUiError(null, "dusk_ui_error_tokens_letter_spacing_must_finite_sp")
+        }
+        require(fontWeight in 1..1000) {
+            resolveDuskUiError(null, "dusk_ui_error_tokens_font_weight_must_between_1_1000")
+        }
     }
 
     internal fun style(): TextStyle = originalStyle ?: TextStyle(
@@ -88,11 +100,24 @@ class DuskTextToken private constructor(
 
     internal companion object {
         fun inherited(role: String, style: TextStyle, baseline: TextStyle): DuskTextToken {
-            require(style.fontFamily == null || style.fontFamily == FontFamily.Default || style.fontFamily == baseline.fontFamily) { "dusk.typography.$role 字体未登记" }
+            require(style.fontFamily == null || style.fontFamily == FontFamily.Default || style.fontFamily == baseline.fontFamily) {
+                resolveDuskUiError(
+                    null,
+                    "dusk_ui_error_tokens_font_dusk_typography_not_registered",
+                    role,
+                )
+            }
             val inherited = mutableListOf<String>()
             fun dimension(name: String, value: TextUnit, fallback: TextUnit): TextUnit = if (value.isSpecified) value else {
                 inherited += name
-                require(fallback.isSp) { "dusk.typography.$role.$name 无法解析继承值" }
+                require(fallback.isSp) {
+                    resolveDuskUiError(
+                        null,
+                        "dusk_ui_error_token_typography_inheritance_unresolved",
+                        role,
+                        name,
+                    )
+                }
                 fallback
             }
             val size = dimension("fontSize", style.fontSize, baseline.fontSize)
@@ -220,7 +245,14 @@ data class DuskTypographyTokens(
             val font = text.fontFamily
             if (font is DuskFontToken.Named) {
                 val previous = fonts.putIfAbsent(font.id, font)
-                require(previous == null || previous === font) { "dusk.typography.$role 字体标识重复且登记冲突：${font.id}" }
+                require(previous == null || previous === font) {
+                    resolveDuskUiError(
+                        null,
+                        "dusk_ui_error_token_font_id_conflict",
+                        role,
+                        font.id,
+                    )
+                }
             }
         }
     }

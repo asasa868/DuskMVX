@@ -13,6 +13,7 @@ import com.lzq.dusk.ui.theme.DuskLightColorScheme
 import com.lzq.dusk.ui.theme.duskColorRoles
 import com.lzq.dusk.ui.theme.export.DuskDesignToken.*
 import com.lzq.dusk.ui.token.DuskTypographyTokens
+import com.lzq.dusk.ui.token.resolveDuskUiError
 
 private fun designSchema(): Map<String, DesignType> = buildMap {
     fun add(group: String, names: String, type: DesignType) { names.split(" ").forEach { put("dusk.$group.$it", type) } }
@@ -41,32 +42,68 @@ private val typographyFields = setOf("fontSize", "lineHeight", "fontWeight", "le
 
 internal fun validateDesignNodes(entries: List<Pair<String, DuskDesignToken>>): Map<String, DuskDesignToken> {
     val nodes = entries.toMap()
-    require(nodes.size == entries.size) { "设计令牌标识重复" }
+    require(nodes.size == entries.size) {
+        resolveDuskUiError(null, "dusk_ui_error_design_duplicate_design_token_id")
+    }
     val fonts = nodes.keys.filter { it.startsWith("dusk.font.") }.toSet()
-    require(fonts.isNotEmpty()) { "设计字体声明缺失" }
+    require(fonts.isNotEmpty()) {
+        resolveDuskUiError(null, "dusk_ui_error_design_missing_design_font_declaration")
+    }
     val expected = designSchema() + fonts.associateWith { DesignType.FONT }
-    require(nodes.keys == expected.keys) { "设计令牌集合缺失或未知：缺失 ${expected.keys - nodes.keys}，额外 ${nodes.keys - expected.keys}" }
+    require(nodes.keys == expected.keys) {
+        resolveDuskUiError(
+            null,
+            "dusk_ui_error_design_token_set_missing_has_unknown_ids",
+            expected.keys - nodes.keys,
+            nodes.keys - expected.keys,
+        )
+    }
     val references = mutableSetOf<String>()
     nodes.forEach { (id, node) ->
-        require(node.type == expected[id]) { "$id 类型错误" }
+        require(node.type == expected[id]) {
+            resolveDuskUiError(null, "dusk_ui_error_design_has_wrong_type", id)
+        }
         when (node) {
-            is Rgba -> require(colorPattern.matches(node.hex)) { "$id 颜色必须是大写八位红绿蓝透明度" }
-            is Dimension -> require(node.size.value.isFinite() && node.size.value >= 0f) { "$id 尺寸必须非负且有限" }
-            is Duration -> require(node.millis >= 0) { "$id 时长不得为负数" }
+            is Rgba -> require(colorPattern.matches(node.hex)) {
+                resolveDuskUiError(null, "dusk_ui_error_design_color_must_uppercase_8_digit_rgba", id)
+            }
+            is Dimension -> require(node.size.value.isFinite() && node.size.value >= 0f) {
+                resolveDuskUiError(null, "dusk_ui_error_design_dimension_must_non_negative_finite", id)
+            }
+            is Duration -> require(node.millis >= 0) {
+                resolveDuskUiError(null, "dusk_ui_error_design_duration_must_not_negative", id)
+            }
             is Ratio -> require(node.amount.isFinite() &&
-                (if (id.endsWith("pressScale")) node.amount >= 1f else node.amount in 0f..1f)) { "$id 比例越界" }
-            is Font -> require(id == "dusk.font.${node.family.designId}") { "$id 字体声明非法" }
+                (if (id.endsWith("pressScale")) node.amount >= 1f else node.amount in 0f..1f)) {
+                resolveDuskUiError(null, "dusk_ui_error_design_ratio_out_range", id)
+            }
+            is Font -> require(id == "dusk.font.${node.family.designId}") {
+                resolveDuskUiError(null, "dusk_ui_error_design_font_declaration_invalid", id)
+            }
             is Typography -> with(node.text) {
                 val reference = "dusk.font.${fontFamily.designId}"
-                require(nodes[reference] == Font(fontFamily)) { "$id 字体引用缺失或不一致：$reference" }
+                require(nodes[reference] == Font(fontFamily)) {
+                    resolveDuskUiError(
+                        null,
+                        "dusk_ui_error_design_font_reference_missing_inconsistent",
+                        id,
+                        reference,
+                    )
+                }
                 references += reference
-                require(inheritedFields.distinct().size == inheritedFields.size && inheritedFields.all { it in typographyFields }) { "$id 继承字段非法" }
-                require(inheritedFields.isEmpty() || sourceRole == id.removePrefix("dusk.typography.")) { "$id 继承来源角色非法" }
+                require(inheritedFields.distinct().size == inheritedFields.size && inheritedFields.all { it in typographyFields }) {
+                    resolveDuskUiError(null, "dusk_ui_error_design_inherited_fields_are_invalid", id)
+                }
+                require(inheritedFields.isEmpty() || sourceRole == id.removePrefix("dusk.typography.")) {
+                    resolveDuskUiError(null, "dusk_ui_error_design_inherited_source_role_invalid", id)
+                }
             }
             // 布尔值和基础色组由类型限定，动效参数在构造时已校验。
             is Policy, is Base, is Spring, is Bezier -> Unit
         }
     }
-    require(references == fonts) { "存在未引用的字体声明" }
+    require(references == fonts) {
+        resolveDuskUiError(null, "dusk_ui_error_design_unreferenced_font_declarations_exist")
+    }
     return nodes
 }

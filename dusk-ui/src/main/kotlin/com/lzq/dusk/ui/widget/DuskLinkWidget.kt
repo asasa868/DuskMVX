@@ -30,6 +30,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import com.lzq.dusk.ui.token.resolveDuskUiError
 
 /** 每次刷新重新读取内容。使用显式跳转，避免隐式匹配其他应用。 */
 abstract class DuskLinkWidget : GlanceAppWidget() {
@@ -64,8 +65,12 @@ class DuskWidgetLink @JvmOverloads constructor(
     val contentColor: Color? = null,
 ) {
     init {
-        require(title.isNotBlank() && description.isNotBlank()) { "标题和说明不能为空" }
-        require(target.component != null) { "请选择明确的目标页面" }
+        require(title.isNotBlank() && description.isNotBlank()) {
+            resolveDuskUiError(null, "dusk_ui_error_link_widget_title_description_must_not_empty")
+        }
+        require(target.component != null) {
+            resolveDuskUiError(null, "dusk_ui_error_link_widget_select_explicit_target_destination")
+        }
     }
 }
 

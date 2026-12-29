@@ -101,7 +101,13 @@ object DuskThemeExport {
         dynamicColorScheme: ColorScheme? = null,
     ): DuskThemeSnapshot {
         if (dynamicColor && dynamicColorScheme != null) duskColorRoles(dynamicColorScheme).forEach { (id, color) ->
-            require(runCatching { designColor(color) }.isSuccess) { "dusk.color.$id 动态色缺失或非法" }
+            require(runCatching { designColor(color) }.isSuccess) {
+                resolveDuskUiError(
+                    null,
+                    "dusk_ui_error_design_dusk_color_dynamic_color_missing_invalid",
+                    id,
+                )
+            }
         }
         val resolved = resolveDuskTheme(skin, dark, DuskThemeOptions(dynamicColor, highContrast),
             explicitReducedMotion = reducedMotion, dynamicScheme = dynamicColorScheme)

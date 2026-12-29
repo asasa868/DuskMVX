@@ -19,7 +19,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.lzq.dusk.ui.R
 import com.lzq.dusk.ui.component.base.DuskText
 import com.lzq.dusk.ui.component.button.DuskButton
 import com.lzq.dusk.ui.component.display.DuskCard
@@ -36,7 +38,20 @@ import com.lzq.dusk.ui.token.*
 internal fun DuskThemeTokenGallery() {
     var page by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        DuskTabRow(listOf("颜色", "排版", "尺寸", "动效", "玻璃", "组件", "表单", "设置"), page, { page = it })
+        DuskTabRow(
+            listOf(
+                stringResource(R.string.dusk_ui_text_preview_gallery_colors),
+                stringResource(R.string.dusk_ui_text_preview_gallery_typography),
+                stringResource(R.string.dusk_ui_text_preview_gallery_dimensions),
+                stringResource(R.string.dusk_ui_text_preview_gallery_motion),
+                stringResource(R.string.dusk_ui_text_preview_gallery_glass),
+                stringResource(R.string.dusk_ui_text_preview_gallery_components),
+                stringResource(R.string.dusk_ui_text_preview_gallery_forms),
+                stringResource(R.string.dusk_ui_text_preview_gallery_settings),
+            ),
+            page,
+            { page = it },
+        )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (page) {
                 0 -> ColorGallery()
@@ -84,7 +99,7 @@ private fun TypographyGallery() {
         items(roles.toList(), key = { it.first }) { (id, token) ->
             Column(Modifier.padding(vertical = 8.dp)) {
                 DuskText("$id · ${token.fontSize.value}sp / ${token.lineHeight.value}sp / ${token.fontWeight}")
-                DuskText("主题排版 Aa 0123", style = token.style())
+                DuskText(stringResource(R.string.dusk_ui_text_preview_gallery_theme_typography_aa_0123), style = token.style())
             }
         }
     }
@@ -117,7 +132,7 @@ private fun MotionGallery() {
     val curves = with(motion) { listOf("standard" to standard, "emphasized" to emphasized) }
     LazyColumn(Modifier.fillMaxSize().testTag("gallery-motion"), contentPadding = PaddingValues(duskThemeTokens().density.page), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { DuskText("short=${motion.shortMillis}ms · medium=${motion.mediumMillis}ms · long=${motion.longMillis}ms") }
-        item { DuskButton("播放 / 立即落定对照", { play = !play }) }
+        item { DuskButton(stringResource(R.string.dusk_ui_text_preview_gallery_play_settle_instantly_comparison), { play = !play }) }
         items(springs) { (id, spring) ->
             val progress by animateFloatAsState(if (play) 1f else 0f, spring.spec(duskReducedMotion()), label = "gallery-$id")
             DuskText("$id dampingRatio=${spring.dampingRatio}; stiffness=${spring.stiffness}")
@@ -134,9 +149,9 @@ private fun MotionGallery() {
 
 @Composable
 private fun MotionBars(progress: Float, immediate: Float) {
-    DuskText("播放")
+    DuskText(stringResource(R.string.dusk_ui_text_preview_gallery_play))
     Box(Modifier.width((20 + 120 * progress.coerceIn(0f, 1f)).dp).height(12.dp).background(MaterialTheme.colorScheme.primary))
-    DuskText("立即落定")
+    DuskText(stringResource(R.string.dusk_ui_text_preview_gallery_settle_instantly))
     Box(Modifier.width((20 + 120 * immediate).dp).height(12.dp).background(MaterialTheme.colorScheme.secondary))
 }
 
@@ -144,8 +159,24 @@ private fun MotionBars(progress: Float, immediate: Float) {
 private fun GlassGallery() {
     val enabled = LocalDuskGlassThemeEnabled.current
     val policy = LocalDuskGlassPolicy.current
+    val reducedMotion = duskReducedMotion()
+    val fallbackReason = stringResource(
+        when {
+            !enabled -> R.string.dusk_ui_text_preview_gallery_glass_appearance_off
+            policy.highContrast -> R.string.dusk_ui_text_preview_gallery_high_contrast_fallback
+            reducedMotion -> R.string.dusk_ui_text_preview_gallery_reduced_motion
+            else -> R.string.dusk_ui_text_preview_gallery_fixed_color_blending
+        },
+    )
     LazyColumn(Modifier.fillMaxSize().testTag("gallery-glass"), contentPadding = PaddingValues(duskThemeTokens().density.page), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { DuskText("静态材质：实时采样关闭；${if (!enabled) "玻璃外观关闭" else if (policy.highContrast) "高对比降级" else if (duskReducedMotion()) "减少动效" else "固定颜色混合"}") }
+        item {
+            DuskText(
+                stringResource(
+                    R.string.dusk_ui_text_preview_gallery_static_material_live_sampling_off,
+                    fallbackReason,
+                ),
+            )
+        }
         items(DuskGlassMaterial.entries) { material ->
             val colors = duskThemeGlassColors(material)
             Column(Modifier.fillMaxWidth().background(colors.fill, duskThemeTokens().shapes.material.large).padding(16.dp)) {
@@ -158,41 +189,82 @@ private fun GlassGallery() {
 
 @Composable
 private fun ComponentGallery() {
-    var text by remember { mutableStateOf("预览文本") }
+    val previewText = stringResource(R.string.dusk_ui_text_preview_gallery_preview_text)
+    var text by remember(previewText) { mutableStateOf(previewText) }
     var checked by remember { mutableStateOf(true) }
     var value by remember { mutableFloatStateOf(0.4f) }
     var tab by remember { mutableIntStateOf(0) }
     LazyColumn(Modifier.fillMaxSize().testTag("gallery-components"), contentPadding = PaddingValues(duskThemeTokens().density.page), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { DuskButton("操作按钮", {}) }
-        item { DuskCard { DuskText("中性卡片") } }
-        item { DuskTextField(text, { text = it }, label = "文本") }
-        item { DuskTextField(text, {}, label = "错误", errorText = "请输入有效内容") }
-        item { DuskTextField(text, {}, label = "禁用", enabled = false) }
-        item { DuskSwitch(checked, { checked = it }, label = "开关") }
-        item { DuskCheckbox(checked, { checked = it }, label = "复选框") }
-        item { DuskSlider(value, { value = it }, contentDescription = "预览滑块") }
-        item { DuskTabRow(listOf("选项一", "选项二"), tab, { tab = it }) }
+        item { DuskButton(stringResource(R.string.dusk_ui_text_preview_gallery_action_button), {}) }
+        item { DuskCard { DuskText(stringResource(R.string.dusk_ui_text_preview_gallery_neutral_card)) } }
+        item { DuskTextField(text, { text = it }, label = stringResource(R.string.dusk_ui_text_preview_gallery_text)) }
+        item {
+            DuskTextField(
+                text,
+                {},
+                label = stringResource(R.string.dusk_ui_text_preview_gallery_error),
+                errorText = stringResource(R.string.dusk_ui_text_preview_gallery_enter_valid_content),
+            )
+        }
+        item { DuskTextField(text, {}, label = stringResource(R.string.dusk_ui_text_preview_gallery_disabled), enabled = false) }
+        item { DuskSwitch(checked, { checked = it }, label = stringResource(R.string.dusk_ui_text_preview_gallery_switch)) }
+        item { DuskCheckbox(checked, { checked = it }, label = stringResource(R.string.dusk_ui_text_preview_gallery_checkbox)) }
+        item {
+            DuskSlider(
+                value,
+                { value = it },
+                contentDescription = stringResource(R.string.dusk_ui_text_preview_gallery_preview_slider),
+            )
+        }
+        item {
+            DuskTabRow(
+                listOf(
+                    stringResource(R.string.dusk_ui_text_preview_gallery_option_1),
+                    stringResource(R.string.dusk_ui_text_preview_gallery_option_2),
+                ),
+                tab,
+                { tab = it },
+            )
+        }
     }
 }
 
 @Composable
 private fun FormGallery() {
     var text by remember { mutableStateOf("") }
-    DuskFormPageScaffold("中性表单", "保存", {}, Modifier.testTag("gallery-form")) {
-        DuskTextField(text, { text = it }, label = "名称", placeholder = "请输入名称")
+    DuskFormPageScaffold(
+        stringResource(R.string.dusk_ui_text_preview_gallery_neutral_form),
+        stringResource(R.string.dusk_ui_text_preview_gallery_save),
+        {},
+        Modifier.testTag("gallery-form"),
+    ) {
+        DuskTextField(
+            text,
+            { text = it },
+            label = stringResource(R.string.dusk_ui_text_preview_gallery_name),
+            placeholder = stringResource(R.string.dusk_ui_text_preview_gallery_enter_name),
+        )
         Spacer(Modifier.height(duskThemeTokens().spacing.md))
-        DuskTextField("", {}, label = "说明", errorText = "必填项目")
+        DuskTextField(
+            "",
+            {},
+            label = stringResource(R.string.dusk_ui_text_preview_gallery_description),
+            errorText = stringResource(R.string.dusk_ui_text_preview_gallery_required),
+        )
     }
 }
 
 @Composable
 private fun SettingsGallery() {
     var checked by remember { mutableStateOf(true) }
-    DuskSettingsPageScaffold("中性设置", Modifier.testTag("gallery-settings")) {
+    DuskSettingsPageScaffold(
+        stringResource(R.string.dusk_ui_text_preview_gallery_neutral_settings),
+        Modifier.testTag("gallery-settings"),
+    ) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(duskThemeTokens().density.page)) {
-            item { DuskSwitch(checked, { checked = it }, label = "通知") }
-            item { DuskCheckbox(checked, { checked = it }, label = "显示辅助说明") }
-            item { DuskCard { DuskText("所有组件使用当前画布的颜色、排版与尺寸。") } }
+            item { DuskSwitch(checked, { checked = it }, label = stringResource(R.string.dusk_ui_text_preview_gallery_notifications)) }
+            item { DuskCheckbox(checked, { checked = it }, label = stringResource(R.string.dusk_ui_text_preview_gallery_show_helper_text)) }
+            item { DuskCard { DuskText(stringResource(R.string.dusk_ui_text_preview_gallery_components_note)) } }
         }
     }
 }

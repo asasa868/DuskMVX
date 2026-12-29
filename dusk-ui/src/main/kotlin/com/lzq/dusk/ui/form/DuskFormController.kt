@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import com.lzq.dusk.ui.component.input.DuskTextField
+import com.lzq.dusk.ui.token.resolveDuskUiError
 
 /** 规则返回错误文案，空值表示通过。 */
 fun interface DuskFormRule {
@@ -36,7 +37,13 @@ class DuskFormController {
 
     /** 拒绝重名和空键，防止误覆盖已输入的值。 */
     fun register(key: String, initial: String = "", vararg validators: DuskFormRule) {
-        require(key.isNotBlank() && key !in rules) { "表单字段名为空或重复 $key" }
+        require(key.isNotBlank() && key !in rules) {
+            resolveDuskUiError(
+                null,
+                "dusk_ui_error_form_field_name_blank_duplicated",
+                key,
+            )
+        }
         rules[key] = validators.toList()
         values[key] = initial
     }
@@ -46,7 +53,9 @@ class DuskFormController {
     fun error(key: String): String? = errors[key]
 
     fun update(key: String, value: String) {
-        require(key in rules) { "未注册字段 $key" }
+        require(key in rules) {
+            resolveDuskUiError(null, "dusk_ui_error_form_field_not_registered", key)
+        }
         values[key] = value
         validate(key)
     }

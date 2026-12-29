@@ -39,7 +39,9 @@ internal val LocalDuskResolvedTokens = staticCompositionLocalOf { DuskTokenSet.D
 private val glassPolicyKey = AtomicReference<CompositionLocal<DuskGlassPolicy>>(LocalDuskGlassPolicy)
 
 internal fun bindDuskGlassPolicy(key: CompositionLocal<DuskGlassPolicy>) {
-    check(glassPolicyKey.compareAndSet(LocalDuskGlassPolicy, key)) { "玻璃策略读取键已绑定" }
+    check(glassPolicyKey.compareAndSet(LocalDuskGlassPolicy, key)) {
+        resolveDuskUiError(null, "dusk_ui_error_tokens_glass_policy_read_key_already_bound")
+    }
 }
 
 @Composable

@@ -8,15 +8,24 @@
 package com.lzq.dusk.ui
 
 import android.app.Application
+import android.content.res.Configuration
+import android.os.LocaleList
 import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.ui.component.media.DuskGalleryImage
+import com.lzq.dusk.ui.form.DuskFormController
+import com.lzq.dusk.ui.preview.DuskThemePreviewConfig
+import com.lzq.dusk.ui.token.DuskShapeTokens
+import androidx.compose.ui.unit.dp
 import java.io.File
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -80,6 +89,75 @@ class DuskUiErrorTextTest {
 
         DuskContainer.current().appearanceController.setAppLocales(emptyList())
         assertEquals("未注册字段 email", DuskUiErrorText.resolve(application, key, "email"))
+    }
+
+    @Test
+    fun nullContextUsesBridgedApplicationContext() {
+        DuskMVX.initialize(application)
+        val key = DuskErrorKey("dusk_ui_error_gallery_provide_image_description")
+
+        assertEquals("请提供图片描述", DuskUiErrorText.resolve(null, key))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun nullContextUsesBridgedApplicationContextInEnglish() {
+        DuskMVX.initialize(application)
+        val key = DuskErrorKey("dusk_ui_error_gallery_provide_image_description")
+
+        assertEquals("Provide an image description", DuskUiErrorText.resolve(null, key))
+    }
+
+    @Test
+    fun nullContextWithoutApplicationReturnsKey() {
+        val key = DuskErrorKey("dusk_ui_error_gallery_provide_image_description")
+
+        assertEquals(key.value, DuskUiErrorText.resolve(null, key))
+    }
+
+    @Test
+    fun explicitContextTakesPriorityOverBridgedApplicationContext() {
+        DuskMVX.initialize(application)
+        val english = application.createConfigurationContext(
+            Configuration(application.resources.configuration).apply {
+                setLocales(LocaleList.forLanguageTags("en-US"))
+            },
+        )
+        val key = DuskErrorKey("dusk_ui_error_gallery_provide_image_description")
+
+        assertEquals("请提供图片描述", DuskUiErrorText.resolve(null, key))
+        assertEquals("Provide an image description", DuskUiErrorText.resolve(english, key))
+    }
+
+    @Test
+    fun pureValidatorsUseBridgedContext() {
+        DuskMVX.initialize(application)
+
+        val gallery = assertThrows(IllegalArgumentException::class.java) {
+            DuskGalleryImage("source", " ")
+        }
+        assertEquals("请提供图片描述", gallery.message)
+
+        val form = assertThrows(IllegalArgumentException::class.java) {
+            DuskFormController().register(" ")
+        }
+        assertEquals("表单字段名为空或重复  ", form.message)
+
+        val preview = assertThrows(IllegalArgumentException::class.java) {
+            DuskThemePreviewConfig(fontScale = 0f)
+        }
+        assertEquals("预览字体缩放必须为正有限值", preview.message)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun pureValidatorsFollowContextLocale() {
+        DuskMVX.initialize(application)
+
+        val shape = assertThrows(IllegalArgumentException::class.java) {
+            DuskShapeTokens(large = (-1).dp)
+        }
+        assertEquals("dusk.shape.large must be a non-negative finite dimension", shape.message)
     }
 
     @Test

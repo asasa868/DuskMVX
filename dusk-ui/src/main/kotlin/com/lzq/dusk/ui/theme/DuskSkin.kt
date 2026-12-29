@@ -38,10 +38,24 @@ class DuskSkin(val id: String, val light: ColorScheme, val dark: ColorScheme, va
         requireDuskId(id)
         listOf("light" to light, "dark" to dark).forEach { (mode, scheme) ->
             duskColorRoles(scheme).forEach { (role, color) ->
-                require(color.isSpecified && listOf(color.red, color.green, color.blue, color.alpha).all { it.isFinite() }) { "dusk.color.$role 缺失或非法：$mode" }
+                require(color.isSpecified && listOf(color.red, color.green, color.blue, color.alpha).all { it.isFinite() }) {
+                    resolveDuskUiError(
+                        null,
+                        "dusk_ui_error_skin_dusk_color_missing_invalid",
+                        role,
+                        mode,
+                    )
+                }
                 when (role) {
                     "surface", "background", "surfaceVariant", "primary", "primaryContainer", "secondaryContainer" ->
-                        require(color.alpha == 1f) { "dusk.color.$role 必须不透明才能计算高对比度：$mode" }
+                        require(color.alpha == 1f) {
+                            resolveDuskUiError(
+                                null,
+                                "dusk_ui_error_skin_color_opaque_required",
+                                role,
+                                mode,
+                            )
+                        }
                 }
             }
             DuskGlassMaterial.entries.forEach { material ->

@@ -16,20 +16,35 @@ import androidx.compose.ui.graphics.toArgb
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale
+import com.lzq.dusk.ui.token.resolveDuskUiError
 
 internal fun canonicalDesignNumber(value: Number): String {
     val decimal = when (value) {
-        is Float -> { require(value.isFinite()) { "设计数值必须有限" }; BigDecimal(value.toString()) }
-        is Double -> { require(value.isFinite()) { "设计数值必须有限" }; BigDecimal(value.toString()) }
+        is Float -> {
+            require(value.isFinite()) {
+                resolveDuskUiError(null, "dusk_ui_error_design_number_must_finite")
+            }
+            BigDecimal(value.toString())
+        }
+        is Double -> {
+            require(value.isFinite()) {
+                resolveDuskUiError(null, "dusk_ui_error_design_number_must_finite")
+            }
+            BigDecimal(value.toString())
+        }
         is BigDecimal -> value
         is Int, is Long, is Short, is Byte -> BigDecimal(value.toString())
-        else -> throw IllegalArgumentException("不支持的设计数值类型")
+        else -> throw IllegalArgumentException(
+            resolveDuskUiError(null, "dusk_ui_error_design_unsupported_design_number_type"),
+        )
     }.setScale(6, RoundingMode.HALF_UP).stripTrailingZeros()
     return if (decimal.signum() == 0) "0" else decimal.toPlainString()
 }
 
 internal fun designColor(value: Color): String {
-    require(value.isSpecified && listOf(value.red, value.green, value.blue, value.alpha).all { it.isFinite() }) { "颜色缺失或非有限" }
+    require(value.isSpecified && listOf(value.red, value.green, value.blue, value.alpha).all { it.isFinite() }) {
+        resolveDuskUiError(null, "dusk_ui_error_design_color_missing_non_finite")
+    }
     val argb = value.convert(ColorSpaces.Srgb).toArgb()
     return String.format(Locale.ROOT, "#%02X%02X%02X%02X", argb ushr 16 and 255, argb ushr 8 and 255, argb and 255, argb ushr 24 and 255)
 }
@@ -59,7 +74,9 @@ internal fun canonicalDesignJson(value: Any?): String {
         is Boolean -> if (item) "true" else "false"
         is Number -> canonicalDesignNumber(item)
         is Map<*, *> -> {
-            require(item.keys.all { it is String }) { "设计对象键必须为字符串" }
+            require(item.keys.all { it is String }) {
+                resolveDuskUiError(null, "dusk_ui_error_design_object_keys_must_strings")
+            }
             val entries = item.entries.sortedBy { it.key as String }
             if (entries.isEmpty()) "{}" else entries.joinToString(",\n", "{\n", "\n" + "  ".repeat(depth) + "}") {
                 "  ".repeat(depth + 1) + designQuote(it.key as String) + ": " + encode(it.value, depth + 1)
@@ -68,7 +85,9 @@ internal fun canonicalDesignJson(value: Any?): String {
         is List<*> -> if (item.isEmpty()) "[]" else item.joinToString(",\n", "[\n", "\n" + "  ".repeat(depth) + "]") {
             "  ".repeat(depth + 1) + encode(it, depth + 1)
         }
-        else -> throw IllegalArgumentException("无法结构化的设计值")
+        else -> throw IllegalArgumentException(
+            resolveDuskUiError(null, "dusk_ui_error_design_value_cannot_serialized"),
+        )
     }
     return encode(value, 0) + "\n"
 }

@@ -44,6 +44,7 @@ import com.lzq.dusk.ui.component.feedback.DuskErrorState
 import com.lzq.dusk.ui.component.feedback.DuskLoading
 import com.lzq.dusk.ui.icon.DuskIcons
 import com.lzq.dusk.ui.token.duskReducedMotion
+import com.lzq.dusk.ui.token.resolveDuskUiError
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -51,7 +52,9 @@ import kotlinx.coroutines.launch
 /** 图片来源与读屏描述。内容变更但来源不变时，宿主可更新缓存键。 */
 data class DuskGalleryImage(val source: String, val contentDescription: String, val cacheKey: String = source) {
     init {
-        require(contentDescription.isNotBlank()) { "请提供图片描述" }
+        require(contentDescription.isNotBlank()) {
+            resolveDuskUiError(null, "dusk_ui_error_gallery_provide_image_description")
+        }
     }
 }
 

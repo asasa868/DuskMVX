@@ -26,8 +26,12 @@ import androidx.compose.runtime.Immutable
 @Immutable
 data class DuskSpringToken(val dampingRatio: Float, val stiffness: Float) {
     init {
-        require(dampingRatio.isFinite() && dampingRatio > 0f) { "弹簧阻尼必须为正有限值" }
-        require(stiffness.isFinite() && stiffness > 0f) { "弹簧刚度必须为正有限值" }
+        require(dampingRatio.isFinite() && dampingRatio > 0f) {
+            resolveDuskUiError(null, "dusk_ui_error_tokens_spring_damping_ratio_must_positive_finite")
+        }
+        require(stiffness.isFinite() && stiffness > 0f) {
+            resolveDuskUiError(null, "dusk_ui_error_tokens_spring_stiffness_must_positive_finite")
+        }
     }
 
     /**
@@ -47,7 +51,9 @@ data class DuskSpringToken(val dampingRatio: Float, val stiffness: Float) {
 @Immutable
 data class DuskBezierToken(val x1: Float, val y1: Float, val x2: Float, val y2: Float) {
     init {
-        require(listOf(x1, y1, x2, y2).all { it.isFinite() } && x1 in 0f..1f && x2 in 0f..1f) { "贝塞尔控制点不合法" }
+        require(listOf(x1, y1, x2, y2).all { it.isFinite() } && x1 in 0f..1f && x2 in 0f..1f) {
+            resolveDuskUiError(null, "dusk_ui_error_tokens_bezier_control_points_are_invalid")
+        }
     }
     /** 由结构控制点生成可执行曲线。 */
     val easing: Easing = CubicBezierEasing(x1, y1, x2, y2)
@@ -70,7 +76,11 @@ data class DuskMotionTokens(
     val standard: DuskBezierToken = DuskBezierToken(0.4f, 0f, 0.2f, 1f),
     val emphasized: DuskBezierToken = DuskBezierToken(0.2f, 0f, 0f, 1f),
 ) {
-    init { require(listOf(shortMillis, mediumMillis, longMillis).all { it >= 0 }) { "动效时长不得为负数" } }
+    init {
+        require(listOf(shortMillis, mediumMillis, longMillis).all { it >= 0 }) {
+            resolveDuskUiError(null, "dusk_ui_error_tokens_motion_durations_must_not_negative")
+        }
+    }
     companion object {
         /** 既有弹簧和曲线的唯一结构来源。 */
         val Default = DuskMotionTokens()

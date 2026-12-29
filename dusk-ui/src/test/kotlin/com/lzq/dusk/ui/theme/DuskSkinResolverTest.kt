@@ -9,14 +9,41 @@
  */
 package com.lzq.dusk.ui.theme
 
+import android.app.Application
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.DuskMVX
+import com.lzq.dusk.core.di.DuskContainer
 import com.lzq.dusk.ui.token.*
+import java.util.Locale
+import org.junit.After
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "zh-rCN")
 class DuskSkinResolverTest {
+    private val application: Application = ApplicationProvider.getApplicationContext()
+    private lateinit var originalLocale: Locale
+
+    @Before
+    fun setUp() {
+        originalLocale = Locale.getDefault()
+        DuskContainer.reset()
+    }
+
+    @After
+    fun tearDown() {
+        DuskContainer.reset()
+        Locale.setDefault(originalLocale)
+    }
+
     @Test fun contrastIsSymmetricAndRejectsEitherTranslucentInput() {
         val gray = Color(0xFF808080)
         assertEquals(1f, duskContrast(gray, gray), 0f)
@@ -41,6 +68,7 @@ class DuskSkinResolverTest {
     }
 
     @Test fun skinRejectsTranslucentHighContrastBackgroundsInEitherMode() {
+        DuskMVX.initialize(application)
         val fills = mapOf<String, (ColorScheme) -> ColorScheme>(
             "background" to { it.copy(background = it.background.copy(alpha = 0.5f)) },
             "surface" to { it.copy(surface = it.surface.copy(alpha = 0.5f)) },
@@ -112,11 +140,53 @@ class DuskSkinResolverTest {
         assertEquals(DuskLightColorScheme.onSurface, colors.content)
         assertEquals(19.dp, colors.elevation)
         assertEquals(1f, resolveDuskGlassColors(DuskGlassMaterial.TINTED, DuskLightColorScheme, true, glass).fill.alpha, 0f)
+        DuskMVX.initialize(application)
         val error = assertThrows(IllegalArgumentException::class.java) {
             DuskSkin("impossible", DuskLightColorScheme, DuskDarkColorScheme,
                 DuskTokenSet(glass = DuskGlassTokens(highlightWhiteAlpha = 1f, highlightBlackAlpha = 1f)))
         }
         assertTrue(error.message.orEmpty().contains("dusk.glass.material."))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun pureValidationMessagesFollowContextLocale() {
+        DuskMVX.initialize(application)
+
+        val shape = assertThrows(IllegalArgumentException::class.java) {
+            DuskShapeTokens(large = (-1).dp)
+        }
+        assertEquals("dusk.shape.large must be a non-negative finite dimension", shape.message)
+
+        val motion = assertThrows(IllegalArgumentException::class.java) {
+            DuskSpringToken(0f, 1f)
+        }
+        assertEquals("Spring damping ratio must be positive and finite", motion.message)
+
+        val skin = assertThrows(IllegalArgumentException::class.java) {
+            DuskSkin(
+                "translucent",
+                DuskLightColorScheme.copy(surface = DuskLightColorScheme.surface.copy(alpha = 0.5f)),
+                DuskDarkColorScheme,
+            )
+        }
+        assertEquals(
+            "dusk.color.surface must be opaque to calculate high contrast: light",
+            skin.message,
+        )
+
+        val glass = assertThrows(IllegalArgumentException::class.java) {
+            DuskSkin(
+                "impossible",
+                DuskLightColorScheme,
+                DuskDarkColorScheme,
+                DuskTokenSet(glass = DuskGlassTokens(highlightWhiteAlpha = 1f, highlightBlackAlpha = 1f)),
+            )
+        }
+        assertTrue(
+            glass.message.orEmpty().startsWith("dusk.glass.material.") &&
+                glass.message.orEmpty().endsWith("cannot satisfy fixed readability constraints"),
+        )
     }
 }
 

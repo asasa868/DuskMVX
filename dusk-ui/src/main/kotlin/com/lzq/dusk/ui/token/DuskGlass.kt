@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
+import java.util.Locale
 
 internal fun duskContrastRatio(a: Color, b: Color): Float {
     require(a.alpha == 1f && b.alpha == 1f)
@@ -94,7 +95,12 @@ internal fun resolveDuskGlassColors(material: DuskGlassMaterial, scheme: ColorSc
     val definition = tokens.material(material)
     val base = if (definition.base == DuskGlassBase.PRIMARY) scheme.primary else scheme.surface
     val preferredInk = if (definition.base == DuskGlassBase.PRIMARY) scheme.onPrimary else scheme.onSurface
-    require(base.alpha == 1f && preferredInk.alpha == 1f) { "玻璃主题底色与内容色必须不透明" }
+    require(base.alpha == 1f && preferredInk.alpha == 1f) {
+        resolveDuskUiError(
+            null,
+            "dusk_ui_error_tokens_glass_theme_base_content_colors_must_opaque",
+        )
+    }
     val alpha = if (dark) definition.darkAlpha else definition.lightAlpha
     val minimum = if (highContrast) 7f else 4.5f
     var fill = base.copy(alpha = if (highContrast) 1f else alpha)
@@ -120,7 +126,13 @@ internal fun resolveDuskGlassColors(material: DuskGlassMaterial, scheme: ColorSc
         ink = if (duskContrastRatio(base, Color.Black) >= duskContrastRatio(base, Color.White)) Color.Black else Color.White
         val target = if (ink == Color.Black) Color.White else Color.Black
         fill = (0..100).asSequence().map { lerp(base, target, it / 100f) }.firstOrNull { readable(ink, it) }
-            ?: throw IllegalArgumentException("dusk.glass.material.${material.name.lowercase()} 无法满足固定可读性约束")
+            ?: throw IllegalArgumentException(
+                resolveDuskUiError(
+                    null,
+                    "dusk_ui_error_token_glass_contrast_unsatisfiable",
+                    material.name.lowercase(Locale.ROOT),
+                ),
+            )
     }
     return DuskGlassColors(
         fill = fill, content = ink,

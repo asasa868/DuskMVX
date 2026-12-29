@@ -18,7 +18,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 internal fun requireDuskDimension(id: String, value: Dp) {
-    require(value.value.isFinite() && value.value >= 0f) { "$id 必须是非负有限尺寸" }
+    require(value.value.isFinite() && value.value >= 0f) {
+        resolveDuskUiError(
+            null,
+            "dusk_ui_error_tokens_must_non_negative_finite_dimension",
+            id,
+        )
+    }
 }
 
 private fun corner(shape: RoundedCornerShape): Dp = shape.topStart.toPx(Size.Zero, Density(1f)).dp
@@ -63,7 +69,11 @@ data class DuskSpacingTokens(
     val xxl: Dp = DuskSpacing.xxl,
     val xxxl: Dp = DuskSpacing.xxxl,
 ) {
-    init { listOf("none" to none, "xs" to xs, "sm" to sm, "md" to md, "lg" to lg, "xl" to xl, "xxl" to xxl, "xxxl" to xxxl).forEach { (id, value) -> requireDuskDimension("间距.$id", value) } }
+    init {
+        listOf("none" to none, "xs" to xs, "sm" to sm, "md" to md, "lg" to lg, "xl" to xl, "xxl" to xxl, "xxxl" to xxxl).forEach { (id, value) ->
+            requireDuskDimension(resolveDuskUiError(null, "dusk_ui_error_tokens_spacing", id), value)
+        }
+    }
 
     companion object {
         /** 来自既有间距对象的只读默认集合。 */
@@ -85,7 +95,14 @@ data class DuskDensityTokens(
     val page: Dp = DuskDensity.page,
     val panel: Dp = DuskDensity.panel,
 ) {
-    init { listOf("compact" to compact, "regular" to regular, "touch" to touch, "row" to row, "page" to page, "panel" to panel).forEach { (id, value) -> requireDuskDimension("语义尺寸.$id", value) } }
+    init {
+        listOf("compact" to compact, "regular" to regular, "touch" to touch, "row" to row, "page" to page, "panel" to panel).forEach { (id, value) ->
+            requireDuskDimension(
+                resolveDuskUiError(null, "dusk_ui_error_tokens_semantic_dimension", id),
+                value,
+            )
+        }
+    }
 
     /** 皮肤尺寸不得降低交互区域的四十八逻辑像素底线。 */
     internal val minimumTouch: Dp get() = maxOf(48.dp, touch)
