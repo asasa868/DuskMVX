@@ -17,9 +17,18 @@ import com.lzq.dusk.core.plugin.builtin.LogLevel
 import com.lzq.dusk.core.plugin.builtin.LoggingConfig
 import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
 import com.lzq.dusk.support.TestPluginContext
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -63,6 +72,7 @@ class LoggingPluginTest {
         DuskLog.d("调试")
         DuskLog.i("信息")
         DuskLog.e("错误")
+        drainLogs()
 
         assertEquals(listOf("INFO:信息", "ERROR:错误"), received)
     }
@@ -91,6 +101,7 @@ class LoggingPluginTest {
 
         LoggingPlugin.install(TestPluginContext(application, container), config)
         DuskLog.e("默认不落盘")
+        drainLogs()
 
         assertTrue(tempFolder.root.listFiles().orEmpty().none { it.isFile })
     }
@@ -111,6 +122,7 @@ class LoggingPluginTest {
         LoggingPlugin.install(TestPluginContext(application, container), config)
         DuskLog.w("低于文件级别")
         DuskLog.e("需要落盘")
+        drainLogs()
 
         val files = tempFolder.root.listFiles().orEmpty().filter { it.isFile }
         assertEquals(1, files.size)
@@ -130,11 +142,200 @@ class LoggingPluginTest {
         }
 
         LoggingPlugin.install(context, config)
+        val state = requireNotNull(container.logState)
         DuskLog.e("安装后可见")
         context.rollbacks.forEach { it() }
         DuskLog.e("回滚后不可见")
+        runBlocking { state.awaitClosed() }
 
         assertFalse(DuskLog.isEnabled)
         assertEquals(listOf("安装后可见"), received)
+    }
+
+    @Test
+    fun slowSinkDoesNotBlockCallerAndRunsOnAnotherThread() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val sinkThread = AtomicReference<Thread?>()
+        val caller = Thread.currentThread()
+        val config = LoggingConfig().apply {
+            enabled = true
+            consoleEnabled = false
+            sink { _, _, _, _ ->
+                sinkThread.set(Thread.currentThread())
+                entered.countDown()
+                release.await(5, TimeUnit.SECONDS)
+                finished.countDown()
+            }
+        }
+        LoggingPlugin.install(TestPluginContext(application, container), config)
+        val state = requireNotNull(container.logState)
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val call = executor.submit { DuskLog.i("慢出口") }
+
+            assertTrue("慢出口必须已经开始执行", entered.await(5, TimeUnit.SECONDS))
+            call.get(1, TimeUnit.SECONDS)
+            assertNotSame("日志出口必须在调用线程之外执行", caller, sinkThread.get())
+        } finally {
+            release.countDown()
+            assertTrue("慢出口必须可以正常结束", finished.await(5, TimeUnit.SECONDS))
+            state.close()
+            runBlocking { state.awaitClosed() }
+            executor.shutdownNow()
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun sinkDeliveriesStayOrdered() {
+        val received = CopyOnWriteArrayList<String>()
+        val done = CountDownLatch(100)
+        val config = LoggingConfig().apply {
+            enabled = true
+            consoleEnabled = false
+            sink { _, _, message, _ ->
+                received += message
+                done.countDown()
+            }
+        }
+        LoggingPlugin.install(TestPluginContext(application, container), config)
+
+        repeat(100) { DuskLog.i(it.toString()) }
+
+        assertTrue("所有日志都必须在限定时间内派发", done.await(5, TimeUnit.SECONDS))
+        drainLogs()
+        assertEquals((0 until 100).map(Int::toString), received)
+    }
+
+    @Test
+    fun failingSinkDoesNotBreakLaterSinksOrEvents() {
+        val received = CopyOnWriteArrayList<String>()
+        val done = CountDownLatch(4)
+        val config = LoggingConfig().apply {
+            enabled = true
+            consoleEnabled = false
+            sink { _, _, _, _ -> throw IllegalStateException("出口失败") }
+            sink { _, _, message, _ ->
+                received += message
+                done.countDown()
+            }
+        }
+        LoggingPlugin.install(TestPluginContext(application, container), config)
+
+        repeat(4) { DuskLog.i("消息$it") }
+
+        assertTrue("前一个出口抛错后仍须继续派发", done.await(5, TimeUnit.SECONDS))
+        drainLogs()
+        assertEquals((0 until 4).map { "消息$it" }, received)
+    }
+
+    @Test
+    fun rollbackDrainsAcceptedLogsAndDropsLaterEvents() {
+        val context = TestPluginContext(application, container)
+        val received = CopyOnWriteArrayList<String>()
+        val done = CountDownLatch(8)
+        val config = LoggingConfig().apply {
+            enabled = true
+            consoleEnabled = false
+            sink { _, _, message, _ ->
+                received += message
+                done.countDown()
+            }
+        }
+        LoggingPlugin.install(context, config)
+        val state = requireNotNull(container.logState)
+
+        repeat(8) { DuskLog.i("已接受$it") }
+        context.rollbacks.forEach { it() }
+        DuskLog.i("回滚之后")
+        runBlocking { state.awaitClosed() }
+
+        assertTrue("回滚必须排空已经接受的日志", done.await(5, TimeUnit.SECONDS))
+        assertEquals((0 until 8).map { "已接受$it" }, received)
+        assertFalse("回滚之后的日志不得再进入旧出口", "回滚之后" in received)
+    }
+
+    @Test
+    fun fullQueueDropsNewestLogAndKeepsEarlierOrder() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val received = CopyOnWriteArrayList<String>()
+        val config = LoggingConfig().apply {
+            enabled = true
+            consoleEnabled = false
+            sink { _, _, message, _ ->
+                received += message
+                if (message == "第一条") {
+                    entered.countDown()
+                    release.await(5, TimeUnit.SECONDS)
+                }
+            }
+        }
+        val state = DuskLogState(config, enabled = true, dispatcher = Dispatchers.IO, queueCapacity = 1)
+        try {
+            state.dispatch(LogLevel.INFO, null, "第一条", null)
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            state.dispatch(LogLevel.INFO, null, "第二条", null)
+            state.dispatch(LogLevel.INFO, null, "第三条", null)
+        } finally {
+            release.countDown()
+            state.close()
+            runBlocking { state.awaitClosed() }
+        }
+
+        assertEquals(listOf("第一条", "第二条"), received)
+    }
+
+    @Test
+    fun concurrentProducersAreSerializedBySink() {
+        val received = CopyOnWriteArrayList<String>()
+        val active = AtomicInteger()
+        val maxActive = AtomicInteger()
+        val done = CountDownLatch(200)
+        val config = LoggingConfig().apply {
+            enabled = true
+            consoleEnabled = false
+            sink { _, _, message, _ ->
+                val current = active.incrementAndGet()
+                maxActive.accumulateAndGet(current, ::maxOf)
+                Thread.yield()
+                received += message
+                active.decrementAndGet()
+                done.countDown()
+            }
+        }
+        LoggingPlugin.install(TestPluginContext(application, container), config)
+        val executor = Executors.newFixedThreadPool(4)
+        val start = CountDownLatch(1)
+        try {
+            val producers = List(4) { worker ->
+                executor.submit {
+                    start.await(5, TimeUnit.SECONDS)
+                    repeat(50) { DuskLog.i("$worker-$it") }
+                }
+            }
+            start.countDown()
+            assertTrue("并发日志必须在限定时间内全部派发", done.await(5, TimeUnit.SECONDS))
+            producers.forEach { it.get(5, TimeUnit.SECONDS) }
+        } finally {
+            drainLogs()
+            executor.shutdownNow()
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS))
+        }
+
+        assertEquals("日志出口不得被并发调用", 1, maxActive.get())
+        assertEquals(200, received.size)
+        for (worker in 0 until 4) {
+            val owned = received.filter { it.startsWith("$worker-") }.map { it.substringAfter('-').toInt() }
+            assertEquals((0 until 50).toList(), owned)
+        }
+    }
+
+    private fun drainLogs() {
+        val state = container.logState ?: return
+        state.close()
+        runBlocking { state.awaitClosed() }
     }
 }

@@ -133,6 +133,7 @@ class DuskContainer(
         isDebug = false
         toastEnabled = true
         application = null
+        logState?.close()
         logState = null
         crashRecoveryReporter = null
         featureFlags = null

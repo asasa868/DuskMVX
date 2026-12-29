@@ -38,6 +38,7 @@ import com.lzq.dusk.core.plugin.builtin.LoggingConfig
 import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
 import com.lzq.dusk.support.TestPluginContext
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
@@ -128,18 +129,29 @@ class CameraXDuskCameraEngineTest {
         }
     }
 
-    /** 安装捕获日志的日志插件，返回收到的「级别 → 异常」列表。 */
-    private fun captureLogs(): List<Pair<LogLevel, Throwable?>> {
+    private class CapturedLogs(
+        val entries: List<Pair<LogLevel, Throwable?>>,
+        private val drainAction: () -> Unit,
+    ) {
+        fun drain() = drainAction()
+    }
+
+    /** 安装捕获日志的日志插件，返回可显式排空的「级别 → 异常」列表。 */
+    private fun captureLogs(): CapturedLogs {
         val container = DuskContainer()
         DuskContainer.replaceForTesting(container)
-        val entries = mutableListOf<Pair<LogLevel, Throwable?>>()
+        val entries = CopyOnWriteArrayList<Pair<LogLevel, Throwable?>>()
         val config = LoggingConfig().apply {
             enabled = true
             consoleEnabled = false
             sink { level, _, _, throwable -> entries += level to throwable }
         }
         LoggingPlugin.install(TestPluginContext(context, container), config)
-        return entries
+        val state = requireNotNull(container.logState)
+        return CapturedLogs(entries) {
+            state.close()
+            runBlocking { state.awaitClosed() }
+        }
     }
 
     @Test
@@ -581,11 +593,12 @@ class CameraXDuskCameraEngineTest {
         val frames = List(3) { FakeImageProxy() }
 
         frames.forEach { adapter.analyze(it) }
+        logs.drain()
 
         assertEquals("分析器抛异常后不得再向它投递", 1, analyzed)
         assertTrue("每帧缓冲只能关闭一次", frames.all { it.closeCount == 1 })
-        assertEquals(listOf(LogLevel.WARN), logs.map { it.first })
-        assertSame("日志必须带上原始异常", failure, logs.single().second)
+        assertEquals(listOf(LogLevel.WARN), logs.entries.map { it.first })
+        assertSame("日志必须带上原始异常", failure, logs.entries.single().second)
         assertTrue("分析器异常不得回报错误", errors.isEmpty())
         assertNull("抛异常的分析器必须被摘除", engine.privateField("analyzer"))
         assertNull("已绑定的分析用例不得继续向它投递", boundAnalysis.installedAnalyzer)
@@ -619,12 +632,11 @@ class CameraXDuskCameraEngineTest {
             requireNotNull(engine.boundImageAnalysis?.installedAnalyzer).analyze(FakeImageProxy())
         }
 
-        assertEquals(1, logs.size)
-
         engine.setFrameAnalyzer(DuskFrameAnalyzer { throw IllegalStateException("另一个分析器失败") })
         requireNotNull(engine.boundImageAnalysis?.installedAnalyzer).analyze(FakeImageProxy())
+        logs.drain()
 
-        assertEquals("不同的分析器实例失败时各记录一次", 2, logs.size)
+        assertEquals("同一分析器实例只记一次，不同实例各记一次", 2, logs.entries.size)
     }
 
     @Test
@@ -639,8 +651,9 @@ class CameraXDuskCameraEngineTest {
         engine.setFrameAnalyzer(replacement)
         val currentAnalysis = engine.boundImageAnalysis
         staleAdapter.analyze(FakeImageProxy())
+        logs.drain()
 
-        assertEquals(1, logs.size)
+        assertEquals(1, logs.entries.size)
         assertSame(replacement, engine.privateField("analyzer"))
         assertSame("新分析器的用例不得被旧回调摘除", currentAnalysis, engine.boundImageAnalysis)
         assertNotNull(requireNotNull(currentAnalysis).installedAnalyzer)

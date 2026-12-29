@@ -82,22 +82,25 @@ class DuskCookieJarLimitLogTest {
         val target = "https://a.com/".toHttpUrl()
 
         jar.saveFromResponse(target, (0 until 100).map { cookie("c$it", "v$it") })
-        assertTrue("未超限时不得记录警告", warnings.isEmpty())
-
         // 一次保存写入 5 条并淘汰 5 条最旧记录，只记一条警告。
         jar.saveFromResponse(target, (100 until 105).map { cookie("c$it", "v$it") })
+        // 超长单条被拒同样只记一条警告，已有记录不受影响。
+        jar.saveFromResponse(target, listOf(cookie("huge", "x".repeat(5000))))
+        drainLogs()
 
-        assertEquals("一次保存只记一条警告", 1, warnings.size)
-        assertTrue("日志必须说明淘汰数量", warnings.single().contains("淘汰最旧 5 条"))
+        assertEquals("只有发生淘汰或拒绝的保存才记警告", 2, warnings.size)
+        assertTrue("日志必须说明淘汰数量", warnings.first().contains("淘汰最旧 5 条"))
+        assertTrue("日志必须说明拒绝数量", warnings.last().contains("拒绝超长 1 条"))
         val names = jar.loadForRequest(target).map { it.name }
         assertEquals(100, names.size)
         assertFalse("c0" in names)
         assertTrue("c104" in names)
-
-        // 超长单条被拒同样只记一条警告，已有记录不受影响。
-        jar.saveFromResponse(target, listOf(cookie("huge", "x".repeat(5000))))
-        assertEquals(2, warnings.size)
-        assertTrue("日志必须说明拒绝数量", warnings.last().contains("拒绝超长 1 条"))
         assertEquals("超长单条不得影响已有记录", 100, jar.loadForRequest(target).size)
+    }
+
+    private fun drainLogs() = runBlocking {
+        val state = container.logState ?: return@runBlocking
+        state.close()
+        state.awaitClosed()
     }
 }

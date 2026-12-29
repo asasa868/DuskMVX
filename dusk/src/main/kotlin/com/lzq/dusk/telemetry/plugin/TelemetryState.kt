@@ -10,6 +10,7 @@
  */
 package com.lzq.dusk.telemetry.plugin
 
+import com.lzq.dusk.core.util.DuskSerialTaskQueue
 import com.lzq.dusk.telemetry.jank.DEBUG_TOOLS
 import com.lzq.dusk.telemetry.jank.debugSample
 import android.app.Activity
@@ -25,6 +26,8 @@ import com.lzq.dusk.telemetry.jank.JankStatsEngine
 import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,10 +53,13 @@ internal data class TelemetryDebugStatus(
 internal class TelemetryState(
     private val clock: () -> Long = System::currentTimeMillis,
     private val jankEngineFactory: ((Window) -> DuskJankEngine)? = null,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val queueCapacity: Int = TELEMETRY_QUEUE_CAPACITY,
 ) {
     private val mutableConsent = MutableStateFlow(false)
     private val sinks = CopyOnWriteArrayList<DuskAnalyticsSink>()
     private val fullyDrawnActivities = Collections.newSetFromMap(WeakHashMap<Activity, Boolean>())
+    private var dispatchQueue: DuskSerialTaskQueue? = null
 
     @Volatile
     private var installed = false
@@ -81,6 +87,9 @@ internal class TelemetryState(
 
     @Volatile
     private var generation = 0L
+
+    @Volatile
+    private var consentEpoch = 0L
 
     @Volatile
     private var currentActivity: () -> Activity? = { null }
@@ -188,6 +197,9 @@ internal class TelemetryState(
 
     private fun resetLocked() {
         generation++
+        consentEpoch++
+        dispatchQueue?.close(drain = false)
+        dispatchQueue = null
         monitor?.stop()
         monitor = null
         monitorActive = false
@@ -210,17 +222,23 @@ internal class TelemetryState(
     @Synchronized
     fun setConsent(granted: Boolean) {
         if (mutableConsent.value == granted) return
+        if (!granted) {
+            consentEpoch++
+            dispatchQueue?.discardPending()
+        }
         mutableConsent.value = granted
         if (DEBUG_TOOLS) debugSample(consent = enabled && granted)
         monitor?.refresh()
     }
 
     /** 注册事件下游，重复注册同一实例会被忽略。 */
+    @Synchronized
     fun addSink(sink: DuskAnalyticsSink) {
         if (sinks.none { it === sink }) sinks.add(sink)
     }
 
     /** 移除事件下游。 */
+    @Synchronized
     fun removeSink(sink: DuskAnalyticsSink) {
         sinks.removeAll { it === sink }
     }
@@ -247,10 +265,17 @@ internal class TelemetryState(
     }
 
     /** 把崩溃交给宿主上报器；未同意时静默丢弃，上报器异常被吞掉，绝不影响崩溃现场。 */
+    @Synchronized
     fun reportCrash(throwable: Throwable, context: Map<String, String>) {
         if (!installed || !enabled || !mutableConsent.value) return
         val reporter = crashReporter ?: return
-        val _ = runCatching { reporter.report(throwable, context.toMap()) }
+        val expectedGeneration = generation
+        val expectedConsentEpoch = consentEpoch
+        val contextSnapshot = context.toMap()
+        dispatchQueueLocked().tryEnqueue {
+            if (!isDispatchable(expectedGeneration, expectedConsentEpoch)) return@tryEnqueue
+            val _ = runCatching { reporter.report(throwable, contextSnapshot) }
+        }
     }
 
     /** 发送曝光事件，属性中固定包含 key。 */
@@ -258,6 +283,7 @@ internal class TelemetryState(
         deliver(EXPOSURE_EVENT, properties + (KEY_PROPERTY to key))
     }
 
+    @Synchronized
     private fun deliver(name: String, properties: Map<String, String>) {
         if (!installed || !enabled || !mutableConsent.value) return
         val event = DuskTelemetryEvent(
@@ -267,7 +293,28 @@ internal class TelemetryState(
             atMillis = clock(),
         )
         if (DEBUG_TOOLS) debugSample(event)
-        sinks.forEach { sink -> val _ = runCatching { sink.track(event) } }
+        val sinkSnapshot = sinks.toList()
+        if (sinkSnapshot.isEmpty()) return
+        val expectedGeneration = generation
+        val expectedConsentEpoch = consentEpoch
+        dispatchQueueLocked().tryEnqueue {
+            sinkSnapshot.forEach { sink ->
+                if (!isDispatchable(expectedGeneration, expectedConsentEpoch)) return@forEach
+                val _ = runCatching { sink.track(event) }
+            }
+        }
+    }
+
+    private fun dispatchQueueLocked(): DuskSerialTaskQueue =
+        dispatchQueue ?: DuskSerialTaskQueue(dispatcher, queueCapacity).also { dispatchQueue = it }
+
+    private fun isDispatchable(expectedGeneration: Long, expectedConsentEpoch: Long): Boolean =
+        generation == expectedGeneration && consentEpoch == expectedConsentEpoch &&
+            installed && enabled && mutableConsent.value
+
+    internal suspend fun awaitIdle() {
+        val queue = synchronized(this) { dispatchQueue }
+        queue?.awaitIdle()
     }
 
     private fun isJankAllowed(): Boolean = installed && enabled && jankStatsEnabled && mutableConsent.value
@@ -291,5 +338,6 @@ internal class TelemetryState(
         const val KEY_PROPERTY = "key"
         const val FRAME_DURATION_PROPERTY = "frameDurationMs"
         const val IS_JANK_PROPERTY = "isJank"
+        const val TELEMETRY_QUEUE_CAPACITY = 1024
     }
 }

@@ -16,10 +16,13 @@ import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.DuskPlugin
 import com.lzq.dusk.core.plugin.DuskPluginContext
 import com.lzq.dusk.core.plugin.InitStage
+import com.lzq.dusk.core.util.DuskSerialTaskQueue
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 
 /** 日志级别，顺序即严重程度。 */
 enum class LogLevel { VERBOSE, DEBUG, INFO, WARN, ERROR }
@@ -85,12 +88,18 @@ class LoggingConfig {
 }
 
 /** 生效中的日志状态，由 `Logging` 插件写入容器。 */
-internal class DuskLogState(config: LoggingConfig, val enabled: Boolean) {
+internal class DuskLogState(
+    config: LoggingConfig,
+    val enabled: Boolean,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    queueCapacity: Int = LOG_QUEUE_CAPACITY,
+) {
     private val minLevel: LogLevel = config.minLevel
     private val globalTag: String = config.globalTag
     private val consoleEnabled: Boolean = config.consoleEnabled
     private val borderEnabled: Boolean = config.borderEnabled
     private val headEnabled: Boolean = config.headEnabled
+    private val queue = DuskSerialTaskQueue(dispatcher, queueCapacity)
     private val sinks: List<DuskLogSink> = buildList {
         config.sinks.forEach { add(it) }
         if (config.file.enabled) {
@@ -106,11 +115,24 @@ internal class DuskLogState(config: LoggingConfig, val enabled: Boolean) {
             if (borderEnabled) append("┃ ")
             append(message)
         }
-        if (consoleEnabled) {
-            Log.println(level.toPriority(), effectiveTag, body)
-            throwable?.let { Log.println(Log.ERROR, effectiveTag, Log.getStackTraceString(it)) }
+        queue.tryEnqueue {
+            if (consoleEnabled) {
+                val _ = runCatching {
+                    Log.println(level.toPriority(), effectiveTag, body)
+                    throwable?.let { Log.println(Log.ERROR, effectiveTag, Log.getStackTraceString(it)) }
+                }
+            }
+            sinks.forEach { sink -> val _ = runCatching { sink.log(level, effectiveTag, body, throwable) } }
         }
-        sinks.forEach { sink -> val _ = runCatching { sink.log(level, effectiveTag, body, throwable) } }
+    }
+
+    /** 停止接收新日志，已入队任务继续按序排空后自动结束工作协程。 */
+    fun close() {
+        queue.close(drain = true)
+    }
+
+    internal suspend fun awaitClosed() {
+        queue.awaitClosed()
     }
 
     private fun LogLevel.toPriority(): Int = when (this) {
@@ -119,6 +141,10 @@ internal class DuskLogState(config: LoggingConfig, val enabled: Boolean) {
         LogLevel.INFO -> Log.INFO
         LogLevel.WARN -> Log.WARN
         LogLevel.ERROR -> Log.ERROR
+    }
+
+    private companion object {
+        const val LOG_QUEUE_CAPACITY = 2048
     }
 }
 
@@ -167,7 +193,8 @@ internal class FileDuskLogSink(
 /**
  * 日志内置插件。
  *
- * 安装时只冻结配置，不创建任何后台线程；回滚时恢复为空配置，后续日志调用立即静默。
+ * 安装时只冻结配置，不创建后台线程；首次真正派发日志时按需启动单写者队列。
+ * 队列满时丢弃新日志；回滚后恢复为空配置，已接受的日志继续排空且后续调用立即静默。
  */
 object LoggingPlugin : DuskPlugin<LoggingConfig> {
     override val id: String = BuiltInPluginIds.LOGGING
@@ -178,8 +205,14 @@ object LoggingPlugin : DuskPlugin<LoggingConfig> {
 
     override fun install(context: DuskPluginContext, config: LoggingConfig) {
         val resolved = config.enabled ?: context.container.isDebug
-        context.container.logState = DuskLogState(config, resolved)
-        context.onRollback { context.container.logState = null }
+        val state = DuskLogState(config, resolved, context.container.dispatchers.io)
+        val previous = context.container.logState
+        context.container.logState = state
+        previous?.close()
+        context.onRollback {
+            if (context.container.logState === state) context.container.logState = null
+            state.close()
+        }
     }
 }
 
