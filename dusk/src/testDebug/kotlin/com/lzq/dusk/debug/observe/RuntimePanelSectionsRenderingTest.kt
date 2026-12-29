@@ -5,7 +5,7 @@
  * @version 2.11.0
  * @description 运行观测面板各分区内容、空态、失败态与遮罩回归
  *
- * 只使用合成快照，验证中文标签、单位换算、状态分组与会话遮罩复位；
+ * 只使用合成快照，验证中英文标签、单位换算、状态分组与会话遮罩复位；
  * 实拍返修后的文案变化（相对时间、当天时刻、稀疏帧样本）在此同步。
  */
 package com.lzq.dusk.debug.observe
@@ -43,7 +43,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "zh-rCN")
 class RuntimePanelSectionsRenderingTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val mb = 1024L * 1024L
@@ -129,6 +129,25 @@ class RuntimePanelSectionsRenderingTest {
         compose.onNodeWithText("available=", substring = true).assertDoesNotExist()
         compose.onNodeWithText("consented=", substring = true).assertDoesNotExist()
         compose.onNodeWithText("active=", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun englishPanelRendersTitleEmptyStateAndSamplingActions() {
+        installDebug()
+        val loader = loader(performance = { PerformanceWindowSnapshot(false, false, false) })
+        compose.setContent { MaterialTheme { RuntimePanelContent(suppliedLoader = loader) } }
+
+        compose.onNodeWithText("Runtime observer").assertExists()
+        compose.onNodeWithText("Telemetry unavailable").assertExists()
+        scrollToContent("No sampling data yet")
+        compose.onNodeWithText("No sampling data yet").assertExists()
+        assertTextAppears("The telemetry plugin is not installed or enabled")
+        compose.onNodeWithText("Refresh").assertExists()
+        compose.onNodeWithText("Pause sampling").assertExists()
+        compose.onNodeWithTag("runtime-pause").performClick()
+        compose.onNodeWithText("Resume sampling").assertExists()
+        compose.onAllNodesWithText("Paused").assertCountEquals(2)
     }
 
     @Test fun performanceEmptyBucketsShowNoSamplingData() {

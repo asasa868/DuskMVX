@@ -16,12 +16,16 @@ from scripts.tests.recycle_case import RecycledTestCase
 class TranslationTest(unittest.TestCase):
     def test_shipped_catalog_and_pseudo_previews(self):
         source = translations.check()
+        self.assertIn(translations.DEBUG_RES, translations.RES_DIRS)
         self.assertIn(('plurals', 'dusk_download_summary'), source)
         self.assertIn(('string', 'dusk_recovery_message'), source)
         self.assertIn(('string', 'dusk_error_framework_not_initialized'), source)
         self.assertIn(('string', 'dusk_error_update_verification_failed'), source)
         self.assertIn(('string', 'dusk_text_debug_panel_hidden'), source)
+        self.assertIn(('string', 'dusk_debug_text_runtime_panel_title'), source)
+        self.assertIn(('string', 'dusk_debug_text_duration_minutes_seconds'), source)
         self.assertTrue((translations.RES / 'values-de').is_dir())
+        self.assertTrue((translations.DEBUG_RES / 'values-en').is_dir())
         # 默认扫描同时覆盖 dusk-ui 的格式参数与图形库文案。
         self.assertIn(('string', 'dusk_ui_gallery_page'), source)
         self.assertIn(('string', 'dusk_ui_action_confirm'), source)
@@ -30,9 +34,10 @@ class TranslationTest(unittest.TestCase):
         names = [name for (_, name) in source]
         self.assertEqual(256, sum(name.startswith('dusk_error_') for name in names))
         self.assertEqual(78, sum(name.startswith('dusk_text_') for name in names))
+        self.assertEqual(295, sum(name.startswith('dusk_debug_text_') for name in names))
         self.assertEqual(50, sum(name.startswith('dusk_ui_error_') for name in names))
         self.assertEqual(42, sum(name.startswith('dusk_ui_text_') for name in names))
-        self.assertEqual(460, len(source))
+        self.assertEqual(755, len(source))
         english = translations.read_catalog(translations.RES / 'values-en')
         self.assertEqual({'one', 'other'}, set(english[('plurals', 'dusk_download_summary')]))
         for locale in ('en-XA', 'ar-XB'):
@@ -221,23 +226,52 @@ class MultipleResourceRootTest(RecycledTestCase):
     def setUp(self):
         base = self.temporary_directory('duskmvx-translations-')
         self.dusk = base / 'dusk'
+        self.debug = base / 'debug'
         self.ui = base / 'dusk-ui'
-        for root in (self.dusk, self.ui):
+        for root in (self.dusk, self.debug, self.ui):
             (root / 'values').mkdir(parents=True)
             (root / 'values-en').mkdir(parents=True)
         (self.dusk / 'values' / 'strings.xml').write_text(
             '<resources><string name="title">离线阅读</string></resources>', encoding='utf-8')
         (self.dusk / 'values-en' / 'strings.xml').write_text(
             '<resources><string name="title">Offline</string></resources>', encoding='utf-8')
+        self.debug_default = self.debug / 'values' / 'debug.xml'
+        self.debug_english = self.debug / 'values-en' / 'debug.xml'
+        self.debug_default_text = (
+            '<resources><string name="debug_title">调试第 %1$d 项，共 %2$d 项</string>'
+            '<string name="debug_keep">调试保留项</string></resources>'
+        )
+        self.debug_english_text = (
+            '<resources><string name="debug_title">Debug item %1$d of %2$d</string>'
+            '<string name="debug_keep">Debug keep</string></resources>'
+        )
+        self.debug_default.write_text(self.debug_default_text, encoding='utf-8')
+        self.debug_english.write_text(self.debug_english_text, encoding='utf-8')
         (self.ui / 'values' / 'strings.xml').write_text(
             '<resources><string name="gallery_page">第 %1$d 张，共 %2$d 张</string></resources>', encoding='utf-8')
         (self.ui / 'values-en' / 'strings.xml').write_text(
             '<resources><string name="gallery_page">Image %1$d of %2$d</string></resources>', encoding='utf-8')
 
     def test_multiple_roots_are_checked_together(self):
-        source = translations.check((self.dusk, self.ui))
-        self.assertEqual({('string', 'title'), ('string', 'gallery_page')}, set(source))
-        self.assertEqual(0, translations.main(['--res', str(self.dusk), '--res', str(self.ui)]))
+        source = translations.check((self.dusk, self.debug, self.ui))
+        self.assertEqual(
+            {
+                ('string', 'title'),
+                ('string', 'debug_title'),
+                ('string', 'debug_keep'),
+                ('string', 'gallery_page'),
+            },
+            set(source),
+        )
+        output = StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(
+                0,
+                translations.main([
+                    '--res', str(self.dusk), '--res', str(self.debug), '--res', str(self.ui),
+                ]),
+            )
+        self.assertIn(str(self.debug), output.getvalue())
 
     def test_format_error_in_second_root_returns_nonzero(self):
         (self.ui / 'values-en' / 'strings.xml').write_text(
@@ -255,3 +289,57 @@ class MultipleResourceRootTest(RecycledTestCase):
             '<resources><string name="title">Duplicate</string></resources>', encoding='utf-8')
         with self.assertRaisesRegex(ValueError, '重复'):
             translations.check((self.dusk, self.ui))
+
+    def test_debug_missing_english_key_returns_nonzero(self):
+        self.debug_english.write_text(
+            '<resources><string name="debug_keep">Debug keep</string></resources>',
+            encoding='utf-8',
+        )
+        errors = StringIO()
+        with redirect_stderr(errors):
+            self.assertEqual(
+                1,
+                translations.main([
+                    '--res', str(self.dusk), '--res', str(self.debug), '--res', str(self.ui),
+                ]),
+            )
+        self.assertIn('values-en', errors.getvalue())
+        self.assertIn('缺少', errors.getvalue())
+        self.assertIn('debug_title', errors.getvalue())
+
+    def test_debug_extra_english_key_returns_nonzero(self):
+        self.debug_english.write_text(
+            self.debug_english_text.replace(
+                '</resources>',
+                '<string name="debug_extra">Extra</string></resources>',
+            ),
+            encoding='utf-8',
+        )
+        errors = StringIO()
+        with redirect_stderr(errors):
+            self.assertEqual(
+                1,
+                translations.main([
+                    '--res', str(self.dusk), '--res', str(self.debug), '--res', str(self.ui),
+                ]),
+            )
+        self.assertIn('values-en', errors.getvalue())
+        self.assertIn('多余', errors.getvalue())
+        self.assertIn('debug_extra', errors.getvalue())
+
+    def test_debug_placeholder_mismatch_returns_nonzero(self):
+        self.debug_english.write_text(
+            '<resources><string name="debug_title">Debug item %1$d of %1$d</string>'
+            '<string name="debug_keep">Debug keep</string></resources>',
+            encoding='utf-8',
+        )
+        errors = StringIO()
+        with redirect_stderr(errors):
+            self.assertEqual(
+                1,
+                translations.main([
+                    '--res', str(self.dusk), '--res', str(self.debug), '--res', str(self.ui),
+                ]),
+            )
+        self.assertIn('values-en', errors.getvalue())
+        self.assertIn('格式参数', errors.getvalue())

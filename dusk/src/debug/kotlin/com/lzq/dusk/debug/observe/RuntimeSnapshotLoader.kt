@@ -11,8 +11,10 @@ package com.lzq.dusk.debug.observe
 
 import android.content.Context
 import android.os.SystemClock
+import com.lzq.dusk.R
 import com.lzq.dusk.core.share.DuskShare
 import com.lzq.dusk.debug.DuskDebug
+import com.lzq.dusk.debug.i18n.localizedDebugResources
 import com.lzq.dusk.debug.plugin.DebugRuntime
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 import com.lzq.dusk.storage.plugin.RuntimeLocalData
@@ -142,33 +144,84 @@ internal class RuntimeSnapshotLoader(context: Context, private val sources: Runt
     }
 
     private suspend fun loadCaches(): List<RuntimeCacheStat> = withContext(Dispatchers.IO) {
+        val resources = localizedDebugResources(host)
         val buffer = DebugRuntime.bufferStatus()
         val cacheRoot = host.cacheDir.canonicalFile
         val filesRoot = host.filesDir.canonicalFile
         val progress = mutableListOf<RuntimeCacheStat>()
         try {
-          withTimeout(2_000) {
-            val network = DuskNetworkRuntime.debugSnapshotIfCreated()
-            progress.apply {
-            add(RuntimeCacheStat("图片缓存（宿主未提供统计）", LoadState.NOT_PROVIDED))
-            add(RuntimeCacheStat("网络磁盘缓存", when {
-                !network.created -> LoadState.NOT_INITIALIZED
-                network.cacheConfigured != true -> LoadState.NOT_PROVIDED
-                network.cacheError != null -> LoadState.ERROR
-                else -> LoadState.AVAILABLE
-            }, bytes = network.cacheBytes, limitBytes = network.cacheMaxBytes))
-            add(RuntimeCacheStat("抓包内存缓冲（文本估算）", LoadState.AVAILABLE,
-                buffer.count.toLong(), buffer.estimatedPayloadBytes, estimated = true))
-            add(fileSource.scan(File(cacheRoot, "dusk-images"), "图片处理临时文件"))
-            add(fileSource.scan(File(cacheRoot, DuskShare.cacheDirectory(host).name), "受控诊断包") { RuntimeFileStatsSource.diagnosticName.matches(it) })
-            add(fileSource.scan(File(cacheRoot, DuskShare.cacheDirectory(host).name), "其它分享临时文件") { !RuntimeFileStatsSource.diagnosticName.matches(it) })
-            add(fileSource.scan(File(cacheRoot, "dusk-work/downloads"), "下载临时文件") { it.endsWith(".part") })
-            add(fileSource.scan(File(filesRoot, DuskShare.filesDirectory(host).name), "持久分享文件（非缓存）"))
+            withTimeout(2_000) {
+                val network = DuskNetworkRuntime.debugSnapshotIfCreated()
+                progress.apply {
+                    add(
+                        RuntimeCacheStat(
+                            resources.getString(R.string.dusk_debug_text_cache_category_image_host_unavailable),
+                            LoadState.NOT_PROVIDED,
+                        ),
+                    )
+                    add(
+                        RuntimeCacheStat(
+                            resources.getString(R.string.dusk_debug_text_cache_category_network_disk),
+                            when {
+                                !network.created -> LoadState.NOT_INITIALIZED
+                                network.cacheConfigured != true -> LoadState.NOT_PROVIDED
+                                network.cacheError != null -> LoadState.ERROR
+                                else -> LoadState.AVAILABLE
+                            },
+                            bytes = network.cacheBytes,
+                            limitBytes = network.cacheMaxBytes,
+                        ),
+                    )
+                    add(
+                        RuntimeCacheStat(
+                            resources.getString(R.string.dusk_debug_text_cache_category_capture_memory_estimate),
+                            LoadState.AVAILABLE,
+                            buffer.count.toLong(),
+                            buffer.estimatedPayloadBytes,
+                            estimated = true,
+                        ),
+                    )
+                    add(
+                        fileSource.scan(
+                            File(cacheRoot, "dusk-images"),
+                            resources.getString(R.string.dusk_debug_text_cache_category_image_temp_files),
+                        ),
+                    )
+                    add(
+                        fileSource.scan(
+                            File(cacheRoot, DuskShare.cacheDirectory(host).name),
+                            resources.getString(R.string.dusk_debug_text_cache_category_diagnostic_bundles),
+                        ) { RuntimeFileStatsSource.diagnosticName.matches(it) },
+                    )
+                    add(
+                        fileSource.scan(
+                            File(cacheRoot, DuskShare.cacheDirectory(host).name),
+                            resources.getString(R.string.dusk_debug_text_cache_category_other_share_temp_files),
+                        ) { !RuntimeFileStatsSource.diagnosticName.matches(it) },
+                    )
+                    add(
+                        fileSource.scan(
+                            File(cacheRoot, "dusk-work/downloads"),
+                            resources.getString(R.string.dusk_debug_text_cache_category_download_temp_files),
+                        ) { it.endsWith(".part") },
+                    )
+                    add(
+                        fileSource.scan(
+                            File(filesRoot, DuskShare.filesDirectory(host).name),
+                            resources.getString(R.string.dusk_debug_text_cache_category_persistent_shared_files),
+                        ),
+                    )
+                }
             }
-          }
         } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
-            progress.add(RuntimeCacheStat("未完成的目录统计", LoadState.PARTIAL, partial = true))
+            progress.add(
+                RuntimeCacheStat(
+                    resources.getString(R.string.dusk_debug_text_cache_category_incomplete_directory_scan),
+                    LoadState.PARTIAL,
+                    partial = true,
+                ),
+            )
         }
         progress.toList()
     }

@@ -85,6 +85,20 @@ class DuskDebugPanelTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS")
+    fun englishPanelRendersTranslatedActionsAndSections() {
+        installEnabledDebug()
+
+        compose.setContent { MaterialTheme { DuskDebugPanel() } }
+
+        compose.onNodeWithText("DuskMVX debug panel").assertIsDisplayed()
+        compose.onNodeWithText("Clear records").assertIsDisplayed()
+        compose.onNodeWithText("Export diagnostics").assertIsDisplayed()
+        compose.onNodeWithText("Network capture", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Local data", substring = true).assertExists()
+    }
+
+    @Test
     fun enabledPanelRendersActionsAndSections() {
         installEnabledDebug()
 

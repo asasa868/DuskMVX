@@ -6,10 +6,11 @@
  * @description 后台状态分区：任务、遥测、抓包、进程、开关与插件
  *
  * 只读展示已有后台快照；开关值默认遮罩，进程数值每 5 秒随快照更新；
- * 内置插件按标识显示中文名，未知标识保留原值。
+ * 内置插件按标识显示本地化名称，未知标识保留原值。
  */
 package com.lzq.dusk.debug.panel
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -23,14 +24,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.lzq.dusk.R
 import com.lzq.dusk.debug.observe.LoadState
 import com.lzq.dusk.debug.observe.RuntimeBackgroundSnapshot
 import com.lzq.dusk.debug.observe.RuntimePartition
 import com.lzq.dusk.debug.observe.RuntimePluginSnapshot
 import com.lzq.dusk.debug.observe.RuntimeProcessSnapshot
 import com.lzq.dusk.debug.observe.label
+import com.lzq.dusk.debug.observe.labelRes
 import com.lzq.dusk.debug.observe.runtimeValue
 
 internal fun LazyListScope.backgroundItems(
@@ -38,6 +43,7 @@ internal fun LazyListScope.backgroundItems(
     reveal: Boolean,
     paused: Boolean,
     onToggleReveal: () -> Unit,
+    resources: Resources,
 ) {
     val background = partition.data
     item { RuntimePrivacyStrip(revealed = reveal, onToggle = onToggleReveal) }
@@ -45,12 +51,15 @@ internal fun LazyListScope.backgroundItems(
     if (background == null) {
         item {
             RuntimeEmptyState(
-                title = "尚无后台快照",
+                title = stringResource(R.string.dusk_debug_text_background_empty_title),
                 hint = when {
-                    partition.state == LoadState.ERROR ->
-                        "读取后台状态${runtimeFailureLabel(partition.failure?.classification)}，${retryAction(paused)}。"
-                    paused -> "已暂停，尚未读取后台状态；继续采样后自动读取。"
-                    else -> "点击刷新读取任务、遥测、抓包、开关与进程状态。"
+                    partition.state == LoadState.ERROR -> stringResource(
+                        R.string.dusk_debug_text_background_error_hint,
+                        runtimeFailureLabel(partition.failure?.classification, resources),
+                        retryAction(paused, resources),
+                    )
+                    paused -> stringResource(R.string.dusk_debug_text_background_empty_paused_hint)
+                    else -> stringResource(R.string.dusk_debug_text_background_empty_default_hint)
                 },
             )
         }
@@ -58,10 +67,22 @@ internal fun LazyListScope.backgroundItems(
     }
     item {
         RuntimeCard {
-            CardTitle("任务与队列")
-            RuntimeStatusLine("后台任务（WorkManager）", background.workState.label(), loadStateTone(background.workState))
-            RuntimeStatusLine("全局协程队列", background.coroutineState.label(), loadStateTone(background.coroutineState))
-            RuntimeStatusLine("遥测持久缓冲", background.telemetryBufferState.label(), loadStateTone(background.telemetryBufferState))
+            CardTitle(stringResource(R.string.dusk_debug_text_background_tasks_card_title))
+            RuntimeStatusLine(
+                stringResource(R.string.dusk_debug_text_background_workmanager_label),
+                background.workState.label(resources),
+                loadStateTone(background.workState),
+            )
+            RuntimeStatusLine(
+                stringResource(R.string.dusk_debug_text_background_coroutine_queue_label),
+                background.coroutineState.label(resources),
+                loadStateTone(background.coroutineState),
+            )
+            RuntimeStatusLine(
+                stringResource(R.string.dusk_debug_text_background_telemetry_buffer_label),
+                background.telemetryBufferState.label(resources),
+                loadStateTone(background.telemetryBufferState),
+            )
         }
     }
     item { TelemetryCard(background) }
@@ -73,9 +94,9 @@ internal fun LazyListScope.backgroundItems(
         item {
             RuntimeInlineNote(
                 if (background.flagState == LoadState.NOT_PROVIDED) {
-                    "宿主未提供功能开关中心，暂无开关值。"
+                    stringResource(R.string.dusk_debug_text_background_flags_not_provided)
                 } else {
-                    "当前没有功能开关项。"
+                    stringResource(R.string.dusk_debug_text_background_flags_empty)
                 },
             )
         }
@@ -95,18 +116,21 @@ internal fun LazyListScope.backgroundItems(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                CardTitle("插件状态", Modifier.weight(1f))
-                StatusBadge("${background.plugins.size} 个", RuntimeTone.NEUTRAL)
+                CardTitle(stringResource(R.string.dusk_debug_text_background_plugin_status_title), Modifier.weight(1f))
+                StatusBadge(
+                    stringResource(R.string.dusk_debug_text_count_items, background.plugins.size),
+                    RuntimeTone.NEUTRAL,
+                )
             }
             Text(
-                "不含插件实例与实例配置；耗时来自初始化快照。",
+                stringResource(R.string.dusk_debug_text_background_plugin_snapshot_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
     if (background.plugins.isEmpty()) {
-        item { RuntimeInlineNote("暂无插件快照；插件尚未初始化或宿主未提供。") }
+        item { RuntimeInlineNote(stringResource(R.string.dusk_debug_text_background_plugin_snapshot_empty)) }
     } else {
         items(background.plugins) { plugin -> PluginRow(plugin) }
     }
@@ -114,42 +138,50 @@ internal fun LazyListScope.backgroundItems(
 
 @Composable
 private fun BackgroundHeading(partition: RuntimePartition<RuntimeBackgroundSnapshot>, paused: Boolean) {
+    val resources = LocalResources.current
     val background = partition.data
-    val title = "后台状态"
+    val title = stringResource(R.string.dusk_debug_text_section_background_title)
     when {
         paused && background == null -> RuntimeSectionHeading(
             title = title,
-            stateLabel = "已暂停",
+            stateLabel = stringResource(R.string.dusk_debug_text_state_paused),
             stateTone = RuntimeTone.WARN,
-            description = "暂停期间不读取后台状态；继续采样后自动读取。",
+            description = stringResource(R.string.dusk_debug_text_background_paused_description),
         )
         partition.state == LoadState.ERROR -> RuntimeSectionHeading(
             title = title,
-            stateLabel = "读取失败",
+            stateLabel = stringResource(R.string.dusk_debug_text_state_error),
             stateTone = RuntimeTone.DANGER,
             description = if (background != null) {
-                "本次${runtimeFailureLabel(partition.failure?.classification)}，以下为上次成功快照。"
+                stringResource(
+                    R.string.dusk_debug_text_background_error_with_previous,
+                    runtimeFailureLabel(partition.failure?.classification, resources),
+                )
             } else {
-                "刷新后台状态${runtimeFailureLabel(partition.failure?.classification)}，${retryAction(paused)}。"
+                stringResource(
+                    R.string.dusk_debug_text_background_error_retry,
+                    runtimeFailureLabel(partition.failure?.classification, resources),
+                    retryAction(paused, resources),
+                )
             },
         )
         paused -> RuntimeSectionHeading(
             title = title,
-            stateLabel = "已暂停",
+            stateLabel = stringResource(R.string.dusk_debug_text_state_paused),
             stateTone = RuntimeTone.WARN,
-            description = "进程数值不再定时刷新，以下为暂停时的数据；暂停期间刷新不可用。",
+            description = stringResource(R.string.dusk_debug_text_background_paused_detail),
         )
         background == null -> RuntimeSectionHeading(
             title = title,
-            stateLabel = partition.state.label(),
+            stateLabel = stringResource(partition.state.labelRes()),
             stateTone = loadStateTone(partition.state),
-            description = "点击刷新读取后台状态与进程数值。",
+            description = stringResource(R.string.dusk_debug_text_background_refresh_hint),
         )
         else -> RuntimeSectionHeading(
             title = title,
-            stateLabel = partition.state.label(),
+            stateLabel = stringResource(partition.state.labelRes()),
             stateTone = loadStateTone(partition.state),
-            description = "进程数值每 5 秒更新，其余需手动刷新。",
+            description = stringResource(R.string.dusk_debug_text_background_active_description),
         )
     }
 }
@@ -167,26 +199,42 @@ private fun CardTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun TelemetryCard(background: RuntimeBackgroundSnapshot) {
     RuntimeCard {
-        CardTitle("遥测")
+        CardTitle(stringResource(R.string.dusk_debug_text_background_telemetry_card_title))
         RuntimeStatusLine(
-            "遥测服务",
-            if (background.telemetryInstalled) "已安装" else "未安装",
+            stringResource(R.string.dusk_debug_text_background_telemetry_service_label),
+            stringResource(
+                if (background.telemetryInstalled) R.string.dusk_debug_text_state_installed
+                else R.string.dusk_debug_text_state_not_installed,
+            ),
             if (background.telemetryInstalled) RuntimeTone.GOOD else RuntimeTone.NEUTRAL,
         )
         RuntimeStatusLine(
-            "遥测采集",
-            if (background.telemetryEnabled) "已启用" else "未启用",
+            stringResource(R.string.dusk_debug_text_background_telemetry_collection_label),
+            stringResource(
+                if (background.telemetryEnabled) R.string.dusk_debug_text_state_enabled
+                else R.string.dusk_debug_text_state_disabled,
+            ),
             if (background.telemetryEnabled) RuntimeTone.GOOD else RuntimeTone.NEUTRAL,
         )
         RuntimeStatusLine(
-            "用户同意",
-            if (background.consent) "已同意" else "未同意",
+            stringResource(R.string.dusk_debug_text_background_consent_label),
+            stringResource(
+                if (background.consent) R.string.dusk_debug_text_state_consented
+                else R.string.dusk_debug_text_state_not_consented,
+            ),
             if (background.consent) RuntimeTone.GOOD else RuntimeTone.WARN,
         )
-        RuntimeStatusLine("下游接收方", "${background.sinkCount} 个", RuntimeTone.NEUTRAL)
         RuntimeStatusLine(
-            "性能监控",
-            if (background.monitoring) "运行中" else "未运行",
+            stringResource(R.string.dusk_debug_text_background_sinks_label),
+            stringResource(R.string.dusk_debug_text_count_items, background.sinkCount),
+            RuntimeTone.NEUTRAL,
+        )
+        RuntimeStatusLine(
+            stringResource(R.string.dusk_debug_text_background_monitoring_label),
+            stringResource(
+                if (background.monitoring) R.string.dusk_debug_text_state_running
+                else R.string.dusk_debug_text_state_not_running,
+            ),
             if (background.monitoring) RuntimeTone.GOOD else RuntimeTone.NEUTRAL,
         )
     }
@@ -202,9 +250,12 @@ private fun CaptureCard(background: RuntimeBackgroundSnapshot) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            CardTitle("抓包缓冲", Modifier.weight(1f))
+            CardTitle(stringResource(R.string.dusk_debug_text_background_capture_buffer_title), Modifier.weight(1f))
             StatusBadge(
-                if (background.captureActive) "抓包中" else "未抓包",
+                stringResource(
+                    if (background.captureActive) R.string.dusk_debug_text_background_capture_active_badge
+                    else R.string.dusk_debug_text_background_capture_inactive_badge,
+                ),
                 if (background.captureActive) RuntimeTone.ACCENT else RuntimeTone.NEUTRAL,
             )
         }
@@ -217,13 +268,25 @@ private fun CaptureCard(background: RuntimeBackgroundSnapshot) {
             )
         }
         Text(
-            "已缓冲 ${formatCount(background.captureCount)} / ${formatCount(background.captureCapacity)} 条" +
-                (usage?.let { "（${formatPercent(it)}）" } ?: ""),
+            if (usage != null) {
+                stringResource(
+                    R.string.dusk_debug_text_background_buffered_count_percent,
+                    formatCount(background.captureCount),
+                    formatCount(background.captureCapacity),
+                    formatPercent(usage),
+                )
+            } else {
+                stringResource(
+                    R.string.dusk_debug_text_background_buffered_count,
+                    formatCount(background.captureCount),
+                    formatCount(background.captureCapacity),
+                )
+            },
             style = MaterialTheme.typography.bodyMedium.valueDirection(),
             color = scheme.onSurface,
         )
         Text(
-            "只展示数量；原始地址、请求头与正文不展示。",
+            stringResource(R.string.dusk_debug_text_background_capture_privacy_note),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
         )
@@ -240,19 +303,29 @@ private fun ProcessCard(process: RuntimeProcessSnapshot) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            CardTitle("进程内存与数据卷", Modifier.weight(1f))
-            StatusBadge(process.state.label(), loadStateTone(process.state))
+            CardTitle(stringResource(R.string.dusk_debug_text_background_process_memory_title), Modifier.weight(1f))
+            StatusBadge(stringResource(process.state.labelRes()), loadStateTone(process.state))
         }
         val heapUsage = ratio(process.heapUsedBytes, process.heapTotalBytes)
         ProcessMetric(
-            title = "虚拟机堆",
+            title = stringResource(R.string.dusk_debug_text_background_jvm_heap_label),
             value = "${formatBytes(process.heapUsedBytes)} / ${formatBytes(process.heapTotalBytes)}",
             fraction = heapUsage,
-            note = "上限 ${formatBytes(process.heapMaxBytes)}" +
-                (heapUsage?.let { " · 已用 ${formatPercent(it)}" } ?: ""),
+            note = if (heapUsage != null) {
+                stringResource(
+                    R.string.dusk_debug_text_background_heap_limit_used,
+                    formatBytes(process.heapMaxBytes),
+                    formatPercent(heapUsage),
+                )
+            } else {
+                stringResource(
+                    R.string.dusk_debug_text_background_heap_limit,
+                    formatBytes(process.heapMaxBytes),
+                )
+            },
         )
         Text(
-            "进程内存（PSS）",
+            stringResource(R.string.dusk_debug_text_background_process_pss_label),
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant,
         )
@@ -260,7 +333,7 @@ private fun ProcessCard(process: RuntimeProcessSnapshot) {
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            MiniValue("总计", formatBytes(process.totalPssBytes))
+            MiniValue(stringResource(R.string.dusk_debug_text_background_pss_total_label), formatBytes(process.totalPssBytes))
             MiniValue("Java", formatBytes(process.javaPssBytes))
             MiniValue("Native", formatBytes(process.nativePssBytes))
         }
@@ -271,18 +344,28 @@ private fun ProcessCard(process: RuntimeProcessSnapshot) {
         }
         val volumeUsage = ratio(volumeUsed, process.volumeTotalBytes)
         ProcessMetric(
-            title = "应用数据卷",
-            value = "可用 ${formatBytes(process.volumeAvailableBytes)} / ${formatBytes(process.volumeTotalBytes)}",
+            title = stringResource(R.string.dusk_debug_text_background_app_volume_label),
+            value = stringResource(
+                R.string.dusk_debug_text_background_volume_available,
+                formatBytes(process.volumeAvailableBytes),
+                formatBytes(process.volumeTotalBytes),
+            ),
             fraction = volumeUsage,
-            note = "可用空间不等于本应用目录占用" +
-                (volumeUsage?.let { " · 已用 ${formatPercent(it)}" } ?: ""),
+            note = if (volumeUsage != null) {
+                stringResource(
+                    R.string.dusk_debug_text_background_volume_note_used,
+                    formatPercent(volumeUsage),
+                )
+            } else {
+                stringResource(R.string.dusk_debug_text_background_volume_note)
+            },
         )
         if (process.state != LoadState.AVAILABLE) {
             Text(
                 if (process.state == LoadState.UNSUPPORTED) {
-                    "当前环境未提供内存或数据卷数值。"
+                    stringResource(R.string.dusk_debug_text_background_process_unsupported)
                 } else {
-                    "部分内存或数据卷数值未提供，未知显示 —。"
+                    stringResource(R.string.dusk_debug_text_background_process_partial)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
@@ -335,6 +418,7 @@ private fun MiniValue(label: String, value: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FlagsHeaderCard(background: RuntimeBackgroundSnapshot) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     RuntimeCard {
         Row(
@@ -342,18 +426,21 @@ private fun FlagsHeaderCard(background: RuntimeBackgroundSnapshot) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            CardTitle("功能开关", Modifier.weight(1f))
-            StatusBadge(background.flagState.label(), loadStateTone(background.flagState))
+            CardTitle(stringResource(R.string.dusk_debug_text_background_flags_card_title), Modifier.weight(1f))
+            StatusBadge(stringResource(background.flagState.labelRes()), loadStateTone(background.flagState))
         }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            MiniValue("覆盖项", background.flagOverrideCount?.let(::formatCount) ?: "—")
-            MiniValue("最近刷新", formatWallClock(background.flagRefreshedAtMillis))
+            MiniValue(stringResource(R.string.dusk_debug_text_background_flag_overrides_label), background.flagOverrideCount?.let(::formatCount) ?: "—")
+            MiniValue(
+                stringResource(R.string.dusk_debug_text_background_flag_last_refresh_label),
+                formatWallClock(background.flagRefreshedAtMillis, resources),
+            )
         }
         Text(
-            "键名可见，开关值默认遮罩；仅当前会话可临时显示。",
+            stringResource(R.string.dusk_debug_text_background_flags_privacy_note),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
         )
@@ -362,6 +449,7 @@ private fun FlagsHeaderCard(background: RuntimeBackgroundSnapshot) {
 
 @Composable
 private fun PluginRow(plugin: RuntimePluginSnapshot) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val tone = when (plugin.state) {
         "INSTALLED" -> RuntimeTone.GOOD
@@ -369,17 +457,23 @@ private fun PluginRow(plugin: RuntimePluginSnapshot) {
         "PENDING_DEFERRED" -> RuntimeTone.WARN
         else -> RuntimeTone.NEUTRAL
     }
-    // 内置插件用中文名作标题并保留原标识对照；未知标识本身就是标题，不再重复一行。
+    // 内置插件用显示名作标题并保留原标识对照；未知标识本身就是标题，不再重复一行。
     val rawId = plugin.id.take(128)
-    val name = pluginDisplayName(rawId)
+    val nameRes = pluginDisplayNameRes(rawId)
+    val name = if (nameRes != null) stringResource(nameRes) else rawId
+    val stateRes = pluginStateLabelRes(plugin.state)
+    val stateLabel = if (stateRes != null) stringResource(stateRes) else plugin.state.take(32)
+    val stageDuration = stringResource(
+        R.string.dusk_debug_text_background_plugin_meta_stage_duration,
+        pluginStageLabel(plugin.stage, resources),
+        formatDuration(plugin.durationMillis, resources),
+    )
     val meta = buildString {
         if (name != rawId) {
             append(rawId)
             append(" · ")
         }
-        append(pluginStageLabel(plugin.stage))
-        append(" · 耗时 ")
-        append(formatDuration(plugin.durationMillis))
+        append(stageDuration)
     }
     RuntimeCard {
         Row(
@@ -393,7 +487,7 @@ private fun PluginRow(plugin: RuntimePluginSnapshot) {
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            StatusBadge(pluginStateLabel(plugin.state), tone)
+            StatusBadge(stateLabel, tone)
         }
         Text(
             meta,

@@ -15,9 +15,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
 import android.widget.TextView
+import com.lzq.dusk.R
 import com.lzq.dusk.core.plugin.builtin.DuskLogSink
 import com.lzq.dusk.core.share.DuskShare
 import com.lzq.dusk.debug.DuskDebug
+import com.lzq.dusk.debug.i18n.localizedDebugResources
 import com.lzq.dusk.debug.network.DuskNetworkRecord
 import com.lzq.dusk.telemetry.jank.DebugPerformance
 import java.io.File
@@ -49,7 +51,12 @@ class DiagnosticBundle {
     suspend fun export(context: Context, directory: File = DuskShare.cacheDirectory(context)): File {
         check(DuskDebug.enabled)
         val frame = DebugPerformance.state.value
-        val summary = "DuskMVX\n完整绘制 "+(frame.fullyDrawnMillis ?: "—")+" ms\n卡顿帧 "+frame.jank+" / "+frame.frames
+        val summary = localizedDebugResources(context).getString(
+            R.string.dusk_debug_text_diagnostic_summary,
+            frame.fullyDrawnMillis?.toString() ?: "—",
+            frame.jank,
+            frame.frames,
+        )
         val image = withContext(Dispatchers.Main.immediate) {
             val view = TextView(context).apply {
                 setBackgroundColor(Color.WHITE)

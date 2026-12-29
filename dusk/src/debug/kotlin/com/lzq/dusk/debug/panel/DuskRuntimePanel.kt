@@ -49,7 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -59,6 +61,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.lzq.dusk.R
 import com.lzq.dusk.debug.observe.LoadState
 import com.lzq.dusk.debug.observe.PerformanceWindowSnapshot
 import com.lzq.dusk.debug.observe.RuntimePartition
@@ -100,6 +103,7 @@ internal fun RuntimePanelContent(
     wallClockMillis: () -> Long = System::currentTimeMillis,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val loader = remember(context, suppliedLoader) { suppliedLoader ?: RuntimeSnapshotLoader(context) }
     val snapshot by loader.state.collectAsStateWithLifecycle()
@@ -158,10 +162,10 @@ internal fun RuntimePanelContent(
     }
     val palette = runtimePalette()
     val (samplingLabel, samplingTone) = when {
-        paused -> "已暂停" to RuntimeTone.WARN
-        section == RuntimeSection.PERFORMANCE -> "采集中" to RuntimeTone.GOOD
-        section == RuntimeSection.BACKGROUND -> "定时刷新" to RuntimeTone.ACCENT
-        else -> "按需读取" to RuntimeTone.ACCENT
+        paused -> stringResource(R.string.dusk_debug_text_state_paused) to RuntimeTone.WARN
+        section == RuntimeSection.PERFORMANCE -> stringResource(R.string.dusk_debug_text_status_collecting) to RuntimeTone.GOOD
+        section == RuntimeSection.BACKGROUND -> stringResource(R.string.dusk_debug_text_status_periodic_refresh) to RuntimeTone.ACCENT
+        else -> stringResource(R.string.dusk_debug_text_status_on_demand) to RuntimeTone.ACCENT
     }
     Column(
         modifier = modifier
@@ -209,14 +213,14 @@ internal fun RuntimePanelContent(
                     PanelHeader(
                         statusLabel = samplingLabel,
                         statusTone = samplingTone,
-                        updateMeta = formatUpdateMeta(snapshot.asOfElapsedMillis, clock.value, paused),
+                        updateMeta = formatUpdateMeta(snapshot.asOfElapsedMillis, clock.value, paused, resources),
                         // 帧率与帧耗时受面板自身绘制影响，只在性能分区提示；其余分区不挂无关口径。
                         includeOverhead = section == RuntimeSection.PERFORMANCE && !paused,
                     )
                 }
                 when (section) {
-                    RuntimeSection.PERFORMANCE -> performanceItems(performanceShown, paused, clock)
-                    RuntimeSection.CACHE -> cacheItems(snapshot.cache, paused)
+                    RuntimeSection.PERFORMANCE -> performanceItems(performanceShown, paused, clock, resources)
+                    RuntimeSection.CACHE -> cacheItems(snapshot.cache, paused, resources)
                     RuntimeSection.LOCAL_DATA -> localDataItems(
                         partition = snapshot.localData,
                         paused = paused,
@@ -234,6 +238,7 @@ internal fun RuntimePanelContent(
                                 revealed + RuntimeSection.LOCAL_DATA
                             }
                         },
+                        resources = resources,
                     )
                     RuntimeSection.BACKGROUND -> backgroundItems(
                         partition = snapshot.background,
@@ -246,6 +251,7 @@ internal fun RuntimePanelContent(
                                 revealed + RuntimeSection.BACKGROUND
                             }
                         },
+                        resources = resources,
                     )
                 }
             }
@@ -286,7 +292,7 @@ private fun PanelHeader(statusLabel: String, statusTone: RuntimeTone, updateMeta
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                "运行观测",
+                stringResource(R.string.dusk_debug_text_runtime_panel_title),
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = scheme.onSurface,
             )
@@ -294,12 +300,16 @@ private fun PanelHeader(statusLabel: String, statusTone: RuntimeTone, updateMeta
         }
         // 两行说明在 2.0 字号下各保持一行，首屏才放得下两张指标卡。
         Text(
-            "只读查看本进程，不修改任何数据",
+            stringResource(R.string.dusk_debug_text_runtime_panel_readonly_hint),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
         )
         Text(
-            if (includeOverhead) "$updateMeta · 含面板开销" else updateMeta,
+            if (includeOverhead) {
+                stringResource(R.string.dusk_debug_text_runtime_panel_overhead_suffix, updateMeta)
+            } else {
+                updateMeta
+            },
             // 文案常以数字开头（「3 秒前更新」），固定从左到右阅读。
             style = MaterialTheme.typography.labelMedium.valueDirection(),
             color = scheme.onSurfaceVariant,
@@ -331,7 +341,7 @@ private fun SectionTabs(selected: RuntimeSection, onSelect: (RuntimeSection) -> 
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        target.tabLabel(),
+                        stringResource(target.tabLabelRes()),
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                         ),
@@ -364,7 +374,13 @@ private fun ActionBar(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("runtime-refresh"),
         ) {
-            Text(if (refreshing) "刷新中…" else "刷新")
+            Text(
+                if (refreshing) {
+                    stringResource(R.string.dusk_debug_text_action_refreshing)
+                } else {
+                    stringResource(R.string.dusk_debug_text_action_refresh)
+                },
+            )
         }
         FilledTonalButton(
             onClick = onTogglePause,
@@ -372,7 +388,13 @@ private fun ActionBar(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("runtime-pause"),
         ) {
-            Text(if (paused) "继续采样" else "暂停采样")
+            Text(
+                if (paused) {
+                    stringResource(R.string.dusk_debug_text_action_resume_sampling)
+                } else {
+                    stringResource(R.string.dusk_debug_text_action_pause_sampling)
+                },
+            )
         }
     }
 }

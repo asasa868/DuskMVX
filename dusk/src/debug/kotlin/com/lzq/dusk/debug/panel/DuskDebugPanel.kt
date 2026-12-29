@@ -39,9 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lzq.dusk.R
 import com.lzq.dusk.core.share.DuskShare
 import com.lzq.dusk.debug.DuskDebug
 import com.lzq.dusk.debug.plugin.DebugRuntime
@@ -54,8 +57,21 @@ import kotlinx.coroutines.launch
 @Composable
 fun DuskPerformancePanel(
     content: @Composable (PerformanceSample) -> Unit = { sample ->
-        Text("启动插件 "+ (sample.startupMillis ?: "—") + " ms · 完整绘制 " + (sample.fullyDrawnMillis ?: "—") + " ms")
-        Text("卡顿帧 "+sample.jank+" / "+sample.frames+" · 最近一帧 "+(sample.lastFrameMillis ?: "—")+" ms")
+        Text(
+            stringResource(
+                R.string.dusk_debug_text_performance_summary_timings,
+                sample.startupMillis?.toString() ?: "—",
+                sample.fullyDrawnMillis?.toString() ?: "—",
+            ),
+        )
+        Text(
+            stringResource(
+                R.string.dusk_debug_text_performance_summary_frames,
+                sample.jank,
+                sample.frames,
+                sample.lastFrameMillis?.toString() ?: "—",
+            ),
+        )
     },
 ) {
     if (!DuskDebug.enabled) return
@@ -74,6 +90,7 @@ fun DuskPerformancePanel(
 @Composable
 fun DuskDebugPanel(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val records by DuskDebug.records().collectAsStateWithLifecycle()
     var revision by remember { mutableIntStateOf(0) }
@@ -92,14 +109,14 @@ fun DuskDebugPanel(modifier: Modifier = Modifier) {
             .testTag("dusk-debug-panel"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("DuskMVX 调试面板", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.dusk_debug_text_debug_panel_title), style = MaterialTheme.typography.headlineSmall)
         Text(
             "enabled=${DuskDebug.enabled} captureActive=${DuskDebug.captureActive}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (!DuskDebug.enabled) {
-            Text("调试未启用：仅在 Core.debug == true 且未显式关闭时可用。")
+            Text(stringResource(R.string.dusk_debug_text_debug_panel_disabled))
             return@Column
         }
 
@@ -110,40 +127,54 @@ fun DuskDebugPanel(modifier: Modifier = Modifier) {
                     revision += 1
                 },
                 modifier = Modifier.testTag("debug-clear"),
-            ) { Text("清空记录") }
+            ) { Text(stringResource(R.string.dusk_debug_text_action_clear_records)) }
             Button(
                 onClick = {
                     scope.launch {
                         exportStatus = try {
                             val file = DiagnosticBundle.shared.export(context)
-                            val intent = DuskShare.intent(context, listOf(file), "application/zip", "导出调试诊断")
+                            val intent = DuskShare.intent(
+                                context,
+                                listOf(file),
+                                "application/zip",
+                                resources.getString(R.string.dusk_debug_text_share_diagnostics_title),
+                            )
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             context.startActivity(intent)
-                            "已生成：" + file.name
+                            resources.getString(R.string.dusk_debug_text_export_success, file.name)
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
-                            "导出失败，请检查可用空间与分享应用"
+                            resources.getString(R.string.dusk_debug_text_export_failed)
                         }
                     }
                 },
                 modifier = Modifier.testTag("debug-export"),
-            ) { Text("导出诊断") }
+            ) { Text(stringResource(R.string.dusk_debug_text_action_export_diagnostics)) }
         }
         exportStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
         DuskPerformancePanel()
         HorizontalDivider()
-        Text("网络抓包（${records.size}）", style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.dusk_debug_text_network_capture_title, records.size),
+            style = MaterialTheme.typography.titleMedium,
+        )
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp).testTag("debug-records")) {
             items(records, key = { it.id }) { record ->
+                val status = record.statusCode?.toString()
+                    ?: stringResource(R.string.dusk_debug_text_network_record_failed)
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Text(
                         "${record.method} ${record.url}",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        "状态=${record.statusCode ?: "失败"} 耗时=${record.durationMillis}ms",
+                        stringResource(
+                            R.string.dusk_debug_text_network_record_status_duration,
+                            status,
+                            record.durationMillis,
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -159,7 +190,7 @@ fun DuskDebugPanel(modifier: Modifier = Modifier) {
         }
 
         HorizontalDivider()
-        Text("插件快照", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.dusk_debug_text_plugin_snapshot_title), style = MaterialTheme.typography.titleMedium)
         snapshot?.plugins?.values?.sortedBy { it.id }?.forEach { plugin ->
             Text(
                 "${plugin.id} · ${plugin.source} · ${plugin.state} · ${plugin.durationMs}ms",
@@ -168,7 +199,10 @@ fun DuskDebugPanel(modifier: Modifier = Modifier) {
         }
 
         HorizontalDivider()
-        Text("依赖绑定（${bindings.size}，不含实例值）", style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.dusk_debug_text_di_bindings_title, bindings.size),
+            style = MaterialTheme.typography.titleMedium,
+        )
         bindings.take(50).forEach { binding ->
             Text(
                 "${binding.type} · tag=${binding.tag ?: "-"} · ${binding.kind}",
@@ -177,9 +211,15 @@ fun DuskDebugPanel(modifier: Modifier = Modifier) {
         }
 
         HorizontalDivider()
-        Text("FeatureFlag 覆盖", style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.dusk_debug_text_feature_flag_overrides_title),
+            style = MaterialTheme.typography.titleMedium,
+        )
         if (flagOverrides.isEmpty()) {
-            Text("当前没有调试覆盖", style = MaterialTheme.typography.bodySmall)
+            Text(
+                stringResource(R.string.dusk_debug_text_feature_flag_overrides_empty),
+                style = MaterialTheme.typography.bodySmall,
+            )
         } else {
             flagOverrides.toSortedMap().forEach { (key, value) ->
                 Text("$key = $value", style = MaterialTheme.typography.bodySmall)
@@ -189,14 +229,14 @@ fun DuskDebugPanel(modifier: Modifier = Modifier) {
             OutlinedTextField(
                 value = flagKey,
                 onValueChange = { flagKey = it },
-                label = { Text("键") },
+                label = { Text(stringResource(R.string.dusk_debug_text_flag_key)) },
                 singleLine = true,
                 modifier = Modifier.testTag("debug-flag-key"),
             )
             OutlinedTextField(
                 value = flagValue,
                 onValueChange = { flagValue = it },
-                label = { Text("值（空=清除）") },
+                label = { Text(stringResource(R.string.dusk_debug_text_flag_value)) },
                 singleLine = true,
                 modifier = Modifier.testTag("debug-flag-value"),
             )
@@ -206,7 +246,7 @@ fun DuskDebugPanel(modifier: Modifier = Modifier) {
                     revision += 1
                 },
                 modifier = Modifier.testTag("debug-flag-apply"),
-            ) { Text("写入") }
+            ) { Text(stringResource(R.string.dusk_debug_text_action_write)) }
         }
 
         DuskDebugLocalDataSection()

@@ -55,7 +55,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w360dp-h806dp-xhdpi")
+@Config(sdk = [34], qualifiers = "zh-rCN-w360dp-h806dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RuntimePanelLayoutRenderingTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()

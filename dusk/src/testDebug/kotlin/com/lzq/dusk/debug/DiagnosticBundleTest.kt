@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "zh-rCN")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DiagnosticBundleTest {
     @After fun reset() {
@@ -62,9 +62,27 @@ class DiagnosticBundleTest {
             val log = bytes("logs.txt").decodeToString()
             assertFalse(log.contains(secret))
             assertTrue(log.contains("WARN"))
+            assertTrue(log.contains("完整绘制"))
+            assertTrue(log.contains("卡顿帧"))
             val png = bytes("screenshot.png")
             assertEquals(800, BitmapFactory.decodeByteArray(png, 0, png.size).width)
             assertTrue(bytes("network.har").isNotEmpty())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun exportedSummaryUsesEnglishResources() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        DebugRuntime.install(DuskContainer.current().apply { isDebug = true }, DebugConfig())
+
+        val file = DiagnosticBundle().export(context, context.filesDir)
+
+        ZipFile(file).use { zip ->
+            val log = zip.getInputStream(zip.getEntry("logs.txt")).use { it.readBytes() }.decodeToString()
+            assertTrue(log.contains("Fully drawn"))
+            assertTrue(log.contains("Jank frames"))
+            assertFalse(log.contains("完整绘制"))
         }
     }
 }

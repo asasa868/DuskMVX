@@ -3,7 +3,7 @@
  * @author Lzq
  * @date Created by Lzq on 2026/12/24 13:40
  * @version 2.11.0
- * @description 运行观测面板实拍返修回归：暂停语义、相对时间、稀疏帧样本、趋势图例与插件中文名
+ * @description 运行观测面板实拍返修回归：暂停语义、相对时间、稀疏帧样本、趋势图例与插件本地化名称
  *
  * 每个用例对应当次实拍反馈的一处问题；只使用合成快照与注入的时钟，不依赖真实时间流逝。
  */
@@ -54,7 +54,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "zh-rCN")
 class RuntimePanelFeedbackRenderingTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 

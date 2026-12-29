@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.lzq.dusk.R
 import com.lzq.dusk.debug.observe.LoadState
 import com.lzq.dusk.storage.plugin.LocalDataLoadState
 
@@ -488,14 +490,19 @@ internal fun RuntimePrivacyStrip(
 ) {
     val palette = runtimePalette()
     val scheme = MaterialTheme.colorScheme
+    val maskTitle = stringResource(R.string.dusk_debug_text_privacy_mask)
+    val revealedSuffix = stringResource(R.string.dusk_debug_text_privacy_revealed_suffix)
     val summary = buildAnnotatedString {
-        withStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.SemiBold)) { append("隐私遮罩") }
+        withStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.SemiBold)) { append(maskTitle) }
         if (revealed) {
             append(" ")
-            append("已显示，切后台自动复位")
+            append(revealedSuffix)
         }
     }
-    val buttonText = if (revealed) "隐藏本区值" else "显示本区值"
+    val buttonText = stringResource(
+        if (revealed) R.string.dusk_debug_text_action_hide_section_values
+        else R.string.dusk_debug_text_action_show_section_values,
+    )
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val stack = maxWidth < 320.dp && LocalDensity.current.fontScale > 1.4f
         Surface(

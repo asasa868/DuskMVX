@@ -9,6 +9,8 @@
  */
 package com.lzq.dusk.debug.observe
 
+import android.content.res.Resources
+import com.lzq.dusk.R
 import com.lzq.dusk.storage.plugin.RuntimeLocalDataSnapshot
 
 internal enum class LoadState {
@@ -87,17 +89,19 @@ internal fun RuntimeSection.stateIn(snapshot: RuntimeSnapshot): LoadState = when
     RuntimeSection.BACKGROUND -> snapshot.background.state
 }
 
-internal fun LoadState.label(): String = when (this) {
-    LoadState.AVAILABLE -> "可用"
-    LoadState.DISABLED -> "未启用"
-    LoadState.NOT_INSTALLED -> "未安装"
-    LoadState.NOT_INITIALIZED -> "未初始化"
-    LoadState.NOT_PROVIDED -> "未提供"
-    LoadState.UNSUPPORTED -> "不支持"
-    LoadState.LOADING -> "加载中"
-    LoadState.ERROR -> "读取失败，可重试"
-    LoadState.PARTIAL -> "部分可用"
+internal fun LoadState.labelRes(): Int = when (this) {
+    LoadState.AVAILABLE -> R.string.dusk_debug_text_state_available
+    LoadState.DISABLED -> R.string.dusk_debug_text_state_disabled
+    LoadState.NOT_INSTALLED -> R.string.dusk_debug_text_state_not_installed
+    LoadState.NOT_INITIALIZED -> R.string.dusk_debug_text_state_not_initialized
+    LoadState.NOT_PROVIDED -> R.string.dusk_debug_text_state_not_provided
+    LoadState.UNSUPPORTED -> R.string.dusk_debug_text_state_unsupported
+    LoadState.LOADING -> R.string.dusk_debug_text_state_loading
+    LoadState.ERROR -> R.string.dusk_debug_text_state_error_retryable
+    LoadState.PARTIAL -> R.string.dusk_debug_text_state_partial
 }
+
+internal fun LoadState.label(resources: Resources): String = resources.getString(labelRes())
 
 internal fun runtimeValue(value: String?, reveal: Boolean): String =
     if (reveal) value?.take(256) ?: "NULL" else "••••"

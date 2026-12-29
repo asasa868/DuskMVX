@@ -3,13 +3,15 @@
  * @author Lzq
  * @date Created by Lzq on 2026/12/24 10:30
  * @version 2.11.0
- * @description 运行观测面板的只读格式化与中文标签映射
+ * @description 运行观测面板的只读格式化与本地化标签映射
  *
- * 仅把已有快照字段转换为可读中文、单位与比例，不改动数据与采样语义；
+ * 仅把已有快照字段转换为当前语言的标签、单位与比例，不改动数据与采样语义；
  * 相对时间与墙钟时刻只在展示层由单调时刻换算。
  */
 package com.lzq.dusk.debug.panel
 
+import android.content.res.Resources
+import com.lzq.dusk.R
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.debug.observe.PerformanceAlertKind
 import com.lzq.dusk.debug.observe.PerformanceAlertSnapshot
@@ -28,20 +30,24 @@ import kotlin.math.pow
 /** 60 Hz 帧预算参考线，仅用于趋势图刻度说明。 */
 internal const val FRAME_BUDGET_MILLIS: Double = 1000.0 / 60.0
 
-internal fun RuntimeSection.title(): String = when (this) {
-    RuntimeSection.PERFORMANCE -> "性能与告警"
-    RuntimeSection.CACHE -> "本地缓存"
-    RuntimeSection.LOCAL_DATA -> "本地数据"
-    RuntimeSection.BACKGROUND -> "后台状态"
+internal fun RuntimeSection.titleRes(): Int = when (this) {
+    RuntimeSection.PERFORMANCE -> R.string.dusk_debug_text_section_performance_title
+    RuntimeSection.CACHE -> R.string.dusk_debug_text_section_cache_title
+    RuntimeSection.LOCAL_DATA -> R.string.dusk_debug_text_section_local_data_title
+    RuntimeSection.BACKGROUND -> R.string.dusk_debug_text_section_background_title
 }
 
+internal fun RuntimeSection.title(resources: Resources): String = resources.getString(titleRes())
+
 /** 窄屏分段标签使用两字简称，完整分区名在内容首行展示。 */
-internal fun RuntimeSection.tabLabel(): String = when (this) {
-    RuntimeSection.PERFORMANCE -> "性能"
-    RuntimeSection.CACHE -> "缓存"
-    RuntimeSection.LOCAL_DATA -> "本地"
-    RuntimeSection.BACKGROUND -> "后台"
+internal fun RuntimeSection.tabLabelRes(): Int = when (this) {
+    RuntimeSection.PERFORMANCE -> R.string.dusk_debug_text_section_performance_tab
+    RuntimeSection.CACHE -> R.string.dusk_debug_text_section_cache_tab
+    RuntimeSection.LOCAL_DATA -> R.string.dusk_debug_text_section_local_data_tab
+    RuntimeSection.BACKGROUND -> R.string.dusk_debug_text_section_background_tab
 }
+
+internal fun RuntimeSection.tabLabel(resources: Resources): String = resources.getString(tabLabelRes())
 
 private fun trimDecimal(value: Double, decimals: Int): String {
     if (decimals <= 0) return String.format(Locale.ROOT, "%.0f", value)
@@ -66,14 +72,22 @@ internal fun formatBytes(bytes: Long?): String {
 }
 
 /** 毫秒时长转为可读格式：毫秒、秒、分秒或小时分。 */
-internal fun formatDuration(millis: Long?): String {
+internal fun formatDuration(millis: Long?, resources: Resources): String {
     val value = millis ?: return "—"
     if (value < 0L) return "—"
     return when {
         value < 1_000L -> "$value ms"
         value < 60_000L -> "${trimDecimal(value / 1000.0, 1)} s"
-        value < 3_600_000L -> String.format(Locale.ROOT, "%d 分 %02d 秒", value / 60_000L, (value % 60_000L) / 1000L)
-        else -> String.format(Locale.ROOT, "%d 小时 %02d 分", value / 3_600_000L, (value % 3_600_000L) / 60_000L)
+        value < 3_600_000L -> resources.getString(
+            R.string.dusk_debug_text_duration_minutes_seconds,
+            value / 60_000L,
+            (value % 60_000L) / 1000L,
+        )
+        else -> resources.getString(
+            R.string.dusk_debug_text_duration_hours_minutes,
+            value / 3_600_000L,
+            (value % 3_600_000L) / 60_000L,
+        )
     }
 }
 
@@ -116,13 +130,13 @@ private const val MILLIS_PER_HOUR: Long = 3_600_000L
 private const val MILLIS_PER_DAY: Long = 86_400_000L
 
 /** 距离现在多久：刚刚、N 秒前、N 分钟前或 N 小时前；负值按刚刚处理。 */
-internal fun formatRelativeAge(ageMillis: Long): String {
+internal fun formatRelativeAge(ageMillis: Long, resources: Resources): String {
     val age = ageMillis.coerceAtLeast(0L)
     return when {
-        age < JUST_NOW_MILLIS -> "刚刚"
-        age < MILLIS_PER_MINUTE -> "${age / 1000L} 秒前"
-        age < MILLIS_PER_HOUR -> "${age / MILLIS_PER_MINUTE} 分钟前"
-        else -> "${age / MILLIS_PER_HOUR} 小时前"
+        age < JUST_NOW_MILLIS -> resources.getString(R.string.dusk_debug_text_time_just_now)
+        age < MILLIS_PER_MINUTE -> resources.getString(R.string.dusk_debug_text_time_seconds_ago, age / 1000L)
+        age < MILLIS_PER_HOUR -> resources.getString(R.string.dusk_debug_text_time_minutes_ago, age / MILLIS_PER_MINUTE)
+        else -> resources.getString(R.string.dusk_debug_text_time_hours_ago, age / MILLIS_PER_HOUR)
     }
 }
 
@@ -130,13 +144,23 @@ internal fun formatRelativeAge(ageMillis: Long): String {
  * 头部更新时间只描述「距离现在多久」。
  * 快照时间戳是开机以来的单调毫秒，直接当时长展示会被读成「运行了很久」，因此必须与当前单调时刻相减。
  */
-internal fun formatUpdateMeta(asOfElapsedMillis: Long, clock: RuntimeClock, paused: Boolean): String {
-    if (asOfElapsedMillis <= 0L) return if (paused) "已暂停 · 尚未更新" else "尚未更新"
-    val age = formatRelativeAge(clock.nowElapsedMillis - asOfElapsedMillis)
+internal fun formatUpdateMeta(
+    asOfElapsedMillis: Long,
+    clock: RuntimeClock,
+    paused: Boolean,
+    resources: Resources,
+): String {
+    if (asOfElapsedMillis <= 0L) {
+        return resources.getString(
+            if (paused) R.string.dusk_debug_text_update_paused_never else R.string.dusk_debug_text_update_never,
+        )
+    }
+    val ageMillis = (clock.nowElapsedMillis - asOfElapsedMillis).coerceAtLeast(0L)
+    val age = formatRelativeAge(ageMillis, resources)
     return when {
-        paused && age == "刚刚" -> "已暂停 · 刚刚更新"
-        paused -> "已暂停 · 最后更新 $age"
-        else -> "${age}更新"
+        paused && ageMillis < JUST_NOW_MILLIS -> resources.getString(R.string.dusk_debug_text_update_paused_just_now)
+        paused -> resources.getString(R.string.dusk_debug_text_update_paused_last, age)
+        else -> resources.getString(R.string.dusk_debug_text_update_ago, age)
     }
 }
 
@@ -161,8 +185,8 @@ internal fun formatClockTime(epochMillis: Long?): String {
 }
 
 /** 功能开关最近刷新时刻的墙钟日期；该字段本身就是墙钟毫秒，无需换算。 */
-internal fun formatWallClock(millis: Long?): String {
-    if (millis == null || millis <= 0L) return "从未刷新"
+internal fun formatWallClock(millis: Long?, resources: Resources): String {
+    if (millis == null || millis <= 0L) return resources.getString(R.string.dusk_debug_text_time_never_refreshed)
     return SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
 }
 
@@ -240,104 +264,138 @@ internal fun frameSampleQuality(sample: PerformanceWindowSnapshot): FrameSampleQ
     }
 }
 
-internal fun alertTitle(kind: PerformanceAlertKind): String = when (kind) {
-    PerformanceAlertKind.SLOW_FRAME -> "慢帧告警"
-    PerformanceAlertKind.MAIN_STALL -> "主线程阻塞"
+internal fun alertTitleRes(kind: PerformanceAlertKind): Int = when (kind) {
+    PerformanceAlertKind.SLOW_FRAME -> R.string.dusk_debug_text_alert_slow_frame_title
+    PerformanceAlertKind.MAIN_STALL -> R.string.dusk_debug_text_alert_main_stall_title
 }
 
-internal fun alertSeverityLabel(kind: PerformanceAlertKind): String = when (kind) {
-    PerformanceAlertKind.SLOW_FRAME -> "警告"
-    PerformanceAlertKind.MAIN_STALL -> "严重"
+internal fun alertTitle(kind: PerformanceAlertKind, resources: Resources): String =
+    resources.getString(alertTitleRes(kind))
+
+internal fun alertSeverityLabelRes(kind: PerformanceAlertKind): Int = when (kind) {
+    PerformanceAlertKind.SLOW_FRAME -> R.string.dusk_debug_text_alert_severity_warning
+    PerformanceAlertKind.MAIN_STALL -> R.string.dusk_debug_text_alert_severity_critical
 }
 
-internal fun formatAlertDuration(alert: PerformanceAlertSnapshot): String =
-    "持续 ${formatDuration(alert.durationMillis)} · 阈值 ${formatDuration(alert.thresholdMillis)}"
+internal fun alertSeverityLabel(kind: PerformanceAlertKind, resources: Resources): String =
+    resources.getString(alertSeverityLabelRes(kind))
+
+internal fun formatAlertDuration(alert: PerformanceAlertSnapshot, resources: Resources): String =
+    resources.getString(
+        R.string.dusk_debug_text_alert_duration_threshold,
+        formatDuration(alert.durationMillis, resources),
+        formatDuration(alert.thresholdMillis, resources),
+    )
 
 /** 告警发生的当天时刻，便于对照日志；单调时刻是开机以来的毫秒，单独展示没有含义。 */
-internal fun formatAlertClock(atElapsedMillis: Long, clock: RuntimeClock): String =
-    elapsedToWallClock(atElapsedMillis, clock)?.let(::formatClockTime) ?: "时刻未知"
+internal fun formatAlertClock(atElapsedMillis: Long, clock: RuntimeClock, resources: Resources): String =
+    elapsedToWallClock(atElapsedMillis, clock)?.let(::formatClockTime)
+        ?: resources.getString(R.string.dusk_debug_text_alert_time_unknown)
 
 /** 告警距今多久；刚发生或距今超过一小时时返回空，只展示时刻。 */
-internal fun formatAlertRelative(atElapsedMillis: Long, clock: RuntimeClock): String? {
+internal fun formatAlertRelative(atElapsedMillis: Long, clock: RuntimeClock, resources: Resources): String? {
     val age = clock.nowElapsedMillis - atElapsedMillis
     if (atElapsedMillis <= 0L || age !in 1000L until RELATIVE_AGE_LIMIT_MILLIS) return null
-    return formatRelativeAge(age)
+    return formatRelativeAge(age, resources)
 }
 
 /** 汇总里的「最近一次告警」：当天时刻，后跟括注的相对时间。 */
-internal fun formatAlertMoment(atElapsedMillis: Long, clock: RuntimeClock): String {
-    val relative = formatAlertRelative(atElapsedMillis, clock)?.let { "（$it）" }.orEmpty()
-    return formatAlertClock(atElapsedMillis, clock) + relative
+internal fun formatAlertMoment(atElapsedMillis: Long, clock: RuntimeClock, resources: Resources): String {
+    val clockText = formatAlertClock(atElapsedMillis, clock, resources)
+    val relative = formatAlertRelative(atElapsedMillis, clock, resources)?.let {
+        resources.getString(R.string.dusk_debug_text_alert_moment_with_relative, clockText, it)
+    }
+    return relative ?: clockText
 }
 
-internal fun localDataStateLabel(state: LocalDataLoadState): String = when (state) {
-    LocalDataLoadState.AVAILABLE -> "可用"
-    LocalDataLoadState.DISABLED -> "未启用"
-    LocalDataLoadState.NOT_INSTALLED -> "未安装"
-    LocalDataLoadState.NOT_INITIALIZED -> "未初始化"
-    LocalDataLoadState.NOT_PROVIDED -> "未提供"
-    LocalDataLoadState.UNSUPPORTED -> "不支持"
-    LocalDataLoadState.LOADING -> "加载中"
-    LocalDataLoadState.ERROR -> "读取失败"
-    LocalDataLoadState.PARTIAL -> "部分可用"
+internal fun localDataStateLabelRes(state: LocalDataLoadState): Int = when (state) {
+    LocalDataLoadState.AVAILABLE -> R.string.dusk_debug_text_state_available
+    LocalDataLoadState.DISABLED -> R.string.dusk_debug_text_state_disabled
+    LocalDataLoadState.NOT_INSTALLED -> R.string.dusk_debug_text_state_not_installed
+    LocalDataLoadState.NOT_INITIALIZED -> R.string.dusk_debug_text_state_not_initialized
+    LocalDataLoadState.NOT_PROVIDED -> R.string.dusk_debug_text_state_not_provided
+    LocalDataLoadState.UNSUPPORTED -> R.string.dusk_debug_text_state_unsupported
+    LocalDataLoadState.LOADING -> R.string.dusk_debug_text_state_loading
+    LocalDataLoadState.ERROR -> R.string.dusk_debug_text_state_error
+    LocalDataLoadState.PARTIAL -> R.string.dusk_debug_text_state_partial
 }
+
+internal fun localDataStateLabel(state: LocalDataLoadState, resources: Resources): String =
+    resources.getString(localDataStateLabelRes(state))
 
 /** 暂停期间刷新按钮不可用：凡引导「点击刷新」的文案，暂停时改说继续采样后重试。 */
-internal fun retryAction(paused: Boolean): String =
-    if (paused) "继续采样后自动重试" else "可点击刷新重试"
+internal fun retryActionRes(paused: Boolean): Int =
+    if (paused) R.string.dusk_debug_text_retry_after_resume else R.string.dusk_debug_text_retry_tap_refresh
 
-internal fun runtimeFailureLabel(classification: String?): String = when (classification) {
-    "TIMEOUT" -> "读取超时"
-    "READ_FAILED" -> "读取失败"
-    else -> "读取失败"
+internal fun retryAction(paused: Boolean, resources: Resources): String =
+    resources.getString(retryActionRes(paused))
+
+internal fun runtimeFailureLabelRes(classification: String?): Int = when (classification) {
+    "TIMEOUT" -> R.string.dusk_debug_text_failure_timeout
+    else -> R.string.dusk_debug_text_state_error
 }
 
-internal fun localDataFailureLabel(classification: String?): String = when (classification) {
-    "NOT_OPEN" -> "数据库尚未打开"
-    "UNSUPPORTED_DRIVER" -> "当前驱动不支持只读预览"
-    "COLUMN_LIMIT" -> "表列数超过预览上限"
-    "INVALID_ORDER" -> "登记的排序列不存在"
-    "NO_PRIMARY_KEY" -> "表缺少稳定主键次序"
-    "TIMEOUT" -> "读取超时"
-    "BUSY" -> "数据库正忙"
-    "EMPTY_FLOW" -> "数据流尚未产生首帧"
-    "IO" -> "读写失败"
-    "DATABASE" -> "数据库读取失败"
-    "CLOSED" -> "实例已关闭"
-    "UNSUPPORTED" -> "当前结构不支持预览"
-    else -> "读取失败"
+internal fun runtimeFailureLabel(classification: String?, resources: Resources): String =
+    resources.getString(runtimeFailureLabelRes(classification))
+
+internal fun localDataFailureLabelRes(classification: String?): Int = when (classification) {
+    "NOT_OPEN" -> R.string.dusk_debug_text_local_data_failure_not_open
+    "UNSUPPORTED_DRIVER" -> R.string.dusk_debug_text_local_data_failure_unsupported_driver
+    "COLUMN_LIMIT" -> R.string.dusk_debug_text_local_data_failure_column_limit
+    "INVALID_ORDER" -> R.string.dusk_debug_text_local_data_failure_invalid_order
+    "NO_PRIMARY_KEY" -> R.string.dusk_debug_text_local_data_failure_no_primary_key
+    "TIMEOUT" -> R.string.dusk_debug_text_failure_timeout
+    "BUSY" -> R.string.dusk_debug_text_local_data_failure_busy
+    "EMPTY_FLOW" -> R.string.dusk_debug_text_local_data_failure_empty_flow
+    "IO" -> R.string.dusk_debug_text_local_data_failure_io
+    "DATABASE" -> R.string.dusk_debug_text_local_data_failure_database
+    "CLOSED" -> R.string.dusk_debug_text_local_data_failure_closed
+    "UNSUPPORTED" -> R.string.dusk_debug_text_local_data_failure_unsupported
+    else -> R.string.dusk_debug_text_state_error
 }
 
-internal fun pluginStateLabel(raw: String): String = when (raw) {
-    "INSTALLED" -> "已安装"
-    "PENDING_DEFERRED" -> "等待延迟激活"
-    "SKIPPED_PROCESS" -> "本进程跳过"
-    "ROLLED_BACK" -> "已回滚"
-    "DISABLED" -> "已禁用"
-    else -> raw.take(32)
+internal fun localDataFailureLabel(classification: String?, resources: Resources): String =
+    resources.getString(localDataFailureLabelRes(classification))
+
+internal fun pluginStateLabelRes(raw: String): Int? = when (raw) {
+    "INSTALLED" -> R.string.dusk_debug_text_state_installed
+    "PENDING_DEFERRED" -> R.string.dusk_debug_text_plugin_state_pending_deferred
+    "SKIPPED_PROCESS" -> R.string.dusk_debug_text_plugin_state_skipped_process
+    "ROLLED_BACK" -> R.string.dusk_debug_text_plugin_state_rolled_back
+    "DISABLED" -> R.string.dusk_debug_text_plugin_state_disabled
+    else -> null
 }
 
-internal fun pluginStageLabel(raw: String): String = when (raw) {
-    "STARTUP" -> "启动阶段"
-    "DEFERRED" -> "延迟阶段"
-    else -> raw.take(32)
+internal fun pluginStateLabel(raw: String, resources: Resources): String =
+    pluginStateLabelRes(raw)?.let(resources::getString) ?: raw.take(32)
+
+internal fun pluginStageLabelRes(raw: String): Int? = when (raw) {
+    "STARTUP" -> R.string.dusk_debug_text_plugin_stage_startup
+    "DEFERRED" -> R.string.dusk_debug_text_plugin_stage_deferred
+    else -> null
 }
 
-/** 内置插件标识对应的中文名；宿主自定义或未知标识保留原值。 */
-internal fun pluginDisplayName(id: String): String = when (id) {
-    BuiltInPluginIds.CORE -> "核心"
-    BuiltInPluginIds.LOGGING -> "日志"
-    BuiltInPluginIds.CRASH -> "崩溃监控"
-    BuiltInPluginIds.NETWORK -> "网络"
-    BuiltInPluginIds.STORAGE -> "存储"
-    BuiltInPluginIds.WEBVIEW -> "网页容器"
-    BuiltInPluginIds.WORK -> "后台任务"
-    BuiltInPluginIds.NAVIGATION -> "导航"
-    BuiltInPluginIds.AUTH -> "认证"
-    BuiltInPluginIds.MEDIA -> "媒体"
-    BuiltInPluginIds.CAMERA -> "相机"
-    BuiltInPluginIds.TELEMETRY -> "遥测"
-    BuiltInPluginIds.PUSH -> "推送"
-    BuiltInPluginIds.DEBUG -> "调试"
-    else -> id.take(128)
+internal fun pluginStageLabel(raw: String, resources: Resources): String =
+    pluginStageLabelRes(raw)?.let(resources::getString) ?: raw.take(32)
+
+/** 内置插件标识对应的显示名；宿主自定义或未知标识保留原值。 */
+internal fun pluginDisplayNameRes(id: String): Int? = when (id) {
+    BuiltInPluginIds.CORE -> R.string.dusk_debug_text_plugin_name_core
+    BuiltInPluginIds.LOGGING -> R.string.dusk_debug_text_plugin_name_logging
+    BuiltInPluginIds.CRASH -> R.string.dusk_debug_text_plugin_name_crash
+    BuiltInPluginIds.NETWORK -> R.string.dusk_debug_text_plugin_name_network
+    BuiltInPluginIds.STORAGE -> R.string.dusk_debug_text_plugin_name_storage
+    BuiltInPluginIds.WEBVIEW -> R.string.dusk_debug_text_plugin_name_webview
+    BuiltInPluginIds.WORK -> R.string.dusk_debug_text_plugin_name_work
+    BuiltInPluginIds.NAVIGATION -> R.string.dusk_debug_text_plugin_name_navigation
+    BuiltInPluginIds.AUTH -> R.string.dusk_debug_text_plugin_name_auth
+    BuiltInPluginIds.MEDIA -> R.string.dusk_debug_text_plugin_name_media
+    BuiltInPluginIds.CAMERA -> R.string.dusk_debug_text_plugin_name_camera
+    BuiltInPluginIds.TELEMETRY -> R.string.dusk_debug_text_plugin_name_telemetry
+    BuiltInPluginIds.PUSH -> R.string.dusk_debug_text_plugin_name_push
+    BuiltInPluginIds.DEBUG -> R.string.dusk_debug_text_plugin_name_debug
+    else -> null
 }
+
+internal fun pluginDisplayName(id: String, resources: Resources): String =
+    pluginDisplayNameRes(id)?.let(resources::getString) ?: id.take(128)
