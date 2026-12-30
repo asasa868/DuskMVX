@@ -9,7 +9,6 @@
  */
 package com.lzq.dusk
 
-import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
@@ -68,9 +67,9 @@ class DuskApplicationTest {
         val scope = CoroutineScope(Dispatchers.Unconfined)
         val job = scope.launch { received.set(Dusk.memoryTrimEvents.first()) }
 
-        application.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+        application.onTrimMemory(TEST_TRIM_MEMORY_RUNNING_LOW)
 
-        assertEquals(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, received.get())
+        assertEquals(TEST_TRIM_MEMORY_RUNNING_LOW, received.get())
         job.cancel()
     }
 
@@ -85,5 +84,10 @@ class DuskApplicationTest {
 
         application.onConfigurationChanged(light)
         assertFalse(controller.systemDark.value)
+    }
+
+    private companion object {
+        // API 35 起平台常量已弃用，回调等级契约仍为 10；测试用受控常量锁定旧平台行为。
+        const val TEST_TRIM_MEMORY_RUNNING_LOW = 10
     }
 }

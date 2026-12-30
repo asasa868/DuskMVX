@@ -130,9 +130,9 @@ class DuskBiometric internal constructor(
 /** 用配置补齐弹窗里留空的文案。 */
 internal fun DuskBiometricPrompt.withDefaults(options: DuskAuthOptions): DuskBiometricPrompt = copy(
     title = title?.takeIf { it.isNotBlank() }
-        ?: options.biometricTitle?.takeIf { it.isNotBlank() }
+        ?: options.biometricTitle.takeIf { it.isNotBlank() }
         ?: DuskErrorText.resolveKey("dusk_text_auth_authentication"),
     negativeText = negativeText?.takeIf { it.isNotBlank() }
-        ?: options.biometricNegativeText?.takeIf { it.isNotBlank() }
+        ?: options.biometricNegativeText.takeIf { it.isNotBlank() }
         ?: DuskErrorText.resolveKey("dusk_text_action_cancel"),
 )

@@ -69,7 +69,7 @@ internal fun finishAdaptiveActivity(compose: ComposeTestRule, activity: Activity
     var failure: Throwable? = null
     fun attempt(action: () -> Unit) {
         try { action() } catch (error: Throwable) {
-            if (failure == null) failure = error else failure!!.addSuppressed(error)
+            failure = failure?.apply { addSuppressed(error) } ?: error
         }
     }
     attempt { adaptiveMainThread(remaining()) { compose.mainClock.advanceTimeBy(1_000) } }

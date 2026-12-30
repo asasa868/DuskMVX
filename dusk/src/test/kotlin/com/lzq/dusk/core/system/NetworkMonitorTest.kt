@@ -46,11 +46,11 @@ class NetworkMonitorTest {
 
     @Test
     fun losingWifiKeepsConnectedWhenCellularStillValidated() {
-        val wifi = ShadowNetwork.newInstance(ConnectivityManager.TYPE_WIFI)
-        val cellular = ShadowNetwork.newInstance(ConnectivityManager.TYPE_MOBILE)
+        val wifi = ShadowNetwork.newInstance(LEGACY_TYPE_WIFI)
+        val cellular = ShadowNetwork.newInstance(LEGACY_TYPE_MOBILE)
         shadow.setNetworkCapabilities(wifi, capabilities(NetworkCapabilities.TRANSPORT_WIFI))
         shadow.setNetworkCapabilities(cellular, capabilities(NetworkCapabilities.TRANSPORT_CELLULAR))
-        shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_WIFI))
+        shadow.setActiveNetworkInfo(networkInfo(LEGACY_TYPE_WIFI))
         val monitor = AndroidNetworkMonitor(application)
         monitor.start()
         val callback = shadow.networkCallbacks.single()
@@ -58,7 +58,7 @@ class NetworkMonitorTest {
         assertEquals(DuskNetworkType.WIFI, monitor.networkType.value)
 
         // Wi-Fi 掉线，系统已切到蜂窝。
-        shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_MOBILE))
+        shadow.setActiveNetworkInfo(networkInfo(LEGACY_TYPE_MOBILE))
         callback.onAvailable(cellular)
         callback.onCapabilitiesChanged(cellular, capabilities(NetworkCapabilities.TRANSPORT_CELLULAR))
         callback.onLost(wifi)
@@ -70,9 +70,9 @@ class NetworkMonitorTest {
 
     @Test
     fun losingLastNetworkMarksDisconnected() {
-        val wifi = ShadowNetwork.newInstance(ConnectivityManager.TYPE_WIFI)
+        val wifi = ShadowNetwork.newInstance(LEGACY_TYPE_WIFI)
         shadow.setNetworkCapabilities(wifi, capabilities(NetworkCapabilities.TRANSPORT_WIFI))
-        shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_WIFI))
+        shadow.setActiveNetworkInfo(networkInfo(LEGACY_TYPE_WIFI))
         val monitor = AndroidNetworkMonitor(application)
         monitor.start()
         val callback = shadow.networkCallbacks.single()
@@ -88,7 +88,7 @@ class NetworkMonitorTest {
 
     @Test
     fun regainingValidatedNetworkRestoresConnected() {
-        val cellular = ShadowNetwork.newInstance(ConnectivityManager.TYPE_MOBILE)
+        val cellular = ShadowNetwork.newInstance(LEGACY_TYPE_MOBILE)
         shadow.setNetworkCapabilities(cellular, capabilities(NetworkCapabilities.TRANSPORT_CELLULAR))
         shadow.setActiveNetworkInfo(null)
         val monitor = AndroidNetworkMonitor(application)
@@ -96,7 +96,7 @@ class NetworkMonitorTest {
         val callback = shadow.networkCallbacks.single()
         assertFalse("没有活动网络时初始为断网", monitor.isConnected.value)
 
-        shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_MOBILE))
+        shadow.setActiveNetworkInfo(networkInfo(LEGACY_TYPE_MOBILE))
         callback.onAvailable(cellular)
         callback.onCapabilitiesChanged(cellular, capabilities(NetworkCapabilities.TRANSPORT_CELLULAR))
 
@@ -107,12 +107,12 @@ class NetworkMonitorTest {
 
     @Test
     fun networkWithoutValidatedCapabilityIsNotConnected() {
-        val wifi = ShadowNetwork.newInstance(ConnectivityManager.TYPE_WIFI)
+        val wifi = ShadowNetwork.newInstance(LEGACY_TYPE_WIFI)
         shadow.setNetworkCapabilities(
             wifi,
             capabilities(NetworkCapabilities.TRANSPORT_WIFI, validated = false),
         )
-        shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_WIFI))
+        shadow.setActiveNetworkInfo(networkInfo(LEGACY_TYPE_WIFI))
         val monitor = AndroidNetworkMonitor(application)
         monitor.start()
 
@@ -123,9 +123,9 @@ class NetworkMonitorTest {
 
     @Test
     fun losingDefaultNetworkDisconnectsEvenWhenSynchronousQueryIsStale() {
-        val wifi = ShadowNetwork.newInstance(ConnectivityManager.TYPE_WIFI)
+        val wifi = ShadowNetwork.newInstance(LEGACY_TYPE_WIFI)
         shadow.setNetworkCapabilities(wifi, capabilities(NetworkCapabilities.TRANSPORT_WIFI))
-        shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_WIFI))
+        shadow.setActiveNetworkInfo(networkInfo(LEGACY_TYPE_WIFI))
         val monitor = AndroidNetworkMonitor(application)
         monitor.start()
         val callback = shadow.networkCallbacks.single()
@@ -140,9 +140,9 @@ class NetworkMonitorTest {
 
     @Test
     fun capabilityChangesUseEventEvenWhenSynchronousQueryIsStale() {
-        val wifi = ShadowNetwork.newInstance(ConnectivityManager.TYPE_WIFI)
+        val wifi = ShadowNetwork.newInstance(LEGACY_TYPE_WIFI)
         shadow.setNetworkCapabilities(wifi, capabilities(NetworkCapabilities.TRANSPORT_WIFI))
-        shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_WIFI))
+        shadow.setActiveNetworkInfo(networkInfo(LEGACY_TYPE_WIFI))
         val monitor = AndroidNetworkMonitor(application)
         monitor.start()
         val callback = shadow.networkCallbacks.single()
@@ -159,7 +159,7 @@ class NetworkMonitorTest {
     @Test
     fun foregroundResumeRechecksActiveNetworkAfterBackgroundStart() {
         // 应用在后台完成初始化时系统尚未向本应用放行活动网络，启动瞬间只能判为断网。
-        val wifi = ShadowNetwork.newInstance(ConnectivityManager.TYPE_WIFI)
+        val wifi = ShadowNetwork.newInstance(LEGACY_TYPE_WIFI)
         shadow.setNetworkCapabilities(wifi, capabilities(NetworkCapabilities.TRANSPORT_WIFI))
         shadow.setActiveNetworkInfo(null)
         val monitor = AndroidNetworkMonitor(application)
@@ -167,7 +167,7 @@ class NetworkMonitorTest {
         assertFalse("后台启动且活动网络被屏蔽时初始为断网", monitor.isConnected.value)
 
         // 应用进入前台后系统放行同一网络，但没有新的网络回调；恢复时必须按当前活动网络重算。
-        shadow.setActiveNetworkInfo(networkInfo(ConnectivityManager.TYPE_WIFI))
+        shadow.setActiveNetworkInfo(networkInfo(LEGACY_TYPE_WIFI))
         val controller = Robolectric.buildActivity(Activity::class.java).setup()
 
         assertTrue("回到前台后必须重新判定为已连接", monitor.isConnected.value)
@@ -187,4 +187,10 @@ class NetworkMonitorTest {
 
     private fun networkInfo(type: Int): NetworkInfo =
         ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED, type, 0, true, true)
+
+    private companion object {
+        // Android 在 API 29 起弃用 TYPE_*，Robolectric 旧活动网络夹具仍按这些平台值建模。
+        const val LEGACY_TYPE_MOBILE = 0
+        const val LEGACY_TYPE_WIFI = 1
+    }
 }

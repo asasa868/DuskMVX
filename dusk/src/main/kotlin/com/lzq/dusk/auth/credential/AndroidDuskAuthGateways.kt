@@ -288,7 +288,7 @@ private class AndroidBiometricPromptLauncher : DuskBiometricLauncher {
         val builder = BiometricPrompt.Builder(activity)
             .setTitle(
                 prompt.title.orEmpty().ifBlank {
-                    options.biometricTitle?.takeIf { it.isNotBlank() }
+                    options.biometricTitle.takeIf { it.isNotBlank() }
                         ?: DuskErrorText.resolveKey("dusk_text_auth_authentication")
                 },
             )
@@ -300,14 +300,13 @@ private class AndroidBiometricPromptLauncher : DuskBiometricLauncher {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             builder.setAllowedAuthenticators(options.authenticatorMask)
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            @Suppress("DEPRECATION")
             builder.setDeviceCredentialAllowed(options.allowDeviceCredential)
         }
         // 与设备凭据同时设置取消按钮会被系统拒绝；其余情况必须提供取消按钮。
         if (!deviceCredentialApplied) {
             builder.setNegativeButton(
                 prompt.negativeText.orEmpty().ifBlank {
-                    options.biometricNegativeText?.takeIf { it.isNotBlank() }
+                    options.biometricNegativeText.takeIf { it.isNotBlank() }
                         ?: DuskErrorText.resolveKey("dusk_text_action_cancel")
                 },
                 executor,

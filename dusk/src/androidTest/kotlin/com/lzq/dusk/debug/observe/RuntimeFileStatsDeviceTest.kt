@@ -72,7 +72,10 @@ class RuntimeFileStatsDeviceTest {
                 assertTrue("ancestor directory $index $segment mode=${Os.fstat(directory.fileDescriptor).st_mode}",
                     android.system.OsConstants.S_ISDIR(Os.fstat(directory.fileDescriptor).st_mode))
             }
-            Files.newDirectoryStream(File("/proc/self/fd/${directory.fd}").toPath()).use { it.iterator().hasNext() }
+            assertFalse(
+                "新建的空目录可通过描述符枚举，且没有条目",
+                Files.newDirectoryStream(File("/proc/self/fd/${directory.fd}").toPath()).use { it.iterator().hasNext() },
+            )
         } finally { directory.close() }
     }
 
