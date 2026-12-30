@@ -170,10 +170,10 @@
     <string name="dusk_error_sse_connection_failed_http">SSE connection failed: HTTP %1$s.</string>
     <string name="dusk_error_sse_read_timed_out">SSE read timed out.</string>
     <string name="dusk_error_sse_call_timed_out">SSE call timed out.</string>
-    <string name="dusk_error_sse_line_limit_exceeded">SSE line exceeds the limit: actual %1$d bytes, limit %2$d bytes.</string>
-    <string name="dusk_error_sse_event_data_limit_exceeded">SSE event data exceeds the limit: actual %1$d bytes, limit %2$d bytes.</string>
-    <string name="dusk_error_sse_field_name_limit_exceeded">SSE field name exceeds the limit: actual %1$d bytes, limit %2$d bytes.</string>
-    <string name="dusk_error_sse_field_value_limit_exceeded">SSE field %1$s value exceeds the limit: actual %2$d bytes, limit %3$d bytes.</string>
+    <string name="dusk_error_sse_line_limit_exceeded">SSE line exceeds the byte limit: actual %1$d, limit %2$d.</string>
+    <string name="dusk_error_sse_event_data_limit_exceeded">SSE event data exceeds the byte limit: actual %1$d, limit %2$d.</string>
+    <string name="dusk_error_sse_field_name_limit_exceeded">SSE field name exceeds the byte limit: actual %1$d, limit %2$d.</string>
+    <string name="dusk_error_sse_field_value_limit_exceeded">SSE field %1$s value exceeds the byte limit: actual %2$d, limit %3$d.</string>
     <string name="dusk_error_transfer_cannot_open_target_output_stream">Cannot open the target output stream: %1$s.</string>
     <string name="dusk_error_transfer_upload_request_must_include_request_body">Upload request must include a request body.</string>
     <string name="dusk_error_transfer_upload_failed_http">Upload failed: HTTP %1$s.</string>

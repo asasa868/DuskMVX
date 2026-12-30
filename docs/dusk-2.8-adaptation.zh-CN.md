@@ -65,7 +65,9 @@ assertEquals("1970年1月1日已下载 0 篇文章，共 1,234.5 兆字节",
 ```
 <!-- snippet:end id=adaptive.summary -->
 
-框架正式维护中文默认 `values/` 与英文 `values-en/`，两者资源键集合必须完全一致，`values-en/` 必须提供全量英文。其他语言目录（如 `values-de/`）为可选子集，可以只覆盖部分键，缺键回退中文默认；现有[德语译文](../dusk/src/main/res/values-de/dusk_strings.xml)只保留下载摘要与三条恢复文案共 4 个键。
+框架正式维护中文默认 `values/` 与英文 `values-en/`，两者资源键集合必须完全一致，`values-en/` 必须提供全量英文。其他语言由宿主在对应的资源目录中自行覆盖。宿主可以只覆盖部分键，缺键回退中文默认。
+
+使用 Android App Bundle 发布且支持应用内切换语言时，宿主须确保目标语言资源已安装。宿主可设置 `android.bundle.language.enableSplit = false` 随应用分发所有语言，也可在切换前用 Play Core 下载对应语言。
 
 1. 在[默认资源](../dusk/src/main/res/values/dusk_downloads.xml)定义中文，给翻译者说明数量、时区与单位；[英文资源](../dusk/src/main/res/values-en/dusk_downloads.xml)保持同键，并为英文补齐 `one`、`other` 复数分支。其他语言沿用默认键名与位置参数，按语言增加单复数分支，缺少的键回退中文默认。
 2. 执行 `python3 scripts/check_translations.py`。英文缺键或多键、其他语言包含默认不存在的键、参数类型变化、重复键、译文禁用翻译，以及缺少复数通用分支或英文/德文单数分支都应失败。分别增加 `--pseudo en-XA` 和 `--pseudo ar-XB` 检查膨胀与反向文本，预览不会写回资源。

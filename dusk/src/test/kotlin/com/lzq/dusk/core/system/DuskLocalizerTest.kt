@@ -43,17 +43,17 @@ class DuskLocalizerTest {
     }
 
     @Test
-    fun germanResourcesSelectSingularOnlyForOneWithoutChangingHost() {
+    fun englishResourcesSelectSingularOnlyForOneWithoutChangingHost() {
         val original = context.resources.configuration.locales
         val processLocale = Locale.getDefault()
-        val localizer = DuskAppearanceController(initialLocaleTag = "de-DE").localizer(context)
+        val localizer = DuskAppearanceController(initialLocaleTag = "en-US").localizer(context)
         val size = localizer.number(1234.5)
 
-        fun summary(count: Int) = localizer.plural(R.plurals.dusk_download_summary, count, "15.12.2026", size)
+        fun summary(count: Int) = localizer.plural(R.plurals.dusk_download_summary, count, "2026-12-15", size)
 
-        assertEquals("Am 15.12.2026 wurde 1 Artikel heruntergeladen (1.234,5 MB)", summary(1))
-        assertEquals("Am 15.12.2026 wurden 2 Artikel heruntergeladen (1.234,5 MB)", summary(2))
-        assertEquals("Am 15.12.2026 wurden 0 Artikel heruntergeladen (1.234,5 MB)", summary(0))
+        assertEquals("On 2026-12-15, 1 article was downloaded (1,234.5 MB total)", summary(1))
+        assertEquals("On 2026-12-15, 2 articles were downloaded (1,234.5 MB total)", summary(2))
+        assertEquals("On 2026-12-15, 0 articles were downloaded (1,234.5 MB total)", summary(0))
         assertEquals(original, context.resources.configuration.locales)
         assertEquals(processLocale, Locale.getDefault())
     }

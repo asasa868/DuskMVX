@@ -177,25 +177,25 @@ class DuskErrorTextTest {
             "dusk_error_sse_line_limit_exceeded",
             arrayOf<Any?>(123L, 1024),
             "SSE 单行超过上限：实际 123 字节，上限 1024 字节",
-            "SSE line exceeds the limit: actual 123 bytes, limit 1024 bytes.",
+            "SSE line exceeds the byte limit: actual 123, limit 1024.",
         )
         assertBilingual(
             "dusk_error_sse_event_data_limit_exceeded",
             arrayOf<Any?>(456L, 4096),
             "SSE 事件数据超过上限：实际 456 字节，上限 4096 字节",
-            "SSE event data exceeds the limit: actual 456 bytes, limit 4096 bytes.",
+            "SSE event data exceeds the byte limit: actual 456, limit 4096.",
         )
         assertBilingual(
             "dusk_error_sse_field_name_limit_exceeded",
             arrayOf<Any?>(65L, 64),
             "SSE 字段名超过上限：实际 65 字节，上限 64 字节",
-            "SSE field name exceeds the limit: actual 65 bytes, limit 64 bytes.",
+            "SSE field name exceeds the byte limit: actual 65, limit 64.",
         )
         assertBilingual(
             "dusk_error_sse_field_value_limit_exceeded",
             arrayOf<Any?>("event", 65L, 64),
             "SSE 字段 event 的值超过上限：实际 65 字节，上限 64 字节",
-            "SSE field event value exceeds the limit: actual 65 bytes, limit 64 bytes.",
+            "SSE field event value exceeds the byte limit: actual 65, limit 64.",
         )
         assertBilingual(
             "dusk_error_storage_default_datastore_close_failed",

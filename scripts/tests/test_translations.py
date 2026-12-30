@@ -24,7 +24,7 @@ class TranslationTest(unittest.TestCase):
         self.assertIn(('string', 'dusk_text_debug_panel_hidden'), source)
         self.assertIn(('string', 'dusk_debug_text_runtime_panel_title'), source)
         self.assertIn(('string', 'dusk_debug_text_duration_minutes_seconds'), source)
-        self.assertTrue((translations.RES / 'values-de').is_dir())
+        self.assertTrue((translations.RES / 'values-en').is_dir())
         self.assertTrue((translations.DEBUG_RES / 'values-en').is_dir())
         # 默认扫描同时覆盖 dusk-ui 的格式参数与图形库文案。
         self.assertIn(('string', 'dusk_ui_gallery_page'), source)

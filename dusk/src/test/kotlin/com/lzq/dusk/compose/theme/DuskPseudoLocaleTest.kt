@@ -5,7 +5,7 @@
  * @version 2.8.0
  * @description 验证伪语言切换时主题资源、书写方向与数字展示同步更新
  *
- * 同一界面依次切换两种伪语言再恢复德语，检查旧配置是否污染下一次渲染。
+ * 同一界面依次切换两种伪语言再恢复英语，检查旧配置是否污染下一次渲染。
  */
 package com.lzq.dusk.compose.theme
 
@@ -65,8 +65,8 @@ class DuskPseudoLocaleTest {
         verify("en-XA", LayoutDirection.Ltr)
         compose.runOnIdle { requested.value = "ar-XB" }
         verify("ar-XB", LayoutDirection.Rtl)
-        compose.runOnIdle { requested.value = "de-DE" }
-        verify("de-DE", LayoutDirection.Ltr)
-        assertEquals("Am 2026-12-15 wurden 2 Artikel heruntergeladen (1.234,5 MB)", summary)
+        compose.runOnIdle { requested.value = "en-US" }
+        verify("en-US", LayoutDirection.Ltr)
+        assertEquals("On 2026-12-15, 2 articles were downloaded (1,234.5 MB total)", summary)
     }
 }
