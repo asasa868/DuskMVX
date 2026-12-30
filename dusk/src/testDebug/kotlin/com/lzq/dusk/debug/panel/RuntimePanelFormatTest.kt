@@ -15,6 +15,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.LocaleList
 import androidx.test.core.app.ApplicationProvider
+import com.lzq.dusk.R
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.debug.observe.LoadState
 import com.lzq.dusk.debug.observe.PerformanceAlertKind
@@ -425,10 +426,11 @@ class RuntimePanelFormatTest {
         assertEquals("1 min 00 s", formatDuration(60_000L, englishResources))
         assertEquals("1 h 01 min", formatDuration(3_660_000L, englishResources))
         assertEquals("Just now", formatRelativeAge(0L, englishResources))
-        assertEquals("2 sec ago", formatRelativeAge(2_000L, englishResources))
+        assertEquals("Just now", formatRelativeAge(1_999L, englishResources))
+        assertEquals("2 s ago", formatRelativeAge(2_000L, englishResources))
         assertEquals("1 min ago", formatRelativeAge(60_000L, englishResources))
         assertEquals(
-            "Updated 3 sec ago",
+            "Updated 3 s ago",
             formatUpdateMeta(clock.nowElapsedMillis - 3_000L, clock, paused = false, englishResources),
         )
         assertEquals(
@@ -449,6 +451,41 @@ class RuntimePanelFormatTest {
             retryAction(paused = true, englishResources),
         )
         assertEquals("Core", pluginDisplayName(BuiltInPluginIds.CORE, englishResources))
+    }
+
+    @Test fun englishPanelLabelsKeepCountsAndSortDetails() {
+        assertEquals("Refreshing…", englishResources.getString(R.string.dusk_debug_text_action_refreshing))
+        for (count in listOf(0, 1, 2)) {
+            assertEquals(
+                "Frame-time trend chart. Buckets: $count. Y-axis maximum: 32 ms",
+                englishResources.getString(R.string.dusk_debug_text_trend_chart_description, count, "32 ms"),
+            )
+            assertEquals(
+                "Known total size 4 KB · Estimated items: $count.",
+                englishResources.getString(R.string.dusk_debug_text_cache_total_known_with_estimated, "4 KB", count),
+            )
+            assertEquals(
+                "Available · Tables: $count",
+                englishResources.getString(R.string.dusk_debug_text_local_data_database_meta, "Available", count),
+            )
+            assertEquals(
+                "Available · Entries: $count",
+                englishResources.getString(R.string.dusk_debug_text_local_data_store_meta, "Available", count),
+            )
+            assertEquals(
+                "Latest rows: $count (sorted by created_at descending, then by primary key)",
+                englishResources.getString(R.string.dusk_debug_text_local_data_latest_rows_with_order, count, "created_at"),
+            )
+            assertEquals(
+                "Latest rows: $count (registered sort, then by primary key)",
+                englishResources.getString(R.string.dusk_debug_text_local_data_latest_rows_registered_order, count),
+            )
+            assertEquals(
+                "Latest rows are unavailable (no registered sort or unsupported sort). " +
+                    "Rows shown: $count (may not be the latest)",
+                englishResources.getString(R.string.dusk_debug_text_local_data_latest_rows_unavailable_with_rows, count),
+            )
+        }
     }
 
     @Test fun englishResourcesLocalizeEmptyStateMetricsAndAlerts() {

@@ -20,7 +20,7 @@
     <string name="dusk_debug_text_retry_after_resume">Retry automatically after resuming sampling</string>
     <string name="dusk_debug_text_retry_tap_refresh">Tap Refresh to retry</string>
     <string name="dusk_debug_text_time_just_now">Just now</string>
-    <string name="dusk_debug_text_time_seconds_ago">%1$d sec ago</string>
+    <string name="dusk_debug_text_time_seconds_ago">%1$d s ago</string>
     <string name="dusk_debug_text_time_minutes_ago">%1$d min ago</string>
     <string name="dusk_debug_text_time_hours_ago">%1$d hr ago</string>
     <string name="dusk_debug_text_duration_minutes_seconds">%1$d min %2$02d s</string>
@@ -47,7 +47,7 @@
     <string name="dusk_debug_text_status_periodic_refresh">Periodic refresh</string>
     <string name="dusk_debug_text_status_on_demand">On demand</string>
     <string name="dusk_debug_text_action_refresh">Refresh</string>
-    <string name="dusk_debug_text_action_refreshing">Refreshing...</string>
+    <string name="dusk_debug_text_action_refreshing">Refreshing…</string>
     <string name="dusk_debug_text_action_resume_sampling">Resume sampling</string>
     <string name="dusk_debug_text_action_pause_sampling">Pause sampling</string>
     <string name="dusk_debug_text_paused_snapshot_detail">Paused: automatic refresh is stopped and manual refresh is unavailable; data below is from the pause time.</string>
@@ -132,7 +132,7 @@
     <string name="dusk_debug_text_trend_legend_current_average">Current average %1$s</string>
     <string name="dusk_debug_text_trend_legend_window_peak">Window peak %1$s</string>
     <string name="dusk_debug_text_trend_legend_hz_reference">60 Hz reference %1$s</string>
-    <string name="dusk_debug_text_trend_chart_description">Frame-time trend chart with %1$d buckets and a Y-axis maximum of %2$s</string>
+    <string name="dusk_debug_text_trend_chart_description">Frame-time trend chart. Buckets: %1$d. Y-axis maximum: %2$s</string>
     <string name="dusk_debug_text_trend_start">Start</string>
     <string name="dusk_debug_text_trend_now">Now</string>
     <string name="dusk_debug_text_alert_slow_frame_title">Slow-frame alert</string>
@@ -166,7 +166,7 @@
     <string name="dusk_debug_text_cache_legend_not_initialized">Not initialized means the cache has not been created; it does not mean the cache is empty.</string>
     <string name="dusk_debug_text_cache_legend_not_provided">Not provided means the host did not supply this statistic; it does not mean the cache is empty.</string>
     <string name="dusk_debug_text_cache_total_known">Known total size %1$s.</string>
-    <string name="dusk_debug_text_cache_total_known_with_estimated">Known total size %1$s · %2$d estimated.</string>
+    <string name="dusk_debug_text_cache_total_known_with_estimated">Known total size %1$s · Estimated items: %2$d.</string>
     <string name="dusk_debug_text_estimated_badge">Estimated</string>
     <string name="dusk_debug_text_partial_stat_badge">Incomplete statistics</string>
     <string name="dusk_debug_text_cache_file_count_label">File count</string>
@@ -196,9 +196,9 @@
     <string name="dusk_debug_text_local_data_databases_group">Databases</string>
     <string name="dusk_debug_text_local_data_tables_group">Tables</string>
     <string name="dusk_debug_text_local_data_stores_group">Key-value stores</string>
-    <string name="dusk_debug_text_local_data_database_meta">%1$s · %2$d tables</string>
+    <string name="dusk_debug_text_local_data_database_meta">%1$s · Tables: %2$d</string>
     <string name="dusk_debug_text_local_data_table_meta">Rows %1$s · %2$s</string>
-    <string name="dusk_debug_text_local_data_store_meta">%1$s · %2$d entries</string>
+    <string name="dusk_debug_text_local_data_store_meta">%1$s · Entries: %2$d</string>
     <string name="dusk_debug_text_local_data_database_empty">%1$s has no tables (%2$s)</string>
     <string name="dusk_debug_text_local_data_database_empty_with_reason">%1$s has no tables (%2$s: %3$s)</string>
     <string name="dusk_debug_text_local_data_table_empty_zero_rows">Empty table (0 rows)</string>
@@ -216,9 +216,9 @@
     <string name="dusk_debug_text_local_data_disabled_detail">Storage reading is disabled.</string>
     <string name="dusk_debug_text_local_data_table_title">Table %1$s</string>
     <string name="dusk_debug_text_local_data_table_caption">Database %1$s · rows %2$s</string>
-    <string name="dusk_debug_text_local_data_latest_rows_with_order">Latest %1$d rows (sorted by %2$s descending, with primary-key order)</string>
-    <string name="dusk_debug_text_local_data_latest_rows_registered_order">Latest %1$d rows (registered sort with primary-key order)</string>
-    <string name="dusk_debug_text_local_data_latest_rows_unavailable_with_rows">Latest rows are unavailable (no registered sort or unsupported sort); the following %1$d rows may not be the latest</string>
+    <string name="dusk_debug_text_local_data_latest_rows_with_order">Latest rows: %1$d (sorted by %2$s descending, then by primary key)</string>
+    <string name="dusk_debug_text_local_data_latest_rows_registered_order">Latest rows: %1$d (registered sort, then by primary key)</string>
+    <string name="dusk_debug_text_local_data_latest_rows_unavailable_with_rows">Latest rows are unavailable (no registered sort or unsupported sort). Rows shown: %1$d (may not be the latest)</string>
     <string name="dusk_debug_text_local_data_latest_rows_unavailable">Latest rows are unavailable (no registered sort or unsupported sort)</string>
     <string name="dusk_debug_text_local_data_row_index">Row %1$d</string>
     <string name="dusk_debug_text_local_data_no_columns">(no columns)</string>
