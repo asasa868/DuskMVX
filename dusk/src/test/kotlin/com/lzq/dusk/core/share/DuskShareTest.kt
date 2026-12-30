@@ -168,8 +168,7 @@ class DuskShareTest {
             target.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0,
         )
         val streams = requireNotNull(
-            @Suppress("DEPRECATION")
-            target.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM),
+            IntentCompat.getParcelableArrayListExtra(target, Intent.EXTRA_STREAM, Uri::class.java),
         )
         assertEquals(listOf(DuskShare.uri(application, first), DuskShare.uri(application, second)), streams)
         val clip = requireNotNull(target.clipData)

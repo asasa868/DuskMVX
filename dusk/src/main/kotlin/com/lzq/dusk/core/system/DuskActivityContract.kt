@@ -98,11 +98,9 @@ open class DuskActivityContract<I : Any, O>(
     }
 
     /** 生成 [Unit] 占位值，仅在契约未提供序列化器时使用。 */
-    @Suppress("UNCHECKED_CAST")
     private fun <T> unitValue(): T = Unit as T
 
     /** 生成取消分支的占位值；泛型擦除后不会产生空指针检查。 */
-    @Suppress("UNCHECKED_CAST")
     private fun canceledValue(): O = null as O
 
     private companion object {

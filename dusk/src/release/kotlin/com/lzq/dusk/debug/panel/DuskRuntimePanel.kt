@@ -14,5 +14,4 @@ import androidx.compose.ui.Modifier
 
 /** 发布构建不显示运行观测面板，也不启动任何采集。 */
 @Composable
-@Suppress("UNUSED_PARAMETER")
 fun DuskRuntimePanel(modifier: Modifier = Modifier) = Unit

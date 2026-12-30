@@ -88,7 +88,6 @@ class DuskWebViewPolicy(
      *
      * 框架永远返回 [DuskSslDecision.CANCEL]，宿主不得通过参数绕过。
      */
-    @Suppress("UNUSED_PARAMETER")
     fun sslErrorDecision(url: String, primaryError: Int): DuskSslDecision = DuskSslDecision.CANCEL
 
     /** 系统深色时是否应启用官方算法暗色。 */

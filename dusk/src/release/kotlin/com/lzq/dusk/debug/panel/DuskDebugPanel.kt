@@ -16,11 +16,9 @@ import androidx.compose.ui.Modifier
 
 /** 发布构建不显示调试面板。 */
 @Composable
-@Suppress("UNUSED_PARAMETER")
 fun DuskDebugPanel(modifier: Modifier = Modifier) = Unit
 
 /** 2.5 的 ABI 已暴露 Compose 生成的五个回调。旧调用方仍可链接，所有回调均为空操作。 */
-@Suppress("ClassName", "FunctionName", "unused")
 class `ComposableSingletons$DuskDebugPanelKt` {
     private companion object {
         @JvmField val INSTANCE = `ComposableSingletons$DuskDebugPanelKt`()

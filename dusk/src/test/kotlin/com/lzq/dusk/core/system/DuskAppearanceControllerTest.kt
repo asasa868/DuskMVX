@@ -268,12 +268,10 @@ class DuskAppearanceControllerTest {
     private inline fun withAppResourceLocale(tag: String, block: () -> Unit) {
         val original = Configuration(application.resources.configuration)
         val overridden = Configuration(original).apply { setLocale(Locale.forLanguageTag(tag)) }
-        @Suppress("DEPRECATION")
         application.resources.updateConfiguration(overridden, application.resources.displayMetrics)
         try {
             block()
         } finally {
-            @Suppress("DEPRECATION")
             application.resources.updateConfiguration(original, application.resources.displayMetrics)
         }
     }

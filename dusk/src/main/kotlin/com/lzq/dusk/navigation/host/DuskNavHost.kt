@@ -116,5 +116,4 @@ fun rememberDuskNavController(vararg initial: DuskRoute): DuskNavController {
  *
  * 运行时是同一个对象（泛型擦除），元素只可能由本包的控制器写入，均已通过 [DuskRoute] 校验。
  */
-@Suppress("UNCHECKED_CAST")
 private fun NavBackStack<NavKey>.asDuskBackStack(): NavBackStack<DuskRoute> = this as NavBackStack<DuskRoute>

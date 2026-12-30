@@ -20,7 +20,23 @@ internal class DuskPluginEntry(
     val config: Any,
     val source: PluginSource,
     val stage: InitStage,
-)
+    private val installer: (DuskPluginContext) -> Unit,
+) {
+    /** 使用冻结时捕获的具体配置类型安装插件，避免运行期不安全的泛型转换。 */
+    fun install(context: DuskPluginContext) = installer(context)
+}
+
+private fun <C : Any> createPluginEntry(
+    plugin: DuskPlugin<C>,
+    configure: (C.() -> Unit)?,
+    source: PluginSource,
+): DuskPluginEntry {
+    val config = plugin.createConfig()
+    configure?.invoke(config)
+    return DuskPluginEntry(plugin, config, source, plugin.stage) { context ->
+        plugin.install(context, config)
+    }
+}
 
 /**
  * 冻结后的初始化配置。
@@ -63,7 +79,7 @@ class DuskConfiguration private constructor(
 
         /** 注册或覆盖一个插件；与内置插件同 id 时宿主配置完全覆盖默认配置。 */
         fun <C : Any> install(plugin: DuskPlugin<C>, configure: C.() -> Unit = {}) {
-            operations += Operation.Install(plugin, castConfigure(configure))
+            operations += Operation.Install(plugin, configure)
         }
 
         /** 用自定义实现整件接管内置插件，要求两者 id 一致。 */
@@ -88,12 +104,8 @@ class DuskConfiguration private constructor(
                     replacement.id,
                 )
             }
-            operations += Operation.Replace(targetId, replacement, castConfigure(configure))
+            operations += Operation.Replace(targetId, replacement, configure)
         }
-
-        /** 把具体配置接收者类型的 lambda 收敛为统一的 `Any` 接收者，调用点仍传入插件自己的配置实例。 */
-        @Suppress("UNCHECKED_CAST")
-        private fun <C : Any> castConfigure(configure: C.() -> Unit): Any.() -> Unit = configure as Any.() -> Unit
 
         /** 摘除一个不需要的内置插件。 */
         fun disable(plugin: DuskPlugin<*>) {
@@ -117,8 +129,16 @@ class DuskConfiguration private constructor(
     }
 
     private sealed interface Operation {
-        class Install(val plugin: DuskPlugin<*>, val configure: Any.() -> Unit) : Operation
-        class Replace(val targetId: String, val plugin: DuskPlugin<*>, val configure: Any.() -> Unit) : Operation
+        class Install<C : Any>(val plugin: DuskPlugin<C>, val configure: C.() -> Unit) : Operation {
+            fun toEntry(source: PluginSource): DuskPluginEntry = createPluginEntry(plugin, configure, source)
+        }
+        class Replace<C : Any>(
+            val targetId: String,
+            val plugin: DuskPlugin<C>,
+            val configure: C.() -> Unit,
+        ) : Operation {
+            fun toEntry(source: PluginSource): DuskPluginEntry = createPluginEntry(plugin, configure, source)
+        }
         class Disable(val pluginId: String) : Operation
     }
 
@@ -138,18 +158,18 @@ class DuskConfiguration private constructor(
 
         /** 宿主 DSL 自身冲突校验结果。 */
         class HostPlan(
-            val installs: LinkedHashMap<String, Operation.Install>,
-            val replaces: LinkedHashMap<String, Operation.Replace>,
+            val installs: LinkedHashMap<String, Operation.Install<*>>,
+            val replaces: LinkedHashMap<String, Operation.Replace<*>>,
             val disabledIds: LinkedHashSet<String>,
         )
 
         fun validate(operations: List<Operation>): HostPlan {
-            val installs = LinkedHashMap<String, Operation.Install>()
-            val replaces = LinkedHashMap<String, Operation.Replace>()
+            val installs = LinkedHashMap<String, Operation.Install<*>>()
+            val replaces = LinkedHashMap<String, Operation.Replace<*>>()
             val disabled = LinkedHashSet<String>()
             operations.forEach { operation ->
                 when (operation) {
-                    is Operation.Install -> {
+                    is Operation.Install<*> -> {
                         val id = operation.plugin.id
                         require(id.isNotBlank()) {
                             DuskErrorText.resolveKey(
@@ -169,7 +189,7 @@ class DuskConfiguration private constructor(
                         installs[id] = operation
                     }
 
-                    is Operation.Replace -> {
+                    is Operation.Replace<*> -> {
                         require(!replaces.containsKey(operation.targetId)) {
                             DuskErrorText.resolveKey(
                                 "dusk_error_plugin_duplicate_replace",
@@ -229,38 +249,30 @@ class DuskConfiguration private constructor(
                     plan.replaces.containsKey(id) -> {
                         val operation = plan.replaces.getValue(id)
                         consumedReplaces += id
-                        merged += toEntry(operation.plugin, operation.configure, PluginSource.HOST_OVERRIDE)
+                        merged += operation.toEntry(PluginSource.HOST_OVERRIDE)
                     }
 
                     plan.installs.containsKey(id) -> {
                         val operation = plan.installs.getValue(id)
-                        merged += toEntry(operation.plugin, operation.configure, PluginSource.HOST_OVERRIDE)
+                        merged += operation.toEntry(PluginSource.HOST_OVERRIDE)
                         consumedInstalls += id
                     }
 
-                    else -> merged += toEntry(plugin, null, PluginSource.DEFAULT)
+                    else -> merged += createPluginEntry(plugin, null, PluginSource.DEFAULT)
                 }
             }
             // 手动模式没有默认槽可消费 replace，替代实现仍需按目标标识独立安装，避免静默丢失。
             plan.replaces.forEach { (id, operation) ->
                 if (!consumedReplaces.contains(id)) {
-                    merged += toEntry(operation.plugin, operation.configure, PluginSource.HOST_OVERRIDE)
+                    merged += operation.toEntry(PluginSource.HOST_OVERRIDE)
                 }
             }
             plan.installs.forEach { (id, operation) ->
                 if (!consumedInstalls.contains(id)) {
-                    merged += toEntry(operation.plugin, operation.configure, PluginSource.HOST_CUSTOM)
+                    merged += operation.toEntry(PluginSource.HOST_CUSTOM)
                 }
             }
             return merged
-        }
-
-        @Suppress("UNCHECKED_CAST")
-        fun toEntry(plugin: DuskPlugin<*>, configure: (Any.() -> Unit)?, source: PluginSource): DuskPluginEntry {
-            val typed = plugin as DuskPlugin<Any>
-            val config = typed.createConfig()
-            configure?.invoke(config)
-            return DuskPluginEntry(plugin, config, source, plugin.stage)
         }
 
         fun topologicalOrder(entries: List<DuskPluginEntry>): List<DuskPluginEntry> {

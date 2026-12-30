@@ -302,8 +302,7 @@ private class DuskFailoverCall(
         if (existing != null) return type.cast(existing)!!
         val computed = computeIfAbsent()
         val previous = tags.putIfAbsent(type, computed as Any)
-        @Suppress("UNCHECKED_CAST")
-        return (previous ?: computed) as T
+        return type.cast(previous ?: computed)!!
     }
 
     override fun clone(): Call = DuskFailoverCall(delegate, policy, state, original)

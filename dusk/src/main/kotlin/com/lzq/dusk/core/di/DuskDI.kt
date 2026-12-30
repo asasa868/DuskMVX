@@ -16,6 +16,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.lzq.dusk.core.i18n.DuskErrorText
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.jvm.javaObjectType
 import kotlin.reflect.KClass
 
 /**
@@ -172,14 +173,13 @@ class DuskDI {
         })
     }
 
-    @Suppress("UNCHECKED_CAST")
     private fun <T : Any> resolve(binding: Binding, type: KClass<T>, tag: String?): T {
         val value = when (binding) {
             is Binding.Instance -> binding.value
             is Binding.LazyValue -> binding.value.value
             is Binding.Factory -> binding.create()
         }
-        return value as T
+        return type.javaObjectType.cast(value)!!
     }
 
     private fun Binding.scopeKey(): String? = when (this) {

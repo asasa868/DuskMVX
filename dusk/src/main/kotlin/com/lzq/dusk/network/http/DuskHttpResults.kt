@@ -124,7 +124,6 @@ object DuskHttpResults {
             data != null -> DuskHttpResult.Success(data)
             // 只有目标类型本身可空时才允许 null；否则调用方会按非空类型使用而空指针。
             allowNullData && dataSerializer.descriptor.isNullable -> {
-                @Suppress("UNCHECKED_CAST")
                 DuskHttpResult.Success(null as T)
             }
 

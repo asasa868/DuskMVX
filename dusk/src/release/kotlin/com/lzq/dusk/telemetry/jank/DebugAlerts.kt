@@ -9,7 +9,6 @@
  */
 package com.lzq.dusk.telemetry.jank
 
-@Suppress("UNUSED_PARAMETER")
 internal class DebugAlerts(stallMillis: Long, frameMillis: Long, emit: (String, Map<String, String>) -> Unit) {
     fun start() = Unit
     fun frame(nanos: Long) = Unit
@@ -20,6 +19,5 @@ internal class DebugAlerts(stallMillis: Long, frameMillis: Long, emit: (String, 
 internal const val DEBUG_TOOLS = false
 
 /** 共用源码中的调试回调在发布构建全部内联为空。 */
-@Suppress("NOTHING_TO_INLINE", "UNUSED_PARAMETER")
 internal inline fun debugSample(event: com.lzq.dusk.telemetry.event.DuskTelemetryEvent? = null,
     enabled: Boolean? = null, consent: Boolean? = null) = Unit

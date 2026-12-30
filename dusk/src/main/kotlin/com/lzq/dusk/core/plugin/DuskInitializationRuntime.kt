@@ -174,7 +174,6 @@ class DuskInitializationRuntime private constructor(
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
     private fun installEntry(entry: DuskPluginEntry, rollbacks: MutableList<() -> Unit>) {
         val hostApplication = application
         val runtimeContainer = container
@@ -187,7 +186,7 @@ class DuskInitializationRuntime private constructor(
                 rollbacks += action
             }
         }
-        (entry.plugin as DuskPlugin<Any>).install(context, entry.config)
+        entry.install(context)
     }
 
     companion object {

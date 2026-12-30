@@ -71,6 +71,17 @@ class DuskDITest {
     }
 
     @Test
+    fun boxedValueCanBeResolvedUsingKotlinPrimitiveType() {
+        di.put(Int::class, 42)
+        di.lazyPut(Boolean::class) { true }
+        di.factory(Long::class) { 8L }
+
+        assertEquals(42, di.find(Int::class))
+        assertTrue(di.find(Boolean::class))
+        assertEquals(8L, di.find(Long::class))
+    }
+
+    @Test
     fun tagSeparatesBindingsOfSameType() {
         val left = Sample("左")
         val right = Sample("右")

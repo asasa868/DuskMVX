@@ -104,8 +104,7 @@ object DuskRoomFactory {
         if (config.allowMainThreadQueries) builder.allowMainThreadQueries()
         if (config.fallbackToDestructiveMigration) builder.fallbackToDestructiveMigration(dropAllTables = true)
         if (sqliteDriverInstaller != null) {
-            @Suppress("UNCHECKED_CAST")
-            sqliteDriverInstaller(builder as RoomDatabase.Builder<*>)
+            sqliteDriverInstaller(builder)
         }
         return builder
     }

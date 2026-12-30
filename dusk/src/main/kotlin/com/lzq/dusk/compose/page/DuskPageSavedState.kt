@@ -55,7 +55,6 @@ fun <T> rememberDuskPageState(
     initial: () -> T,
 ): MutableState<T> {
     // 句柄里的历史值只保证是 Any，具体类型由 saver 还原时校验；这里放宽只影响读取路径。
-    @Suppress("UNCHECKED_CAST")
     val readableSaver = saver as Saver<T, Any>
     val state = remember(key, savedStateHandle) {
         val restored = savedStateHandle.get<Any?>(key)?.let { stored ->
