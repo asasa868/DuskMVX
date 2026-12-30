@@ -156,10 +156,12 @@ class RuntimeSnapshotLoaderTest {
         assertFalse(partial.toString().contains("private"))
     }
 
-    @Suppress("UNCHECKED_CAST")
+    // 用具体接口固定路径类型，让代理转换可以在运行时检查。
+    private interface PathDirectoryStream : SecureDirectoryStream<Path>
+
     private fun controlledDirectory(root: Path): DirectoryStream<Path> {
         var opened: DirectoryStream<Path>? = null
-        return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SecureDirectoryStream::class.java)) { _, method, arguments ->
+        return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(PathDirectoryStream::class.java)) { _, method, arguments ->
             when (method.name) {
                 "iterator" -> Files.newDirectoryStream(root).also { opened = it }.iterator()
                 "close" -> { opened?.close(); Unit }
@@ -173,6 +175,6 @@ class RuntimeSnapshotLoaderTest {
                 )
                 else -> throw AssertionError("统计不允许写入操作")
             }
-        } as SecureDirectoryStream<Path>
+        } as PathDirectoryStream
     }
 }

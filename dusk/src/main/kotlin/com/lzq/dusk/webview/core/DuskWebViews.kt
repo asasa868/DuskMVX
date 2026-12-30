@@ -268,7 +268,7 @@ object DuskWebViews {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             lifecycle.isReleased || !policy().isUrlAllowed(request.url.toString())
 
-        @Suppress("DEPRECATION", "OverridingDeprecatedMember")
+        // 兼容仍走字符串回调的加载请求，确保两种入口执行相同的网址策略。
         override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
             lifecycle.isReleased || !policy().isUrlAllowed(url)
 
@@ -316,9 +316,8 @@ object DuskWebViews {
             }
         }
 
-        @Suppress("DEPRECATION")
         override fun onReceivedSslError(view: WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError) {
-            // 安全红线：SSL 错误一律取消，绝不调用 proceed()。
+            // 证书错误一律取消，即使页面已经释放也不能放行。
             lifecycle.stop()
             handler.cancel()
             if (lifecycle.isReleased) return
