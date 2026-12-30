@@ -65,13 +65,14 @@ fun DuskAppTheme(
 ) {
     val dark = resolveDuskDark(themeMode, systemDark)
     val context = LocalContext.current
+    val currentResources = LocalResources.current
     val currentConfiguration = LocalConfiguration.current
     val locale = localeTag?.takeIf { it.isNotBlank() }?.let(Locale::forLanguageTag)
     val localizedConfiguration = remember(currentConfiguration, locale) {
         if (locale == null) null else Configuration(currentConfiguration).apply { setLocale(locale) }
     }
-    val localizedResources = remember(context, localizedConfiguration) {
-        localizedConfiguration?.let { context.createConfigurationContext(it).resources } ?: context.resources
+    val localizedResources = remember(context, currentResources, localizedConfiguration) {
+        localizedConfiguration?.let { context.createConfigurationContext(it).resources } ?: currentResources
     }
     // 未显式设置语言时保持环境默认方向；显式语言则按标签解析，RTL 语言随 appLocales 自动镜像。
     val layoutDirection = resolveDuskLayoutDirection(localeTag)

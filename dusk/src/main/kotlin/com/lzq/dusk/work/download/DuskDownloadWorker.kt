@@ -11,7 +11,7 @@
 package com.lzq.dusk.work.download
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ForegroundInfo
@@ -56,7 +56,7 @@ class DuskDownloadWorker(
                     ),
                 ),
             )
-        val target = inputData.getString(INPUT_TARGET)?.let(Uri::parse)
+        val target = inputData.getString(INPUT_TARGET)?.toUri()
             ?: return Result.failure(
                 failureData(
                     DuskErrorText.resolveKey(
@@ -80,7 +80,7 @@ class DuskDownloadWorker(
             applicationContext,
             "dusk_text_work_download_downloading_2",
         )
-        val summary = Uri.parse(url).host ?: url
+        val summary = url.toUri().host ?: url
         val safeUrl = redactDownloadUrl(url)
         val notificationId = DuskWorkNotifications.acquireNotificationId()
         val throttle = DuskDownloadProgressThrottle()

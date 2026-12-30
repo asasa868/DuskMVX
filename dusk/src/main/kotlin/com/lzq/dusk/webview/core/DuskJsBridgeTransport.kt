@@ -55,25 +55,22 @@ internal fun installJsBridgeTransport(
  *
  * @return 安装成功返回 [DuskJsBridgeTransport.None]；内核不支持或安装失败返回空值，交给 token 通道。
  */
-private fun installWebMessageListener(view: WebView, bridge: DuskJsBridge): DuskJsBridgeTransport? {
-    val supported = runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) }.getOrDefault(false)
-    if (!supported) return null
-    return try {
-        WebViewCompat.addWebMessageListener(
-            view,
-            DuskWebViews.JS_INTERFACE_NAME,
-            bridge.webMessageOriginRules,
-        ) { _, message, sourceOrigin, _, _ ->
-            val raw = message.data ?: return@addWebMessageListener
-            // 来源取自消息本身，而不是主页面地址：子框架的调用按它自己的来源判定。
-            bridge.onMessage(DuskJsBridge.normalizeOrigin(sourceOrigin.toString()), raw)
-        }
-        DuskJsBridgeTransport.None
-    } catch (error: Throwable) {
-        // 个别 WebView 实现声明支持却安装失败，降级到 token 通道保证桥可用。
-        DuskLog.w(TAG_WEB_VIEW, "WebMessageListener 安装失败，降级为 token 通道", error)
-        null
+private fun installWebMessageListener(view: WebView, bridge: DuskJsBridge): DuskJsBridgeTransport? = try {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return null
+    WebViewCompat.addWebMessageListener(
+        view,
+        DuskWebViews.JS_INTERFACE_NAME,
+        bridge.webMessageOriginRules,
+    ) { _, message, sourceOrigin, _, _ ->
+        val raw = message.data ?: return@addWebMessageListener
+        // 来源取自消息本身，而不是主页面地址：子框架的调用按它自己的来源判定。
+        bridge.onMessage(DuskJsBridge.normalizeOrigin(sourceOrigin.toString()), raw)
     }
+    DuskJsBridgeTransport.None
+} catch (error: Throwable) {
+    // 个别 WebView 实现声明支持却安装失败，降级到 token 通道保证桥可用。
+    DuskLog.w(TAG_WEB_VIEW, "WebMessageListener 安装失败，降级为 token 通道", error)
+    null
 }
 
 /**

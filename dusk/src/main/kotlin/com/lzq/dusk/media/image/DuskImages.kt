@@ -17,6 +17,7 @@ import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
 import androidx.annotation.WorkerThread
+import androidx.core.graphics.scale
 import androidx.exifinterface.media.ExifInterface
 import com.lzq.dusk.core.i18n.DuskErrorText
 import java.io.File
@@ -225,8 +226,7 @@ object DuskImages {
         val longest = maxOf(bitmap.width, bitmap.height)
         if (longest <= maxDimension) return bitmap
         val ratio = maxDimension.toFloat() / longest
-        return Bitmap.createScaledBitmap(
-            bitmap,
+        return bitmap.scale(
             (bitmap.width * ratio).toInt().coerceAtLeast(1),
             (bitmap.height * ratio).toInt().coerceAtLeast(1),
             true,
@@ -238,7 +238,6 @@ object DuskImages {
         DuskImageFormat.WEBP -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Bitmap.CompressFormat.WEBP_LOSSY
         } else {
-            @Suppress("DEPRECATION")
             Bitmap.CompressFormat.WEBP
         }
     }

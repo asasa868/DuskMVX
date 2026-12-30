@@ -21,6 +21,7 @@ import android.os.Build
 import android.os.LocaleList
 import androidx.annotation.AnyThread
 import androidx.annotation.MainThread
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -230,7 +231,9 @@ class DuskAppearanceController(
 
     private fun persistTags(host: Application, tags: List<String>) {
         val _ = runCatching {
-            preferences(host).edit().putString(KEY_APP_LOCALES, tags.joinToString(SEPARATOR)).apply()
+            preferences(host).edit {
+                putString(KEY_APP_LOCALES, tags.joinToString(SEPARATOR))
+            }
         }
     }
 

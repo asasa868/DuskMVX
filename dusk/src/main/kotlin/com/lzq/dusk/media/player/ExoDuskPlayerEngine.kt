@@ -30,6 +30,7 @@ import com.lzq.dusk.media.config.DuskMediaOptions
 import com.lzq.dusk.network.http.DuskNetworkRuntime
 
 /** 媒体 HTTP 数据源工厂，集中处理统一调用工厂与请求头，便于播放内核复用和测试。 */
+@OptIn(markerClass = [UnstableApi::class])
 internal class DuskMediaHttpDataSourceFactory(
     options: DuskMediaOptions,
 ) : HttpDataSource.Factory {

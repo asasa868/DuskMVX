@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,7 +30,7 @@ internal class GalleryTransform(val viewport: IntSize, image: IntSize) {
     private val fit = min(viewport.width.toFloat() / image.width, viewport.height.toFloat() / image.height)
     private val fitted = Offset(image.width * fit, image.height * fit)
     private val center = Offset(viewport.width / 2f, viewport.height / 2f)
-    var scale by mutableStateOf(1f)
+    var scale by mutableFloatStateOf(1f)
         private set
     var offset by mutableStateOf(Offset.Zero)
         private set

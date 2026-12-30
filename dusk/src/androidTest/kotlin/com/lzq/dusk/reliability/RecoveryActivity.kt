@@ -32,7 +32,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.compose.activity.DuskComposeActivity
@@ -78,6 +80,9 @@ class RecoveryActivity : DuskComposeActivity() {
             val page by model.pages.state.collectAsState()
             val scroll by rememberDuskPageState("scroll", model.saved, LazyListState.Saver) { LazyListState() }
             val filter = rememberDuskPageState("filter", model.saved) { "全部" }
+            val scrollPosition by remember(scroll) {
+                derivedStateOf { "${scroll.firstVisibleItemIndex}/${scroll.firstVisibleItemScrollOffset}" }
+            }
             val scope = rememberCoroutineScope()
             Text("pid=" + Process.myPid())
             Text("reports=" + reports.intValue)
@@ -100,7 +105,7 @@ class RecoveryActivity : DuskComposeActivity() {
                     scroll.scrollToItem(25, 7)
                 }
             }) { Text("筛选并翻页") }
-            Text("${filter.value}/${page.page}/${scroll.firstVisibleItemIndex}/${scroll.firstVisibleItemScrollOffset}")
+            Text("${filter.value}/${page.page}/$scrollPosition")
             DuskPagedContent(model.pages, Modifier.height(180.dp), scroll) { row ->
                 Text(filter.value + row, Modifier.height(36.dp))
             }
