@@ -59,8 +59,15 @@ internal class StudioJsonReader(private val source: String) {
         while (true) { values += read(); space(); when (source.getOrNull(position++)) { ']' -> return values; ',' -> Unit; else -> error("非法数组") } }
     }
 }
-@Suppress("UNCHECKED_CAST")
-internal fun Any?.objectValue(): Map<String, Any?> = this as? Map<String, Any?> ?: throw IllegalArgumentException("预期对象")
+internal fun Any?.objectValue(): Map<String, Any?> {
+    val source = this as? Map<*, *> ?: throw IllegalArgumentException("预期对象")
+    val result = LinkedHashMap<String, Any?>(source.size)
+    source.forEach { (key, value) ->
+        val name = key as? String ?: throw IllegalArgumentException("预期对象键必须为字符串")
+        result[name] = value
+    }
+    return result
+}
 
 internal fun genericDocument(text: String, expectedIds: Set<String>? = null): Map<String, Any?> {
     val root = StudioJsonReader(text).parse().objectValue()

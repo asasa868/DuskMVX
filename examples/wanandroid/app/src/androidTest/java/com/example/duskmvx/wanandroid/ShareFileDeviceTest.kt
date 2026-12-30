@@ -15,6 +15,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import androidx.core.content.IntentCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.lzq.dusk.Dusk
 import java.io.File
@@ -48,8 +49,7 @@ class ShareFileDeviceTest {
         )
 
         val chooser = Dusk.share().intent(context, listOf(file), "text/plain", "分享文章")
-        @Suppress("DEPRECATION")
-        val target = requireNotNull(chooser.getParcelableExtra(Intent.EXTRA_INTENT)) as Intent
+        val target = requireNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
         assertTrue("分享目标必须携带读取授权", target.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
         assertEquals(uri, target.clipData?.getItemAt(0)?.uri)
 

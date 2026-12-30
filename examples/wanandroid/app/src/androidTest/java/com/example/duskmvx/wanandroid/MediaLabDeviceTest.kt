@@ -120,18 +120,9 @@ class MediaLabDeviceTest {
 
     /** ExoPlayer 绑定主线程，设备用例统一经主线程访问播放器。 */
     private fun <T> onMain(block: () -> T): T {
-        val holder = arrayOfNulls<Any?>(1)
-        val failure = arrayOfNulls<Throwable>(1)
-        instrumentation.runOnMainSync {
-            try {
-                holder[0] = block()
-            } catch (error: Throwable) {
-                failure[0] = error
-            }
-        }
-        failure[0]?.let { throw it }
-        @Suppress("UNCHECKED_CAST")
-        return holder[0] as T
+        var result: Result<T>? = null
+        instrumentation.runOnMainSync { result = runCatching(block) }
+        return checkNotNull(result) { "主线程任务未执行" }.getOrThrow()
     }
 
     private fun newPlayer(): DuskPlayer = onMain { Dusk.media().createPlayer() }.also { player = it }

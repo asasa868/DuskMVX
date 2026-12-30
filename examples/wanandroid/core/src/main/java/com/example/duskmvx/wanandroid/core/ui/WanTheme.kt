@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.duskmvx.wanandroid.core.WanSettings
@@ -51,10 +50,6 @@ fun WanTheme(settings: WanSettings = WanSettings(), content: @Composable () -> U
             var host=context
             while(host is android.content.ContextWrapper && host !is android.app.Activity) host=host.baseContext
             (host as? android.app.Activity)?.window?.let { window ->
-                @Suppress("DEPRECATION")
-                window.statusBarColor=scheme.background.toArgb()
-                @Suppress("DEPRECATION")
-                window.navigationBarColor=scheme.background.toArgb()
                 window.decorView.post {
                     androidx.core.view.WindowInsetsControllerCompat(window,window.decorView).apply { isAppearanceLightStatusBars=!dark; isAppearanceLightNavigationBars=!dark }
                 }

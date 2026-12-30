@@ -30,14 +30,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
@@ -90,10 +88,15 @@ class MainActivity : DuskComposeActivity() {
         (application as WanApplication).configureBaseUrl(intent.getStringExtra("wan_base_url"))
         val app = application as WanApplication
         val factory = object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                @Suppress("UNCHECKED_CAST")
-                return WanViewModel(Dusk.find<WanClient>(), Dusk.find<DuskCookieJar>(), app.favoriteGateway, app.featureFlags) as T
-            }
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                modelClass.cast(
+                    WanViewModel(
+                        Dusk.find<WanClient>(),
+                        Dusk.find<DuskCookieJar>(),
+                        app.favoriteGateway,
+                        app.featureFlags,
+                    ),
+                )!!
         }
         model = ViewModelProvider(this, factory)[WanViewModel::class.java]
         // 收藏队列完成事件需要在页面存活期间持续接收，重复调用只注册一次。
@@ -148,13 +151,6 @@ class MainActivity : DuskComposeActivity() {
             DuskUiTheme(themeMode=if(dark) DuskThemeMode.DARK else DuskThemeMode.LIGHT) {
                 // 主题分支切换时页面必须留在同一个可移动内容里：否则整棵页面组合会被丢弃重建，导航退回首页。
                 val page = remember { movableContentOf {
-                    val scheme=MaterialTheme.colorScheme
-                    SideEffect {
-                        @Suppress("DEPRECATION")
-                        window.statusBarColor=scheme.background.toArgb()
-                        @Suppress("DEPRECATION")
-                        window.navigationBarColor=scheme.background.toArgb()
-                    }
                     WanApp(model, calculateWindowSizeClass(this).widthSizeClass, pendingDeepLink, ::consumeDeepLink)
                 } }
                 when {

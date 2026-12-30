@@ -24,7 +24,11 @@ class ReaderDeviceTest {
     @After fun cleanup(){closeScenario(compose,scenario);backend.close()}
     private fun launch(){scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
     private fun page()=read {it.model.state.value.pages.getValue(PageKey(Feed.HOME))}
-    private fun <T> read(block:(MainActivity)->T):T {var value:T?=null;scenario!!.withActivity {value=block(it)};@Suppress("UNCHECKED_CAST") return value as T}
+    private fun <T> read(block:(MainActivity)->T):T {
+        var result:Result<T>?=null
+        scenario!!.withActivity {result=runCatching{block(it)}}
+        return checkNotNull(result){"Activity 场景未执行"}.getOrThrow()
+    }
     private fun ready(){try {compose.waitUntilEvidence(15000){page().items.isNotEmpty()&&!page().loading}}catch(error:Throwable){capture("failure-current");throw AssertionError("首页未就绪：${page()}；受控服务请求=${backend.paths}；地址=${backend.base}",error)}}
     private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     @Test fun fivePrimaryPagesAndSecondaryReturnKeepSharedModel(){
