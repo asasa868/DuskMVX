@@ -8,7 +8,7 @@ buildscript {
         gradlePluginPortal()
     }
     dependencies {
-        classpath("org.jetbrains.kotlinx:binary-compatibility-validator:0.18.2")
+        classpath(libs.binary.compatibility.validator)
     }
 }
 

@@ -8,7 +8,7 @@ buildscript {
         gradlePluginPortal()
     }
     dependencies {
-        classpath("org.jetbrains.kotlinx:binary-compatibility-validator:0.18.2")
+        classpath(libs.binary.compatibility.validator)
     }
 }
 
@@ -99,7 +99,7 @@ kotlin {
 
 dependencies {
     // 显式声明安全版本，使只消费普通发布描述文件的宿主也能解析到修复版。
-    implementation("com.google.guava:guava:33.7.2-android")
+    implementation(libs.guava)
     api(libs.kotlin.coroutines.core) // 出现在公开 API 签名中，必须对消费端可见
     api(libs.kotlinx.coroutines.android) // 出现在公开 API 签名中，必须对消费端可见
     api(libs.kotlinx.serialization.core) // 出现在公开 API 签名中，必须对消费端可见
