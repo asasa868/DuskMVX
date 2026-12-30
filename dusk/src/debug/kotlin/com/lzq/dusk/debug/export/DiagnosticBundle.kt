@@ -15,6 +15,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
 import android.widget.TextView
+import androidx.core.graphics.createBitmap
 import com.lzq.dusk.R
 import com.lzq.dusk.core.plugin.builtin.DuskLogSink
 import com.lzq.dusk.core.share.DuskShare
@@ -67,7 +68,7 @@ class DiagnosticBundle {
                 measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
                 layout(0, 0, measuredWidth, measuredHeight)
             }
-            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+            createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
         }
         return withContext(Dispatchers.IO) {
             check(DuskDebug.enabled)

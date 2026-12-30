@@ -11,7 +11,6 @@
 package com.lzq.dusk.navigation.h5
 
 import android.content.Intent
-import android.net.Uri
 import android.webkit.WebView
 import androidx.annotation.AnyThread
 import androidx.annotation.UiThread
@@ -31,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import com.lzq.dusk.R
 import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.navigation.config.DuskNavigationRuntime
@@ -87,7 +87,7 @@ fun DuskH5Destination(
     var pageFailure by remember(route.url) { mutableStateOf<DuskH5PageFailure?>(null) }
 
     fun openExternal(url: String): Boolean {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val opened = runCatching { context.startActivity(intent) }.isSuccess
         events?.invoke(DuskNavEvent.H5ExternalOpened(url, opened))
         return opened
