@@ -11,6 +11,8 @@
  */
 package com.example.duskmvx.wanandroid
 
+import android.app.Application
+import android.os.Build
 import com.example.duskmvx.wanandroid.core.ArticleRepository
 import com.example.duskmvx.wanandroid.core.DuskFavoriteGateway
 import com.example.duskmvx.wanandroid.core.FavoriteCollectionIds
@@ -61,6 +63,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** 暮光阅读宿主应用。 */
@@ -156,6 +159,8 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // 探针只验证框架默认存储。示例数据库与收藏任务仍由主进程启动。
+        if (BuildConfig.DEBUG && currentProcessName() == "$packageName:dusk_probe") return
         // 推送与埋点插件都是 DEFERRED：示例在启动后显式激活，未激活前不注册通道、不接收事件。
         Dusk.activateDeferred()
         PushDemo.start()
@@ -182,6 +187,12 @@ class WanApplication : DuskApplication(), SingletonImageLoader.Factory {
         Dusk.factory<WanClient> { client }
         Dusk.factory<ArticleRepository> { WanRepository(gateway()) }
         startStartupRestore()
+    }
+
+    internal fun currentProcessName(): String? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        Application.getProcessName()
+    } else {
+        runCatching { File("/proc/self/cmdline").readText().substringBefore(' ') }.getOrNull()
     }
 
     /** 首屏只观察启动状态；水合、绑定和开关恢复全部在应用作用域完成。 */
