@@ -10,11 +10,12 @@
  */
 package com.lzq.dusk.push
 
-import android.Manifest
-import android.annotation.SuppressLint
 import androidx.annotation.AnyThread
 import com.lzq.dusk.push.client.DuskPushClient
 import com.lzq.dusk.push.plugin.PushRuntime
+
+/** 通知权限的稳定字符串值，避免低版本构建内联 API 33 平台常量。 */
+internal const val POST_NOTIFICATIONS_PERMISSION = "android.permission.POST_NOTIFICATIONS"
 
 /** 推送能力门面。 */
 @AnyThread
@@ -27,6 +28,5 @@ object DuskPush {
     fun client(): DuskPushClient = PushRuntime.client()
 
     /** 通知权限名；API 33 以下申请该权限会直接视为已授权。 */
-    @SuppressLint("InlinedApi")
-    fun notificationPermission(): String = Manifest.permission.POST_NOTIFICATIONS
+    fun notificationPermission(): String = POST_NOTIFICATIONS_PERMISSION
 }

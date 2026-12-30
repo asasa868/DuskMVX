@@ -10,6 +10,7 @@
 package com.lzq.dusk.navigation
 
 import android.app.Application
+import android.os.Looper
 import androidx.navigation3.runtime.NavBackStack
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.core.di.DuskContainer
@@ -17,6 +18,7 @@ import com.lzq.dusk.core.plugin.DuskPluginContext
 import com.lzq.dusk.core.plugin.PluginSource
 import com.lzq.dusk.core.system.DuskUriRouters
 import com.lzq.dusk.navigation.config.DuskNavigationRuntime
+import com.lzq.dusk.navigation.controller.DuskNavEvent
 import com.lzq.dusk.navigation.deeplink.DuskDeepLink
 import com.lzq.dusk.navigation.plugin.NavigationPlugin
 import com.lzq.dusk.navigation.route.DuskRoute
@@ -29,6 +31,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 @Serializable
 data object RouterHome : DuskRoute
@@ -72,9 +78,11 @@ class NavigationDeepLinkRouterTest {
 
     @Test
     fun routeFallsBackToFalseWithoutAttachedController() {
-        install()
+        val events = mutableListOf<DuskNavEvent>()
+        install(onEvent = { events += it })
 
         assertFalse(DuskUriRouters.route("dusk://article/42"))
+        assertEquals(listOf(DuskNavEvent.DeepLinkUnattached("dusk://article/42")), events)
     }
 
     @Test
@@ -87,10 +95,52 @@ class NavigationDeepLinkRouterTest {
         assertEquals(listOf<DuskRoute>(RouterHome), controller.stack)
     }
 
-    private fun install(captureRollback: ((() -> Unit) -> Unit)? = null) {
+    @Test
+    fun backgroundRouteBuildsOnceAndNavigatesOnMainThread() {
+        val builds = AtomicInteger()
+        install(onBuild = { builds.incrementAndGet() })
+        val controller = DuskNavigation.controller(NavBackStack<DuskRoute>(RouterHome))
+        DuskNavigationRuntime.attach(controller)
+
+        assertFalse(routeInBackground("dusk://story/42"))
+        assertTrue(routeInBackground("dusk://article/42"))
+        assertEquals(listOf<DuskRoute>(RouterHome), controller.stack)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf(RouterHome, RouterDetail("42")), controller.stack)
+        assertEquals(1, builds.get())
+    }
+
+    @Test
+    fun rollbackDiscardsQueuedBackgroundNavigation() {
+        var rollback: (() -> Unit)? = null
+        install(captureRollback = { rollback = it })
+        val controller = DuskNavigation.controller(NavBackStack<DuskRoute>(RouterHome))
+        DuskNavigationRuntime.attach(controller)
+
+        assertTrue(routeInBackground("dusk://article/42"))
+        checkNotNull(rollback).invoke()
+        install()
+        DuskNavigationRuntime.attach(controller)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf<DuskRoute>(RouterHome), controller.stack)
+    }
+
+    private fun routeInBackground(uri: String): Boolean {
+        val task = FutureTask { DuskUriRouters.route(uri) }
+        Thread(task).start()
+        return task.get(5, TimeUnit.SECONDS)
+    }
+
+    private fun install(
+        captureRollback: ((() -> Unit) -> Unit)? = null,
+        onEvent: ((DuskNavEvent) -> Unit)? = null,
+        onBuild: () -> Unit = {},
+    ) {
         val config = NavigationPlugin.createConfig().apply {
+            this.onEvent = onEvent
             deepLinks = listOf(
                 DuskDeepLink("dusk", "article", "/{id}") { params ->
+                    onBuild()
                     params["id"]?.let(::RouterDetail)
                 },
             )

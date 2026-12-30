@@ -101,7 +101,7 @@ object DuskDebug {
         }
     }
 
-    /** 导出脱敏诊断文本，可交给系统分享。 */
-    @AnyThread
+    /** 在后台线程同步导出脱敏诊断文本，可能读取已登记数据库的表，可交给系统分享。 */
+    @WorkerThread
     fun exportDiagnostics(): String = DebugRuntime.exportDiagnostics()
 }

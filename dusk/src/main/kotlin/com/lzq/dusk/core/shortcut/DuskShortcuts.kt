@@ -15,6 +15,7 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import androidx.annotation.AnyThread
+import androidx.annotation.WorkerThread
 import com.lzq.dusk.core.i18n.DuskErrorText
 
 @AnyThread
@@ -37,7 +38,10 @@ class DuskShortcuts(context: Context) {
             .setIntent(Intent(target)).build()
     }
 
+    @WorkerThread
     fun add(item: ShortcutInfo): Boolean = manager.addDynamicShortcuts(listOf(item))
+
+    @WorkerThread
     fun update(item: ShortcutInfo): Boolean = manager.updateShortcuts(listOf(item))
     fun remove(id: String) {
         require(id.isNotBlank()) {

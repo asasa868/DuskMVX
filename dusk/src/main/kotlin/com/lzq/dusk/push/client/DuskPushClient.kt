@@ -11,14 +11,14 @@
  */
 package com.lzq.dusk.push.client
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.os.Build
 import android.util.Log
 import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import com.lzq.dusk.core.system.DuskUriRouters
 import com.lzq.dusk.core.system.PermissionRequester
 import com.lzq.dusk.core.system.PermissionStatus
+import com.lzq.dusk.push.POST_NOTIFICATIONS_PERMISSION
 import com.lzq.dusk.push.adapter.DuskPushChannelAdapter
 import com.lzq.dusk.push.event.DuskPushMessage
 import java.util.IdentityHashMap
@@ -234,7 +234,7 @@ class DuskPushClient internal constructor(
      * API 33 以下没有运行时通知权限，直接回调 [PermissionStatus.GRANTED]；
      * API 33 及以上转交宿主提供的 [PermissionRequester]。
      */
-    @SuppressLint("InlinedApi")
+    @MainThread
     fun requestNotificationPermission(
         requester: PermissionRequester,
         onResult: (PermissionStatus) -> Unit,
@@ -243,7 +243,7 @@ class DuskPushClient internal constructor(
             onResult(PermissionStatus.GRANTED)
             return
         }
-        val permission = Manifest.permission.POST_NOTIFICATIONS
+        val permission = POST_NOTIFICATIONS_PERMISSION
         requester.request(listOf(permission)) { result ->
             onResult(result[permission] ?: PermissionStatus.DENIED)
         }
@@ -278,6 +278,7 @@ class DuskPushClient internal constructor(
     }
 
     /** 先启动汇聚，再注册；绑定结束时等收集退出，并清理已尝试的注册。 */
+    @MainThread
     private suspend fun bind(binding: Binding) {
         AdapterRegistrations.run(binding.adapter) {
             var attemptedRegistration = false
@@ -331,6 +332,7 @@ class DuskPushClient internal constructor(
         }
     }
 
+    @MainThread
     private suspend fun unregisterAdapter(binding: Binding) {
         try {
             binding.adapter.unregister()
