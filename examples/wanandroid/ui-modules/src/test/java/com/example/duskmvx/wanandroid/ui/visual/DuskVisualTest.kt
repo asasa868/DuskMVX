@@ -9,6 +9,7 @@
  */
 package com.example.duskmvx.wanandroid.ui.visual
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,6 +40,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -51,6 +53,7 @@ import com.lzq.dusk.ui.page.*
 import com.example.duskmvx.wanandroid.ui.modules.ModuleScene
 import com.example.duskmvx.wanandroid.ui.modules.moduleScenes
 import java.io.File
+import java.util.Locale
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
@@ -64,12 +67,30 @@ class DuskVisualTest {
     @Test fun rtl() = capture("rtl")
     @Test fun large() = capture("large")
 
+    @Test
+    fun scanAndPlayerUseEnglishInTheDefaultTestLocale() {
+        var scene by mutableStateOf("scan")
+        compose.setContent { MaterialTheme { Render(scene) } }
+        compose.onNodeWithText("Camera permission is required. You can also choose an image from the gallery.").assertExists()
+        compose.onNodeWithText("Allow camera access").assertExists()
+        compose.onNodeWithText("Pick from gallery").assertExists()
+
+        compose.runOnIdle { scene = "player" }
+        for (label in listOf("Pause", "Mute", "Fullscreen", "Playback failed", "Retry", "Unmute")) {
+            compose.onNodeWithText(label).assertExists()
+        }
+    }
+
     private fun capture(mode: String) {
         var scene by mutableStateOf("")
         val record = java.lang.Boolean.getBoolean("roborazzi.test.record")
         val folder = File(if (record) "build/outputs/dusk-screenshots" else "src/test/screenshots")
         // 原生文字栅格化在 Linux 与 Windows 上有少量色阶差异，逐图保留严格比对。
         val linux = System.getProperty("os.name") == "Linux"
+        // 扫码和播放控件的基线使用简体中文，其他场景沿用原有语言和排版环境。
+        val chinese = compose.activity.createConfigurationContext(
+            Configuration().apply { setLocale(Locale.SIMPLIFIED_CHINESE) },
+        ).resources
         compose.setContent {
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (mode == "rtl") LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -79,7 +100,13 @@ class DuskVisualTest {
                 DuskGlassTheme {
                     WanVisualTwilightTheme(Color(0xFF146C63), mode == "dark") {
                         Surface(Modifier.size(390.dp, 760.dp).testTag("frame")) {
-                            key(scene) { Render(scene) }
+                            key(scene) {
+                                if (scene == "scan" || scene == "player") {
+                                    CompositionLocalProvider(LocalResources provides chinese) { Render(scene) }
+                                } else {
+                                    Render(scene)
+                                }
+                            }
                         }
                     }
                 }

@@ -10,6 +10,7 @@
 package com.lzq.dusk.reliability
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Process
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,6 +18,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.lzq.dusk.R
+import java.util.Locale
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -86,15 +90,27 @@ class RecoveryDeviceTest {
 
     @Test
     fun crashRestartReportsOnceAndContinues() {
+        // 恢复页使用框架资源，先核对两种译文，再用设备实际语言定位按钮。
+        fun recoveryText(id: Int, chinese: String, english: String): String {
+            fun text(locale: Locale) = context.createConfigurationContext(
+                Configuration().apply { setLocale(locale) },
+            ).getString(id)
+            assertEquals(chinese, text(Locale.SIMPLIFIED_CHINESE))
+            assertEquals(english, text(Locale.US))
+            return context.getString(id)
+        }
+        val report = recoveryText(R.string.dusk_recovery_report, "发送诊断并继续", "Send diagnostics and continue")
+        val skip = recoveryText(R.string.dusk_recovery_skip, "直接继续", "Continue without sending")
         launch()
         val old = pid()
         node("触发崩溃").click()
         awaitDeath(old)
         launch()
-        node("发送诊断并继续").click()
+        node(skip)
+        node(report).click()
         assertNotEquals(old, pid())
         node("reports=1")
-        assertTrue(device.wait(Until.gone(By.text("直接继续")), 5000))
+        assertTrue(device.wait(Until.gone(By.text(skip)), 5000))
         finish()
     }
 }

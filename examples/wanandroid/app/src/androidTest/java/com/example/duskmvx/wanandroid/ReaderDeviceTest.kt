@@ -23,13 +23,24 @@ class ReaderDeviceTest {
     @Before fun setup(){backend=MockWanServer();app.storage.saveUser(User());app.storage.updateSettings {WanSettings()};app.cookies.clear()}
     @After fun cleanup(){closeScenario(compose,scenario);backend.close()}
     private fun launch(){scenario=ActivityScenario.launch(Intent(app,MainActivity::class.java).putExtra("wan_base_url",backend.base).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
-    private fun page()=read {it.model.state.value.pages.getValue(PageKey(Feed.HOME))}
+    // 页面启动后由组合效果首次写入首页，等待期间可能尚无此键。
+    private fun homePageOrNull() = read { it.model.state.value.pages[PageKey(Feed.HOME)] }
+    private fun page() = checkNotNull(homePageOrNull()) { "首页状态缺失" }
     private fun <T> read(block:(MainActivity)->T):T {
         var result:Result<T>?=null
         scenario!!.withActivity {result=runCatching{block(it)}}
         return checkNotNull(result){"Activity 场景未执行"}.getOrThrow()
     }
-    private fun ready(){try {compose.waitUntilEvidence(15000){page().items.isNotEmpty()&&!page().loading}}catch(error:Throwable){capture("failure-current");throw AssertionError("首页未就绪：${page()}；受控服务请求=${backend.paths}；地址=${backend.base}",error)}}
+    private fun ready() {
+        try {
+            compose.waitUntilEvidence(15000) {
+                homePageOrNull()?.let { it.items.isNotEmpty() && !it.loading } == true
+            }
+        } catch (error: Throwable) {
+            capture("failure-current")
+            throw AssertionError("首页未就绪：${homePageOrNull()}；受控服务请求=${backend.paths}；地址=${backend.base}", error)
+        }
+    }
     private fun capture(name:String){val dir=File(app.getExternalFilesDir(null),"v2-evidence").apply{mkdirs()};val device=UiDevice.getInstance(instrumentation);captureScreenshot(device,File(dir,"$name.png"));device.dumpWindowHierarchy(File(dir,"$name.xml"))}
     @Test fun fivePrimaryPagesAndSecondaryReturnKeepSharedModel(){
         launch();ready()
@@ -69,7 +80,7 @@ class ReaderDeviceTest {
         assertFalse(page().error != null);assertEquals(1,page().next);capture("refresh-recovered")
     }
     @Test fun disconnectedFirstLoadCanRetryWithoutCrash(){
-        backend.fail.set(true);launch();compose.waitUntilEvidence(10000){page().error != null}
+        backend.fail.set(true);launch();compose.waitUntilEvidence(10000){homePageOrNull()?.error != null}
         assertTrue(page().items.isEmpty());compose.onNodeWithTag(WanTestTags.RETRY).assertIsDisplayed()
         backend.fail.set(false);compose.onNodeWithTag(WanTestTags.RETRY).performClick();ready()
         assertFalse(page().error != null);assertEquals(20,page().items.size);capture("first-load-retried")

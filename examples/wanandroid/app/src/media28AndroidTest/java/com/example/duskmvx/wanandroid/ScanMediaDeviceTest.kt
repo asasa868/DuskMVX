@@ -14,6 +14,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.google.zxing.*
 import com.google.zxing.qrcode.QRCodeWriter
+import com.lzq.dusk.R as DuskR
 import com.lzq.dusk.camera.scan.*
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -29,10 +30,16 @@ class ScanMediaDeviceTest {
         assertEquals("Dusk280", decoded)
         var result by mutableStateOf<String?>(null)
         compose.setContent { DuskScanPage(false, { null }, result, { result = it }, {}, { result = decoded }) }
-        compose.onNodeWithText("允许使用相机").assertHasClickAction()
-        compose.onNodeWithText("从相册识别").performClick()
-        compose.onNodeWithText("识别结果：Dusk280").assertIsDisplayed()
-        compose.onNodeWithText("重新扫码").performClick()
-        compose.onNodeWithText("允许使用相机").assertIsDisplayed()
+        val allow = verifiedDuskText(DuskR.string.dusk_text_scan_allow_camera_access, "允许使用相机", "Allow camera access")
+        val gallery = verifiedDuskText(DuskR.string.dusk_text_scan_pick_gallery, "从相册识别", "Pick from gallery")
+        val recognition = verifiedDuskText(
+            DuskR.string.dusk_text_scan_recognition_result, "识别结果：%1\$s", "Recognition result: %1\$s",
+        )
+        val again = verifiedDuskText(DuskR.string.dusk_text_scan_again, "重新扫码", "Scan again")
+        compose.onNodeWithText(allow).assertHasClickAction()
+        compose.onNodeWithText(gallery).performClick()
+        compose.onNodeWithText(recognition.format("Dusk280")).assertIsDisplayed()
+        compose.onNodeWithText(again).performClick()
+        compose.onNodeWithText(allow).assertIsDisplayed()
     }
 }

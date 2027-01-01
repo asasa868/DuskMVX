@@ -9,6 +9,7 @@
  */
 package io.github.asasa868.duskmvx.fixture.uistudio
 
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -24,6 +26,7 @@ import com.lzq.dusk.ui.preview.DuskThemePreviewConfig
 import com.lzq.dusk.ui.theme.*
 import com.lzq.dusk.ui.theme.export.DuskThemeExport
 import com.lzq.dusk.ui.token.*
+import java.util.Locale
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
@@ -77,15 +80,32 @@ class UiStudioPreviewTest {
         for (value in listOf(0f, -1f, Float.POSITIVE_INFINITY)) assertThrows(IllegalArgumentException::class.java) { DuskThemePreviewConfig(fontScale = value) }
     }
     @Test fun dynamicUnavailableFallbackAndExplicitPaletteAreVisibleAndImmediate() {
+        val english = compose.activity.resources
+        val chinese = compose.activity.createConfigurationContext(
+            Configuration().apply { setLocale(Locale.SIMPLIFIED_CHINESE) },
+        ).resources
+        var resources by mutableStateOf(english)
         var scheme by mutableStateOf<androidx.compose.material3.ColorScheme?>(null)
         var observed = androidx.compose.ui.graphics.Color.Unspecified
-        compose.setContent { UiStudioTheme(StudioSkinFixture.Compact, DuskThemePreviewConfig(dynamicColor = true), Modifier.size(390.dp, 760.dp), scheme) {
-            val primary = MaterialTheme.colorScheme.primary; SideEffect { observed = primary }
-        } }
-        compose.onNodeWithText("动态色不可用，已回退皮肤").assertExists()
-        compose.runOnIdle { scheme = StudioSkinFixture.Spacious.light }
-        compose.waitForIdle(); assertEquals(StudioSkinFixture.Spacious.light.primary, observed)
-        compose.onNodeWithText("动态色不可用，已回退皮肤").assertDoesNotExist()
+        compose.setContent {
+            CompositionLocalProvider(LocalResources provides resources) {
+                UiStudioTheme(StudioSkinFixture.Compact, DuskThemePreviewConfig(dynamicColor = true), Modifier.size(390.dp, 760.dp), scheme) {
+                    val primary = MaterialTheme.colorScheme.primary
+                    SideEffect { observed = primary }
+                }
+            }
+        }
+        fun verifyFallback(fallback: String, notice: String) {
+            compose.onNodeWithText(notice).assertExists()
+            compose.onNodeWithText(fallback).assertExists()
+            compose.runOnIdle { scheme = StudioSkinFixture.Spacious.light }
+            compose.waitForIdle()
+            assertEquals(StudioSkinFixture.Spacious.light.primary, observed)
+            compose.onNodeWithText(fallback).assertDoesNotExist()
+        }
+        verifyFallback("Dynamic color is unavailable; using the skin fallback", "Static glass preview; live background sampling is disabled")
+        compose.runOnIdle { resources = chinese; scheme = null }
+        verifyFallback("动态色不可用，已回退皮肤", "静态玻璃预览，实时背景采样已关闭")
     }
     @Composable private fun Probe(key: String, values: MutableMap<String, List<Any>>) {
         val sample = listOf(MaterialTheme.colorScheme.primary, duskThemeTokens(), duskReducedMotion(), LocalDensity.current.fontScale, LocalLayoutDirection.current)

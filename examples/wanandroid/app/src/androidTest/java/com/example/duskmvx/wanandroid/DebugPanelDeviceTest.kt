@@ -18,6 +18,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.duskmvx.wanandroid.core.User
 import com.example.duskmvx.wanandroid.core.WanSettings
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import com.lzq.dusk.R as DuskR
 import com.lzq.dusk.debug.DuskDebug
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -83,8 +84,12 @@ class DebugPanelDeviceTest {
             compose.onAllNodesWithTag("dusk-runtime-panel").fetchSemanticsNodes().isEmpty()
         }
         compose.waitUntilEvidence(10_000) { DuskDebug.records().value.isNotEmpty() }
+        val title = verifiedDuskText(
+            DuskR.string.dusk_debug_text_network_capture_title, "网络抓包（%1\$d）", "Network capture (%1\$d)",
+        )
         compose.waitUntilEvidence(10_000) {
-            compose.onAllNodesWithText("网络抓包", substring = true).fetchSemanticsNodes().isNotEmpty()
+            val count = DuskDebug.records().value.size
+            count > 0 && compose.onAllNodesWithText(title.format(count)).fetchSemanticsNodes().isNotEmpty()
         }
     }
 

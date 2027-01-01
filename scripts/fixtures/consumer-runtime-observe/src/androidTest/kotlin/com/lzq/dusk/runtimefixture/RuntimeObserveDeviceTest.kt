@@ -51,13 +51,17 @@ class RuntimeObserveDeviceTest {
             capture("release-inert")
             return
         }
+        // 两个变体共用测试源码，发布包没有调试资源，按宿主实际语言核对固定文案。
+        val english = compose.activity.resources.configuration.locales[0].language == "en"
+        val imageCache = if (english) "Image cache (host statistics unavailable)" else "图片缓存（宿主未提供统计）"
+        val queue = if (english) "Global coroutine queue Not provided" else "全局协程队列 未提供"
         compose.onNodeWithTag("dusk-runtime-panel").assertExists()
         compose.onNodeWithTag("runtime-tab-CACHE").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("图片缓存（宿主未提供统计）", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("图片缓存（宿主未提供统计）", substring = true).assertExists()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(imageCache, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(imageCache, substring = true).assertExists()
         compose.onNodeWithTag("runtime-tab-BACKGROUND").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("全局协程队列 未提供", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("全局协程队列 未提供", substring = true).assertExists()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(queue, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(queue, substring = true).assertExists()
         compose.onNodeWithTag("runtime-tab-LOCAL_DATA").performClick()
         compose.onNodeWithTag("runtime-refresh").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("fixture-key-0", substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -71,9 +75,9 @@ class RuntimeObserveDeviceTest {
         compose.onNodeWithText("fixture-key-99", substring = true).assertExists()
         capture("long-list")
         compose.onNodeWithTag("runtime-pause").performClick()
-        compose.onNodeWithText("继续采样").assertExists()
+        compose.onNodeWithText(if (english) "Resume sampling" else "继续采样").assertExists()
         compose.onNodeWithTag("runtime-pause").performClick()
-        compose.onNodeWithText("暂停采样").assertExists()
+        compose.onNodeWithText(if (english) "Pause sampling" else "暂停采样").assertExists()
         assertEquals(0, DuskNetworkRuntime.clientInitializations)
         compose.activity.intent.putExtra("dark", true).putExtra("rtl", true).putExtra("fontScale", 1.8f)
         compose.activityRule.scenario.recreate()

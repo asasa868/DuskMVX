@@ -70,7 +70,8 @@ class OfflineContentDeviceTest {
         backend.fail.set(true)
         compose.onNodeWithTag(WanTestTags.BACK).performClick()
         openArticle(2)
-        compose.waitUntilEvidence(20000) { compose.onAllNodesWithText("原文服务器返回 503，请重试").fetchSemanticsNodes().isNotEmpty() }
+        val serverError = sourceServerError(503)
+        compose.waitUntilEvidence(20000) { compose.onAllNodesWithText(serverError).fetchSemanticsNodes().isNotEmpty() }
         assertTrue("没有合法缓存时不得展示离线缓存", compose.onAllNodesWithText("离线缓存", substring = true).fetchSemanticsNodes().isEmpty())
         assertTrue(compose.onAllNodesWithTag(WanTestTags.READER_OFFLINE).fetchSemanticsNodes().isEmpty())
         assertTrue(compose.onAllNodesWithTag(WanTestTags.READER_RETRY).fetchSemanticsNodes().isNotEmpty())

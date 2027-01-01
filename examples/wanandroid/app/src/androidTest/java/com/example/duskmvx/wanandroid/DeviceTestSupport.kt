@@ -1,11 +1,13 @@
 package com.example.duskmvx.wanandroid
 
 import android.app.Activity
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -21,18 +23,38 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.UiDevice
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import com.lzq.dusk.R as DuskR
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
+
+/** 分别核对两种语言的固定文案，再按设备实际资源定位控件。 */
+internal fun verifiedDuskText(@StringRes id: Int, chinese: String, english: String): String {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    fun text(locale: Locale) = context.createConfigurationContext(
+        Configuration().apply { setLocale(locale) },
+    ).getString(id)
+    assertEquals(chinese, text(Locale.SIMPLIFIED_CHINESE))
+    assertEquals(english, text(Locale.US))
+    return context.getString(id)
+}
+
+/** 主文档错误按完整译文及状态码匹配，避免只检查数字。 */
+internal fun sourceServerError(status: Int) = verifiedDuskText(
+    DuskR.string.dusk_error_webview_source_server_returned_please_try_again,
+    "原文服务器返回 %1\$s，请重试", "The source server returned %1\$s. Please try again.",
+).format(status)
 
 /** 截图偶发失败时重试；超大分辨率下 UiDevice 取不到时改用 UiAutomation 位图兜底。 */
 internal fun captureScreenshot(device:UiDevice,file:File) {

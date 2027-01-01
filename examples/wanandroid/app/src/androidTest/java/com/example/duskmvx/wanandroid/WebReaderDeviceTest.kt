@@ -43,7 +43,7 @@ class WebReaderDeviceTest {
         compose.onNodeWithTag(WanTestTags.BACK).performClick();compose.onNodeWithTag(WanTestTags.NAV+0).assertIsSelected();compose.waitForIdle();assertNull(before!!.parent)
     }
     @Test fun httpErrorHasRecoveryAndDoesNotCoverNavigation(){
-        backend.webStatus.set(503);launch();status("原文服务器返回 503，请重试");capture("T7-http-error")
+        backend.webStatus.set(503);launch();status(sourceServerError(503));capture("T7-http-error")
         backend.webStatus.set(200);compose.onNodeWithTag(WanTestTags.READER_RETRY).performClick();status("原文加载完成");capture("T7-http-recovered")
     }
     @Test fun timeoutCanRetryWithFreshView(){
@@ -67,7 +67,7 @@ class WebReaderDeviceTest {
             status("原文加载完成")
             backend.webStatus.set(503)
             scenario!!.withActivity { web(it.window.decorView)!!.loadUrl(backend.base+"web/failure") }
-            status("原文服务器返回 503，请重试");compose.waitForIdle()
+            status(sourceServerError(503));compose.waitForIdle()
             capture("review-reader-history-error-"+systemBack)
             if(systemBack)UiDevice.getInstance(instrumentation).pressBack() else compose.onNodeWithTag(WanTestTags.BACK).performClick()
             compose.waitUntilEvidence(5000){compose.onAllNodesWithTag(WanTestTags.NAV+0).fetchSemanticsNodes().isNotEmpty()}

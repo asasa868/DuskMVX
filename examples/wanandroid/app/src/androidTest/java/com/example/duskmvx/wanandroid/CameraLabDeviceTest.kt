@@ -231,14 +231,15 @@ class CameraLabDeviceTest {
      * 等系统权限弹窗上的按钮出现并点击它。
      *
      * 直接向界面自动化查询，不等待界面空闲：真机上弹窗出现后界面未必进入空闲态，
-     * 等空闲会把等待时限耗光，弹窗明明在前台却报找不到。查到之后按屏幕坐标点击，和真实触摸一致。
+     * 等空闲会把等待时限耗光，弹窗明明在前台却报找不到。
+     * 弹窗入场时按钮仍在移动，直接对已识别的可点击节点执行动作，避免按过期坐标点到别处。
      */
     private fun permissionButton(buttons: List<CameraPermissionButton>) {
         val bounds = Rect()
         val button = awaitPermissionButton(buttons)
         button.getBoundsInScreen(bounds)
         assertTrue("权限按钮必须可见：$buttons", !bounds.isEmpty)
-        assertTrue("点击权限按钮失败：$buttons", device.click(bounds.centerX(), bounds.centerY()))
+        assertTrue("点击权限按钮失败：$buttons，节点：$button", button.performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
 
     private fun awaitPermissionButton(buttons: List<CameraPermissionButton>): AccessibilityNodeInfo {

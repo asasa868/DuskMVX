@@ -178,6 +178,7 @@ class GalleryDeviceTest {
 
     @Test fun gallerySurvivesFontExtremesAndRtl() {
         val font = device.executeShellCommand("settings get system font_scale").trim()
+        val locales = com.lzq.dusk.Dusk.appLocales.value.toList()
         try {
             var page = scenario!!.withActivity(5000, "读取当前页面") { it }
             device.executeShellCommand("settings put system font_scale 0.85")
@@ -216,9 +217,9 @@ class GalleryDeviceTest {
             capture("m4-gallery-rtl-templates")
         } finally {
             device.executeShellCommand("settings put system font_scale $font")
-            // 恢复默认语言并等页面重建落定，避免把重建中的窗口留给后续用例类。
-            val _ = runCatching { com.lzq.dusk.Dusk.setAppLocales(listOf("zh-CN")) }
-            val _ = runCatching { compose.waitUntilEvidence(20000) { com.lzq.dusk.Dusk.appLocales.value == listOf("zh-CN") } }
+            // 沿用进入画廊前的语言，避免后续用例依赖执行顺序。
+            com.lzq.dusk.Dusk.setAppLocales(locales)
+            compose.waitUntilEvidence(20000) { com.lzq.dusk.Dusk.appLocales.value == locales }
             val _ = runCatching { backToRoot() }
         }
     }

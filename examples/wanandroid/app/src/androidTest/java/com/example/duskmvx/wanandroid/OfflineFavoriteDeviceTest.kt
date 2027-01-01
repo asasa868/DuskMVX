@@ -82,7 +82,8 @@ class OfflineFavoriteDeviceTest {
         app.featureFlags.setOfflineReading(false)
         backend.fail.set(true)
         openArticle()
-        compose.waitUntilEvidence(20000) { compose.onAllNodesWithText("原文服务器返回 503，请重试").fetchSemanticsNodes().isNotEmpty() }
+        val serverError = sourceServerError(503)
+        compose.waitUntilEvidence(20000) { compose.onAllNodesWithText(serverError).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(compose.onAllNodesWithText("离线缓存", substring = true).fetchSemanticsNodes().isEmpty())
     }
 

@@ -19,6 +19,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
+import com.lzq.dusk.R as DuskR
 import org.junit.*
 import org.junit.Assert.*
 import java.io.File
@@ -148,7 +149,12 @@ class Navigation3DeviceTest {
         openSettings()
         scrollTo("open-external")
         compose.onNodeWithTag("open-external").performClick()
-        compose.waitUntilEvidence(15000) { compose.onAllNodesWithText("该页面不在允许的 H5 白名单内").fetchSemanticsNodes().isNotEmpty() }
+        val rejection = verifiedDuskText(
+            DuskR.string.dusk_error_h5_page_not_allowed_h5_allowlist,
+            "该页面不在允许的 H5 白名单内",
+            "This page is not in the allowed H5 allowlist.",
+        )
+        compose.waitUntilEvidence(15000) { compose.onAllNodesWithText(rejection).fetchSemanticsNodes().isNotEmpty() }
         capture("M5-h5-rejected")
     }
 

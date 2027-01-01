@@ -9,11 +9,14 @@
  */
 package io.github.asasa868.duskmvx.fixture.uistudio
 
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -23,6 +26,7 @@ import com.lzq.dusk.ui.theme.*
 import com.lzq.dusk.ui.token.*
 import java.io.File
 import java.security.MessageDigest
+import java.util.Locale
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
@@ -60,7 +64,15 @@ class UiStudioVisualTest {
         val target = File(if (record) "build/outputs/ui-studio-screenshots/$name.png" else "src/test/screenshots/$name.png")
         if (!record) check(target.isFile) { "缺少截图基线：$target" }
         val state = StudioFixtureState()
-        compose.setContent { Box(Modifier.size(390.dp, 760.dp)) { UiStudioFixture(skin, config, state, nestedOff, scrolling) } }
+        // 基线中的玻璃预览提示使用简体中文，保留宿主语言、字体和排版方向。
+        val chinese = compose.activity.createConfigurationContext(
+            Configuration().apply { setLocale(Locale.SIMPLIFIED_CHINESE) },
+        ).resources
+        compose.setContent {
+            CompositionLocalProvider(LocalResources provides chinese) {
+                Box(Modifier.size(390.dp, 760.dp)) { UiStudioFixture(skin, config, state, nestedOff, scrolling) }
+            }
+        }
         compose.waitForIdle()
         if (motion) {
             compose.mainClock.autoAdvance = false
