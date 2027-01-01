@@ -216,9 +216,7 @@ class DuskInitializationRuntime private constructor(
             block: DuskConfiguration.Builder.() -> Unit = {},
         ): DuskInitializationSnapshot = synchronized(globalLock) {
             active?.let { return it.snapshot() }
-            val configuration = DuskErrorText.withInitializationContext(application) {
-                DuskConfiguration.Builder().apply(block).build()
-            }
+            val configuration = DuskConfiguration.Builder().buildForInitialization(block)
             val container = DuskContainer()
             DuskContainer.installCurrent(container)
             val runtime = DuskInitializationRuntime(application, container, configuration)

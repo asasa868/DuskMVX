@@ -50,6 +50,53 @@ dependencies {
 
 外部消费夹具 [`scripts/fixtures/consumer-2.0`](../scripts/fixtures/consumer-2.0)只声明一条 `com.github.asasa868:DuskMVX:<版本>` 依赖，可作为最小迁移样例。
 
+### 升级至 2.12.0 时的德文资源
+
+主库自 2.12.0 起随库提供默认中文和全量英文。原先随库提供的三条恢复文案 `dusk_recovery_message`、`dusk_recovery_report`、`dusk_recovery_skip` 和下载摘要复数 `dusk_download_summary` 保留原资源名，库内德文译文取消。
+
+当应用语言仅设为德语且宿主未提供对应译文时，这四项使用默认中文。宿主已有的同名德文字符串和复数资源继续由 Android 按资源配置匹配。如需德文文案，可在宿主的 `res/values-de/` 中维护同名资源并保留格式参数。使用多语言列表时，匹配结果取决于列表顺序及宿主和依赖实际提供的资源。
+
+### 在页面中解析 2.12.0 资源文案
+
+主库使用 `DuskErrorText.resolve`，可选界面库使用 `DuskUiErrorText.resolve`。显示文案时可以传入当前页面的 `Context`。应用语言覆盖也会作用于显式传入的上下文。
+
+```kotlin
+import android.content.Context
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
+import com.lzq.dusk.ui.DuskUiErrorText
+
+fun duskLabels(context: Context): Pair<String, String> {
+    val cancel = DuskErrorText.resolve(context, DuskErrorKey("dusk_text_action_cancel"))
+    val description = DuskUiErrorText.resolve(context, DuskErrorKey("dusk_ui_error_gallery_provide_image_description"))
+    return cancel to description
+}
+```
+
+Java 可以把资源名直接传给静态入口。下面的 `context` 由当前页面提供。
+
+```java
+import android.content.Context;
+import com.lzq.dusk.core.i18n.DuskErrorText;
+import com.lzq.dusk.ui.DuskUiErrorText;
+
+final class DuskLabels {
+    static String cancel(Context context) {
+        return DuskErrorText.resolve(context, "dusk_text_action_cancel");
+    }
+
+    static String description(Context context) {
+        return DuskUiErrorText.resolve(context, "dusk_ui_error_gallery_provide_image_description");
+    }
+}
+```
+
+这两个示例在默认中文环境分别得到「取消」和「请提供图片描述」，在英文环境得到「Cancel」和「Provide an image description」。通过 `Dusk.setAppLocales(listOf("en"))` 切换应用语言后，重新调用解析方法以刷新非 Compose 文案。跟随系统语言时按 Android 的资源匹配结果显示。
+
+传入 `null` 或在 Kotlin 省略上下文时，解析器会尝试使用框架已绑定的应用资源。应用尚未绑定（包括初次初始化配置校验及失败复位后）时，这种调用返回原键。未知键或传给另一库解析器的键也会原样返回。
+
+初始化配置校验在应用尚未绑定时使用稳定的诊断键，并保留动态参数。例如，标识不匹配的替换操作会报告 `dusk_error_plugin_replace_id_mismatch: probe-target, probe-owner`，其中两个参数分别是目标标识和替换插件的实际标识。排查时同时查看键和参数，业务逻辑不要依赖完整异常文案。
+
 ## 已验证的工具链与系统范围
 
 | 项 | 已验证值 | 说明 |

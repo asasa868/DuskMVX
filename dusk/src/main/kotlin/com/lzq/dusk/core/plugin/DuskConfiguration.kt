@@ -12,6 +12,7 @@
 package com.lzq.dusk.core.plugin
 
 import androidx.annotation.AnyThread
+import com.lzq.dusk.core.i18n.DuskErrorKey
 import com.lzq.dusk.core.i18n.DuskErrorText
 
 /** 冻结后的插件条目，配置已在冻结期完成实例化与宿主微调。 */
@@ -76,6 +77,18 @@ class DuskConfiguration private constructor(
         var autoInstallDefaults: Boolean = true
 
         private val operations = mutableListOf<Operation>()
+        private var validator = Validator(initializing = false)
+
+        /** 初始化期间只保留资源键和诊断参数，宿主留存的构建器随后恢复独立解析。 */
+        internal fun buildForInitialization(block: Builder.() -> Unit): DuskConfiguration {
+            val previous = validator
+            validator = Validator(initializing = true)
+            return try {
+                apply(block).build()
+            } finally {
+                validator = previous
+            }
+        }
 
         /** 注册或覆盖一个插件；与内置插件同 id 时宿主配置完全覆盖默认配置。 */
         fun <C : Any> install(plugin: DuskPlugin<C>, configure: C.() -> Unit = {}) {
@@ -98,7 +111,7 @@ class DuskConfiguration private constructor(
             configure: C.() -> Unit = {},
         ) {
             require(replacement.id == targetId) {
-                DuskErrorText.resolveKey(
+                validator.message(
                     "dusk_error_plugin_replace_id_mismatch",
                     targetId,
                     replacement.id,
@@ -115,7 +128,7 @@ class DuskConfiguration private constructor(
         /** 按标识摘除一个不需要的内置插件。 */
         fun disable(pluginId: String) {
             require(pluginId.isNotBlank()) {
-                DuskErrorText.resolveKey("dusk_error_plugin_disable_id_required")
+                validator.message("dusk_error_plugin_disable_id_required")
             }
             operations += Operation.Disable(pluginId)
         }
@@ -125,7 +138,7 @@ class DuskConfiguration private constructor(
          *
          * @throws IllegalArgumentException 宿主自身重复安装、安装与禁用冲突、依赖缺失或存在环依赖时抛出。
          */
-        fun build(): DuskConfiguration = DuskConfiguration.freeze(autoInstallDefaults, operations)
+        fun build(): DuskConfiguration = validator.freeze(autoInstallDefaults, operations)
     }
 
     private sealed interface Operation {
@@ -142,7 +155,13 @@ class DuskConfiguration private constructor(
         class Disable(val pluginId: String) : Operation
     }
 
-    private companion object {
+    private class Validator(private val initializing: Boolean) {
+        fun message(key: String, vararg args: Any?): String = if (initializing) {
+            DuskErrorText.fallbackMessage(DuskErrorKey(key), args)
+        } else {
+            DuskErrorText.resolveKey(key, *args)
+        }
+
         fun freeze(
             autoInstallDefaults: Boolean,
             operations: List<Operation>,
@@ -172,38 +191,38 @@ class DuskConfiguration private constructor(
                     is Operation.Install<*> -> {
                         val id = operation.plugin.id
                         require(id.isNotBlank()) {
-                            DuskErrorText.resolveKey(
+                            message(
                                 "dusk_error_plugin_install_id_required",
                                 operation.plugin.javaClass.name,
                             )
                         }
                         require(!installs.containsKey(id)) {
-                            DuskErrorText.resolveKey("dusk_error_plugin_duplicate_install", id)
+                            message("dusk_error_plugin_duplicate_install", id)
                         }
                         require(!replaces.containsKey(id)) {
-                            DuskErrorText.resolveKey("dusk_error_plugin_install_replace_conflict", id)
+                            message("dusk_error_plugin_install_replace_conflict", id)
                         }
                         require(!disabled.contains(id)) {
-                            DuskErrorText.resolveKey("dusk_error_plugin_install_disable_conflict", id)
+                            message("dusk_error_plugin_install_disable_conflict", id)
                         }
                         installs[id] = operation
                     }
 
                     is Operation.Replace<*> -> {
                         require(!replaces.containsKey(operation.targetId)) {
-                            DuskErrorText.resolveKey(
+                            message(
                                 "dusk_error_plugin_duplicate_replace",
                                 operation.targetId,
                             )
                         }
                         require(!installs.containsKey(operation.targetId)) {
-                            DuskErrorText.resolveKey(
+                            message(
                                 "dusk_error_plugin_install_replace_conflict",
                                 operation.targetId,
                             )
                         }
                         require(!disabled.contains(operation.targetId)) {
-                            DuskErrorText.resolveKey(
+                            message(
                                 "dusk_error_plugin_replace_disable_conflict",
                                 operation.targetId,
                             )
@@ -213,13 +232,13 @@ class DuskConfiguration private constructor(
 
                     is Operation.Disable -> {
                         require(!installs.containsKey(operation.pluginId)) {
-                            DuskErrorText.resolveKey(
+                            message(
                                 "dusk_error_plugin_install_disable_conflict",
                                 operation.pluginId,
                             )
                         }
                         require(!replaces.containsKey(operation.pluginId)) {
-                            DuskErrorText.resolveKey(
+                            message(
                                 "dusk_error_plugin_replace_disable_conflict",
                                 operation.pluginId,
                             )
@@ -231,7 +250,7 @@ class DuskConfiguration private constructor(
             val defaultIds = DuskDefaultPlugins.plugins.map { it.id }.toSet()
             replaces.keys.forEach { targetId ->
                 require(targetId in defaultIds) {
-                    DuskErrorText.resolveKey("dusk_error_plugin_replace_not_default", targetId)
+                    message("dusk_error_plugin_replace_not_default", targetId)
                 }
             }
             return HostPlan(installs, replaces, disabled)
@@ -280,17 +299,17 @@ class DuskConfiguration private constructor(
             entries.forEach { entry ->
                 entry.plugin.dependencies.forEach { dependency ->
                     require(dependency != entry.plugin.id) {
-                        DuskErrorText.resolveKey("dusk_error_plugin_self_dependency", entry.plugin.id)
+                        message("dusk_error_plugin_self_dependency", entry.plugin.id)
                     }
                     val target = byId[dependency] ?: throw IllegalArgumentException(
-                        DuskErrorText.resolveKey(
+                        message(
                             "dusk_error_plugin_dependency_unregistered",
                             entry.plugin.id,
                             dependency,
                         ),
                     )
                     require(!(entry.stage == InitStage.STARTUP && target.stage == InitStage.DEFERRED)) {
-                        DuskErrorText.resolveKey(
+                        message(
                             "dusk_error_plugin_startup_depends_on_deferred",
                             entry.plugin.id,
                             dependency,
@@ -321,7 +340,7 @@ class DuskConfiguration private constructor(
             if (ordered.size != entries.size) {
                 val remaining = entries.map { it.plugin.id }.filter { (indegree[it] ?: 0) > 0 }
                 throw IllegalArgumentException(
-                    DuskErrorText.resolveKey(
+                    message(
                         "dusk_error_plugin_dependency_cycle",
                         describeCycle(remaining, byId),
                     ),

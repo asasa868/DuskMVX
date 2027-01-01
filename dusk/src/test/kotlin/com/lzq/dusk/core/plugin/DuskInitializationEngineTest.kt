@@ -14,6 +14,8 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.lzq.dusk.DuskMVX
 import com.lzq.dusk.core.di.DuskContainer
+import com.lzq.dusk.core.i18n.DuskErrorKey
+import com.lzq.dusk.core.i18n.DuskErrorText
 import com.lzq.dusk.core.plugin.BuiltInPluginIds
 import com.lzq.dusk.core.plugin.DuskInitializationSnapshot
 import com.lzq.dusk.core.plugin.DuskPlugin
@@ -64,6 +66,135 @@ class DuskInitializationEngineTest {
         DuskContainer.reset()
         DuskNavigationRuntime.reset()
         Thread.setDefaultUncaughtExceptionHandler(previousHandler)
+    }
+
+    @Test
+    fun publicResolveFallsBackDuringDslBeforeCoreInstall() {
+        val key = DuskErrorKey("dusk_text_action_cancel")
+        val localized = DuskErrorText.resolve(application, key)
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            assertEquals(key.value, DuskErrorText.resolve(key = key))
+            val snapshot = DuskMVX.initialize(application) {
+                autoInstallDefaults = false
+                assertNotEquals(key.value, localized)
+                assertEquals(localized, DuskErrorText.resolve(application, key))
+                assertEquals(key.value, executor.submit<String> { DuskErrorText.resolve(key = key) }
+                    .get(5, TimeUnit.SECONDS))
+                assertEquals(key.value, DuskErrorText.resolve(key = key))
+                install(CorePlugin)
+            }
+            assertTrue(snapshot.isInitialized)
+            assertEquals(localized, DuskErrorText.resolve(key = key))
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun publicResolveFallsBackInPluginConfigFactoryAndHostConfigure() {
+        val key = DuskErrorKey("dusk_text_action_cancel")
+        val observed = mutableListOf<String>()
+        val delegate = RecordingPlugin("configProbe", log = mutableListOf())
+        val plugin = object : DuskPlugin<TestConfig> by delegate {
+            override fun createConfig(): TestConfig {
+                observed += DuskErrorText.resolve(key = key)
+                return delegate.createConfig()
+            }
+        }
+        DuskMVX.initialize(application) {
+            autoInstallDefaults = false
+            install(plugin) { observed += DuskErrorText.resolve(key = key) }
+        }
+        assertEquals(listOf(key.value, key.value), observed)
+    }
+
+    @Test
+    fun failedValidationKeepsDiagnosticIdsAndDoesNotLeakContextToEscapedBuilder() {
+        val mismatch = DuskErrorKey("dusk_error_plugin_replace_id_mismatch")
+        val dependency = DuskErrorKey("dusk_error_plugin_dependency_unregistered")
+        val key = DuskErrorKey("dusk_text_action_cancel")
+        val missing = RecordingPlugin("probe-owner", dependencies = setOf("probe-dependency"), log = mutableListOf())
+        lateinit var escaped: DuskConfiguration.Builder
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            DuskMVX.initialize(application) {
+                escaped = this
+                autoInstallDefaults = false
+                val immediate = assertThrows(IllegalArgumentException::class.java) { replace("probe-target", missing) }
+                assertEquals("dusk_error_plugin_replace_id_mismatch: probe-target, probe-owner", immediate.message)
+                val independent = assertThrows(IllegalArgumentException::class.java) {
+                    DuskConfiguration.Builder().replace("probe-target", missing)
+                }
+                assertEquals(mismatch.value, independent.message)
+                assertEquals(mismatch.value, DuskErrorText.resolve(null, mismatch, "probe-target", "probe-owner"))
+                install(missing)
+            }
+        }
+        assertEquals("dusk_error_plugin_dependency_unregistered: probe-owner, probe-dependency", error.message)
+        assertFalse(DuskMVX.snapshot().isInitialized)
+        assertEquals(key.value, DuskErrorText.resolve(key = key))
+        val repeated = assertThrows(IllegalArgumentException::class.java) { escaped.build() }
+        assertEquals(dependency.value, repeated.message)
+        assertTrue(DuskMVX.initialize(application) {
+            assertEquals(key.value, DuskErrorText.resolve(key = key))
+            autoInstallDefaults = false
+            install(CorePlugin)
+        }.isInitialized)
+    }
+
+    @Test
+    fun cycleDiagnosticKeepsTheWholeClosedPathWithoutItsLeadingDependent() {
+        val dependent = RecordingPlugin("path-prefix", dependencies = setOf("cycle-a"), log = mutableListOf())
+        val first = RecordingPlugin("cycle-a", dependencies = setOf("cycle-b"), log = mutableListOf())
+        val second = RecordingPlugin("cycle-b", dependencies = setOf("cycle-a"), log = mutableListOf())
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            DuskMVX.initialize(application) {
+                autoInstallDefaults = false
+                install(dependent)
+                install(first)
+                install(second)
+            }
+        }
+        assertEquals("dusk_error_plugin_dependency_cycle: cycle-a -> cycle-b -> cycle-a", error.message)
+    }
+
+    @Test
+    fun independentBuilderKeepsItsOwnResolutionBeforeAndAfterCoreInstall() {
+        val mismatch = DuskErrorKey("dusk_error_plugin_replace_id_mismatch")
+        val other = RecordingPlugin("violet-72", log = mutableListOf())
+        val builder = DuskConfiguration.Builder()
+        fun failedReplacement() = assertThrows(IllegalArgumentException::class.java) {
+            builder.replace("amber-41", other)
+        }.message
+
+        assertEquals(mismatch.value, failedReplacement())
+        DuskMVX.initialize(application) {
+            autoInstallDefaults = false
+            install(CorePlugin)
+        }
+        val localized = DuskErrorText.resolve(application, mismatch, "amber-41", "violet-72")
+        assertNotEquals(mismatch.value, localized)
+        assertEquals(localized, failedReplacement())
+    }
+
+    @Test
+    fun immediateFailureReleasesBuilderAndAllowsRetryOnTheSameThread() {
+        lateinit var escaped: DuskConfiguration.Builder
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            DuskMVX.initialize(application) {
+                escaped = this
+                disable(" ")
+            }
+        }
+        assertEquals("dusk_error_plugin_disable_id_required", error.message)
+        val other = RecordingPlugin("violet-72", log = mutableListOf())
+        val repeated = assertThrows(IllegalArgumentException::class.java) { escaped.replace("amber-41", other) }
+        assertEquals("dusk_error_plugin_replace_id_mismatch", repeated.message)
+        assertEquals(null, DuskErrorText.localizedApplicationContext())
+        assertTrue(DuskMVX.initialize(application) {
+            autoInstallDefaults = false
+            install(CorePlugin)
+        }.isInitialized)
     }
 
     @Test
@@ -189,6 +320,7 @@ class DuskInitializationEngineTest {
         }
 
         assertTrue(error.message!!.contains("dup"))
+        assertEquals("dusk_error_plugin_duplicate_install: dup", error.message)
         assertFalse(DuskMVX.snapshot().isInitialized)
     }
 
@@ -205,6 +337,7 @@ class DuskInitializationEngineTest {
         }
 
         assertTrue(error.message!!.contains("conflict"))
+        assertEquals("dusk_error_plugin_install_disable_conflict: conflict", error.message)
         assertFalse(DuskMVX.snapshot().isInitialized)
     }
 
@@ -217,6 +350,7 @@ class DuskInitializationEngineTest {
         }
 
         assertTrue(error.message!!.contains("replace"))
+        assertEquals("dusk_error_plugin_replace_id_mismatch: ${CorePlugin.id}, other", error.message)
     }
 
     @Test
@@ -231,6 +365,7 @@ class DuskInitializationEngineTest {
         }
 
         assertTrue(error.message!!.contains("missing"))
+        assertEquals("dusk_error_plugin_dependency_unregistered: needsMissing, missing", error.message)
     }
 
     @Test
@@ -266,6 +401,7 @@ class DuskInitializationEngineTest {
 
         assertTrue(error.message!!.contains("cycleA"))
         assertTrue(error.message!!.contains("cycleB"))
+        assertEquals("dusk_error_plugin_dependency_cycle: cycleA -> cycleB -> cycleA", error.message)
         assertTrue(log.isEmpty())
     }
 
@@ -284,6 +420,7 @@ class DuskInitializationEngineTest {
         }
 
         assertTrue(error.message!!.contains("late"))
+        assertEquals("dusk_error_plugin_startup_depends_on_deferred: early, late", error.message)
     }
 
     @Test

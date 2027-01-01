@@ -59,6 +59,24 @@ class DuskLocalizerTest {
     }
 
     @Test
+    fun germanOnlyWithoutHostOverridesUsesDefaultChineseResources() {
+        val configuration = Configuration(context.resources.configuration).apply { setLocale(Locale.GERMANY) }
+        val german = context.createConfigurationContext(configuration)
+        assertEquals(listOf(Locale.GERMANY), (0 until german.resources.configuration.locales.size())
+            .map { german.resources.configuration.locales[it] })
+        val localizer = DuskAppearanceController().localizer(german)
+
+        assertEquals("上次运行异常退出。可将异常类型和发生时间发送给开发者，帮助排查问题。",
+            german.getString(R.string.dusk_recovery_message))
+        assertEquals("发送诊断并继续", german.getString(R.string.dusk_recovery_report))
+        assertEquals("直接继续", german.getString(R.string.dusk_recovery_skip))
+        for (count in 0..2) {
+            assertEquals("15.12.2026已下载 $count 篇文章，共 1.234,5 兆字节",
+                localizer.plural(R.plurals.dusk_download_summary, count, "15.12.2026", "1.234,5"))
+        }
+    }
+
+    @Test
     fun followingSystemUsesSuppliedConfiguration() {
         val configuration = Configuration(context.resources.configuration).apply { setLocale(Locale.GERMANY) }
         val localizer = DuskAppearanceController().localizer(context.createConfigurationContext(configuration))

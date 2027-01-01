@@ -12,6 +12,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.LocaleList
 import androidx.annotation.AnyThread
+import androidx.annotation.RestrictTo
 import com.lzq.dusk.R
 import com.lzq.dusk.core.di.DuskContainer
 
@@ -49,9 +50,6 @@ interface DuskLocalizedException {
  */
 @AnyThread
 object DuskErrorText {
-    /** 初始化配置冻结期间的临时应用上下文，只对当前线程生效。 */
-    private val initializationContext = ThreadLocal<Context?>()
-
     /**
      * 解析主库资源键。
      *
@@ -75,9 +73,10 @@ object DuskErrorText {
     /**
      * 返回已应用当前应用语言配置的应用上下文，供框架伴随模块解析自身资源。
      *
-     * 返回值只用于资源解析，不应被宿主长期持有或当作业务上下文使用；应用未初始化、
-     * 容器未绑定应用或创建本地化上下文失败时返回空值，不抛出异常。
+     * 仅供同库组伴随模块即时读取资源。应用未初始化、容器未绑定应用或创建本地化
+     * 上下文失败时返回空值，不抛出异常。宿主请使用对应库的文本解析入口。
      */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @JvmStatic
     fun localizedApplicationContext(): Context? = runCatching {
         val host = DuskContainer.current().application ?: return@runCatching null
@@ -122,21 +121,6 @@ object DuskErrorText {
         vararg args: Any?,
     ): String = resolveOrNull(context, key, args) ?: fallbackMessage(key, args)
 
-    /**
-     * 在初始化配置冻结期间临时提供应用上下文。
-     *
-     * 配置校验早于 Core 插件装配应用上下文，若没有该临时上下文，插件冲突与依赖错误的动态参数会丢失。
-     */
-    internal fun <T> withInitializationContext(context: Context, block: () -> T): T {
-        val previous = initializationContext.get()
-        initializationContext.set(context)
-        return try {
-            block()
-        } finally {
-            if (previous == null) initializationContext.remove() else initializationContext.set(previous)
-        }
-    }
-
     private fun resolveOrNull(
         context: Context?,
         key: DuskErrorKey,
@@ -145,7 +129,6 @@ object DuskErrorText {
         val resourceId = resourceId(key.value) ?: return null
         return runCatching {
             val host = context
-                ?: initializationContext.get()
                 ?: DuskContainer.current().application
                 ?: return@runCatching null
             val resources = localizedResources(host)
@@ -166,7 +149,8 @@ object DuskErrorText {
         return context.createConfigurationContext(configuration)
     }
 
-    private fun fallbackMessage(key: DuskErrorKey, args: Array<out Any?>): String {
+    /** 在没有可用资源或初始化配置尚未冻结时，保留键及有序的诊断参数。 */
+    internal fun fallbackMessage(key: DuskErrorKey, args: Array<out Any?>): String {
         if (args.isEmpty()) return key.value
         return "${key.value}: ${args.joinToString(", ") { it?.toString() ?: "null" }}"
     }
