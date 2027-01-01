@@ -37,6 +37,7 @@ robolectric = "4.18.1"
 roborazzi = "1.82.0"
 binary-compatibility-validator = "0.18.2"
 guava = "33.7.2-android"
+commons-compress = "1.28.0"
 
 androidx-core = "1.19.1"
 androidx-core-animation = "1.0.0"
@@ -366,6 +367,7 @@ androidx-animation = { module = "androidx.compose.animation:animation", version.
 bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
 binary-compatibility-validator = { module = "org.jetbrains.kotlinx:binary-compatibility-validator", version.ref = "binary-compatibility-validator" }
 guava = { module = "com.google.guava:guava", version.ref = "guava" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "android-gradle-plugin" }

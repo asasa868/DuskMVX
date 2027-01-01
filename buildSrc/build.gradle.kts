@@ -19,6 +19,8 @@ repositories {
 }
 
 dependencies {
+    // 仅构建时读取归档中央目录并保留权限和条目注释。
+    implementation(libs.commons.compress)
     // 发布入口逻辑只在本机 mock 服务上验证，不连接 Central。
     testImplementation(libs.junit4)
 }

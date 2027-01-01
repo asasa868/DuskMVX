@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.util.jar.JarFile
 import org.gradle.api.publish.tasks.GenerateModuleMetadata
 import java.util.zip.ZipFile
@@ -81,9 +82,31 @@ android {
 
 }
 
+abstract class CompactReleaseAar : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val inputAar: RegularFileProperty
+
+    @get:OutputFile
+    abstract val outputAar: RegularFileProperty
+
+    @TaskAction
+    fun compact() {
+        val bytes = ReleaseAarPackaging.compact(inputAar.get().asFile.readBytes())
+        outputAar.get().asFile.writeBytes(bytes)
+    }
+}
+
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
         (variant as com.android.build.api.variant.HasUnitTestBuilder).enableUnitTest = true
+    }
+    onVariants(selector().withBuildType("release")) { variant ->
+        // 组装、接口校验和候选发布共用签名前的同一份归档。
+        variant.artifacts.use(tasks.register<CompactReleaseAar>("compactReleaseAar"))
+            .wiredWithFiles(CompactReleaseAar::inputAar, CompactReleaseAar::outputAar)
+            .withName("dusk-release.aar")
+            .toTransform(SingleArtifact.AAR)
     }
 }
 
