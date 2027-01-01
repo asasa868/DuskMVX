@@ -7,6 +7,9 @@
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
+import os
+import subprocess
+import sys
 import unittest
 
 from scripts import check_translations as translations
@@ -251,6 +254,81 @@ class MultipleResourceRootTest(RecycledTestCase):
             '<resources><string name="gallery_page">第 %1$d 张，共 %2$d 张</string></resources>', encoding='utf-8')
         (self.ui / 'values-en' / 'strings.xml').write_text(
             '<resources><string name="gallery_page">Image %1$d of %2$d</string></resources>', encoding='utf-8')
+
+    def run_cli(self, *arguments, env=None):
+        child_env = dict(os.environ if env is None else env, PYTHONIOENCODING='utf-8:strict')
+        return subprocess.run(
+            [sys.executable, '-B', '-X', 'utf8', str(translations.__file__), *arguments],
+            cwd=self.dusk.parent, env=child_env, capture_output=True,
+            encoding='utf-8', errors='strict', timeout=30,
+        )
+
+    def test_cli_default_roots_keep_counts_and_order(self):
+        result = self.run_cli()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual('', result.stderr)
+        main, debug, ui = translations.RES_DIRS
+        self.assertEqual([
+            f'翻译校验通过：{main}，共 338 项资源',
+            f'翻译校验通过：{debug}，共 295 项资源',
+            f'翻译校验通过：{ui}，共 122 项资源',
+        ], result.stdout.splitlines())
+
+    def test_cli_normalizes_relative_roots_without_making_them_absolute(self):
+        result = self.run_cli('--res', './debug//', '--res', './dusk/')
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual('', result.stderr)
+        self.assertEqual([
+            '翻译校验通过：debug，共 2 项资源',
+            '翻译校验通过：dusk，共 1 项资源',
+        ], result.stdout.splitlines())
+
+    def test_cli_preserves_chinese_success_output_with_gbk_environment(self):
+        env = dict(os.environ, PYTHONIOENCODING='gbk')
+
+        result = self.run_cli('--res', 'dusk', env=env)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual('', result.stderr)
+        self.assertEqual(['翻译校验通过：dusk，共 1 项资源'], result.stdout.splitlines())
+        self.assertEqual('gbk', env['PYTHONIOENCODING'])
+
+    def test_cli_preserves_chinese_error_output_with_gbk_environment(self):
+        env = dict(os.environ, PYTHONIOENCODING='gbk')
+        self.debug_english.write_text(
+            self.debug_english_text.replace('%2$d', '%2$s'), encoding='utf-8',
+        )
+
+        result = self.run_cli('--res', 'dusk', '--res', 'debug', env=env)
+
+        self.assertEqual(1, result.returncode)
+        self.assertEqual('', result.stdout)
+        self.assertTrue(result.stderr.startswith('翻译校验失败，'), result.stderr)
+        self.assertIn('debug_title', result.stderr)
+        self.assertIn('格式参数不一致', result.stderr)
+
+    def test_cli_same_name_in_different_resource_types_is_allowed(self):
+        for directory in ('values', 'values-en'):
+            (self.ui / directory / 'strings.xml').write_text(
+                '<resources><plurals name="title"><item quantity="one">%1$d</item>'
+                '<item quantity="other">%1$d</item></plurals></resources>', encoding='utf-8')
+        result = self.run_cli('--res', self.ui, '--res', self.dusk)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual('', result.stderr)
+        self.assertEqual([f'翻译校验通过：{root}，共 1 项资源' for root in (self.ui, self.dusk)],
+                         result.stdout.splitlines())
+
+    def test_cli_duplicate_in_last_root_rejects_all_output_before_preview(self):
+        for directory in ('values', 'values-en'):
+            (self.ui / directory / 'strings.xml').write_text(
+                '<resources><string name="title">%1$s</string></resources>', encoding='utf-8')
+        result = self.run_cli('--res', self.dusk, '--res', self.debug, '--res', self.ui,
+                              '--pseudo', 'en-XA')
+        self.assertEqual(1, result.returncode)
+        self.assertEqual('', result.stdout)
+        self.assertIn(f'翻译校验失败，{self.ui} 资源名与先前资源根重复', result.stderr)
+        self.assertIn("('string', 'title')", result.stderr)
 
     def test_multiple_roots_are_checked_together(self):
         source = translations.check((self.dusk, self.debug, self.ui))

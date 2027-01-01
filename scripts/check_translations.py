@@ -93,14 +93,19 @@ def check(res=RES_DIRS):
     """默认检查 dusk、debug 与 dusk-ui 三个资源根；传入单个目录时只校验该目录。"""
     if isinstance(res, (str, Path)):
         return check_directory(Path(res))
-    combined = {}
-    for root in res:
+    return {key: forms for _, catalog in _checked_catalogs(res) for key, forms in catalog.items()}
+
+
+def _checked_catalogs(roots):
+    """按输入顺序校验各目录，拒绝跨目录重复的同类型资源名。"""
+    seen = set()
+    for root in roots:
         catalog = check_directory(Path(root))
-        duplicates = combined.keys() & catalog.keys()
+        duplicates = seen & catalog.keys()
         if duplicates:
             raise ValueError(f'{root} 资源名与先前资源根重复：{sorted(duplicates)}')
-        combined.update(catalog)
-    return combined
+        seen.update(catalog)
+        yield root, catalog
 
 
 def check_directory(res):
@@ -160,11 +165,8 @@ def main(argv=None):
                         help='安卓资源目录，可重复；默认检查 dusk、debug 与 dusk-ui')
     parser.add_argument('--pseudo', choices=['en-XA', 'ar-XB'], help='输出扩展或反向文案预览')
     args = parser.parse_args(argv)
-    roots = [Path(item) for item in args.res] if args.res else list(RES_DIRS)
-    sources = []
     try:
-        for root in roots:
-            sources.append((root, check_directory(root)))
+        sources = list(_checked_catalogs(args.res or RES_DIRS))
     except (ValueError, OSError) as error:
         print(f'翻译校验失败，{error}', file=sys.stderr)
         return 1
