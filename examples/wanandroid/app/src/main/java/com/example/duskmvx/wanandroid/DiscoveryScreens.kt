@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
+import coil3.request.allowHardware
 import coil3.request.crossfade
 import com.example.duskmvx.wanandroid.core.*
 import com.example.duskmvx.wanandroid.core.ui.WanTestTags
@@ -89,14 +91,23 @@ fun HomeHeader(model: WanViewModel, navigator: WanNavigator) {
                 var failed by remember(banner.imagePath) {mutableStateOf(false)}
                 var loaded by remember(banner.imagePath) {mutableStateOf(false)}
                 var attempt by remember(banner.imagePath) {mutableIntStateOf(0)}
+                var retryPending by remember(banner.imagePath) {mutableStateOf(false)}
                 Card(onClick={navigator.article(ReaderDestination(banner.readerArticle()))},modifier=Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.large),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) {
                     Box(Modifier.fillMaxSize()) {
                         if(!settings.noImages && banner.imagePath.isNotBlank()) {
-                            key(attempt) {AsyncImage(coil3.request.ImageRequest.Builder(LocalContext.current).data(banner.imagePath).crossfade(!reduced).build(),null,Modifier.fillMaxSize().testTag(if(loaded) "banner-image-loaded-"+banner.id else "banner-image-loading-"+banner.id),contentScale=ContentScale.Crop,
-                                onSuccess={loaded=true;failed=false;DuskLog.i("轮播图片加载成功："+banner.imagePath+"；来源："+it.result.dataSource)},
+                            // 轮播同时显示多张图片，使用软件位图降低并行硬件分配的驻留峰值。
+                            key(attempt) {
+                                val context=LocalContext.current
+                                // 显式重试跳过损坏响应的磁盘读取；请求结束后恢复普通加载语义。
+                                val request=remember(context,banner.imagePath,reduced) {
+                                    coil3.request.ImageRequest.Builder(context).data(banner.imagePath).crossfade(!reduced).allowHardware(false)
+                                        .apply {if(retryPending) diskCachePolicy(CachePolicy.WRITE_ONLY)}.build()
+                                }
+                                AsyncImage(request,null,Modifier.fillMaxSize().testTag(if(loaded) "banner-image-loaded-"+banner.id else "banner-image-loading-"+banner.id),contentScale=ContentScale.Crop,
+                                onSuccess={loaded=true;failed=false;retryPending=false;DuskLog.i("轮播图片加载成功："+banner.imagePath+"；来源："+it.result.dataSource)},
                                 onError={failed=true;DuskLog.e("轮播图片加载失败："+banner.imagePath+"；原因："+it.result.throwable.javaClass.simpleName)})}
                             if(!loaded && !failed && index==carousel.currentItem) CircularWavyProgressIndicator(Modifier.align(androidx.compose.ui.Alignment.Center))
-                            if(failed && index==carousel.currentItem) TextButton({attempt++;failed=false},Modifier.align(androidx.compose.ui.Alignment.Center)){Text("图片未加载，点此重试")}
+                            if(failed && index==carousel.currentItem) TextButton({retryPending=true;attempt++;failed=false},Modifier.align(androidx.compose.ui.Alignment.Center)){Text("图片未加载，点此重试")}
                         }
                         if(index==carousel.currentItem) {
                             val shade=MaterialTheme.colorScheme.inverseSurface
