@@ -24,6 +24,7 @@ import com.lzq.dusk.network.http.DuskNetworkDebugHooks
 import com.lzq.dusk.network.http.DuskNetworkDebugPhase
 import com.lzq.dusk.network.http.DuskNetworkOptions
 import com.lzq.dusk.network.http.DuskNetworkRuntime
+import com.lzq.dusk.telemetry.jank.DEBUG_TOOLS
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
@@ -64,6 +65,27 @@ class DebugRuntimeTest {
         DebugRuntime.reset()
         DuskNetworkRuntime.reset()
         DuskContainer.reset()
+    }
+
+    @Test
+    fun debugInstallCopiesLimitsBeforeCallerMutatesConfig() {
+        assertTrue("调试单元测试必须运行在调试工具变体", DEBUG_TOOLS)
+        val container = DuskContainer().apply { isDebug = true }
+        val config = DebugConfig().apply {
+            enabled = true
+            captureLimit = 17
+            captureBodyPreviewBytes = 256
+        }
+
+        DebugRuntime.install(container, config)
+        config.enabled = false
+        config.captureLimit = 9_999
+        config.captureBodyPreviewBytes = 65_536
+
+        val status = DebugRuntime.bufferStatus()
+        assertTrue(DebugRuntime.enabled)
+        assertEquals(17, status.capacity)
+        assertEquals(256, status.previewLimit)
     }
 
     @Test

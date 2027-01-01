@@ -31,7 +31,6 @@ import com.lzq.dusk.core.plugin.builtin.LoggingConfig
 import com.lzq.dusk.core.plugin.builtin.LoggingPlugin
 import com.lzq.dusk.core.system.DuskUriRouter
 import com.lzq.dusk.core.system.DuskUriRouters
-import com.lzq.dusk.debug.plugin.DebugConfig
 import com.lzq.dusk.debug.plugin.DebugRuntime
 import com.lzq.dusk.media.config.DuskMediaConfig
 import com.lzq.dusk.navigation.config.DuskNavigationConfig
@@ -48,7 +47,6 @@ import com.lzq.dusk.storage.plugin.StorageConfig
 import com.lzq.dusk.support.TestPluginContext
 import com.lzq.dusk.telemetry.event.DuskAnalyticsSink
 import com.lzq.dusk.telemetry.event.DuskTelemetryEvent
-import com.lzq.dusk.telemetry.jank.DEBUG_TOOLS
 import com.lzq.dusk.telemetry.plugin.TelemetryConfig
 import com.lzq.dusk.telemetry.plugin.TelemetryRuntime
 import com.lzq.dusk.telemetry.plugin.TelemetryState
@@ -281,27 +279,6 @@ class ConfigurationConcurrencyTest {
         assertEquals(1, received.size)
         assertEquals("after-install", received.single().name)
         assertEquals("config-mutation", received.single().properties["source"])
-    }
-
-    @Test
-    fun debugInstallCopiesLimitsBeforeCallerMutatesConfig() {
-        assertTrue("debug 单元测试必须运行在调试工具变体", DEBUG_TOOLS)
-        val container = DuskContainer().apply { isDebug = true }
-        val config = DebugConfig().apply {
-            enabled = true
-            captureLimit = 17
-            captureBodyPreviewBytes = 256
-        }
-
-        DebugRuntime.install(container, config)
-        config.enabled = false
-        config.captureLimit = 9_999
-        config.captureBodyPreviewBytes = 65_536
-
-        val status = DebugRuntime.bufferStatus()
-        DebugRuntime.reset()
-        assertEquals(17, status.capacity)
-        assertEquals(256, status.previewLimit)
     }
 
     @Test
