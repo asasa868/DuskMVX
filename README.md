@@ -68,7 +68,7 @@ DuskMVX 是面向 Android 的开发框架，使用 Kotlin、协程和 Compose。
 | `dusk-ui`（独立制品） | 默认中性主题、Compose Foundation 自绘通用组件、七个页面模板、整套皮肤、结构化令牌与双格式导出、固定环境预览与显式玻璃主题；见 [dusk-ui 文档](docs/ui/README.md) |
 | testing | 纯 Kotlin 测试基座 `DuskTestHarness`，按用例隔离容器、依赖、网络、存储、WebView 与浮层事件源；`FakeKeyValueStore`、`FakeNetworkMonitor`、`FakePermissionRequester`、`FakeDuskClock`、`DuskEventRecorder` |
 
-使用 2.11.5 源码调试时，按 [dusk-ui 文档](docs/ui/README.md)、[暮光阅读示范](docs/showcase/wanandroid/README.md)、[验证与截图](docs/ui/verification.md)、[2.10 → 2.11 升级](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)与[2.11 操作与排障](docs/dusk-2.11-operations.zh-CN.md)核对示例入口与宿主边界。每次升级都应核对对应版本的运行依赖和权限清单；当前版本清单见 [2.11 清单](docs/dusk-2.11-compliance.json)。
+使用 2.11.5 源码调试时，按 [dusk-ui 文档](docs/ui/README.md)、[暮光阅读示范](docs/showcase/wanandroid/README.md)、[验证与截图](docs/ui/verification.md)、[2.10 → 2.11 升级](docs/dusk-2.11-upgrade-from-2.10.zh-CN.md)与[2.11 操作与排障](docs/dusk-2.11-operations.zh-CN.md)核对示例入口与宿主边界。每次升级都应核对对应版本的运行依赖和权限清单；公开版本清单见 [2.11 清单](docs/dusk-2.11-compliance.json)。未发布的 2.12.0 源码候选另见[升级说明](docs/dusk-2.12-upgrade-from-2.11.zh-CN.md)和[候选合规清单](docs/dusk-2.12-compliance.json)。
 
 ## 接入
 
@@ -292,6 +292,7 @@ Android 17（`targetSdk >= 37`）对局域网访问增加运行时权限，仅�
 | [2.9 玻璃材质与暮光阅读界面](docs/dusk-2.9-ui.zh-CN.md) | 共享材质、排版、交互动效与低版本降级 |
 | [2.8 窗口、输入与本地化](docs/dusk-2.8-adaptation.zh-CN.md) | 窗口断点、列表详情、折叠屏、输入方式、字号、本地化与 Android 17/18 复核边界 |
 | [2.8 媒体与系统体验](docs/dusk-2.8-media.zh-CN.md) | 图片加载与画廊、播放控件、扫码、通知、Glance 小组件与快捷方式 |
+| [2.12 候选依赖与隐私合规清单](docs/dusk-2.12-compliance.json) | 未发布源码候选的运行依赖、许可证、公告和宿主权限基线 |
 | [2.11 依赖与隐私合规清单](docs/dusk-2.11-compliance.json) | 运行依赖、许可证、公告和宿主权限基线 |
 | [2.10 依赖与隐私合规清单](docs/dusk-2.10-compliance.json) | 历史版本运行依赖、许可证、公告和宿主权限基线 |
 | [2.8 依赖与隐私合规清单](docs/dusk-2.8-compliance.json) | 历史版本运行依赖、许可证、公告和宿主权限基线 |
