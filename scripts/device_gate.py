@@ -7,16 +7,21 @@
 
 import argparse
 from collections import Counter
+from contextlib import contextmanager, nullcontext
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
+import traceback
 import xml.etree.ElementTree as ET
 
 PACKAGE = "com.example.duskmvx.wanandroid"
 RUNNER = PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner"
 LIVE = PACKAGE + ".LiveNetworkDeviceTest"
+MOTION = PACKAGE + ".CarouselImageDeviceTest#normalMotionCyclesAllImagesAndSupportsManualReturn"
+ANIMATION_KEYS = ("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
 CAMERA = PACKAGE + ".CameraLabDeviceTest#"
 AUDIO_DENIAL = CAMERA + "cameraOnlyGrantRequestsAudioAndReportsDenial"
 PERMISSIONS = (
@@ -38,14 +43,106 @@ def required_cases():
 
 
 def rounds(cases):
-    """按方法排除四条弹窗用例，保留同类其余功能测试。"""
+    """弹窗和正常动效分轮运行，主轮保持原动画前置。"""
     for case in PERMISSIONS:
         yield case.split("#")[1], {case}, ("class", case)
-    yield "main", cases.difference(PERMISSIONS), ("notClass", ",".join((LIVE, *PERMISSIONS)))
+    yield "main", cases.difference((*PERMISSIONS, MOTION)), ("notClass", ",".join((LIVE, *PERMISSIONS, MOTION)))
+    yield "normal-motion", {MOTION}, ("class", MOTION)
 
 
 def adb(*args):
-    return subprocess.check_output(["adb", *args], text=True, timeout=120).strip()
+    return subprocess.check_output(["adb", *args], text=True, encoding="utf-8", errors="strict", timeout=120).strip()
+
+
+@contextmanager
+def handled_interruptions(defer=False):
+    """将可处理的终止信号转为异常，收尾期间延后报告以完成全部恢复。"""
+    pending = []
+    previous = {}
+
+    def handle(number, frame):
+        if defer:
+            pending.append(number)
+        else:
+            raise KeyboardInterrupt("设备门禁收到终止信号 " + str(number))
+
+    try:
+        for number in (signal.SIGINT, signal.SIGTERM):
+            previous[number] = signal.signal(number, handle)
+        yield
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+        if pending and sys.exc_info()[0] is None:
+            raise KeyboardInterrupt("设备门禁收尾期间收到终止信号 " + str(pending))
+
+
+def stop_instrumentation():
+    """仅停止当前设备的示例双包，并核实仪表化及其所有命名子进程已退出。"""
+    problems = []
+    for package in (PACKAGE + ".test", PACKAGE):
+        try:
+            adb("shell", "am", "force-stop", package)
+        except BaseException as error:
+            problems.append(package + " 停止失败：" + repr(error))
+    for package in (PACKAGE + ".test", PACKAGE):
+        try:
+            active = adb("shell", "dumpsys", "activity", "processes", package)
+            if not active.startswith("ACTIVITY MANAGER RUNNING PROCESSES") or PACKAGE in active:
+                problems.append("仪表化停止未确认：" + package + "：" + active)
+        except BaseException as error:
+            problems.append(package + " 停止状态读取失败：" + repr(error))
+    try:
+        processes = adb("shell", "ps", "-A", "-o", "PID,NAME").splitlines()
+        if not processes or processes[0].split() != ["PID", "NAME"]:
+            problems.append("进程表缺失或格式异常：" + str(processes))
+        else:
+            for line in processes[1:]:
+                fields = line.split()
+                if len(fields) != 2 or not fields[0].isdigit():
+                    problems.append("进程记录格式异常：" + line)
+                elif any(fields[1] == package or fields[1].startswith(package + ":")
+                         for package in (PACKAGE, PACKAGE + ".test")):
+                    problems.append("本任务进程仍存活：" + line)
+    except BaseException as error:
+        problems.append("停止状态读取失败：" + repr(error))
+    if problems:
+        raise RuntimeError("仪表化停止确认失败：" + "；".join(problems))
+    print("本任务仪表化和双包进程已停止", flush=True)
+
+
+@contextmanager
+def normal_motion():
+    """只为正常动效用例临时启用三类动画，离开时恢复并核对原值。"""
+    with handled_interruptions():
+        previous = {key: adb("shell", "settings", "get", "global", key) for key in ANIMATION_KEYS}
+        if any(not re.fullmatch(r"\d+(?:\.\d+)?", value) for value in previous.values()):
+            raise RuntimeError("动画前置值缺失或非法，未修改设置：" + str(previous))
+        try:
+            for key in ANIMATION_KEYS:
+                adb("shell", "settings", "put", "global", key, "1")
+            for key in ANIMATION_KEYS:
+                if adb("shell", "settings", "get", "global", key) not in ("1", "1.0"):
+                    raise RuntimeError("未能启用正常动画：" + key)
+            yield
+        finally:
+            with handled_interruptions(defer=True):
+                problems = []
+                try:
+                    stop_instrumentation()
+                except BaseException as error:
+                    problems.append("停止未确认，设备须保持隔离，不得采信本轮或继续采样：" + repr(error))
+                for key, value in previous.items():
+                    try:
+                        adb("shell", "settings", "put", "global", key, value)
+                        restored = adb("shell", "settings", "get", "global", key)
+                        if restored != value:
+                            raise RuntimeError("实际值为 " + restored)
+                        print("恢复动画", key, restored, flush=True)
+                    except BaseException as error:
+                        problems.append(key + ": " + repr(error))
+                if problems:
+                    raise RuntimeError("动画前置恢复失败，原值 " + str(previous) + "：" + "；".join(problems))
 
 
 def installed_packages():
@@ -191,13 +288,27 @@ def run(directory, apks, prefix):
     failures = []
     for name, expected, selector in rounds(cases):
         print(f"开始 {name}，应执行 {len(expected)} 条", flush=True)
-        if name != "main":
+        if name not in ("main", "normal-motion"):
             reinstall(apks, prefix)
         prepare(name, sdk)
         log = directory / (name + ".log")
-        with log.open("wb") as output:
-            result = subprocess.run(["adb", "shell", "am", "instrument", "-w", "-r", "-e", *selector, RUNNER],
-                                    stdout=output, stderr=subprocess.STDOUT, timeout=2700)
+        try:
+            with handled_interruptions(), log.open("wb") as output, \
+                    normal_motion() if name == "normal-motion" else nullcontext():
+                result = subprocess.run(["adb", "shell", "am", "instrument", "-w", "-r", "-e", *selector, RUNNER],
+                                        stdout=output, stderr=subprocess.STDOUT, timeout=2700)
+        except BaseException as error:
+            try:
+                if name != "normal-motion":
+                    with handled_interruptions(defer=True):
+                        stop_instrumentation()
+            finally:
+                raw = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+                suite, _ = report(name, raw, expected, 1)
+                ET.SubElement(suite, "error", message=repr(error)).text = traceback.format_exc()
+                suite.set("errors", str(len(suite.findall(".//error"))))
+                ET.ElementTree(suite).write(directory / f"TEST-{name}.xml", encoding="utf-8", xml_declaration=True)
+            raise
         suite, problems = report(name, log.read_text(encoding="utf-8", errors="replace"), expected, result.returncode)
         ET.ElementTree(suite).write(directory / f"TEST-{name}.xml", encoding="utf-8", xml_declaration=True)
         if problems:
@@ -222,10 +333,13 @@ def main(directory, apk_dir, prefix):
         raise SystemExit("需要专用模拟器")
     if installed_packages():
         raise SystemExit("设备已有示例包，请使用空白设备")
-    try:
-        run(directory, apks, prefix)
-    finally:
-        uninstall()
+    with handled_interruptions():
+        try:
+            run(directory, apks, prefix)
+        finally:
+            with handled_interruptions(defer=True):
+                stop_instrumentation()
+                uninstall()
 
 
 if __name__ == "__main__":
